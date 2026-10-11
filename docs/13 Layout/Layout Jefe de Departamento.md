@@ -31,7 +31,7 @@ Cerrar sesión
 ## Árbol de vistas
 ```
 Layout Aplicación · Jefe de Departamento
-├── Inicio (propuesto: RF24 no define su panel) ... /inicio
+├── Inicio ................................ /inicio ............................ RF24
 │   ├── Estado del cierre: actas validadas / total por carrera ........ RF34
 │   ├── Resumen de desempeño docente del departamento ................. RF33
 │   ├── Matrícula y bajo rendimiento del departamento

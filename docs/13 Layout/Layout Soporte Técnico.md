@@ -27,7 +27,7 @@ Cerrar sesión
 ## Árbol de vistas
 ```
 Layout Aplicación · Soporte Técnico
-├── Inicio (propuesto: RF24 no define su panel) ... /inicio
+├── Inicio ................................ /inicio ............................ RF24
 │   ├── Solicitudes de cambio de teléfono pendientes, la más antigua primero
 │   ├── Rechazos de asistencia de hoy por motivo
 │   └── Estudiantes sin teléfono registrado

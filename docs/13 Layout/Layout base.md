@@ -25,7 +25,7 @@ Define los **layouts** de la aplicación, el **menú unificado** y las **vistas 
 
 > [!info] Convención de esta carpeta
 > - **Rutas** en español y en minúsculas con guiones (`/mis-notas`). Las secciones se identifican por su `ulid` (`/secciones/{seccion}`), nunca por el id numérico.
-> - Lo marcado **(propuesto)** no sale de un RF ni de un manual: es una sugerencia de diseño para confirmar con el equipo ([[#Dudas y sugerencias]]).
+> - Lo que no sale de un RF ni de un manual se decidió el 11/10/2026 ([[#Decisiones de detalle]]).
 
 ## Los 4 layouts
 | Layout | Archivo Blade | Se usa en | Qué tiene |
@@ -58,7 +58,7 @@ Define los **layouts** de la aplicación, el **menú unificado** y las **vistas 
 - **?**: abre la ayuda contextual de esa pantalla, p. ej. `/ayuda/docente#7-tomar-asistencia-con-qr` ([[Ayuda en la app]]).
 - **🔔 Campana** con el número de avisos sin leer ([[RF23]]). Abre un panel con los últimos 10; desde ahí se va a **Notificaciones**. Llega por Reverb, con consulta cada 15 s como respaldo ([[ADR-010 Notificaciones en tiempo real]]).
 - **Menú de usuario** (iniciales o foto de Google): Mi perfil · Ayuda · Cerrar sesión.
-- **Aviso de asistencia abierta (propuesto)**: si el estudiante tiene una sesión de asistencia abierta, aparece «Asistencia abierta · PRN115 · Marcar», que lleva a Escanear QR.
+- **Aviso de asistencia abierta**: si el estudiante tiene una sesión de asistencia abierta, aparece «Asistencia abierta · PRN115 · Marcar», que lleva a Escanear QR.
 - **Cuenta de emergencia**: franja roja fija «Está usando la cuenta de emergencia» ([[ADR-007 Inicio de sesión con Google]]).
 
 **Menú lateral**:
@@ -107,7 +107,7 @@ Layout Aplicación (todos)
 ├── Mi perfil ............................ /perfil
 │   ├── Datos personales ................. /perfil
 │   ├── Dispositivo de asistencia ........ /perfil/dispositivo        (solo Estudiante)
-│   ├── Google Calendar .................. /perfil/google-calendar   (solo Docente, propuesto)
+│   ├── Google Calendar .................. /perfil/google-calendar   (solo Docente)
 │   ├── Notificaciones ................... /perfil/notificaciones
 │   ├── Sesiones ......................... /perfil/sesiones
 │   └── Seguridad (2FA) .................. /perfil/seguridad         (solo cuenta de emergencia)
@@ -121,9 +121,9 @@ El **panel por rol** ([[RF24]]) carga en menos de 3 s ([[RNF03]]). Con varios ro
 ### Mi perfil
 | Pestaña | Qué muestra | Acciones | Permiso · RF |
 |---|---|---|---|
-| **Datos personales** | Nombre y foto de Google, correo institucional, roles y asignaciones vigentes (secciones, carrera o departamento). Estudiante: carné, carrera, plan y ciclo | Solo lectura (propuesto: los datos vienen de Google y del registro académico) | — · [[RF01]], [[RF04]] |
+| **Datos personales** | Nombre y foto de Google, correo institucional, roles y asignaciones vigentes (secciones, carrera o departamento). Estudiante: carné, carrera, plan y ciclo | Solo lectura: los datos vienen de Google y del registro académico | — · [[RF01]], [[RF04]] |
 | **Dispositivo de asistencia** | Teléfono activo, fecha de registro y último uso; solicitudes de cambio y su estado | Registrar este teléfono (Passkey) · Solicitar cambio | `dispositivo.registrar`, `dispositivo.solicitar-cambio` · [[RF27]] |
-| **Google Calendar** (propuesto) | Si el docente dio el permiso `calendar.events` | Conectar · Desconectar | `videoconferencias.gestionar` · [[ADR-018 Calendar con OAuth del docente]] |
+| **Google Calendar** | Si el docente dio el permiso `calendar.events` | Conectar · Desconectar | `videoconferencias.gestionar` · [[ADR-018 Calendar con OAuth del docente]] |
 | **Notificaciones** | Tabla de tipos de aviso con el interruptor «También por correo» | Guardar | `notificaciones.preferencias` · [[RF23]] |
 | **Sesiones** | Sesiones abiertas: equipo, navegador, IP aproximada, última actividad; los últimos accesos | Cerrar una sesión · Cerrar las demás | `perfil.sesiones.cerrar` · [[RNF01]] |
 | **Seguridad (2FA)** | Estado del TOTP de la cuenta de emergencia | Regenerar códigos de respaldo | Solo la cuenta de emergencia · [[ADR-007 Inicio de sesión con Google]] |
@@ -162,15 +162,29 @@ Todas las vistas se arman con los componentes de `resources/views/components/ui/
 | **Confirmación** | Retirar, revocar, cerrar período | Modal con lo que va a pasar; si la acción lo exige, pide el **motivo** (queda en la auditoría) |
 | **Vista previa** | Importar Excel, reporte de Meet | Muestra el resultado antes de confirmar: válidos, duplicados y errores |
 
-## Dudas y sugerencias
-Para confirmar con el equipo. Mientras tanto, se diseña con la opción recomendada.
+## Implementación
+Hecha el 11/10/2026 (OP#370). Sirve de referencia para construir cada vista:
 
-| # | Duda | Recomendación |
+| Pieza | Dónde | Uso |
 |---|---|---|
-| 1 | ¿El usuario puede editar sus datos personales? | **Solo lectura**: nombre y foto vienen de Google; carné, carrera y ciclo, del registro académico. Un error se corrige con el Coordinador o el Administrador |
-| 2 | Ningún RF define quién mantiene **carreras, planes, departamentos y aulas**, aunque están en el modelo | Que los mantenga el Administrador en **Catálogo**, junto con las asignaturas ([[RF07]]) |
-| 3 | [[RF24]] no define el panel del **Jefe** ni el de **Soporte** | Usar los bloques propuestos en [[Layout Jefe de Departamento]] y [[Layout Soporte Técnico]] |
-| 4 | El estudiante llega al QR con **☰ → Escanear QR**: son dos toques en el momento más apurado | Agregar el **aviso de asistencia abierta** en la cabecera y una tarjeta en su panel |
-| 5 | ¿Hace falta una vista de **calendario** completa? | Por ahora, solo el calendario del panel ([[RF24]]); la vista completa, después de la entrega |
-| 6 | ¿Dónde ve el docente los **mensajes condicionales** que ya envió? ([[RF31]]) | En la sección, **Notas › Mensajes enviados** |
-| 7 | La **conexión con Google Calendar** hoy solo se pide al programar la primera clase ([[ADR-018 Calendar con OAuth del docente]]) | Mostrar también su estado en **Mi perfil › Google Calendar**, para reconectar si se revoca |
+| Layouts | `resources/views/layouts/{guest,app,exam,projection}.blade.php` | `<x-layouts::app title="…" :migas="[…]" ayuda="docente#5-…">` o `#[Layout('layouts::app')]` en Livewire |
+| Menú | `config/navegacion.php` + `App\Support\Navegacion\Menu` | Se agrega una opción en el grupo de su rol con `clave`, `ruta`, `permiso` e `icono`. Las rutas que aún no existen aparecen como «Pronto» |
+| Cabecera | `App\Support\Navegacion\Cabecera` | Usuario, iniciales, menú, período activo y avisos sin leer |
+| Componentes | `resources/views/components/ui/` | `x-ui.button`, `x-ui.modal` (se abre con el evento `abrir-modal`), `x-ui.accordion` + `x-ui.accordion.item`, `x-ui.table`, `x-ui.field` + `x-ui.input` / `select` / `textarea`, `x-ui.card`, `x-ui.badge`, `x-ui.alert`, `x-ui.breadcrumbs`, `x-ui.empty-state`, `x-ui.icon`, `x-ui.toasts` |
+| Avisos flotantes | `x-ui.toasts` (ya incluido en los layouts) | Desde Livewire: `$this->dispatch('aviso', tipo: 'exito', mensaje: '…')` |
+| Íconos | `x-ui.icon name="…"` | 47 íconos de Heroicons (MIT) copiados como SVG; para agregar uno, copie su `<path>` al arreglo del componente |
+| Color de marca | `@theme` en `resources/css/app.css` | `marca-50` … `marca-950` (rojo vino de la UES) |
+| Pruebas | `tests/Feature/Support/Navegacion/` | Menú por rol, layout, cabecera, errores, examen y proyección |
+
+## Decisiones de detalle
+Dudas de diseño resueltas por el equipo el 11/10/2026, con la opción recomendada ([[ADR-034 Navegación y layouts]]).
+
+| # | Duda | Decisión |
+|---|---|---|
+| 1 | ¿El usuario puede editar sus datos personales? | **Solo lectura**: nombre y foto vienen de Google; carné, carrera y ciclo, del registro académico. Un error lo corrige el Coordinador o el Administrador |
+| 2 | ¿Quién mantiene **carreras, planes, departamentos y aulas**? | El **Administrador**, en **Catálogo**, junto con las asignaturas ([[RF07]]) |
+| 3 | Panel del **Jefe** y de **Soporte** (no estaban en [[RF24]]) | Los bloques de [[Layout Jefe de Departamento]] y [[Layout Soporte Técnico]], agregados a [[RF24]] |
+| 4 | Acceso rápido al QR con el menú ☰ | **Aviso de asistencia abierta** en la cabecera y tarjeta en el panel del estudiante |
+| 5 | ¿Vista de **calendario** completa? | Por ahora, solo el calendario del panel ([[RF24]]); la vista completa, después de la entrega |
+| 6 | ¿Dónde ve el docente los **mensajes condicionales** enviados? | En la sección, **Notas › Mensajes enviados** ([[RF31]]) |
+| 7 | Estado de la **conexión con Google Calendar** | Visible en **Mi perfil › Google Calendar**, para reconectar si se revoca ([[ADR-018 Calendar con OAuth del docente]]) |

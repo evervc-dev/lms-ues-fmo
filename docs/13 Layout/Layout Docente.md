@@ -65,7 +65,7 @@ Layout Aplicación · Docente
 ├── Notificaciones ........................ /notificaciones
 └── Mi perfil ............................. /perfil
     ├── Datos personales: departamento y secciones asignadas (solo lectura)
-    ├── Google Calendar (propuesto): conectado o no · Conectar · Desconectar
+    ├── Google Calendar: conectado o no · Conectar · Desconectar
     ├── Notificaciones
     └── Sesiones
 ```
