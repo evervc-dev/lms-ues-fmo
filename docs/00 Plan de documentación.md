@@ -44,6 +44,7 @@ Documentación funcional y técnica de la **Plataforma LMS** de Ingeniería de S
 09 Decisiones/                ADR, tanto decididas como pendientes
 10 Calidad/                   Estrategia de pruebas y casos de prueba
 11 Manuales/                  Manual por rol, instalación y despliegue
+13 Layout/                    Layouts, menú por rol, vistas y flujos de navegación (ADR-034)
 Plantillas/                   Plantillas de cada tipo de nota
 Fuentes/                      PDFs originales
 ```
@@ -143,6 +144,8 @@ Cada módulo tiene objetivo, funciones, tabla automática de RF, roles, entidade
 | [[ADR-030 Matrícula ampliada\|030]] | Inscriben 6 roles en su ámbito; choque de horario del estudiante; sin validar prerrequisitos; carga masiva por el Coordinador; parámetros provisionales |
 | [[ADR-031 Modelo de datos v2 en inglés\|031]] | Nombres en inglés y mejoras del diseño de @Alex (reemplaza ADR-022) |
 | [[ADR-032 Ajustes por el documento de roles\|032]] | Actas y cierre departamental (RF34), Soporte sin matrícula, diagnóstico QR, calificación anónima, boleta por unidad, clave por asignatura, roles seguros |
+| [[ADR-033 Migraciones adaptativas\|033]] | Migraciones adaptativas: SQLite por defecto, PostgreSQL completo | ✅ aceptada |
+| [[ADR-034 Navegación y layouts\|034]] | 4 layouts, menú unificado por grupos, ☰ en el teléfono y una sola Vista de sección | ✅ aceptada |
 
 ### Fase 9: Flujos (`08 Flujos/`) ✅
 12 flujos con diagramas validados por el parser de Mermaid (23 diagramas sin errores).
@@ -203,6 +206,7 @@ Cada módulo tiene objetivo, funciones, tabla automática de RF, roles, entidade
 
 ## Pendiente de confirmar con el equipo
 **Decisiones abiertas**
+- [ ] Layouts: 7 dudas de diseño en [[Layout base#Dudas y sugerencias]] (datos personales, catálogo, paneles de Jefe y Soporte, acceso rápido al QR…).
 - [ ] [[ADR-020 Hosting y almacenamiento]]: dónde se hospeda y dónde se guardan los archivos.
 - [ ] Prioridades de RF29–RF33 (propuestas: RF29 Media-Alta, el resto Media).
 - [ ] 2 puntos de la [[Matriz RBAC]]: ¿el Jefe asigna docentes? ¿El Admin ve contenidos y notas?
