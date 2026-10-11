@@ -23,11 +23,15 @@ estado: borrador
 | **Fecha de gracia** | Plazo extra en el que se acepta la entrega marcada como tardía ([[ADR-008 Entregas tardías]]) |
 | **Boleta / Kardex** | Consolidado de notas y asistencia del estudiante |
 | **Sesión de asistencia** | Ventana que abre el docente para registrar asistencia en una clase |
-| **QR de asistencia** | Código único por sesión, vigente 15 min ([[ADR-002 Vigencia del QR]]) |
+| **Sesión de asistencia QR** | Ventana de 5 a 15 min con un QR cuyo token rota cada 10 s ([[ADR-028 QR rotativo]]) |
+| **Token QR** | Valor del QR proyectado, válido 10 s (`qr_tokens`) |
 | **Código temporal** | Código de 30 s para un solo estudiante, como respaldo del QR ([[RF28]]) |
 | **Área autorizada** | Zona GPS del campus donde vale el registro ([[RF26]]) |
 | **Passkey / WebAuthn** | Credencial criptográfica del teléfono del estudiante |
-| **StudentDevice** | El dispositivo registrado y activo del estudiante; solo uno ([[RF27]]) |
+| **student_devices** | El dispositivo registrado y activo del estudiante; solo uno ([[RF27]]) |
+| **Matrícula (enrollment)** | Estudiante + sección + período + materia; a ella se ligan notas, asistencia y entregas ([[Modelo entidad-relación]]) |
+| **system_settings** | Parámetros institucionales (nota mínima, redondeo, umbrales), con bandera de confirmación |
+| **DbContext** | Punto único de escritura que fija el actor para la auditoría por triggers ([[ADR-027 Base de datos híbrida]]) |
 | **Reporte de Meet** | Hoja de asistencia que genera Google Meet y que el docente sube ([[ADR-003 Asistencia virtual por reporte de Meet]]) |
 | **Finalización** | Marca de recurso completado, manual o automática ([[RF18]]) |
 | **Auto-matrícula** | Inscripción del estudiante con la clave de la sección ([[RF29]]) |

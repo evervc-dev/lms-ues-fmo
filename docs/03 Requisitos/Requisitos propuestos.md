@@ -17,12 +17,13 @@ Estas funciones aparecían en el **alcance** (`Alcance - Aula virtual.pdf`), en 
 | P05 | Foros con hilos anidados | Alcance; Roles; [[Entrevista E6]] | ✅ Nuevo **[[RF30]]** |
 | P06 | Mensajería condicional desde el libro de notas | Alcance; Roles | ✅ Nuevo **[[RF31]]** |
 | P07 | Finalización automática por reglas | Alcance | ✅ Fusionado en **[[RF18]]** |
-| P08 | Mesa de ayuda y diagnóstico de Soporte | Roles | ❌ No aprobado. Soporte solo autoriza cambios de teléfono ([[RF27]]) |
+| P08 | Mesa de ayuda y diagnóstico de Soporte | Roles | ❌ Mesa de ayuda no aprobada. El **diagnóstico QR de solo lectura** sí se agregó a [[RF20]] (ADR-032) |
 | P09 | KPIs de desempeño docente | Roles | ✅ Nuevo **[[RF33]]** |
 | P10 | Supervisión de solo lectura del Coordinador | Roles | ✅ Fusionado en **[[RF03]]** y **[[RF24]]** |
 | P11 | Clases canceladas y cambios de modalidad | [[Entrevista E6]] | ✅ Nuevo **[[RF32]]** |
-| P12 | Calificación anónima | Alcance; Roles | ⏸ Opcional, fase posterior ([[ADR-006 Rúbricas y calificación anónima]]) |
+| P12 | Calificación anónima | Alcance; Roles | ✅ Fusionado en **[[RF15]]** y **[[RF17]]** ([[ADR-032 Ajustes por el documento de roles]]) |
 | P13 | Clonar un curso completo | Alcance | ✅ Ya cubierto por **[[RF14]]** |
+| P14 | Validación de notas finales (Coordinador) y autorización de cierres (Jefe) | Roles (enfoques) | ✅ Nuevo **[[RF34]]** (ADR-032) |
 
 > [!note] Prioridades de los RF nuevos
 > Las prioridades de RF29 a RF33 son una propuesta: RF29 Media-Alta y el resto Media. Hay que confirmarlas.

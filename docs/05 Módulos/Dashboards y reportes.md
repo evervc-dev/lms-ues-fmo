@@ -34,7 +34,7 @@ views:
 [[Estudiante]] · [[Docente]] · [[Coordinador]] · [[Jefe de Departamento]] · [[Administrador]]
 
 ## Tablas
-[[Modelo entidad-relación#Dashboards, reportes y auditoría|Diagrama ER]]: `reportes_programados`, `exportaciones`
+[[Modelo entidad-relación#Dashboards, reportes y auditoría|Diagrama ER]]: `scheduled_reports`, `exports`, `google_sync_refs`, `v_teacher_kpis`, `mv_offer_stats`
 
 ## Flujos
 —

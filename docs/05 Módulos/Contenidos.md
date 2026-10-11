@@ -35,7 +35,7 @@ views:
 [[Docente]] · [[Estudiante]] · [[Coordinador]]
 
 ## Tablas
-[[Modelo entidad-relación#Contenidos|Diagrama ER]]: `unidades`, `recursos`, `archivos_carpeta`, `accesos_recurso`, `finalizaciones`
+[[Modelo entidad-relación#Contenidos|Diagrama ER]]: `units`, `resources`, `resource_files`, `resource_access_logs`, `resource_progress`, `content_copies`
 
 ## Flujos
 —

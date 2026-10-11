@@ -24,7 +24,7 @@ sequenceDiagram
     L->>A: Desafío WebAuthn (registro)
     A->>E: Huella / rostro / PIN
     A-->>L: Credencial pública
-    L->>L: StudentDevice activo + auditoría
+    L->>L: student_devices activo + device_events + auditoría
     L-->>E: Teléfono registrado
   end
 ```
@@ -37,7 +37,7 @@ flowchart TD
   C -- No --> P
   J --> P[Solicitud pendiente para Soporte]
   P --> V{Soporte revisa}
-  V -- Aprueba --> R[Revoca el dispositivo anterior + auditoría]
+  V -- Aprueba --> R[Revoca el dispositivo anterior + device_events + auditoría]
   R --> N[Notifica al estudiante: puede registrar el nuevo]
   V -- Rechaza --> X[Notifica al estudiante con el motivo]
 ```

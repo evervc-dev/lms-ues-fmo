@@ -130,10 +130,18 @@ Cada módulo tiene objetivo, funciones, tabla automática de RF, roles, entidade
 | [[ADR-020 Hosting y almacenamiento\|020]] | Hosting y almacenamiento de archivos | ⏳ pendiente |
 | [[ADR-021 Monitoreo\|021]] | Sin monitoreo por ahora (riesgo para RNF03) | ✅ |
 
-### Fase 8: Modelo de datos (`07 Datos/`) ✅
-- [x] [[Modelo entidad-relación]]: vista general y 8 diagramas ER por módulo (unas 60 tablas con sus campos clave), reglas de integridad en SQL y volumen esperado.
-- [x] [[ADR-022 Convenciones del modelo de datos]]: español snake_case, bigint + ULID, timestamptz UTC, soft delete solo en la papelera, GPS sin coordenadas, equipos por tarea, bancos del docente, tabla única de actividades, reporte de Meet completo.
-- Por decisión del equipo **no hay notas por entidad**: el detalle de los campos vive en las migraciones. Los módulos enlazan a su sección del ER.
+### Fase 8: Modelo de datos (`07 Datos/`) ✅ · v2
+- [x] [[Modelo entidad-relación]] **v2**, en inglés: parte del diseño de @Alex (84 tablas) adaptado a las ADR vigentes. Incluye vista general, 8 diagramas por módulo, reglas de integridad en SQL, triggers, RLS, parámetros (`system_settings`), vistas y volumen.
+- [x] Decisiones del 10/10/2026 al revisar el diseño de @Alex:
+
+| ADR | Decisión |
+|---|---|
+| [[ADR-027 Base de datos híbrida\|027]] | Restricciones y triggers de auditoría e inmutabilidad en PostgreSQL; operaciones en los Services con `DbContext`; pruebas de BD en PostgreSQL |
+| [[ADR-028 QR rotativo\|028]] | Sesión de 5–15 min con token que rota cada 10 s y 3 intentos (reemplaza ADR-002) |
+| [[ADR-029 Auditoría departamental del Jefe\|029]] | El Jefe ve solo su departamento, con RLS (reemplaza ADR-004) |
+| [[ADR-030 Matrícula ampliada\|030]] | Inscriben 6 roles en su ámbito; choque de horario del estudiante; sin validar prerrequisitos; carga masiva por el Coordinador; parámetros provisionales |
+| [[ADR-031 Modelo de datos v2 en inglés\|031]] | Nombres en inglés y mejoras del diseño de @Alex (reemplaza ADR-022) |
+| [[ADR-032 Ajustes por el documento de roles\|032]] | Actas y cierre departamental (RF34), Soporte sin matrícula, diagnóstico QR, calificación anónima, boleta por unidad, clave por asignatura, roles seguros |
 
 ### Fase 9: Flujos (`08 Flujos/`) ✅
 12 flujos con diagramas validados por el parser de Mermaid (23 diagramas sin errores).
@@ -159,7 +167,7 @@ Cada módulo tiene objetivo, funciones, tabla automática de RF, roles, entidade
 - [x] [[Definition of Done]]
 - [x] [[Pruebas de carga]]: 4 escenarios k6 con umbrales.
 - [x] [[Registro de defectos]]: en OpenProject, tipo Bug ([[ADR-025 OpenProject como gestor del trabajo]]).
-- [x] [[Casos de prueba]]: 137 casos en 32 notas `CP-RFxx`.
+- [x] [[Casos de prueba]]: 166 casos en 32 notas `CP-RFxx`.
 - [x] [[ADR-013 Pruebas con Pest]] y [[ADR-014 Ramas y CI en GitHub Actions]].
 
 ### Fase 11: Manuales (`11 Manuales/`) ✅ (esqueleto)

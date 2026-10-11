@@ -10,30 +10,37 @@ estado: revisado
 
 ```mermaid
 stateDiagram-v2
-  state "Planificación" as Planificacion
-  state "Horarios" as Horarios
-  state "Asignación docente" as Asignacion
-  state "En curso" as EnCurso
-  state "Cerrado" as Cerrado
-  [*] --> Planificacion: Admin crea el período
-  Planificacion --> Horarios: Oferta definida
-  Horarios --> Asignacion: Secciones con horario y aula
-  Asignacion --> EnCurso: Activar (si no hay otro activo)
-  EnCurso --> Cerrado: Cerrar
-  Cerrado --> EnCurso: Reabrir (solo Admin, con motivo)
-  Cerrado --> [*]
+  state "planned (preparación)" as planned {
+    state "planning" as planning
+    state "schedule_definition" as schedule_definition
+    state "teacher_assignment" as teacher_assignment
+    state "ready" as ready
+    [*] --> planning
+    planning --> schedule_definition: Oferta definida
+    schedule_definition --> teacher_assignment: Secciones con horario y aula
+    teacher_assignment --> ready: Hay secciones con docente
+  }
+  state "active" as active
+  state "closed" as closed
+  [*] --> planned: Admin crea el período
+  planned --> active: Activar (ready y sin otro activo)
+  active --> closed: Cerrar (todos los departamentos autorizaron)
+  closed --> active: Reabrir (solo Admin, con motivo, sin otro activo)
+  closed --> [*]
 ```
 
 | Estado | Qué se permite | Quién |
 |---|---|---|
-| **Planificación** | Elegir asignaturas que se ofrecen; ver la proyección de grupos ([[RF10]]) | Admin, Jefe, Coordinador |
-| **Horarios** | Crear secciones con horario, aula y cupos, sin choques ([[RF08]]) | Admin, Coordinador |
-| **Asignación docente** | Asignar docentes; configurar claves de matrícula | Coordinador |
-| **En curso** | Matrícula, contenidos, evaluaciones y asistencia. Cambio de grupo hasta la **3.ª semana** ([[Flujo Matrícula y cambio de grupo]]) | Todos según su rol |
-| **Cerrado** | Solo lectura, exportación e histórico. Las notas solo las corrige el **Coordinador**, con motivo | Coordinador, Admin |
+| **planned · planning** | Elegir asignaturas que se ofrecen; ver la proyección de grupos ([[RF10]]) | Admin, Jefe, Coordinador |
+| **planned · schedule_definition** | Crear secciones con horario, aula y cupos, sin choques ([[RF08]]) | Admin, Coordinador |
+| **planned · teacher_assignment / ready** | Asignar docentes; configurar claves de matrícula por asignatura | Coordinador |
+| **active** | Matrícula, contenidos, evaluaciones y asistencia. Cambio de grupo hasta la **3.ª semana** ([[Flujo Matrícula y cambio de grupo]]) | Todos según su rol |
+| **closed** | Solo lectura, exportación e histórico. Las notas solo las corrige el **Coordinador**, con motivo | Coordinador, Admin |
 
 ## Reglas
-- **Solo un período en curso** a la vez; activar otro se rechaza.
+- Modelo v2: `academic_periods.status` (`planned`, `active`, `closed`) + `preparation_stage` ([[Modelo entidad-relación]]).
+- **Solo un período `active`** a la vez (índice único parcial); activar otro se rechaza. El siguiente período **sí puede prepararse** (`planned`) mientras otro está activo.
 - **Reabrir:** solo el Administrador, con motivo obligatorio y auditoría; se notifica a los Coordinadores.
-- Al **cerrar**: se calculan y congelan las notas finales ([[Flujo Cálculo de nota final]]), se bloquea la edición de contenidos y entregas, y se genera el histórico exportable.
+- **Antes de cerrar:** cada docente publica su acta, el Coordinador la valida y el Jefe autoriza su departamento ([[Flujo Validación de actas y cierre]], [[RF34]]). El Administrador solo puede cerrar cuando **todos** los departamentos autorizaron.
+- Al **cerrar**: se calculan y congelan los resultados en `enrollment_results` con `policy_snapshot` ([[Flujo Cálculo de nota final]]). El trigger `fn_block_closed_period` bloquea nuevas matrículas, notas y asistencia; solo la corrección auditada del Coordinador pasa. Se genera el histórico exportable.
 - Todo cambio de estado queda en la auditoría ([[RF05]]).

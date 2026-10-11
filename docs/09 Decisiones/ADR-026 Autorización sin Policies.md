@@ -25,10 +25,10 @@ El diseño original usaba spatie/laravel-permission para los permisos y Policies
 
 ```php
 // Ejemplo en un Service
-public function listar(User $usuario, Seccion $seccion): Collection
+public function listar(User $usuario, Section $seccion): Collection
 {
     $query = $this->alcance->exigir($usuario, 'asistencia.ver')
-        ->aplicar(RegistroAsistencia::query(), $usuario);
+        ->aplicar(AttendanceRecord::query(), $usuario);
 
     return $query->where('seccion_id', $seccion->id)->get();
 }

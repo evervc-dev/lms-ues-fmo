@@ -13,7 +13,7 @@ fuentes: [Requerimientos.pdf p.14-15]
 Los tres requisitos no tienen prioridad en el documento.
 
 ## Recomendación
-**Alta para los tres.** Son las validaciones que hacen seguro a [[RF20]] (prioridad Alta), y más aún con un QR de 15 minutos ([[ADR-002 Vigencia del QR]]).
+**Alta para los tres.** Son las validaciones que hacen seguro a [[RF20]] (prioridad Alta), junto con el token rotativo ([[ADR-028 QR rotativo]]).
 
 ## Decisión
 **Alta** para [[RF26]], [[RF27]] y [[RF28]]. *Decidido por el equipo el 10/10/2026.*

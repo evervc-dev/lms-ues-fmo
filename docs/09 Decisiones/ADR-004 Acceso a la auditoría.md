@@ -1,13 +1,16 @@
 ---
 tipo: adr
 id: ADR-004
-estado: aceptada
+estado: reemplazada
 fecha: 2026-10-10
 afecta: ["[[RF05]]", "[[RNF02]]", "[[Jefe de Departamento]]", "[[Matriz RBAC]]"]
 fuentes: [Requerimientos.pdf p.2, Requerimientos.pdf p.16, Roles y permisos.pdf p.5]
 ---
 
 # ADR-004 · El Jefe de Departamento ve la auditoría igual que el Administrador
+
+> [!warning] Reemplazada
+> Reemplazada el 10/10/2026 por [[ADR-029 Auditoría departamental del Jefe]]. Se conserva como historial.
 
 ## Contexto
 - **[[RF05]]:** la auditoría se muestra «únicamente al rol Administrador».

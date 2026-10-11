@@ -1,13 +1,16 @@
 ---
 tipo: adr
 id: ADR-002
-estado: aceptada
+estado: reemplazada
 fecha: 2026-10-10
 afecta: ["[[RF20]]", "[[RF28]]", "[[Docente]]"]
 fuentes: [Roles y permisos.pdf p.3, Requerimientos.pdf p.10]
 ---
 
 # ADR-002 · Vigencia del QR de asistencia: 15 minutos
+
+> [!warning] Reemplazada
+> Reemplazada el 10/10/2026 por [[ADR-028 QR rotativo]]. Se conserva como historial.
 
 ## Contexto
 Las fuentes se contradicen:

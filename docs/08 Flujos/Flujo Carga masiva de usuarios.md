@@ -8,9 +8,9 @@ estado: revisado
 
 # Flujo · Carga masiva de usuarios
 
-**Actor:** [[Administrador]]. **Cuándo:** al iniciar cada período, con los estudiantes de nuevo ingreso.
+**Actores:** [[Coordinador]] (estudiantes de su carrera) y [[Administrador]] (cualquiera), según [[ADR-030 Matrícula ampliada]]. **Cuándo:** al iniciar cada período, con los estudiantes de nuevo ingreso.
 
-## Formato (CSV o Excel)
+## Formato (Excel, también se acepta CSV)
 | Columna | Obligatoria | Validación |
 |---|---|---|
 | `carnet` | Sí | Único, p. ej. `RR19118` |
@@ -24,19 +24,20 @@ estado: revisado
 
 ```mermaid
 flowchart TD
-  A[Admin sube el archivo] --> B{¿Formato y encabezados válidos?}
+  A[Coordinador o Admin sube el Excel] --> B{¿Formato y encabezados válidos?}
   B -- No --> X[Rechazo total con la lista de columnas faltantes]
-  B -- Sí --> C[Job en cola procesa fila por fila]
+  B -- Sí --> C[import_batches + job en cola fila por fila]
   C --> D{¿Fila válida?}
-  D -- Correo fuera de dominio / carrera inexistente / dato vacío --> R[Fila rechazada con motivo]
+  D -- Correo fuera de dominio / carrera ajena o inexistente / dato vacío --> R[import_batch_errors con motivo]
   D -- Correo o carnet ya existe --> O[Fila omitida: duplicado]
-  D -- Sí --> N[Crea usuario activo, asigna rol y carrera]
+  D -- Sí --> N[Crea users + student_profiles + student_careers, asigna rol]
   N --> Au[Auditoría: alta masiva]
   R & O & Au --> I[Informe: creados / omitidos / rechazados]
   I --> M[Notificación al Admin con el informe descargable]
 ```
 
 ## Reglas
-- Cada fila se procesa en su propia transacción: una fila mala no detiene las demás.
+- Cada fila va en su propio SAVEPOINT: una fila mala no detiene las demás; se guardan las válidas y se reportan las erróneas.
+- El Coordinador solo puede dar de alta estudiantes de **su carrera**; una fila de otra carrera se rechaza.
 - No se envían contraseñas: el usuario entra con Google ([[Flujo Inicio de sesión con Google]]).
 - Volver a subir el mismo archivo es seguro: los duplicados se omiten.

@@ -20,6 +20,29 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-10 · RF34 · Revisión del documento de roles
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - Contrastado *Roles y permisos.pdf* con el vault.
+  - Nuevo [[RF34]] (validación de actas y cierre departamental), OP#513, rama `calificaciones-rf34-actas`.
+  - Modelo: `grade_sheets`, `department_closures`, `is_anonymous`, `grade_items.unit_id`, clave por asignatura.
+  - Matriz RBAC con 4 permisos nuevos y la tabla de equivalencias con el documento.
+  - 166 casos de prueba.
+- **Decisiones:** [[ADR-032 Ajustes por el documento de roles]]: Soporte sin matrícula, diagnóstico QR de solo lectura, calificación anónima en el alcance, boleta por unidad, clave por asignatura, roles seguros.
+- **Pendiente:** informar al equipo de roles las diferencias que quedan (token de 10 s, Meet por reporte, mesa de ayuda solo para teléfonos, sin coordenadas GPS).
+
+### 2026-10-10 · — · Modelo de datos v2 (revisión del diseño de @Alex)
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - Revisado el documento «Diseño de Base de Datos – Sistema de Gestión Académica» de @Alex (170 páginas, 84 tablas).
+  - Reescrito el [[Modelo entidad-relación]] en inglés.
+  - Actualizados RF04, RF05, RF07, RF09, RF17, RF19, RF20, RF22, RF29, RNF02, la Matriz RBAC, los roles, 8 flujos, los manuales, la arquitectura, las pruebas y las directrices de IA.
+  - Casos de prueba: de 137 a 148.
+  - `phpunit.xml` apunta a PostgreSQL `lms_test` (creada por `scripts/postgres-init.sql`).
+- **Decisiones:** ADR-027 a ADR-031; quedan reemplazadas ADR-002, ADR-004 y ADR-022.
+- **No adoptado del diseño de @Alex:** contraseñas y recuperación, evidencias virtuales ponderadas, mesa de ayuda y equipos por sección (contradicen ADR vigentes).
+- **Pendiente:** confirmar los parámetros de `system_settings` con el reglamento; recrear el volumen de PostgreSQL local para que se cree `lms_test`.
+
 ### 2026-10-10 · — · Plan cargado en OpenProject y ramas por RF
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**

@@ -5,7 +5,7 @@ nombre: Auditoría y trazabilidad
 aliases: ["Auditoría y trazabilidad"]
 categoria: Seguridad
 prioridad: Alta
-adr: ["[[ADR-004 Acceso a la auditoría]]"]
+adr: ["[[ADR-029 Auditoría departamental del Jefe]]", "[[ADR-027 Base de datos híbrida]]"]
 estado: borrador
 fuente: Requerimientos.pdf p.16
 ---
@@ -23,7 +23,8 @@ Todo cambio sobre notas, asistencias, matrícula, asignación docente, usuarios 
 | Consulta | Filtro de 1 mes en menos de 3 s | Prueba de carga |
 
 ## Implicaciones técnicas
-- Un paquete de auditoría por modelo (p. ej. owen-it/laravel-auditing) o Observers propios, según el patrón Observer de [[RNF07]].
+- **Triggers de PostgreSQL** (`fn_audit_row`) con el actor fijado por `DbContext`; inmutabilidad con `fn_block_mutation` y particiones mensuales ([[ADR-027 Base de datos híbrida]]).
+- RLS: el Jefe solo ve su departamento ([[ADR-029 Auditoría departamental del Jefe]]).
 - Una tabla aparte para los inicios de sesión.
 - Definir el plazo de retención con la UES.
 

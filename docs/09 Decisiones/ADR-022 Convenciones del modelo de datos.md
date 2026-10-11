@@ -1,13 +1,16 @@
 ---
 tipo: adr
 id: ADR-022
-estado: aceptada
+estado: reemplazada
 fecha: 2026-10-10
 afecta: ["[[Modelo entidad-relación]]", "[[RNF08]]", "[[RNF11]]", "[[RF11]]", "[[RF15]]", "[[RF16]]", "[[RF17]]", "[[RF21]]", "[[RF20]]"]
 fuentes: []
 ---
 
 # ADR-022 · Convenciones del modelo de datos
+
+> [!warning] Reemplazada
+> Reemplazada el 10/10/2026 por [[ADR-031 Modelo de datos v2 en inglés]]. Se conserva como historial.
 
 *Decidido por el equipo el 10/10/2026:*
 

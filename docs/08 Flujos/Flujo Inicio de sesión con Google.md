@@ -24,16 +24,16 @@ sequenceDiagram
   L->>G: Intercambia el code por el perfil (sub, email, hd, email_verified)
   alt hd ≠ ues.edu.sv o email no verificado
     L-->>U: «Use su correo institucional @ues.edu.sv»
-    L->>L: LoginLog (fallido: dominio)
+    L->>L: login_history (fallido: dominio)
   else Usuario no existe
     L-->>U: «Su cuenta no está habilitada, contacte al administrador»
-    L->>L: LoginLog (fallido: no registrado)
+    L->>L: login_history (fallido: no registrado)
   else Usuario desactivado
     L-->>U: «Su cuenta está desactivada»
-    L->>L: LoginLog (fallido: inactivo)
+    L->>L: login_history (fallido: inactivo)
   else Válido
     L->>L: Vincula el sub en el primer ingreso, regenera la sesión
-    L->>L: LoginLog (éxito, IP, user agent)
+    L->>L: login_history (éxito, IP, user agent)
     L-->>U: Panel de su rol
   end
 ```
@@ -47,4 +47,4 @@ sequenceDiagram
 Ruta aparte, con contraseña y TOTP. Cada ingreso se audita y se avisa a los Administradores. Ver [[Operación - Cuenta de emergencia]].
 
 ## Postcondición
-Sesión activa con el rol del usuario y un registro en `LoginLog`.
+Sesión activa con el rol del usuario y un registro en `login_history`.

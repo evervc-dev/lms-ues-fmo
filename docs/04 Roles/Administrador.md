@@ -10,7 +10,7 @@ fuente: Roles y permisos.pdf p.1–2
 
 > **Enfoque:** Gestión global de la infraestructura institucional, la seguridad, la asignación de roles y la auditoría.
 
-**Alcance de datos:** Global, sobre la infraestructura y la seguridad. **No** ve contenidos ni notas de los cursos (por confirmar en [[Matriz RBAC]]).
+**Alcance de datos:** Global, sobre la infraestructura y la seguridad. **No** ve contenidos ni notas de los cursos ([[ADR-032 Ajustes por el documento de roles]]).
 
 ## Funcionalidades
 ### Infraestructura académica
@@ -25,6 +25,7 @@ fuente: Roles y permisos.pdf p.1–2
 - Consultar la auditoría completa ([[RF05]]).
 - Configurar Google Workspace (inicio de sesión, Calendar, Drive), el correo y WebAuthn ([[RNF09]]).
 - Custodiar la cuenta de emergencia con 2FA ([[ADR-007 Inicio de sesión con Google]]).
+- Cerrar el período cuando todos los departamentos autorizaron su cierre ([[RF34]]).
 
 ## Permisos
 Las celdas con su alcance están en [[Matriz RBAC]].

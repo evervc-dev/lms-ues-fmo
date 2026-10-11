@@ -20,12 +20,15 @@ La documentación vive en el vault de Obsidian en `docs/`. Antes de implementar 
 ## Decisiones clave (resumen; el detalle está en las ADR)
 
 - Inicio de sesión **solo con Google `@ues.edu.sv`**, validando `hd` en el servidor; sin autorregistro. Hay una cuenta de emergencia con 2FA (ADR-007).
-- QR de asistencia vigente **15 min** + GPS dentro del área + dispositivo WebAuthn (ADR-002).
+- Asistencia QR: sesión de **5 a 15 min** configurable con **token que rota cada 10 s**, máximo 3 intentos, GPS dentro del área y dispositivo WebAuthn (ADR-028).
 - Asistencia virtual: el **docente sube el reporte de Meet**; Presente si es ≥ 70 % de la duración programada (ADR-003).
-- La auditoría la ven el Administrador y el Jefe; es **inmutable** (ADR-004).
+- Auditoría por **triggers de PostgreSQL**, inmutable. La ve el Administrador (toda) y el Jefe (**solo su departamento**, con RLS) (ADR-027, ADR-029).
 - Entregas tardías configurables por tarea (ADR-008); 4 tipos de pregunta, con ensayo (ADR-009).
 - Notificaciones con Reverb, más polling de respaldo (ADR-010).
-- Nota final: 6.0 mínima, 1 decimal, mitad hacia arriba (provisional y configurable).
+- Matrícula: el estudiante con la **clave de la asignatura** (elige la sección), o el docente, el coordinador y el jefe en su ámbito. **Soporte no matricula.** Se valida el choque de horario; **no** los prerrequisitos. La carga masiva la hace el Coordinador (ADR-030, ADR-032).
+- Cierre: el docente publica el acta, el Coordinador la valida, el Jefe autoriza su departamento y solo entonces el Administrador cierra el período (RF34).
+- Calificación anónima por evaluación (`is_anonymous`); boleta por cómputo y por unidad (ADR-032).
+- Parámetros en `system_settings` (provisionales): nota mínima 6.0, 1 decimal mitad hacia arriba, nota faltante = 0, tardanza = 0,5, justificadas no cuentan.
 
 ## Convenciones de código
 
@@ -38,12 +41,14 @@ La documentación vive en el vault de Obsidian en `docs/`. Antes de implementar 
   - La ruta o el componente se protege con el middleware `permission:<permiso>` de spatie.
   - El Service exige el permiso y filtra por alcance con `App\Support\Alcance`: G global, D departamento, C carrera, S sus secciones, M sus matrículas, P lo propio.
   - Sin permiso, el Service lanza `AuthorizationException` (403).
-- Base de datos (ADR-022):
-  - Tablas y columnas en **español snake_case**. PK `bigint`, más `ulid` en las entidades expuestas en URL.
-  - Fechas `timestamptz` en UTC.
-  - Soft delete **solo** en `unidades` y `recursos`.
+- Base de datos (ADR-031, ADR-027):
+  - Tablas y columnas en **inglés snake_case**; modelos en inglés singular (`Enrollment`, `AttendanceRecord`). PK `bigint`, más `ulid` en las entidades expuestas en URL. Fechas `timestamptz` en UTC.
+  - Soft delete **solo** en `units` y `resources`. Notas, asistencia, entregas y progreso se ligan a `enrollment_id`.
+  - **Híbrido:** restricciones declarativas (UNIQUE, CHECK, FK compuestas, índices parciales, EXCLUDE) y **triggers solo de auditoría e inmutabilidad** en PostgreSQL. Las operaciones de varios pasos van en los Services, dentro de `App\Support\DbContext::run()`, que fija el actor (`app.user_id`); sin él, el trigger rechaza la escritura (`AC900`). Los errores SQL se traducen con `App\Support\DbError`.
+  - SQL que el Schema Builder no soporta va en `database/sql/` y se ejecuta desde la migración con `DB::unprepared()`.
+  - El modelo de referencia es `docs/07 Datos/Modelo entidad-relación.md`; no inventes tablas ni columnas.
 - Permisos con `spatie/laravel-permission`, con los nombres exactos de la Matriz RBAC (p. ej. `asistencia.sesion.abrir`).
-- Todo cambio en una entidad crítica se audita (`owen-it/laravel-auditing`).
+- Todo cambio en una entidad crítica se audita con los triggers de PostgreSQL (no uses paquetes de auditoría).
 - Llamadas a Google y trabajo pesado **en cola**, en la cola correcta: `notificaciones`, `default`, `google`, `importaciones` o `reportes`. Los jobs deben ser idempotentes.
 - Textos de la interfaz en español con `__()`. Sin `env()` fuera de `config/`.
 
@@ -51,7 +56,7 @@ La documentación vive en el vault de Obsidian en `docs/`. Antes de implementar 
 
 - **Pest**. Cada criterio de aceptación tiene una prueba con su ID: `it('CP-RF20-03 rechaza fuera del área', ...)`.
 - `composer check` debe pasar: Pint, Larastan nivel 5 y cobertura ≥ 70 %.
-- Las pruebas usan SQLite en memoria: no dependas de SQL propio de PostgreSQL sin una prueba alternativa.
+- Las pruebas Feature y Browser usan **PostgreSQL** (`lms_test`); las Unit y Arch no usan base de datos.
 - Ramas: `<modulo>-rfxx-<corto>` (propiedad `rama` del RF; p. ej. `asistencia-rf20-qr`), creada desde `test` → PR a `test` → PR a `main`. Nunca hagas push a `main` ni a `test`.
 
 ## Gestión del trabajo: OpenProject

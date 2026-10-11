@@ -23,7 +23,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 ## 2. Dar de alta usuarios
 *Requisitos: [[RF04]]*
 
-1. Use **Usuarios → Nuevo** o **Importar CSV/Excel** al inicio del período.
+1. Use **Usuarios → Nuevo** o **Importar Excel**. La carga masiva normalmente la hace cada Coordinador para su carrera; usted puede hacerla para cualquiera.
 2. Revise el informe: creados, duplicados omitidos y filas rechazadas con su motivo.
 3. Desactive en vez de eliminar: el historial se conserva.
 
@@ -42,8 +42,9 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 *Requisitos: [[RF06]] · [[RF07]]*
 
 1. Cree el período y avance sus estados: planificación → horarios → asignación docente → en curso → cerrado. Solo puede haber uno en curso.
-2. Para reabrir un período cerrado, escriba el motivo; se avisa a los Coordinadores y queda auditado.
-3. Mantenga el catálogo de asignaturas: código único, créditos, departamento y prerrequisitos.
+2. Para **cerrar** el período, todos los departamentos deben haber autorizado su cierre (actas validadas por los Coordinadores).
+3. Para reabrir un período cerrado, escriba el motivo; se avisa a los Coordinadores y queda auditado.
+4. Mantenga el catálogo de asignaturas: código único, créditos, departamento y prerrequisitos.
 
 > [!example] Captura pendiente
 > Pantalla: gestionar períodos y catálogo.

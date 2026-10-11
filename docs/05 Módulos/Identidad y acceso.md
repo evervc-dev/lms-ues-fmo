@@ -10,8 +10,8 @@ estado: borrador
 
 ## Qué hace
 - Inicio de sesión **solo con Google `@ues.edu.sv`**, para usuarios dados de alta; más una cuenta de emergencia con 2FA.
-- Alta individual y **carga masiva CSV/Excel** al inicio de cada período; activar, desactivar y reactivar sin perder historial.
-- **RBAC** con 6 roles; el alcance de datos lo aplican los Services ([[ADR-026 Autorización sin Policies]]).
+- Alta individual y **carga masiva por Excel** (la hace el Coordinador para su carrera); activar, desactivar y reactivar sin perder historial.
+- **RBAC** con 6 roles y alcance de datos por Policies.
 - **Dispositivo único** del estudiante con Passkey/WebAuthn; Soporte autoriza los cambios.
 - Historial de inicios de sesión; cierre remoto de sesiones; expiración a los 30 min.
 
@@ -34,7 +34,7 @@ views:
 [[Administrador]] · [[Soporte Técnico]] · [[Estudiante]]
 
 ## Tablas
-[[Modelo entidad-relación#Identidad y acceso|Diagrama ER]]: `users`, `historial_carreras`, `login_logs`, `dispositivos_estudiante`, `solicitudes_cambio_dispositivo`, `roles`
+[[Modelo entidad-relación#Identidad y acceso|Diagrama ER]]: `users`, `student_profiles`, `teacher_profiles`, `login_history`, `import_batches`, `import_batch_errors`, `student_devices`, `device_events`, `device_change_requests`, `roles`
 
 ## Flujos
 [[Flujo Inicio de sesión con Google]] · [[Flujo Carga masiva de usuarios]] · [[Flujo Registro y cambio de dispositivo]]
@@ -44,6 +44,6 @@ views:
 
 ## Notas técnicas
 - Laravel Socialite (Google) con validación de `hd` en el servidor.
-- spatie/laravel-permission + `App\Support\Alcance` en los Services (sin Policies).
+- spatie/laravel-permission + Policies.
 - Paquete WebAuthn para Laravel (por elegir en la fase 7).
 - Importación en cola con informe por fila.

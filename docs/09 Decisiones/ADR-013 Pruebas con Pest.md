@@ -9,6 +9,9 @@ fuentes: [Requerimientos.pdf p.19, p.22]
 
 # ADR-013 · Pruebas con Pest, cobertura obligatoria y SQLite en memoria
 
+> [!note] Actualizada por [[ADR-027 Base de datos híbrida]]
+> Las suites que tocan la base de datos (Feature y Browser) corren en **PostgreSQL**, no en SQLite.
+
 ## Contexto
 [[RNF07]] pide PHPUnit con cobertura de 70 % o más. [[RNF14]] pide pruebas unitarias, de integración y de regresión, más un registro de defectos.
 

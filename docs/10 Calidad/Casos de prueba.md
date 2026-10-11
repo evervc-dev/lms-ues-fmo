@@ -5,7 +5,7 @@ estado: borrador
 
 # Casos de prueba
 
-137 casos derivados de los criterios de aceptación de los 32 RF vigentes. RF02 está descartado y no tiene casos. Cada nota `CP-RFxx` lista sus casos con un ID estable, que se usa también en el nombre de la prueba Pest.
+166 casos derivados de los criterios de aceptación de los 33 RF vigentes. RF02 está descartado y no tiene casos. Cada nota `CP-RFxx` lista sus casos con un ID estable, que se usa también en el nombre de la prueba Pest.
 
 ```base
 filters:

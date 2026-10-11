@@ -90,7 +90,7 @@ composer dev:win                                     # web + queue:listen + Reve
 | `composer dev` | Web (8000), **Horizon**, **Reverb** (8080), scheduler, **Pail** (logs) y **Vite** | ✅ | ❌ |
 | `composer dev:win` | Web, **queue:listen** (5 colas), Reverb, scheduler y Vite | — | ✅ |
 | `composer fresh` | `migrate:fresh --seed`: base de datos limpia con datos de prueba | ✅ | ✅ |
-| `composer test` | Pest en paralelo | ✅ | ✅ |
+| `composer test` | Pest en paralelo; las suites con BD usan PostgreSQL `lms_test` ([[ADR-027 Base de datos híbrida]]) | ✅ | ✅ |
 | `composer check` | Pint + Larastan 5 + Pest con cobertura ≥ 70 %: lo mismo que la CI | ✅ | ✅ |
 | `php artisan migrate` | Aplica las migraciones nuevas | ✅ | ✅ |
 | `bun install` / `bun run dev` / `bun run build` | Dependencias de frontend, Vite en modo desarrollo, build | ✅ | ✅ |
@@ -125,7 +125,7 @@ php artisan reverb:start --debug      # ya incluido en composer dev / dev:win
 | Horizon (solo Linux) | http://localhost:8000/horizon |
 | Mailpit (correos) | http://localhost:8025 |
 | Consola de MinIO | http://localhost:9001 (usuario `lms` / `lms-secret-dev`) |
-| PostgreSQL | `127.0.0.1:5432`, base de datos, usuario y contraseña `lms` |
+| PostgreSQL | `127.0.0.1:5432`, usuario y contraseña `lms`. Bases: `lms` (desarrollo) y `lms_test` (pruebas, la crea `scripts/postgres-init.sql`) |
 
 ## Inicio de sesión en desarrollo
 Con `LMS_DEV_LOGIN=true` aparece **«Entrar como…»** para elegir un usuario sembrado por rol, sin Google. Esto existe en local y staging; **nunca en producción** ([[Entornos]]).

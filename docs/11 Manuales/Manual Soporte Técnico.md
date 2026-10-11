@@ -29,3 +29,12 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 
 > [!example] Captura pendiente
 > Pantalla: atender solicitudes de cambio de teléfono.
+
+## 3. Revisar el diagnóstico de asistencia
+*Requisitos: [[RF20]]*
+
+1. En **Diagnóstico de asistencia**, busque al estudiante o la sesión: verá cada intento de marcación con su motivo exacto (código vencido, fuera del área, dispositivo inválido, sin intentos) y la distancia al área.
+2. Es solo lectura: no puede cambiar asistencia ni matrículas.
+
+> [!example] Captura pendiente
+> Pantalla: revisar el diagnóstico de asistencia.

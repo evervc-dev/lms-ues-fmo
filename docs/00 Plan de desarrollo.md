@@ -8,9 +8,10 @@ tags: [plan]
 
 # Plan de desarrollo del LMS
 
-**Entrega:** miércoles **25/11/2026** · **Alcance:** los 32 RF vigentes · **Equipo:** 20 personas en 5 equipos de 4 (back, front y test; cada equipo reparte sus roles) · **Sin sprints:** flujo continuo con hitos.
+**Entrega:** miércoles **25/11/2026** · **Alcance:** los 33 RF vigentes · **Equipo:** 20 personas en 5 equipos de 4 (back, front y test; cada equipo reparte sus roles) · **Sin sprints:** flujo continuo con hitos.
 
 > [!important] Dónde se registra el trabajo
+> El avance por módulo está en el [[Roadmap]] y su [tablero](https://claude.ai/artifact/1QNY5M8X5WMjDYvNDDno98).
 > **OpenProject** es la fuente de verdad de tareas, hitos, defectos, horas y estado ([[ADR-025 OpenProject como gestor del trabajo]]). GitHub es solo para código, PR y CI, enlazados con `OP#id`. El vault es la especificación. Configuración y carga en [[OpenProject]].
 
 ## Equipos y módulos
@@ -19,7 +20,7 @@ tags: [plan]
 | **Equipo 1** | [[Identidad y acceso]] · [[Auditoría]] · panel ([[RF24]]) | RF01, RF03, RF04, RF05, RF24, RF27 | **Base técnica (H0)**: esqueleto, UI, CI, roles, seeders, Boost |
 | **Equipo 2** | [[Gestión académica]] · reportes y KPIs | RF06–RF10, RF25, RF29, RF33 | Migraciones núcleo académicas (H0) |
 | **Equipo 3** | [[Contenidos]] · [[Comunicación y notificaciones]] | RF11–RF14, RF23, RF30, RF31 | **Reverb y notificaciones**, que usan todos |
-| **Equipo 4** | [[Actividades y evaluaciones]] · [[Calificaciones y progreso]] | RF15–RF18 | Cuestionarios con reconexión (riesgo técnico) |
+| **Equipo 4** | [[Actividades y evaluaciones]] · [[Calificaciones y progreso]] | RF15–RF18, RF34 | Cuestionarios con reconexión (riesgo técnico); actas y cierre |
 | **Equipo 5** | [[Asistencia]] | RF19–RF22, RF26, RF28, RF32 | Prioridad n.º 1 de la investigación |
 
 Paneles ([[RF24]]) y reportes ([[RF25]]): el dueño arma la estructura y **cada equipo aporta los widgets y reportes de su módulo**; son tareas propias en OpenProject.
@@ -61,7 +62,7 @@ gantt
   section Equipo 4
   RF15 RF16                 :2026-10-19, 2026-10-30
   RF17                      :2026-11-03, 2026-11-11
-  RF18                      :2026-11-12, 2026-11-17
+  RF18 RF34                 :2026-11-12, 2026-11-17
   section Equipo 5
   RF19 RF26 RF28            :2026-10-19, 2026-10-30
   RF20 RF32                 :2026-11-03, 2026-11-11
@@ -109,7 +110,7 @@ flowchart LR
   BASE --> RF23 --> RF30 --> RF18
   RF23 --> RF22
   RF19 --> RF22
-  BASE --> RF15 & RF16 --> RF17 --> RF31 & RF10 & RF25
+  BASE --> RF15 & RF16 --> RF17 --> RF31 & RF10 & RF25 & RF34
   RF11 --> RF12 & RF13 & RF14 & RF18
   RF16 --> RF14
 ```

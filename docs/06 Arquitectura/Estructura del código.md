@@ -15,7 +15,7 @@ El código se organiza **por módulo de dominio** ([[ADR-017 Código modular por
 app/
 ├── Modules/
 │   ├── Identidad/            → [[Identidad y acceso]]
-│   │   ├── Models/           Usuario, StudentDevice, LoginLog
+│   │   ├── Models/           User, StudentProfile, StudentDevice, LoginHistory (inglés, ADR-031)
 │   │   ├── Services/         GoogleLoginService, DispositivoService
 │   │   ├── Livewire/         clases de los componentes (clase + vista); validan el formato en la propia clase
 │   │   ├── Jobs/             ImportarUsuariosJob
@@ -31,13 +31,14 @@ app/
 │   ├── Comunicacion/         → [[Comunicación y notificaciones]]
 │   ├── Reportes/             → [[Dashboards y reportes]]
 │   └── Auditoria/            → [[Auditoría]]
-├── Support/                  Utilidades transversales: Alcance (autorización), Geo, Redondeo, Hora del servidor
+├── Support/                  Transversal: Alcance (autorización), DbContext (transacción + actor de auditoría), DbError (errores SQL a español), Geo, Redondeo
 └── Providers/                Un ServiceProvider por módulo carga sus rutas, políticas y eventos
 resources/views/
 ├── components/ui/            Botón, modal, acordeón, tabla… (Tailwind propio)
 └── modules/<modulo>/         vistas Blade de los componentes del módulo, en minúsculas
 resources/ayuda/              Manuales para /ayuda ([[Ayuda en la app]])
 database/migrations/          Globales (Laravel exige una sola carpeta; los nombres llevan el prefijo del módulo)
+database/sql/                 SQL que el Schema Builder no soporta: EXCLUDE, índices parciales, triggers, RLS, particiones, vistas
 tests/
 ├── Unit/<Modulo>/  Feature/<Modulo>/  Browser/  Arch/
 └── load/                     Scripts k6
@@ -53,9 +54,9 @@ Livewire 4 crea por defecto componentes de un solo archivo. En este proyecto **s
 ## Patrones (RNF07)
 | Patrón | Dónde | Ejemplo |
 |---|---|---|
-| **Service Layer** | Toda regla de negocio | `AsistenciaQrService::registrar()` |
-| **Repository** | Solo donde haya consultas complejas o reutilizadas | `ReporteAsistenciaRepository` |
-| **Observer** | Auditoría, finalización automática, recálculo de notas y alertas | `RegistroAsistenciaObserver` dispara la alerta de inasistencias |
+| **Service Layer** | Toda regla de negocio y las operaciones de varios pasos, dentro de `DbContext::run()` ([[ADR-027 Base de datos híbrida]]) | `AttendanceQrService::register()` |
+| **Repository** | Solo donde haya consultas complejas o reutilizadas | `AttendanceReportRepository` |
+| **Observer** | Finalización automática, recálculo de notas y alertas; la auditoría la hacen triggers de PostgreSQL | `AttendanceRecordObserver` dispara la alerta de inasistencias |
 | **Alcance en el Service** | Autorización: permiso de spatie + filtro por alcance ([[ADR-026 Autorización sin Policies]]) | `$this->alcance->exigir($usuario, 'contenidos.ver')->aplicar($query, $usuario)` |
 | **Gateway** | Servicios externos, reemplazables en las pruebas | `CalendarGateway`, `MeetReportParser` |
 

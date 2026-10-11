@@ -35,7 +35,7 @@ sequenceDiagram
   actor E as Usted
   participant P as Plataforma
   D->>P: Abre la asistencia
-  P-->>D: Muestra el QR (vale 15 min)
+  P-->>D: Proyecta el QR (cambia cada 10 s)
   E->>P: Escanea con su teléfono registrado
   P->>P: ¿Teléfono correcto? ¿Está en el campus? ¿QR vigente?
   P-->>E: ✅ Presente

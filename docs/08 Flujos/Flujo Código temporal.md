@@ -20,13 +20,13 @@ sequenceDiagram
   alt No
     L-->>D: Rechazo con motivo
   else Sí
-    L->>L: CodigoTemporal de 6 dígitos, solo para X, vence en 30 s
+    L->>L: temporary_attendance_codes: 6 dígitos (hash), solo para X, vence en 30 s
     L-->>D: Muestra el código con una cuenta regresiva
     D-->>E: Le dicta el código
     E->>L: Ingresa el código desde su sesión
     L->>L: ¿Mismo estudiante? ¿No usado? ¿Menos de 30 s?
     alt Válido
-      L->>L: RegistroAsistencia PRESENTE, método=CODIGO, código invalidado
+      L->>L: attendance_records present, method=code, código marcado como usado (UPDATE atómico)
       L-->>E: Asistencia registrada
     else Inválido
       L-->>E: «Código inválido o vencido»

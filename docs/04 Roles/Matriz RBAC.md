@@ -6,7 +6,7 @@ fuente: Roles y permisos.pdf
 
 # Matriz RBAC
 
-Permisos con nombres listos para `spatie/laravel-permission`. Cada celda indica el **alcance** de datos con que se concede el permiso. spatie dice si el usuario tiene el permiso; **el alcance lo aplica cada Service** con `App\Support\Alcance`. No se usan Policies ([[ADR-026 Autorización sin Policies]]).
+Permisos con nombres listos para `spatie/laravel-permission`. Cada celda indica el **alcance** de datos con que se concede el permiso. spatie dice si el usuario tiene el permiso; **el alcance lo aplica cada Service** con `App\Support\Alcance`, que lee las asignaciones vigentes (`teaching_assignments`, `career_coordinators`, `department_heads`; ver [[Modelo entidad-relación]]). No se usan Policies ([[ADR-026 Autorización sin Policies]]).
 
 **Alcances:** **G** = global · **D** = su departamento · **C** = su carrera · **S** = las secciones que imparte · **M** = las asignaturas donde está matriculado · **P** = solo lo propio · vacío = sin permiso.
 
@@ -17,11 +17,11 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 |---|---|---|---|---|---|---|---|
 | `usuarios.ver` | G | | | | | G | [[RF04]] |
 | `usuarios.gestionar` | G | | | | | | [[RF04]] |
-| `usuarios.importar` | G | | | | | | [[RF04]] |
+| `usuarios.importar` | G | | C | | | | [[RF04]], [[ADR-030 Matrícula ampliada]] |
 | `roles.gestionar` | G | | | | | | [[RF03]] |
 | `integraciones.gestionar` | G | | | | | | [[RNF09]] |
 | `horizon.ver` | G | | | | | | Panel de colas `/horizon`, vía el Gate `viewHorizon`, la única excepción de [[ADR-026 Autorización sin Policies]] |
-| `auditoria.ver` | G | **G** | | | | | [[RF05]], [[ADR-004 Acceso a la auditoría]] |
+| `auditoria.ver` | G | **D** | | | | | [[RF05]], [[ADR-029 Auditoría departamental del Jefe]] (RLS) |
 | `dispositivo.registrar` | | | | | P | | [[RF27]] |
 | `dispositivo.solicitar-cambio` | | | | | P | | [[RF27]] |
 | `dispositivos.gestionar` | | | | | | G | [[RF27]] |
@@ -33,7 +33,7 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 | `asignaturas.gestionar` | G | | | | | | [[RF07]] |
 | `secciones.gestionar` | G | | C | | | | [[RF08]] |
 | `secciones.asignar-docente` | G | | C | | | | [[RF08]] |
-| `matricula.gestionar` | G | | C | | | | [[RF09]] |
+| `matricula.gestionar` | G | D | C | S | | | [[RF09]], [[ADR-030 Matrícula ampliada]], [[ADR-032 Ajustes por el documento de roles]] |
 | `matricula.claves.gestionar` | | | C | | | | [[RF29]] |
 | `matricula.automatricular` | | | | | P | | [[RF29]] |
 | `matricula.solicitar-cambio` | | | | | P | | [[RF09]] |
@@ -61,6 +61,9 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 |---|---|---|---|---|---|---|---|
 | `calificaciones.ver` | | | C | S | P | | [[RF17]] |
 | `calificaciones.gestionar` | | | | S | | | [[RF17]] |
+| `actas.publicar` | | | | S | | | [[RF34]] |
+| `actas.validar` | | | C | | | | [[RF34]] |
+| `cierre.autorizar` | | D | | | | | [[RF34]] |
 | `calificaciones.corregir` | | | C (período cerrado) | S (período abierto) | | | [[RF03]], [[RF17]] |
 | `progreso.ver` | | | C | S | P | | [[RF18]] |
 
@@ -70,6 +73,7 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 | `asistencia.sesion.abrir` | | | | S | | | [[RF19]], [[RF20]] |
 | `asistencia.marcar` | | | | | M | | [[RF20]] |
 | `asistencia.codigo-temporal.generar` | | | | S | | | [[RF28]] |
+| `asistencia.diagnostico.ver` | | | | | | G | [[RF20]] (solo lectura) |
 | `asistencia.corregir` | | | | S | | | [[RF19]] |
 | `asistencia.ver` | | | C | S | P | | [[RF19]], [[RF22]] |
 | `videoconferencias.gestionar` | | | | S | | | [[RF21]] |
@@ -89,6 +93,38 @@ Todos los roles tienen además `notificaciones.preferencias` y `perfil.sesiones.
 ## Decidido
 - Notas de un período cerrado: solo las corrige el **Coordinador**, con motivo obligatorio (10/10/2026).
 
-## Por confirmar
-- ¿El Jefe necesita `secciones.asignar-docente` en su departamento? La jefatura dijo que «el jefe asigna las asignaturas según una tabla».
-- El Administrador **no** tiene acceso a los contenidos ni a las notas. Hay que confirmar si se quiere así.
+- El **Administrador no** ve contenidos ni notas de los cursos; el **Jefe no** asigna docentes. Cerrado según el documento de roles ([[ADR-032 Ajustes por el documento de roles]]).
+- **Soporte no matricula**: no tiene privilegios académicos. Ve el diagnóstico de asistencia en solo lectura.
+- **Roles seguros:** el Administrador asigna permisos a roles, pero no crea permisos nuevos; no se puede quitar `roles.gestionar` al último Administrador ([[RF03]]).
+- **Actas:** el docente publica, el Coordinador valida, el Jefe autoriza el cierre de su departamento y el Administrador cierra el período ([[RF34]]).
+
+## Equivalencias con el documento de roles
+Cada permiso de *Roles y permisos.pdf* y su nombre técnico. Sirve para revisar y actualizar ese documento con el equipo de roles.
+
+| Rol | Permiso en el documento | Permisos técnicos | Nota |
+|---|---|---|---|
+| Administrador | Administrar catálogo de materias | `asignaturas.gestionar`, `periodos.gestionar` | |
+| Administrador | Crear, modificar, desactivar e importar usuarios | `usuarios.ver`, `usuarios.gestionar`, `usuarios.importar` | La importación también la hace el Coordinador |
+| Administrador | Asignar, crear, modificar o revocar permisos y roles | `roles.gestionar` | No crea permisos nuevos (roles seguros) |
+| Administrador | Consultar auditoría global | `auditoria.ver` (G) | |
+| Administrador | Gestionar llaves de API e integraciones | `integraciones.gestionar` | También `horizon.ver` |
+| Estudiante | Consultar recursos de sus asignaturas | `contenidos.ver` (M) | |
+| Estudiante | Subir entregables y realizar exámenes | `tareas.entregar`, `cuestionarios.resolver` | |
+| Estudiante | Crear hilos y publicar en foros | `foros.participar` (M) | |
+| Estudiante | Marcar asistencia por QR y consultar historial | `asistencia.marcar`, `asistencia.ver` (P) | El token rota cada 10 s, no 5 s (ADR-028) |
+| Estudiante | Registrar y gestionar su Passkey | `dispositivo.registrar`, `dispositivo.solicitar-cambio` | |
+| Docente | Crear, modificar o eliminar módulos y archivos | `contenidos.gestionar`, `contenidos.reutilizar` (S) | |
+| Docente | Administrar banco de preguntas y matrices de evaluación | `banco-preguntas.gestionar`, `rubricas.gestionar`, `cuestionarios.gestionar`, `tareas.gestionar` | |
+| Docente | Registrar notas, calificar con rúbricas, libro de calificaciones | `calificaciones.gestionar`, `calificaciones.corregir`, `actas.publicar` (S) | Incluye la calificación anónima |
+| Docente | Iniciar asistencia QR y configurar asistencia en Meet | `asistencia.sesion.abrir`, `asistencia.codigo-temporal.generar`, `videoconferencias.gestionar` | En Meet solo programa la clase y sube el reporte (ADR-003) |
+| Docente | Filtrar alumnos y enviar mensajes masivos | `mensajes.condicionales.enviar` | |
+| Coordinador | Asignar y modificar docentes | `secciones.gestionar`, `secciones.asignar-docente` (C) | |
+| Coordinador | Inscribir o retirar estudiantes | `matricula.gestionar`, `matricula.claves.gestionar` (C) | Clave por asignatura (ADR-032) |
+| Coordinador | Lectura de aulas, progreso y asistencias | `contenidos.ver`, `progreso.ver`, `asistencia.ver`, `calificaciones.ver` (C) | |
+| Coordinador | *(enfoque)* Validar calificaciones finales | `actas.validar` (C) | [[RF34]] |
+| Jefe | Consultar y descargar desempeño docente | `desempeno-docente.ver`, `reportes.ver` (D) | |
+| Jefe | Inspeccionar auditoría departamental | `auditoria.ver` (D) | RLS (ADR-029) |
+| Jefe | *(enfoque)* Autorizar cierres departamentales | `cierre.autorizar` (D) | [[RF34]] |
+| Soporte | Credenciales WebAuthn y nuevos dispositivos | `dispositivos.gestionar` | |
+| Soporte | Atender y cerrar solicitudes e incidentes | — | Solo solicitudes de cambio de teléfono; la mesa de ayuda general no se aprobó (P08) |
+| Soporte | Inspeccionar logs de validación, GPS y tokens QR | `asistencia.diagnostico.ver` | Distancia y motivo, sin coordenadas (privacidad) |

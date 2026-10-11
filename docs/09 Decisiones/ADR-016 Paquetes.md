@@ -9,6 +9,9 @@ fuentes: []
 
 # ADR-016 · Paquetes principales e interfaz
 
+> [!note] Actualizada por [[ADR-027 Base de datos híbrida]]
+> La auditoría la hacen **triggers de PostgreSQL**; `owen-it/laravel-auditing` ya no se usa.
+
 ## Decisión
 *Decidido por el equipo el 10/10/2026:*
 

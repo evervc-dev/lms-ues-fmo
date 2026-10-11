@@ -3,7 +3,7 @@ tipo: flujo
 nombre: Asistencia con QR
 modulo: "[[Asistencia]]"
 rf: ["[[RF20]]", "[[RF26]]", "[[RF27]]", "[[RF19]]"]
-adr: ["[[ADR-002 Vigencia del QR]]"]
+adr: ["[[ADR-028 QR rotativo]]", "[[ADR-027 Base de datos híbrida]]"]
 estado: revisado
 ---
 
@@ -11,39 +11,51 @@ estado: revisado
 
 **Actores:** [[Docente]], [[Estudiante]]. **Precondición:** el estudiante está matriculado y tiene un dispositivo registrado ([[Flujo Registro y cambio de dispositivo]]).
 
-## Apertura
+## Apertura y rotación del token
 ```mermaid
 sequenceDiagram
   actor D as Docente
   participant L as LMS
-  D->>L: Abrir asistencia (sección, clase de hoy)
-  L->>L: Crea SesionAsistencia con token aleatorio, abierta_en=ahora, vence_en=ahora+15 min
-  L-->>D: Proyecta el QR (URL firmada con el token)
-  Note over D,L: El docente puede cerrar antes de los 15 min
+  participant DB as PostgreSQL
+  D->>L: Abrir asistencia (sección, clase de hoy, vigencia 5-15 min)
+  L->>DB: INSERT attendance_sessions (status open, qr_validity_minutes, qr_rotation_seconds = 10)
+  loop Cada 10 s mientras la sesión está abierta
+    L->>DB: INSERT qr_tokens (token_hash, expires_at = now + 10 s)
+    L-->>D: El QR proyectado se actualiza (Reverb)
+  end
+  Note over D,L: El docente puede cerrar antes de que venza la sesión
 ```
 
 ## Escaneo y validaciones
+El Service `AttendanceQrService` corre dentro de `DbContext` (una transacción). **Siempre confirma**, porque los intentos rechazados también deben quedar guardados.
+
 ```mermaid
 flowchart TD
   S[Estudiante escanea el QR con su teléfono] --> G{¿El navegador entrega la ubicación?}
-  G -- No --> X0[Rechazo: SIN_UBICACION<br/>«Active el GPS o pida un código temporal al docente»]
-  G -- Sí --> V{¿Sesión abierta y menos de 15 min?}
-  V -- No --> X1[Rechazo: QR_VENCIDO]
-  V -- Sí --> M{¿Matriculado en la sección?}
-  M -- No --> X2[Rechazo: NO_MATRICULADO]
+  G -- No --> X0[no_location<br/>«Active el GPS o pida un código temporal»]
+  G -- Sí --> V{¿Sesión abierta y dentro de su vigencia?}
+  V -- No --> X1[session_closed]
+  V -- Sí --> T{¿Token vigente de esta sesión?<br/>rota cada 10 s}
+  T -- No --> X2[token_expired<br/>«Escanee el QR actual»]
+  T -- Sí --> L{¿Le quedan intentos?<br/>máximo 3 por sesión}
+  L -- No --> X3[scan_limit<br/>«Pida un código temporal»]
+  L -- Sí --> M{¿Matrícula activa en la sección?}
+  M -- No --> X4[not_enrolled]
   M -- Sí --> R{¿Ya tiene registro en esta sesión?}
-  R -- Sí --> X3[Rechazo: YA_REGISTRADO]
-  R -- No --> A{¿Ubicación dentro del área autorizada?}
-  A -- No --> X4[Rechazo: FUERA_DE_AREA]
+  R -- Sí --> X5[already_recorded]
+  R -- No --> A{¿Distancia al área ≤ radio?}
+  A -- No --> X6[out_of_range]
   A -- Sí --> W{¿Firma WebAuthn válida del dispositivo activo?}
-  W -- No --> X5[Rechazo: DISPOSITIVO_INVALIDO]
-  W -- Sí --> OK[RegistroAsistencia: PRESENTE, método=QR, hora exacta, coordenadas]
-  X0 & X1 & X2 & X3 & X4 & X5 --> LOG[Intento rechazado guardado con su motivo, visible al docente en la sesión]
+  W -- No --> X7[invalid_device]
+  W -- Sí --> OK[attendance_records: present o late<br/>method=qr, hora del servidor, distancia, precisión]
+  X0 & X1 & X2 & X3 & X4 & X5 & X6 & X7 & OK --> LOG[attendance_scan_attempts<br/>resultado exacto, inmutable]
 ```
 
 ## Reglas
-- Una restricción única (`sesion_id`, `estudiante_id`) impide duplicados, incluso con doble clic o reintentos.
-- La hora que vale es la del **servidor**, no la del teléfono.
-- Tardanza: si el docente la configura, un registro después de X minutos queda como **tardanza** ([[RF19]]).
+- `UNIQUE (session_id, enrollment_id)` impide duplicados, incluso con doble clic o reintentos.
+- La hora que vale es la del **servidor**. La firma WebAuthn la verifica Laravel; PostgreSQL no puede hacerlo.
+- **Tardanza:** si la marcación ocurre después de `late_after_minutes`, queda como `late`. Para el porcentaje vale 0,5 ([[ADR-030 Matrícula ampliada]]).
+- No se guardan coordenadas: solo la distancia, la precisión y si estaba dentro del área.
 - Quien no puede escanear: [[Flujo Código temporal]] o marcado manual (auditado).
-- Al cerrar la sesión, los matriculados sin registro quedan **Ausentes**.
+- Al cerrar la sesión, los matriculados sin registro quedan `absent`.
+- Los tokens vencidos se purgan a los 7 días; los intentos se conservan.

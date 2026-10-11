@@ -15,19 +15,23 @@ fuente: Roles y permisos.pdf p.4–5
 ## Funcionalidades
 ### Carga académica
 - Asignar y reasignar docentes a las secciones de su carrera ([[RF08]]).
-- Configurar claves de matrícula ([[RF29]]), hacer matrículas manuales y aprobar los cambios de grupo ([[RF09]]).
+- Configurar claves de matrícula **por asignatura** ([[RF29]]), hacer matrículas manuales y aprobar los cambios de grupo ([[RF09]]).
 - Corregir notas de períodos cerrados, con motivo obligatorio ([[RF17]]).
 - Aprobar cancelaciones de clases y cambios de modalidad ([[RF32]]).
 - Verificar la carga horaria del personal docente ([[RF24]]).
 ### Supervisión
 - Ver en solo lectura las aulas, el progreso y la asistencia de su carrera ([[RF03]]).
 - Reportes de asistencia y notas de la carrera ([[RF25]]).
+- Carga masiva de estudiantes de su carrera por Excel ([[RF04]]).
+- Validar o devolver las actas de notas de las secciones de su carrera ([[RF34]]).
 
 ## Permisos
 Las celdas con su alcance están en [[Matriz RBAC]].
 - `secciones.gestionar`
 - `secciones.asignar-docente`
 - `matricula.gestionar`
+- `actas.validar`
+- `usuarios.importar`
 - `matricula.claves.gestionar`
 - `oferta.estadisticas.ver`
 - `contenidos.ver`

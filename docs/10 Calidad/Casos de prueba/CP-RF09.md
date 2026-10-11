@@ -4,7 +4,7 @@ rf: "[[RF09]]"
 nombre: Gestión de matrícula en grupos
 prioridad: Media-Alta
 nivel: feature
-casos: 5
+casos: 10
 estado: pendiente
 ---
 
@@ -15,9 +15,14 @@ Casos derivados de los criterios de aceptación de [[RF09]]. Nivel: **feature**.
 | ID | Caso (Dado / Cuando / Entonces) | Estado |
 |---|---|---|
 | CP-RF09-01 | **Dado** un grupo lleno, **cuando** se intenta matricular, **entonces** se rechaza. | pendiente |
-| CP-RF09-02 | **Dado** un estudiante, **cuando** solicita un cambio de grupo con justificación dentro de las **3 primeras semanas**, **entonces** la solicitud va al Coordinador; fuera de plazo se rechaza. | pendiente |
-| CP-RF09-03 | **Dado** el Coordinador, **cuando** aprueba el cambio, **entonces** el estudiante pasa a la nueva sección conservando entregas y notas, y queda en el historial y en la auditoría. | pendiente |
-| CP-RF09-04 | **Dado** dos inscripciones simultáneas al último cupo, **entonces** solo una se acepta. | pendiente |
-| CP-RF09-05 | **Dado** una matrícula o un cambio, **entonces** el estudiante recibe una notificación ([[RF23]]). | pendiente |
+| CP-RF09-02 | **Dado** una sección cuyo horario se solapa con otra matrícula activa del estudiante, **cuando** se intenta matricular, **entonces** se rechaza con «La sección choca en horario con otra matrícula». | pendiente |
+| CP-RF09-03 | **Dado** un estudiante sin un prerrequisito aprobado, **cuando** se matricula, **entonces** se permite (no se validan). | pendiente |
+| CP-RF09-04 | **Dado** el docente o el jefe, **cuando** inscribe, **entonces** solo puede hacerlo en su ámbito: sus secciones o su departamento. | pendiente |
+| CP-RF09-05 | **Dado** Soporte Técnico, **cuando** intenta inscribir, **entonces** se rechaza: no tiene privilegios académicos ([[ADR-032 Ajustes por el documento de roles]]). | pendiente |
+| CP-RF09-06 | **Dado** un estudiante ya matriculado en la misma materia y período, **entonces** se rechaza. | pendiente |
+| CP-RF09-07 | **Dado** un estudiante, **cuando** solicita un cambio de grupo con justificación dentro de las **3 primeras semanas**, **entonces** la solicitud va al Coordinador; fuera de plazo se rechaza. | pendiente |
+| CP-RF09-08 | **Dado** el Coordinador, **cuando** aprueba el cambio, **entonces** el estudiante pasa a la nueva sección conservando entregas y notas, y queda en el historial y en la auditoría. | pendiente |
+| CP-RF09-09 | **Dado** dos inscripciones simultáneas al último cupo, **entonces** solo una se acepta. | pendiente |
+| CP-RF09-10 | **Dado** una matrícula o un cambio, **entonces** el estudiante recibe una notificación ([[RF23]]). | pendiente |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF09-01 …')`.

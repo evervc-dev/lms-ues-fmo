@@ -10,16 +10,19 @@ fuente: Roles y permisos.pdf p.5–6
 
 > **Enfoque:** Resolver incidencias de acceso, gestionar los dispositivos de asistencia y monitorear la operación.
 
-**Alcance de datos:** Global, pero sin privilegios académicos: no ve notas ni contenidos.
+**Alcance de datos:** Global, pero sin privilegios académicos: no ve notas ni contenidos. No matricula ([[ADR-032 Ajustes por el documento de roles]]).
 
 ## Funcionalidades
 ### Dispositivos
 - Aprobar o rechazar las solicitudes de cambio de teléfono que los estudiantes hacen con su sesión de Google ([[RF27]], [[Flujo Registro y cambio de dispositivo]]).
+### Diagnóstico de asistencia
+- Consultar en solo lectura los intentos de marcación QR y su motivo exacto: token vencido, fuera del área, dispositivo inválido, sin intentos ([[RF20]]).
 
 ## Permisos
 Las celdas con su alcance están en [[Matriz RBAC]].
 - `usuarios.ver`
 - `dispositivos.gestionar`
+- `asistencia.diagnostico.ver`
 
 ## Notas
 - Con el inicio de sesión de Google, los problemas de contraseña los resuelve TI de la UES, no este rol.

@@ -11,7 +11,7 @@ estado: revisado
 ## Fórmula (parámetros provisionales)
 ```mermaid
 flowchart TD
-  A[Notas de cada actividad, de 0.0 a 10.0<br/>tardanzas ya descontadas] --> B[Nota del cómputo =<br/>Σ nota × peso de la actividad]
+  A[grades de cada grade_item, de 0.0 a 10.0<br/>tardanzas descontadas; sin nota = 0] --> B[Nota del cómputo =<br/>Σ nota × peso de la actividad]
   B --> C[Nota final =<br/>Σ nota del cómputo × peso del cómputo]
   C --> R[Redondeo a 1 decimal, mitad hacia arriba]
   R --> D{¿≥ 6.0?}
@@ -25,13 +25,14 @@ flowchart TD
 | Nota mínima de aprobación | **6.0** | Sí |
 | Redondeo | **1 decimal, mitad hacia arriba** (5.95 pasa a 6.0) | Sí |
 | Pesos | Deben sumar 100 % en cada nivel | — |
+| Nota faltante | **Cuenta como 0** ([[ADR-030 Matrícula ampliada]]) | Sí |
 
 > [!warning] Pendiente
 > Confirmar con el reglamento académico de la UES: nota mínima, redondeo, número de cómputos y si hay examen de reposición.
 
 ## Cuándo se calcula
 - **En vivo:** al publicar cualquier nota, como nota «parcial acumulada» y para el estado «en riesgo» (< 6.0 proyectado).
-- **Al cerrar el período:** se congela la nota final ([[Ciclo de vida del período académico]]).
+- **Al cerrar el período:** se congela en `enrollment_results`, con `policy_snapshot` (los parámetros aplicados) ([[Ciclo de vida del período académico]]).
 
 ## Corrección
 ```mermaid

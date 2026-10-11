@@ -31,7 +31,7 @@ flowchart TB
 
 ## Flujos críticos en navegador
 1. Inicio de sesión con Google: dominio válido, dominio rechazado y usuario no registrado ([[RF01]]).
-2. Asistencia con QR: éxito, QR vencido, fuera del área y dispositivo no autorizado ([[RF20]]).
+2. Asistencia con QR: éxito, token rotado, sesión vencida, límite de intentos, fuera del área y dispositivo no autorizado ([[RF20]]).
 3. Entrega de tarea: a tiempo, en gracia y rechazada ([[RF15]]).
 4. Cuestionario con corte de red y reconexión sin pérdida ([[RF16]], [[RNF10]]).
 5. Subida del reporte de Meet con filas sin asociar ([[RF21]]).
@@ -52,12 +52,17 @@ flowchart TB
 | Reverb | `Event::fake()` sobre los eventos broadcast |
 | WebAuthn | Credenciales de prueba generadas por el paquete; en navegador, el autenticador virtual de Playwright |
 | Almacenamiento | `Storage::fake()` |
-| Reloj (vigencia del QR, del código de 30 s, cierres) | `$this->travel()` / `Carbon::setTestNow()` |
+| Reloj (rotación de 10 s, vigencia de la sesión, código de 30 s, cierres) | `$this->travel()` / `Carbon::setTestNow()` |
 | GPS | Coordenadas inyectadas en la petición |
 
 ## Base de datos de pruebas
-**SQLite en memoria** (decisión del 10/10/2026).
+**PostgreSQL 17**, base `lms_test` ([[ADR-027 Base de datos híbrida]], que reemplaza la decisión inicial de SQLite en memoria).
 
-> [!warning] Riesgo aceptado
-> SQLite difiere del motor de producción, que se decide en la fase 7: aplica distinto las llaves foráneas y las restricciones `CHECK`, maneja de otra forma JSON y fechas, y no detecta bloqueos ni concurrencia. Las pruebas que dependan de esto (restricciones únicas de asistencia, solapamiento de horarios, transacciones de matrícula) pueden pasar en la CI y fallar en producción.
-> **Mitigación propuesta:** activar `PRAGMA foreign_keys=ON`, evitar SQL crudo propio de un motor, y validar esos casos en las pruebas de carga y en staging.
+| Suite | Base de datos |
+|---|---|
+| Unit, Arch | Ninguna (lógica pura y reglas de arquitectura) |
+| Feature, Browser | PostgreSQL `lms_test` con `RefreshDatabase`: migraciones, restricciones, triggers y RLS reales |
+
+- **Local:** el servicio `postgres` de `docker-compose.dev.yml` crea `lms` y `lms_test`.
+- **CI:** servicio `postgres:17` en GitHub Actions ([[Flujo de ramas y CI]]).
+- Las pruebas de auditoría verifican que una escritura sin actor (`app.user_id`) falle con `AC900` y que el Jefe no vea filas de otro departamento.

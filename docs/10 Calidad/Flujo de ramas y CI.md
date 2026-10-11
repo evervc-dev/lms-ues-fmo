@@ -24,7 +24,7 @@ gitGraph
   checkout test
   branch asistencia-rf20-qr
   checkout asistencia-rf20-qr
-  commit id: "QR 15 min"
+  commit id: "QR rotativo"
   commit id: "validación GPS"
   checkout test
   merge asistencia-rf20-qr id: "PR (1 aprobación)"
@@ -51,6 +51,12 @@ on:
 jobs:
   calidad:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_DB: lms_test, POSTGRES_USER: lms, POSTGRES_PASSWORD: lms }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -60,7 +66,7 @@ jobs:
       - run: vendor/bin/pint --test
       - run: vendor/bin/phpstan analyse --level=5
       - run: vendor/bin/pest --parallel --coverage --min=70
-        env: { DB_CONNECTION: sqlite, DB_DATABASE: ':memory:' }
+        env: { DB_CONNECTION: pgsql, DB_HOST: 127.0.0.1, DB_DATABASE: lms_test, DB_USERNAME: lms, DB_PASSWORD: lms }
   navegador:
     needs: calidad
     runs-on: ubuntu-latest

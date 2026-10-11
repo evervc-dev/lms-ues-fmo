@@ -9,7 +9,7 @@ estado: borrador
 > El problema número uno de la investigación: registrar la asistencia presencial y virtual de forma confiable y con poco trabajo para el docente.
 
 ## Qué hace
-- **QR por sesión vigente 15 min**, validado con **GPS dentro del área** y **dispositivo registrado** (WebAuthn); un registro por estudiante.
+- **Sesión QR de 5 a 15 min con token que rota cada 10 s**, validada con **GPS dentro del área**, **dispositivo registrado** (WebAuthn) y 3 intentos; un registro por estudiante.
 - **Código temporal de 30 s** para un estudiante que no puede escanear.
 - **Marcado manual** e **importación de Excel/CSV**, con correcciones auditadas.
 - **Asistencia virtual con el reporte de Meet** que sube el docente: Presente si es al menos 70 % de la duración programada.
@@ -35,7 +35,7 @@ views:
 [[Docente]] · [[Estudiante]] · [[Coordinador]] · [[Administrador]]
 
 ## Tablas
-[[Modelo entidad-relación#Asistencia|Diagrama ER]]: `sesiones_asistencia`, `registros_asistencia`, `rechazos_qr`, `codigos_temporales`, `justificaciones`, `areas_autorizadas`, `videoconferencias`, `reportes_meet`, `alertas_inasistencia`
+[[Modelo entidad-relación#Asistencia|Diagrama ER]]: `attendance_areas`, `attendance_sessions`, `qr_tokens`, `attendance_records`, `attendance_scan_attempts`, `temporary_attendance_codes`, `attendance_justifications`, `video_sessions`, `meet_reports`, `meet_report_rows`
 
 ## Flujos
 [[Flujo Asistencia con QR]] · [[Flujo Código temporal]] · [[Flujo Asistencia virtual con reporte de Meet]] · [[Flujo Alerta de inasistencias]]

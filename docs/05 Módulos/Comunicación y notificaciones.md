@@ -33,7 +33,7 @@ views:
 [[Docente]] · [[Estudiante]]
 
 ## Tablas
-[[Modelo entidad-relación#Comunicación y notificaciones|Diagrama ER]]: `notifications`, `preferencias_notificacion`, `foros`, `mensajes_foro`, `mensajes_condicionales`
+[[Modelo entidad-relación#Comunicación y notificaciones|Diagrama ER]]: `notification_events`, `notification_preferences`, `notifications`, `notification_deliveries`, `forum_threads`, `forum_posts`, `mass_messages`, `mass_message_recipients`
 
 ## Flujos
 —

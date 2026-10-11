@@ -30,6 +30,9 @@ fuente: Roles y permisos.pdf p.3–4
 ### Comunicación
 - Correos masivos a segmentos, por ejemplo «nota menor a 6.0» o «no entregó» ([[RF31]]).
 - Moderar los foros del curso ([[RF30]]).
+- Inscribir estudiantes en sus secciones ([[RF09]]).
+- Activar la calificación anónima por evaluación ([[RF15]]).
+- Publicar el acta de notas de su sección al final del período ([[RF34]]).
 
 ## Permisos
 Las celdas con su alcance están en [[Matriz RBAC]].
@@ -46,11 +49,13 @@ Las celdas con su alcance están en [[Matriz RBAC]].
 - `calificaciones.ver`
 - `calificaciones.gestionar`
 - `calificaciones.corregir`
+- `actas.publicar`
 - `progreso.ver`
 - `asistencia.sesion.abrir`
 - `asistencia.codigo-temporal.generar`
 - `asistencia.corregir`
 - `asistencia.ver`
+- `matricula.gestionar`
 - `videoconferencias.gestionar`
 - `clases.solicitar-cancelacion`
 - `mensajes.condicionales.enviar`

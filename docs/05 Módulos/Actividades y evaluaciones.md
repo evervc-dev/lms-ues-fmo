@@ -35,7 +35,7 @@ views:
 [[Docente]] · [[Estudiante]]
 
 ## Tablas
-[[Modelo entidad-relación#Actividades y evaluaciones|Diagrama ER]]: `actividades`, `tareas`, `equipos`, `entregas`, `rubricas`, `bancos_preguntas`, `preguntas`, `cuestionarios`, `intentos`
+[[Modelo entidad-relación#Actividades y evaluaciones|Diagrama ER]]: `assessments`, `assignment_settings`, `quiz_settings`, `teams`, `team_members`, `submissions`, `submission_files`, `submission_events`, `submission_feedback`, `submission_rubric_scores`, `rubrics`, `question_banks`, `questions`, `question_options`, `quiz_question_rules`, `quiz_attempts`, `attempt_answers`
 
 ## Flujos
 [[Flujo Entrega de tarea]] · [[Flujo Resolución de cuestionario]]

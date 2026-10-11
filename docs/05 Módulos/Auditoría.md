@@ -12,7 +12,7 @@ estado: borrador
 - Registro de **quién, cuándo, desde qué IP, sobre qué entidad, valor anterior y valor nuevo**.
 - Cobertura mínima: notas, asistencia, matrícula, períodos, asignación docente, usuarios, roles, dispositivos y configuración.
 - Registro de **cada inicio de sesión**, exitoso o fallido.
-- Consulta con filtros y exportación para el **Administrador y el Jefe de Departamento**.
+- Consulta con filtros y exportación: el **Administrador** ve todo y el **Jefe de Departamento** solo su departamento.
 - **Inmutable**: nadie edita ni borra.
 
 ## Requisitos
@@ -34,7 +34,7 @@ views:
 [[Administrador]] · [[Jefe de Departamento]]
 
 ## Tablas
-[[Modelo entidad-relación#Dashboards, reportes y auditoría|Diagrama ER]]: `audits`, `login_logs`
+[[Modelo entidad-relación#Dashboards, reportes y auditoría|Diagrama ER]]: `audit_logs`, `login_history`
 
 ## Flujos
 —
@@ -43,6 +43,6 @@ views:
 [[ADR-004 Acceso a la auditoría]]
 
 ## Notas técnicas
-- Observers por modelo o un paquete de auditoría.
-- Usuario de base de datos sin UPDATE ni DELETE sobre la tabla.
+- Triggers de PostgreSQL (`fn_audit_row`) con el actor fijado por `DbContext`; particiones mensuales.
+- Rol `app_rw` sin UPDATE ni DELETE sobre `audit_logs`; RLS para el Jefe (solo su departamento).
 - Plazo de retención por definir con la UES.

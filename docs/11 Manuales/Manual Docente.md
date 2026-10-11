@@ -60,22 +60,33 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 2. Califique desde la bandeja de pendientes, con comentario, rúbrica o nota directa.
 3. Publique las notas; el estudiante recibe un aviso.
 4. Con el período **cerrado**, ya no puede cambiar notas: pida la corrección al Coordinador.
+5. En evaluaciones con **calificación anónima** verá «Estudiante 1, 2…» hasta publicar las notas.
 
 > [!example] Captura pendiente
 > Pantalla: calificar y publicar notas.
 
-## 6. Tomar asistencia con QR
+## 6. Publicar el acta de notas
+*Requisitos: [[RF34]]*
+
+1. Al terminar el período, en **Notas → Acta**, revise el resumen y pulse **Publicar acta**. Las actividades sin nota cuentan como 0.
+2. El Coordinador la valida o se la devuelve con observaciones; si la devuelve, corrija y vuelva a publicar.
+
+> [!example] Captura pendiente
+> Pantalla: publicar el acta de notas.
+
+## 7. Tomar asistencia con QR
 *Requisitos: [[RF20]] · [[RF28]] · [[RF19]]*
 
-1. Al iniciar la clase pulse **Abrir asistencia**; proyecte el QR.
-2. El QR vale **15 minutos**; puede cerrarlo antes.
-3. Para quien no pueda escanear, genere un **código temporal** (30 s, solo para ese estudiante) o márquelo a mano.
-4. Revise los rechazos con su motivo en la misma sesión.
+1. Al iniciar la clase pulse **Abrir asistencia** y elija la vigencia de la sesión: de 5 a 15 minutos.
+2. **Proyecte el QR en pantalla durante toda la sesión**: cambia cada 10 segundos, así una foto compartida no sirve.
+3. Puede cerrar la sesión antes; al cerrarla, quienes no marcaron quedan ausentes.
+4. Para quien no pueda escanear, genere un **código temporal** (30 s, solo para ese estudiante) o márquelo a mano.
+5. Revise los rechazos con su motivo en la misma sesión.
 
 > [!example] Captura pendiente
 > Pantalla: tomar asistencia con qr.
 
-## 7. Programar una clase virtual y subir la asistencia
+## 8. Programar una clase virtual y subir la asistencia
 *Requisitos: [[RF21]]*
 
 1. Pulse **Programar clase virtual**: se crea el evento en Google Calendar con su enlace de Meet y se invita a los matriculados.
@@ -85,7 +96,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 > [!example] Captura pendiente
 > Pantalla: programar una clase virtual y subir la asistencia.
 
-## 8. Solicitar la cancelación de una clase
+## 9. Solicitar la cancelación de una clase
 *Requisitos: [[RF32]]*
 
 1. En la sesión, pulse **Solicitar cancelación** o **Cambiar modalidad** y escriba el motivo; el Coordinador la aprueba.
@@ -93,7 +104,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 > [!example] Captura pendiente
 > Pantalla: solicitar la cancelación de una clase.
 
-## 9. Escribir a un grupo de estudiantes
+## 10. Escribir a un grupo de estudiantes
 *Requisitos: [[RF31]]*
 
 1. En el libro de calificaciones, elija una actividad → **Mensajear a estudiantes que…**
@@ -102,7 +113,15 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 > [!example] Captura pendiente
 > Pantalla: escribir a un grupo de estudiantes.
 
-## 10. Moderar foros
+## 11. Inscribir estudiantes en sus secciones
+*Requisitos: [[RF09]]*
+
+1. En la sección, **Estudiantes → Inscribir**; se validan cupo, duplicado y choque de horario. Los prerrequisitos no se exigen.
+
+> [!example] Captura pendiente
+> Pantalla: inscribir estudiantes en sus secciones.
+
+## 12. Moderar foros
 *Requisitos: [[RF30]]*
 
 1. Puede fijar, cerrar u ocultar mensajes; las acciones quedan registradas.
@@ -110,7 +129,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 > [!example] Captura pendiente
 > Pantalla: moderar foros.
 
-## 11. Ver el uso de sus materiales
+## 13. Ver el uso de sus materiales
 *Requisitos: [[RF13]]*
 
 1. En **Analítica del curso** verá el mapa de calor de recursos por estudiante: aperturas y tiempo.

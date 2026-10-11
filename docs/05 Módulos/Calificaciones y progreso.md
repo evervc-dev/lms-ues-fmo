@@ -14,7 +14,8 @@ estado: borrador
 - Estudiantes **en riesgo** por bajo rendimiento.
 - **Corrección de notas**: el docente mientras el período está abierto; con el período **cerrado**, solo el Coordinador con motivo.
 - **Progreso por unidad** con finalización manual o automática por reglas.
-- Exportación a Excel y PDF; boleta o kardex del estudiante.
+- Exportación a Excel y PDF; boleta o kardex del estudiante **por cómputo y por unidad**.
+- **Actas**: el docente publica, el Coordinador valida y el Jefe autoriza el cierre de su departamento antes de cerrar el período ([[RF34]]).
 
 ## Requisitos
 ```base
@@ -32,13 +33,13 @@ views:
 ```
 
 ## Roles
-[[Docente]] · [[Estudiante]] · [[Coordinador]]
+[[Docente]] · [[Estudiante]] · [[Coordinador]] · [[Jefe de Departamento]]
 
 ## Tablas
-[[Modelo entidad-relación#Calificaciones y progreso|Diagrama ER]]: `calificaciones`, `notas_finales`
+[[Modelo entidad-relación#Calificaciones y progreso|Diagrama ER]]: `grading_component_templates`, `grading_components`, `grade_items`, `grades`, `grade_sheets`, `department_closures`, `enrollment_results`, `academic_alerts`, `system_settings`
 
 ## Flujos
-[[Flujo Cálculo de nota final]]
+[[Flujo Cálculo de nota final]] · [[Flujo Validación de actas y cierre]]
 
 ## Decisiones
 [[ADR-006 Rúbricas y calificación anónima]]

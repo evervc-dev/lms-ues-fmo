@@ -1,51 +1,63 @@
 ---
 tipo: datos
 estado: revisado
-adr: ["[[ADR-022 Convenciones del modelo de datos]]", "[[ADR-015 Plataforma base]]"]
-rnf: ["[[RNF08]]", "[[RNF06]]"]
+version: 2
+adr: ["[[ADR-031 Modelo de datos v2 en inglés]]", "[[ADR-027 Base de datos híbrida]]", "[[ADR-015 Plataforma base]]"]
+rnf: ["[[RNF08]]", "[[RNF06]]", "[[RNF02]]"]
+fuente: "Diseño de Base de Datos – Sistema de Gestión Académica (PostgreSQL + Laravel), @Alex, 09/10/2026 + decisiones del vault"
 ---
 
-# Modelo entidad-relación
+# Modelo entidad-relación (v2)
 
-Modelo para PostgreSQL 17. Por decisión del equipo, el diccionario de datos es **solo este diagrama ER**: los campos al detalle se definen en las migraciones ([[ADR-022 Convenciones del modelo de datos]]).
+Modelo para **PostgreSQL 17**, en inglés ([[ADR-031 Modelo de datos v2 en inglés]]). Parte del diseño de @Alex (84 tablas), **adaptado a las ADR vigentes**:
+- sin contraseñas de usuario ni tablas de recuperación (solo Google, [[ADR-007 Inicio de sesión con Google]]);
+- sin evidencias virtuales ponderadas: se usa el reporte de Meet ([[ADR-003 Asistencia virtual por reporte de Meet]]);
+- sin mesa de ayuda: hay solicitudes de cambio de teléfono;
+- equipos por tarea.
+
+Las restricciones y la auditoría viven en PostgreSQL; las operaciones de varios pasos, en los Services ([[ADR-027 Base de datos híbrida]]).
 
 ## Convenciones
 | Tema | Regla |
 |---|---|
-| Nombres | Tablas y columnas en **español snake_case plural** (`registros_asistencia`). Las tablas de Laravel y de paquetes quedan en inglés: `users`, `sessions`, `notifications`, `audits`, `roles`, `permissions`, `webauthn_credentials`, `jobs` |
-| Identificadores | PK `id bigint`. Las entidades que aparecen en URLs llevan además un `ulid` único: `secciones`, `recursos`, `actividades`, `entregas`, `intentos`, `sesiones_asistencia` y `exportaciones` |
-| Fechas | `timestamptz` en **UTC**; la app muestra America/El_Salvador ([[RNF11]]) |
-| Borrado lógico | **Solo** `unidades` y `recursos` (papelera de 30 días). Usuarios, asignaturas y secciones se desactivan con `activo=false`. Notas, asistencia y auditoría **nunca** se borran |
-| Llaves foráneas | Todas con FK. `ON DELETE RESTRICT` por defecto: no se puede borrar una actividad con entregas o notas |
-| Enumeraciones | `varchar` + `CHECK`, mapeadas a Enums de PHP |
-| Ubicación | **No** se guardan coordenadas del estudiante: solo la distancia al área, la precisión y si estaba dentro |
+| Nombres | Inglés snake_case. Tablas en plural, FK `<singular>_id`. Modelos Eloquent en singular (`Enrollment`, `AttendanceRecord`) |
+| Identificadores | `id bigint GENERATED ALWAYS AS IDENTITY`. Las entidades que aparecen en URLs llevan además `ulid` único: `sections`, `resources`, `assessments`, `submissions`, `quiz_attempts`, `attendance_sessions` y `exports` |
+| Fechas | `timestamptz` en UTC; se muestra en America/El_Salvador ([[RNF11]]). Toda tabla tiene `created_at` y `updated_at`, excepto los logs inmutables, que solo tienen la fecha del evento |
+| Estados | `varchar` + `CHECK` (no ENUM de PostgreSQL), mapeados a Enums de PHP |
+| Texto sin mayúsculas | `citext` en correos y códigos (`institutional_email`, `subjects.code`) |
+| Borrado | Soft delete **solo** en `units` y `resources` (papelera de 30 días). Usuarios, materias y secciones se desactivan (`is_active`). Matrículas, notas, asistencia, períodos y logs **nunca se borran**: FK `RESTRICT` y el trigger `fn_block_delete` |
+| Ubicación | Sin coordenadas del estudiante: solo distancia, precisión y si estaba dentro del área |
+| Notas | `numeric(5,2)` entre 0 y 10 |
+| Ligado a la matrícula | Notas, asistencia, entregas, intentos, progreso y accesos usan `enrollment_id`, no `user_id`, y llevan FK compuesta con la sección |
 
 ## Vista general
 ```mermaid
 erDiagram
-  departamentos ||--o{ carreras : tiene
-  carreras ||--o{ planes_estudio : tiene
-  departamentos ||--o{ asignaturas : ofrece
-  periodos_academicos ||--o{ secciones : contiene
-  asignaturas ||--o{ secciones : "se dicta en"
-  secciones ||--o{ horarios : tiene
-  secciones ||--o{ computos : define
-  secciones ||--o{ matriculas : tiene
-  users ||--o{ matriculas : "se inscribe"
-  secciones ||--o{ unidades : organiza
-  unidades ||--o{ recursos : contiene
-  secciones ||--o{ actividades : evalua
-  actividades ||--o| tareas : "es una"
-  actividades ||--o| cuestionarios : "es un"
-  actividades ||--o{ calificaciones : recibe
-  tareas ||--o{ entregas : recibe
-  cuestionarios ||--o{ intentos : tiene
-  secciones ||--o{ sesiones_asistencia : programa
-  sesiones_asistencia ||--o{ registros_asistencia : registra
-  sesiones_asistencia ||--o| videoconferencias : "virtual"
-  users ||--o{ dispositivos_estudiante : registra
-  secciones ||--o{ foros : tiene
-  users ||--o{ audits : genera
+  departments ||--o{ careers : has
+  careers ||--o{ study_plans : has
+  departments ||--o{ subjects : offers
+  study_plans ||--o{ career_subjects : includes
+  subjects ||--o{ career_subjects : "belongs to"
+  academic_periods ||--o{ sections : contains
+  subjects ||--o{ sections : "taught as"
+  sections ||--o{ teaching_assignments : "taught by"
+  sections ||--o{ section_schedules : has
+  sections ||--o{ grading_components : defines
+  sections ||--o{ enrollments : has
+  users ||--o{ enrollments : enrolls
+  enrollments ||--o{ enrollment_changes : logs
+  enrollments ||--o| enrollment_results : closes
+  sections ||--o{ units : organizes
+  units ||--o{ resources : contains
+  grading_components ||--o{ grade_items : groups
+  grade_items ||--o{ grades : receives
+  sections ||--o{ assessments : evaluates
+  assessments ||--o{ submissions : receives
+  assessments ||--o{ quiz_attempts : has
+  sections ||--o{ attendance_sessions : schedules
+  attendance_sessions ||--o{ attendance_records : records
+  users ||--o{ student_devices : registers
+  users ||--o{ audit_logs : generates
 ```
 
 ## Identidad y acceso
@@ -53,631 +65,888 @@ erDiagram
 erDiagram
   users {
     bigint id PK
-    varchar carnet UK "nullable, p. ej. RR19118"
-    varchar nombres
-    varchar apellidos
-    varchar email UK "CHECK termina en @ues.edu.sv"
-    varchar google_sub UK "se vincula en el primer ingreso"
-    boolean activo
-    bigint carrera_id FK "estudiante y coordinador"
-    bigint plan_id FK "estudiante"
-    smallint ciclo "estudiante"
-    bigint departamento_id FK "docente y jefe"
-    text google_calendar_token "cifrado, OAuth del docente"
-    boolean es_emergencia "una sola cuenta"
-    varchar password "solo la cuenta de emergencia"
-    text two_factor_secret "solo la cuenta de emergencia, cifrado"
+    citext institutional_email UK "CHECK @ues.edu.sv"
+    varchar google_sub UK "linked on first login"
+    varchar first_name
+    varchar last_name
+    boolean is_active
+    timestamptz deactivated_at
+    bigint deactivated_by FK
+    timestamptz last_login_at
+    bigint import_batch_id FK
+    text google_calendar_token "encrypted, teacher OAuth"
+    boolean is_emergency "only one account"
+    varchar password "emergency account only"
+    text two_factor_secret "emergency account only, encrypted"
   }
-  historial_carreras {
-    bigint id PK
-    bigint user_id FK
-    bigint carrera_id FK
-    bigint plan_id FK
-    date desde
-    date hasta
+  student_profiles {
+    bigint user_id PK
+    varchar student_code UK "carnet, e.g. RR19118"
   }
-  login_logs {
+  teacher_profiles {
+    bigint user_id PK
+    bigint department_id FK
+  }
+  login_history {
     bigint id PK
-    bigint user_id FK "nullable si no existe"
-    varchar email
-    inet ip
+    bigint user_id FK "null if unknown"
+    citext attempted_email
+    inet ip_address
     text user_agent
-    varchar resultado "exito, dominio, no_registrado, inactivo, emergencia"
-    timestamptz created_at
+    varchar result "success, failure"
+    varchar failure_reason "domain, not_registered, inactive"
+    timestamptz occurred_at
   }
-  dispositivos_estudiante {
+  import_batches {
     bigint id PK
-    bigint user_id FK
-    varchar webauthn_credential_id FK
-    varchar estado "activo, revocado"
-    timestamptz ultimo_uso_en
-    timestamptz revocado_en
-    bigint revocado_por FK
+    varchar kind "users"
+    varchar file_name
+    bigint uploaded_by FK "coordinator or admin"
+    int total_rows
+    int valid_rows
+    int error_rows
+    varchar status
   }
-  solicitudes_cambio_dispositivo {
+  import_batch_errors {
     bigint id PK
-    bigint user_id FK
-    text motivo
-    varchar justificacion_ruta "si hubo un cambio en 30 días"
-    varchar estado "pendiente, aprobada, rechazada"
-    bigint resuelta_por FK
-    timestamptz resuelta_en
+    bigint batch_id FK
+    int row_number
+    varchar field
+    varchar message
+    jsonb raw_data
   }
-  users ||--o{ historial_carreras : "cambia de carrera"
-  users ||--o{ login_logs : intenta
-  users ||--o{ dispositivos_estudiante : registra
-  users ||--o{ solicitudes_cambio_dispositivo : solicita
-  dispositivos_estudiante }o--|| webauthn_credentials : usa
-  users }o--o{ roles : "model_has_roles (spatie)"
+  student_devices {
+    bigint id PK
+    bigint student_id FK
+    varchar credential_id UK "webauthn_credentials"
+    varchar status "active, revoked"
+    timestamptz last_used_at
+    timestamptz revoked_at
+    bigint revoked_by FK
+  }
+  device_events {
+    bigint id PK
+    bigint device_id FK
+    varchar event_type "registered, used, revoked"
+    timestamptz occurred_at
+  }
+  device_change_requests {
+    bigint id PK
+    bigint student_id FK
+    text reason
+    varchar justification_path
+    varchar status "pending, approved, rejected"
+    bigint resolved_by FK
+  }
+  users ||--o| student_profiles : "is student"
+  users ||--o| teacher_profiles : "is teacher"
+  users ||--o{ login_history : attempts
+  import_batches ||--o{ import_batch_errors : reports
+  import_batches ||--o{ users : creates
+  users ||--o{ student_devices : registers
+  student_devices ||--o{ device_events : logs
+  users ||--o{ device_change_requests : requests
+  users }o--o{ roles : "model_has_roles (Spatie)"
 ```
 
 ## Gestión académica
 ```mermaid
 erDiagram
-  departamentos {
+  departments {
     bigint id PK
-    varchar nombre
+    varchar code UK
+    varchar name
   }
-  carreras {
+  careers {
     bigint id PK
-    bigint departamento_id FK
-    varchar codigo UK
-    varchar nombre
+    bigint department_id FK
+    varchar code UK
+    varchar name
   }
-  planes_estudio {
+  study_plans {
     bigint id PK
-    bigint carrera_id FK
-    varchar nombre "Plan 98, Plan 25"
+    bigint career_id FK
+    varchar name "Plan 98, Plan 25"
   }
-  asignaturas {
+  department_heads {
     bigint id PK
-    varchar codigo UK
-    varchar nombre
-    text descripcion
-    smallint creditos
-    bigint departamento_id FK
-    boolean activo
+    bigint user_id FK
+    bigint department_id FK
+    date valid_from
+    date valid_to "null = current"
   }
-  asignatura_plan {
-    bigint asignatura_id FK
-    bigint plan_id FK
-    smallint ciclo "filtra la auto-matrícula"
-  }
-  prerrequisitos {
-    bigint asignatura_id FK
-    bigint requiere_id FK
-  }
-  periodos_academicos {
+  career_coordinators {
     bigint id PK
-    varchar nombre
-    date inicio
-    date fin
-    varchar estado "planificacion, horarios, asignacion, en_curso, cerrado"
-    smallint semanas_cambio_grupo "por defecto 3"
+    bigint user_id FK
+    bigint career_id FK
+    date valid_from
+    date valid_to
   }
-  computos_plantilla {
+  student_careers {
     bigint id PK
-    bigint periodo_id FK
-    smallint numero
-    date inicio
-    date fin
-    decimal peso
+    bigint student_id FK
+    bigint career_id FK
+    bigint study_plan_id FK
+    smallint current_cycle
+    bigint admission_period_id FK
+    varchar status "active, changed, graduated"
   }
-  aulas {
+  academic_periods {
     bigint id PK
-    varchar nombre
-    smallint capacidad
+    varchar name
+    date start_date
+    date end_date
+    varchar status "planned, active, closed"
+    varchar preparation_stage "planning, schedule_definition, teacher_assignment, ready"
+    smallint group_change_weeks "default 3"
   }
-  secciones {
+  period_calendar_events {
+    bigint id PK
+    bigint period_id FK
+    varchar title
+    timestamptz starts_at
+    timestamptz ends_at
+  }
+  subjects {
+    bigint id PK
+    citext code UK
+    varchar name
+    smallint credits
+    bigint department_id FK
+    boolean is_active
+  }
+  subject_prerequisites {
+    bigint subject_id FK
+    bigint prerequisite_id FK "recorded, not validated"
+  }
+  career_subjects {
+    bigint study_plan_id FK
+    bigint subject_id FK
+    smallint cycle "filters self-enrollment"
+  }
+  classrooms {
+    bigint id PK
+    varchar code UK
+    smallint capacity
+  }
+  sections {
     bigint id PK
     char ulid UK
-    bigint periodo_id FK
-    bigint asignatura_id FK
-    varchar codigo
-    smallint cupo_min
-    smallint cupo_max
-    varchar clave_matricula_hash
-    boolean activo
+    bigint period_id FK
+    bigint subject_id FK
+    varchar code
+    smallint min_capacity
+    smallint max_capacity
+    varchar status "open, closed, cancelled"
   }
-  seccion_docente {
-    bigint seccion_id FK
-    bigint user_id FK
-  }
-  horarios {
+  enrollment_keys {
     bigint id PK
-    bigint seccion_id FK
-    bigint periodo_id FK "copiado para el EXCLUDE"
-    bigint aula_id FK
-    smallint dia_semana
-    int inicio_min "minutos desde 00:00"
-    int fin_min
+    bigint subject_id FK "key per subject (ADR-032)"
+    bigint period_id FK
+    varchar key_hash
+    timestamptz valid_until
+    boolean is_active
   }
-  computos {
+  section_schedules {
     bigint id PK
-    bigint seccion_id FK
-    smallint numero
-    date inicio
-    date fin
-    decimal peso "copiado de la plantilla y ajustable"
+    bigint section_id FK
+    bigint period_id FK "copied for EXCLUDE"
+    bigint classroom_id FK
+    smallint weekday "1-7"
+    time start_time
+    time end_time
   }
-  matriculas {
+  teaching_assignments {
     bigint id PK
-    bigint seccion_id FK
-    bigint user_id FK
-    varchar estado "activa, retirada"
-    varchar origen "manual, clave, importacion, cambio_grupo"
+    bigint section_id FK
+    bigint teacher_id FK
+    boolean is_responsible
+    timestamptz started_at
+    timestamptz ended_at "null = current"
   }
-  solicitudes_cambio_grupo {
+  enrollments {
     bigint id PK
-    bigint matricula_id FK
-    bigint seccion_destino_id FK
-    text justificacion
-    varchar estado "pendiente, aprobada, rechazada"
-    bigint resuelta_por FK
+    bigint student_id FK
+    bigint section_id FK
+    bigint period_id FK
+    bigint subject_id FK
+    varchar status "active, withdrawn, transferred"
+    varchar enrolled_via "key, teacher, coordinator, head, admin, import, group_change"
+    bigint enrolled_by FK
+    bigint transferred_to_id FK
   }
-  clases_canceladas {
+  enrollment_changes {
     bigint id PK
-    varchar alcance "seccion, carrera, facultad"
-    bigint seccion_id FK
-    bigint carrera_id FK
-    date fecha
-    varchar tipo "cancelacion, cambio_modalidad"
-    varchar modalidad_nueva
-    text motivo
-    varchar estado "solicitada, aprobada, rechazada"
-    bigint aprobada_por FK
+    bigint enrollment_id FK
+    varchar change_type "enrolled, withdrawn, transferred"
+    text reason
+    bigint actor_id FK
+    timestamptz occurred_at "immutable"
   }
-  departamentos ||--o{ carreras : tiene
-  carreras ||--o{ planes_estudio : tiene
-  departamentos ||--o{ asignaturas : ofrece
-  asignaturas ||--o{ asignatura_plan : "pertenece a"
-  planes_estudio ||--o{ asignatura_plan : incluye
-  asignaturas ||--o{ prerrequisitos : requiere
-  periodos_academicos ||--o{ computos_plantilla : "por defecto"
-  periodos_academicos ||--o{ secciones : contiene
-  asignaturas ||--o{ secciones : "se dicta en"
-  secciones ||--o{ seccion_docente : "impartida por"
-  secciones ||--o{ horarios : tiene
-  aulas ||--o{ horarios : ocupa
-  secciones ||--o{ computos : define
-  secciones ||--o{ matriculas : tiene
-  matriculas ||--o{ solicitudes_cambio_grupo : genera
-  secciones ||--o{ clases_canceladas : afecta
+  section_change_requests {
+    bigint id PK
+    bigint enrollment_id FK
+    bigint target_section_id FK
+    text justification
+    varchar status "pending, approved, rejected"
+    bigint resolved_by FK "coordinator"
+  }
+  class_cancellations {
+    bigint id PK
+    varchar scope "section, career, faculty"
+    bigint section_id FK
+    bigint career_id FK
+    date date
+    varchar kind "cancellation, modality_change"
+    varchar new_modality
+    text reason
+    varchar status "requested, approved, rejected"
+    bigint approved_by FK
+  }
+  departments ||--o{ careers : has
+  careers ||--o{ study_plans : has
+  departments ||--o{ department_heads : "headed by"
+  careers ||--o{ career_coordinators : "coordinated by"
+  careers ||--o{ student_careers : enrolls
+  study_plans ||--o{ career_subjects : includes
+  subjects ||--o{ career_subjects : "part of"
+  subjects ||--o{ subject_prerequisites : requires
+  academic_periods ||--o{ period_calendar_events : schedules
+  academic_periods ||--o{ sections : contains
+  subjects ||--o{ sections : "taught as"
+  subjects ||--o{ enrollment_keys : "key per period"
+  academic_periods ||--o{ enrollment_keys : scopes
+  sections ||--o{ section_schedules : has
+  classrooms ||--o{ section_schedules : hosts
+  sections ||--o{ teaching_assignments : "taught by"
+  sections ||--o{ enrollments : has
+  enrollments ||--o{ enrollment_changes : logs
+  enrollments ||--o{ section_change_requests : requests
+  sections ||--o{ class_cancellations : affects
 ```
 
 ## Contenidos
 ```mermaid
 erDiagram
-  unidades {
+  units {
     bigint id PK
-    bigint seccion_id FK
-    varchar titulo
-    smallint orden
-    timestamptz deleted_at "papelera de 30 días"
+    bigint section_id FK
+    varchar title
+    smallint position
+    timestamptz deleted_at "30-day trash"
   }
-  recursos {
+  resources {
     bigint id PK
     char ulid UK
-    bigint unidad_id FK
-    varchar tipo "archivo, carpeta, pagina, enlace, video"
-    varchar titulo
-    text descripcion
-    varchar ruta_archivo
+    bigint unit_id FK
+    varchar resource_type "file, folder, page, link, video"
+    varchar title
     text url
-    text contenido_html "sanitizado"
-    varchar modo_pdf "descarga, visor"
-    varchar finalizacion "manual, automatica"
-    jsonb regla_finalizacion "nota_minima, entrega, mensajes_foro, apertura"
-    smallint orden
-    timestamptz deleted_at "papelera de 30 días"
+    text html_content "sanitized"
+    varchar pdf_mode "download, viewer"
+    varchar completion_mode "manual, automatic"
+    jsonb completion_rule "min_score, submission, forum_posts, opened"
+    bigint source_resource_id FK "copied from"
+    smallint position
+    timestamptz deleted_at
   }
-  archivos_carpeta {
+  resource_files {
     bigint id PK
-    bigint recurso_id FK
-    varchar ruta
-    varchar nombre
+    bigint resource_id FK "folder contents"
+    varchar path
+    varchar name
     bigint bytes
   }
-  accesos_recurso {
+  resource_access_logs {
     bigint id PK
-    bigint recurso_id FK
-    bigint user_id FK
-    varchar tipo "apertura, descarga"
-    int segundos "tiempo con la pestaña visible"
-    timestamptz created_at
+    bigint resource_id FK
+    bigint enrollment_id FK
+    varchar event_type "open, download"
+    int duration_seconds "visible tab time"
+    timestamptz occurred_at "monthly partitions"
   }
-  finalizaciones {
-    bigint recurso_id FK
-    bigint user_id FK
-    varchar origen "manual, regla"
-    timestamptz completado_en
+  resource_progress {
+    bigint resource_id FK
+    bigint enrollment_id FK
+    varchar origin "manual, rule"
+    timestamptz completed_at
   }
-  unidades ||--o{ recursos : contiene
-  recursos ||--o{ archivos_carpeta : "si es carpeta"
-  recursos ||--o{ accesos_recurso : registra
-  recursos ||--o{ finalizaciones : completa
+  content_copies {
+    bigint id PK
+    bigint source_section_id FK
+    bigint target_section_id FK
+    bigint copied_by FK
+  }
+  units ||--o{ resources : contains
+  resources ||--o{ resource_files : "folder files"
+  resources ||--o{ resource_access_logs : logs
+  resources ||--o{ resource_progress : completes
 ```
 
 ## Actividades y evaluaciones
 ```mermaid
 erDiagram
-  actividades {
+  assessments {
     bigint id PK
     char ulid UK
-    bigint seccion_id FK
-    bigint computo_id FK
-    varchar tipo "tarea, cuestionario, manual"
-    varchar titulo
-    decimal peso "dentro del cómputo"
-    boolean notas_publicadas
+    bigint section_id FK
+    bigint grade_item_id FK
+    varchar assessment_type "assignment, quiz"
+    varchar title
+    timestamptz opens_at
+    timestamptz closes_at
+    smallint max_attempts
+    bigint rubric_id FK
+    boolean is_anonymous "hide names until published"
   }
-  tareas {
+  assignment_settings {
+    bigint assessment_id PK
+    boolean is_group
+    varchar late_policy "strict, grace, grace_penalty"
+    timestamptz grace_until
+    numeric late_penalty_percent
+    jsonb allowed_extensions
+    int max_file_mb
+  }
+  quiz_settings {
+    bigint assessment_id PK
+    smallint time_limit_minutes
+    smallint autosave_seconds "30"
+    varchar navigation "free, linear"
+    boolean review_published
+  }
+  teams {
     bigint id PK
-    bigint actividad_id FK "1 a 1"
-    text descripcion
-    timestamptz abre_en
-    timestamptz cierra_en
-    varchar politica "estricta, gracia, gracia_penalizada"
-    timestamptz gracia_hasta
-    decimal penalizacion_pct
-    smallint intentos_max
-    boolean grupal
-    jsonb extensiones
-    int peso_max_mb
-    bigint rubrica_id FK
+    bigint assessment_id FK "teams per assignment"
+    varchar name
   }
-  equipos {
-    bigint id PK
-    bigint tarea_id FK "equipos por tarea"
-    varchar nombre
+  team_members {
+    bigint team_id FK
+    bigint enrollment_id FK
   }
-  equipo_miembros {
-    bigint equipo_id FK
-    bigint user_id FK
-  }
-  entregas {
-    bigint id PK
-    char ulid UK
-    bigint tarea_id FK
-    bigint user_id FK "individual"
-    bigint equipo_id FK "grupal"
-    smallint intento
-    varchar estado "enviada, cancelada"
-    boolean tardia
-    varchar archivo_ruta
-    timestamptz enviada_en
-  }
-  rubricas {
-    bigint id PK
-    bigint docente_id FK
-    varchar titulo
-  }
-  rubrica_criterios {
-    bigint id PK
-    bigint rubrica_id FK
-    varchar nombre
-    decimal peso
-  }
-  rubrica_niveles {
-    bigint id PK
-    bigint criterio_id FK
-    varchar nombre
-    decimal puntaje
-  }
-  bancos_preguntas {
-    bigint id PK
-    bigint docente_id FK "dueño"
-    varchar nombre
-  }
-  banco_compartido {
-    bigint banco_id FK
-    bigint user_id FK "docente con acceso"
-  }
-  preguntas {
-    bigint id PK
-    bigint banco_id FK
-    varchar tipo "opcion_multiple, vf, corta, ensayo"
-    text enunciado
-    varchar tema
-    varchar dificultad
-    jsonb opciones
-    jsonb respuesta_correcta
-    text justificacion
-  }
-  cuestionarios {
-    bigint id PK
-    bigint actividad_id FK "1 a 1"
-    bigint banco_id FK
-    smallint num_preguntas
-    timestamptz abre_en
-    timestamptz cierra_en
-    smallint limite_min
-    smallint intentos_max
-    varchar navegacion "libre, lineal"
-    boolean revision_publicada
-  }
-  intentos {
+  submissions {
     bigint id PK
     char ulid UK
-    bigint cuestionario_id FK
-    bigint user_id FK
-    smallint numero
-    timestamptz iniciado_en
-    timestamptz vence_en
-    timestamptz enviado_en
-    varchar estado "en_curso, enviado, pendiente_calificar, calificado"
+    bigint assessment_id FK
+    bigint enrollment_id FK "individual"
+    bigint team_id FK "group"
+    smallint attempt_number
+    varchar status "submitted, cancelled"
+    boolean is_late
+    numeric late_penalty_applied
+    timestamptz submitted_at
   }
-  intento_preguntas {
-    bigint intento_id FK
-    bigint pregunta_id FK
-    smallint orden "sorteado al iniciar"
-    jsonb respuesta
-    decimal puntaje
-    timestamptz guardado_en
+  submission_files {
+    bigint id PK
+    bigint submission_id FK
+    varchar path
+    varchar original_name
+    bigint bytes
   }
-  actividades ||--o| tareas : "es una"
-  actividades ||--o| cuestionarios : "es un"
-  tareas ||--o{ equipos : "si es grupal"
-  equipos ||--o{ equipo_miembros : tiene
-  tareas ||--o{ entregas : recibe
-  equipos ||--o{ entregas : entrega
-  rubricas ||--o{ rubrica_criterios : tiene
-  rubrica_criterios ||--o{ rubrica_niveles : tiene
-  tareas }o--o| rubricas : usa
-  bancos_preguntas ||--o{ preguntas : contiene
-  bancos_preguntas ||--o{ banco_compartido : "compartido con"
-  cuestionarios }o--|| bancos_preguntas : "extrae de"
-  cuestionarios ||--o{ intentos : tiene
-  intentos ||--o{ intento_preguntas : contiene
-  preguntas ||--o{ intento_preguntas : aparece
+  submission_events {
+    bigint id PK
+    bigint submission_id FK
+    varchar event_type "submitted, cancelled, replaced"
+    timestamptz occurred_at "immutable"
+  }
+  submission_feedback {
+    bigint id PK
+    bigint submission_id FK
+    text comment
+    bigint author_id FK
+  }
+  submission_rubric_scores {
+    bigint submission_id FK
+    bigint criterion_id FK
+    bigint level_id FK
+    numeric points
+  }
+  rubrics {
+    bigint id PK
+    bigint owner_id FK
+    varchar title
+  }
+  rubric_criteria {
+    bigint id PK
+    bigint rubric_id FK
+    varchar name
+    numeric max_points
+  }
+  rubric_levels {
+    bigint id PK
+    bigint criterion_id FK
+    varchar name
+    numeric points
+  }
+  question_banks {
+    bigint id PK
+    bigint owner_id FK "teacher"
+    bigint subject_id FK
+    varchar name
+  }
+  question_bank_shares {
+    bigint bank_id FK
+    bigint user_id FK "teacher with access"
+  }
+  questions {
+    bigint id PK
+    bigint bank_id FK
+    varchar question_type "multiple_choice, true_false, short_answer, essay"
+    text statement
+    varchar topic
+    varchar difficulty
+    text justification "deferred feedback"
+  }
+  question_options {
+    bigint id PK
+    bigint question_id FK
+    text text
+    boolean is_correct
+  }
+  quiz_question_rules {
+    bigint id PK
+    bigint assessment_id FK
+    bigint bank_id FK
+    varchar topic
+    varchar difficulty
+    smallint quantity "random pick"
+  }
+  quiz_attempts {
+    bigint id PK
+    char ulid UK
+    bigint assessment_id FK
+    bigint enrollment_id FK
+    smallint attempt_number
+    timestamptz started_at
+    timestamptz deadline_at "server time"
+    timestamptz submitted_at
+    varchar status "in_progress, submitted, pending_grading, graded"
+  }
+  attempt_answers {
+    bigint id PK
+    bigint attempt_id FK
+    bigint question_id FK
+    smallint position "fixed at start"
+    bigint selected_option_id FK
+    text answer_text
+    numeric score
+    timestamptz saved_at
+  }
+  assessments ||--o| assignment_settings : "if assignment"
+  assessments ||--o| quiz_settings : "if quiz"
+  assessments ||--o{ teams : "if group"
+  teams ||--o{ team_members : has
+  assessments ||--o{ submissions : receives
+  submissions ||--o{ submission_files : has
+  submissions ||--o{ submission_events : logs
+  submissions ||--o{ submission_feedback : receives
+  submissions ||--o{ submission_rubric_scores : scored
+  rubrics ||--o{ rubric_criteria : has
+  rubric_criteria ||--o{ rubric_levels : has
+  question_banks ||--o{ questions : contains
+  question_banks ||--o{ question_bank_shares : "shared with"
+  questions ||--o{ question_options : has
+  assessments ||--o{ quiz_question_rules : draws
+  assessments ||--o{ quiz_attempts : has
+  quiz_attempts ||--o{ attempt_answers : contains
 ```
 
 ## Calificaciones y progreso
 ```mermaid
 erDiagram
-  calificaciones {
+  grading_component_templates {
     bigint id PK
-    bigint actividad_id FK
-    bigint user_id FK
-    decimal nota "0.00 a 10.00, con penalización aplicada"
-    decimal nota_sin_penalizacion
-    jsonb detalle_rubrica
-    text comentario
-    bigint calificado_por FK
-    boolean publicada
+    bigint period_id FK
+    smallint number
+    date starts_on
+    date ends_on
+    numeric weight_percent
   }
-  notas_finales {
+  grading_components {
     bigint id PK
-    bigint seccion_id FK
-    bigint user_id FK
-    decimal nota "1 decimal, mitad hacia arriba"
-    varchar estado "aprobado, reprobado"
-    timestamptz congelada_en "al cerrar el período"
+    bigint section_id FK
+    smallint number "computo"
+    varchar name
+    date starts_on
+    date ends_on
+    numeric weight_percent "copied from template, adjustable"
   }
-  actividades ||--o{ calificaciones : recibe
-  users ||--o{ calificaciones : obtiene
-  secciones ||--o{ notas_finales : consolida
-  computos ||--o{ actividades : agrupa
+  grade_items {
+    bigint id PK
+    bigint component_id FK
+    bigint section_id FK
+    bigint unit_id FK "optional, report card by unit"
+    varchar item_type "assignment, quiz, manual"
+    varchar title
+    numeric weight_percent
+    boolean is_published
+  }
+  grades {
+    bigint id PK
+    bigint grade_item_id FK
+    bigint enrollment_id FK
+    numeric score "0-10, penalty applied"
+    numeric score_before_penalty
+    varchar status "draft, published"
+    text comment
+    bigint graded_by FK
+  }
+  enrollment_results {
+    bigint enrollment_id PK
+    numeric final_score "1 decimal, half up"
+    varchar result "passed, failed"
+    jsonb policy_snapshot "rules applied at close"
+    timestamptz frozen_at
+  }
+  academic_alerts {
+    bigint id PK
+    bigint enrollment_id FK
+    varchar alert_type "grade_risk, attendance_85, attendance_78, attendance_75"
+    bigint grading_component_id FK
+    timestamptz opened_at
+    timestamptz notified_at
+    timestamptz closed_at
+  }
+  grade_sheets {
+    bigint id PK
+    bigint section_id FK "one per section"
+    varchar status "draft, published, returned, validated"
+    bigint published_by FK
+    timestamptz published_at
+    bigint validated_by FK "coordinator"
+    timestamptz validated_at
+    text return_reason
+  }
+  department_closures {
+    bigint id PK
+    bigint period_id FK
+    bigint department_id FK
+    bigint authorized_by FK "department head"
+    timestamptz authorized_at
+  }
+  system_settings {
+    varchar key PK
+    jsonb value
+    boolean is_confirmed "pending regulation"
+    text description
+  }
+  academic_periods ||--o{ grading_component_templates : "default for"
+  grading_components ||--o{ grade_items : groups
+  grade_items ||--o{ grades : receives
+  enrollments ||--o{ grades : obtains
+  enrollments ||--o| enrollment_results : closes
+  enrollments ||--o{ academic_alerts : raises
+  units ||--o{ grade_items : "optional unit"
+  sections ||--o| grade_sheets : "final sheet"
+  academic_periods ||--o{ department_closures : "authorized by department"
 ```
 
 ## Asistencia
 ```mermaid
 erDiagram
-  areas_autorizadas {
+  attendance_areas {
     bigint id PK
-    varchar nombre
-    varchar tipo "circulo, poligono"
-    decimal centro_lat
-    decimal centro_lng
-    int radio_m
-    jsonb poligono
-    boolean activo
+    varchar name
+    varchar area_type "circle, polygon"
+    numeric center_lat
+    numeric center_lng
+    int radius_m
+    jsonb polygon
+    boolean is_active
   }
-  sesiones_asistencia {
+  attendance_sessions {
     bigint id PK
     char ulid UK
-    bigint seccion_id FK
-    bigint computo_id FK
-    date fecha
-    varchar modalidad "presencial, virtual"
-    varchar token_hash "QR"
-    timestamptz abierta_en
-    timestamptz vence_en "abierta_en + 15 min"
-    timestamptz cerrada_en
-    smallint minutos_tardanza
-    bigint abierta_por FK
+    bigint section_id FK
+    bigint grading_component_id FK
+    bigint area_id FK
+    bigint video_session_id FK "if virtual"
+    date session_date
+    varchar modality "in_person, virtual"
+    varchar status "open, closed"
+    timestamptz opened_at
+    smallint qr_validity_minutes "CHECK 5-15"
+    smallint qr_rotation_seconds "CHECK 5-30, default 10"
+    smallint late_after_minutes
+    timestamptz closed_at
+    bigint opened_by FK
   }
-  registros_asistencia {
+  qr_tokens {
     bigint id PK
-    bigint sesion_id FK
-    bigint user_id FK
-    varchar estado "presente, tardanza, ausente, justificado"
-    varchar metodo "qr, codigo, manual, importacion, meet"
-    timestamptz registrado_en "hora del servidor"
-    decimal porcentaje_meet
-    int distancia_m "sin coordenadas"
-    int precision_m
-    boolean dentro_area
-    bigint corregido_por FK
-    text motivo_correccion
+    bigint session_id FK
+    varchar token_hash
+    timestamptz expires_at "now + rotation"
   }
-  rechazos_qr {
+  attendance_records {
     bigint id PK
-    bigint sesion_id FK
-    bigint user_id FK
-    varchar motivo "SIN_UBICACION, QR_VENCIDO, NO_MATRICULADO, YA_REGISTRADO, FUERA_DE_AREA, DISPOSITIVO_INVALIDO"
-    int distancia_m
-    timestamptz created_at
+    bigint session_id FK
+    bigint enrollment_id FK
+    varchar status "present, late, absent, justified"
+    varchar method "qr, code, manual, import, meet"
+    timestamptz recorded_at "server time"
+    numeric meet_percent
+    int distance_m "no coordinates"
+    int accuracy_m
+    boolean inside_area
+    bigint device_id FK
+    bigint corrected_by FK
+    text correction_reason
   }
-  codigos_temporales {
+  attendance_scan_attempts {
     bigint id PK
-    bigint sesion_id FK
-    bigint user_id FK "solo ese estudiante"
-    varchar codigo_hash
-    timestamptz vence_en "+30 s"
-    timestamptz usado_en
-    bigint generado_por FK
+    bigint session_id FK
+    bigint student_id FK
+    varchar result "ok, no_location, token_expired, session_closed, not_enrolled, already_recorded, out_of_range, invalid_device, scan_limit"
+    int distance_m
+    timestamptz occurred_at "immutable"
   }
-  justificaciones {
+  temporary_attendance_codes {
     bigint id PK
-    bigint registro_id FK
-    text motivo
-    varchar archivo_ruta
-    varchar estado "pendiente, aceptada, rechazada"
-    bigint revisada_por FK
+    bigint session_id FK
+    bigint enrollment_id FK "only that student"
+    varchar code_hash
+    timestamptz expires_at "+30 s"
+    timestamptz used_at
+    bigint issued_by FK
   }
-  videoconferencias {
+  attendance_justifications {
     bigint id PK
-    bigint sesion_id FK "1 a 1"
+    bigint record_id FK
+    text reason
+    varchar file_path
+    varchar status "pending, accepted, rejected"
+    bigint reviewed_by FK
+  }
+  video_sessions {
+    bigint id PK
+    bigint section_id FK
     varchar google_event_id
     text meet_url
-    varchar tema
-    timestamptz inicio
-    smallint duracion_min "base del 70 %"
-    varchar estado "programada, en_curso, finalizada"
-    text grabacion_url
+    varchar topic
+    timestamptz starts_at
+    smallint duration_minutes "70 percent base"
+    varchar status "scheduled, in_progress, finished"
+    text recording_url
   }
-  reportes_meet {
+  meet_reports {
     bigint id PK
-    bigint videoconferencia_id FK
-    varchar archivo_ruta "original"
-    bigint subido_por FK
-    timestamptz confirmado_en
-    boolean vigente "false si fue reemplazado"
+    bigint video_session_id FK
+    varchar file_path "original"
+    bigint uploaded_by FK
+    timestamptz confirmed_at
+    boolean is_current
   }
-  reporte_meet_filas {
+  meet_report_rows {
     bigint id PK
-    bigint reporte_id FK
-    varchar nombre
-    varchar correo
-    int minutos
-    bigint user_id FK "si se asoció"
-    varchar estado "asociada, sin_asociar, descartada"
+    bigint meet_report_id FK
+    varchar name
+    citext email
+    int minutes
+    bigint enrollment_id FK "if matched"
+    varchar status "matched, unmatched, discarded"
   }
-  alertas_inasistencia {
-    bigint user_id FK
-    bigint seccion_id FK
-    bigint computo_id FK
-    smallint umbral "85, 78, 75"
-    timestamptz enviada_en
-  }
-  sesiones_asistencia ||--o{ registros_asistencia : registra
-  sesiones_asistencia ||--o{ rechazos_qr : rechaza
-  sesiones_asistencia ||--o{ codigos_temporales : genera
-  registros_asistencia ||--o{ justificaciones : justifica
-  sesiones_asistencia ||--o| videoconferencias : "si es virtual"
-  videoconferencias ||--o{ reportes_meet : recibe
-  reportes_meet ||--o{ reporte_meet_filas : contiene
-  computos ||--o{ sesiones_asistencia : agrupa
+  attendance_areas ||--o{ attendance_sessions : validates
+  attendance_sessions ||--o{ qr_tokens : rotates
+  attendance_sessions ||--o{ attendance_records : records
+  attendance_sessions ||--o{ attendance_scan_attempts : logs
+  attendance_sessions ||--o{ temporary_attendance_codes : issues
+  attendance_records ||--o{ attendance_justifications : justifies
+  video_sessions ||--o| attendance_sessions : "virtual session"
+  video_sessions ||--o{ meet_reports : receives
+  meet_reports ||--o{ meet_report_rows : contains
 ```
 
 ## Comunicación y notificaciones
 ```mermaid
 erDiagram
+  notification_events {
+    varchar code PK
+    text description
+  }
+  notification_preferences {
+    bigint user_id FK
+    varchar event_code FK
+    boolean mail_enabled
+  }
   notifications {
-    uuid id PK
-    varchar type
-    bigint notifiable_id FK
+    bigint id PK
+    bigint user_id FK
+    varchar event_code FK
+    varchar dedup_key "UNIQUE with user_id"
     jsonb data
     timestamptz read_at
   }
-  preferencias_notificacion {
+  notification_deliveries {
+    bigint id PK
+    bigint notification_id FK
+    varchar channel "database, broadcast, mail"
+    varchar status "queued, sent, failed"
+    timestamptz sent_at "RNF12 measure"
+    text error
+  }
+  forum_threads {
+    bigint id PK
+    bigint section_id FK
+    bigint author_id FK
+    varchar title
+    boolean is_closed
+    boolean is_pinned
+  }
+  forum_posts {
+    bigint id PK
+    bigint thread_id FK
+    bigint parent_post_id FK "reply tree"
+    bigint author_id FK
+    text body_html "sanitized"
+    boolean is_hidden
+  }
+  mass_messages {
+    bigint id PK
+    bigint grade_item_id FK
+    jsonb condition "not_submitted, score_below"
+    varchar subject
+    text body
+    bigint sent_by FK
+  }
+  mass_message_recipients {
+    bigint mass_message_id FK
     bigint user_id FK
-    varchar tipo_evento
-    boolean correo
+    timestamptz delivered_at
   }
-  foros {
-    bigint id PK
-    bigint seccion_id FK
-    varchar titulo
-    boolean cerrado
-  }
-  mensajes_foro {
-    bigint id PK
-    bigint foro_id FK
-    bigint user_id FK
-    bigint padre_id FK "árbol de respuestas"
-    text cuerpo_html "sanitizado"
-    boolean oculto
-    boolean fijado
-  }
-  mensajes_condicionales {
-    bigint id PK
-    bigint actividad_id FK
-    jsonb condicion "no_entregaron, nota_menor_a"
-    varchar asunto
-    text cuerpo
-    bigint enviado_por FK
-    int destinatarios
-  }
-  foros ||--o{ mensajes_foro : contiene
-  mensajes_foro ||--o{ mensajes_foro : responde
-  users ||--o{ notifications : recibe
-  users ||--o{ preferencias_notificacion : configura
+  notification_events ||--o{ notifications : types
+  users ||--o{ notifications : receives
+  notifications ||--o{ notification_deliveries : "sent by channel"
+  users ||--o{ notification_preferences : configures
+  forum_threads ||--o{ forum_posts : contains
+  forum_posts ||--o{ forum_posts : replies
+  mass_messages ||--o{ mass_message_recipients : targets
 ```
 
 ## Dashboards, reportes y auditoría
 ```mermaid
 erDiagram
-  reportes_programados {
+  audit_logs {
+    bigint id PK
+    timestamptz occurred_at "monthly partitions"
+    bigint actor_user_id FK "from app.user_id"
+    bigint department_id FK "for RLS"
+    inet ip_address
+    varchar request_id
+    varchar event_type
+    varchar entity_type
+    bigint entity_id
+    varchar action "insert, update, delete"
+    jsonb old_values
+    jsonb new_values
+    text reason
+  }
+  scheduled_reports {
     bigint id PK
     bigint user_id FK
-    varchar tipo
-    jsonb filtros
-    varchar frecuencia
-    timestamptz proximo_envio
+    varchar report_type
+    jsonb filters
+    varchar frequency
+    timestamptz next_run_at
   }
-  exportaciones {
+  exports {
     bigint id PK
     char ulid UK
     bigint user_id FK
-    varchar tipo
-    varchar ruta
-    varchar estado "en_cola, lista, fallida"
+    varchar export_type
+    varchar path
+    varchar status "queued, ready, failed"
   }
-  audits {
+  google_sync_refs {
     bigint id PK
-    bigint user_id FK
-    varchar event
-    varchar auditable_type
-    bigint auditable_id
-    jsonb old_values
-    jsonb new_values
-    inet ip_address
-    text user_agent
-    timestamptz created_at
+    varchar entity_type "period_calendar_event, video_session"
+    bigint entity_id
+    varchar provider "google_calendar"
+    varchar external_id
+    varchar sync_status "pending, synced, failed"
+    text last_error
   }
-  users ||--o{ reportes_programados : programa
-  users ||--o{ exportaciones : solicita
-  users ||--o{ audits : genera
+  integrations {
+    varchar key PK
+    text settings "encrypted"
+  }
+  users ||--o{ audit_logs : generates
+  users ||--o{ scheduled_reports : schedules
+  users ||--o{ exports : requests
 ```
-Los **KPIs docentes** ([[RF33]]) y las **estadísticas de oferta** ([[RF10]]) se calculan con consultas sobre estas tablas; no tienen tablas propias.
+
+**Vistas** (en PostgreSQL; las pruebas de BD corren en PostgreSQL):
+| Vista | Uso | RF |
+|---|---|---|
+| `v_section_capacity` | Cupo usado y disponible; alerta de cupo mínimo | [[RF09]] |
+| `mv_offer_stats` (materializada, se refresca de noche) | Ingresados, egresados, aprobados y reprobados por materia y período | [[RF10]] |
+| `v_teacher_kpis` | Puntualidad al abrir el QR, recursos subidos, tiempo de revisión | [[RF33]] |
+| `v_unit_progress` | Avance por unidad y materia | [[RF18]] |
 
 ## Reglas de integridad (RNF08)
 | Regla | Implementación en PostgreSQL | RF |
 |---|---|---|
-| Un solo período en curso | `CREATE UNIQUE INDEX ON periodos_academicos ((true)) WHERE estado = 'en_curso'` | [[RF06]] |
-| Correo institucional | `CHECK (email LIKE '%@ues.edu.sv')` y `UNIQUE (email)` | [[RF04]] |
-| Un dispositivo activo por estudiante | `UNIQUE (user_id) WHERE estado = 'activo'` en `dispositivos_estudiante` | [[RF27]] |
-| Un registro de asistencia por sesión | `UNIQUE (sesion_id, user_id)` en `registros_asistencia` | [[RF20]] |
-| Sin choques de **aula** | `EXCLUDE USING gist (periodo_id WITH =, aula_id WITH =, dia_semana WITH =, int4range(inicio_min, fin_min) WITH &&)` (extensión `btree_gist`) | [[RF08]] |
-| Sin choques de **docente** | Validación en el Service dentro de una transacción: la regla cruza `seccion_docente` con `horarios`, y una EXCLUDE no puede expresarla | [[RF08]] |
-| Una matrícula por sección | `UNIQUE (seccion_id, user_id)`; una sección por asignatura y período se valida en el Service | [[RF09]] |
+| Un solo período activo | `UNIQUE INDEX ON academic_periods ((true)) WHERE status = 'active'` | [[RF06]] |
+| Correo institucional | `citext UNIQUE` + `CHECK (institutional_email LIKE '%@ues.edu.sv')` | [[RF04]] |
+| Un jefe y un coordinador vigentes | `UNIQUE (department_id) WHERE valid_to IS NULL`; ídem `career_id` | — |
+| Un docente responsable vigente por sección | `UNIQUE (section_id) WHERE is_responsible AND ended_at IS NULL` | [[RF03]] |
+| Sin choques de **aula** | `EXCLUDE USING gist (period_id WITH =, classroom_id WITH =, weekday WITH =, tsrange(...) WITH &&)` con `btree_gist` | [[RF08]] |
+| Sin choques de **docente** | En el Service, dentro de la transacción de asignación (cruza tablas) | [[RF08]] |
+| Una clave activa por asignatura y período | `UNIQUE (subject_id, period_id) WHERE is_active` en `enrollment_keys` | [[RF29]] |
+| Un acta por sección; un cierre por departamento y período | `UNIQUE (section_id)` en `grade_sheets`; `UNIQUE (period_id, department_id)` en `department_closures` | [[RF34]] |
+| Cerrar el período | El Service exige que todos los departamentos con secciones tengan `department_closures` | [[RF34]] |
+| Una matrícula activa por estudiante, materia y período | `UNIQUE (student_id, period_id, subject_id) WHERE status = 'active'` | [[RF09]] |
+| Choque de horario del **estudiante** | En el Service de matrícula, dentro de la transacción ([[ADR-030 Matrícula ampliada]]) | [[RF09]] |
 | Cupo | `SELECT … FOR UPDATE` sobre la sección al matricular | [[RF09]] |
-| Una nota por actividad y estudiante | `UNIQUE (actividad_id, user_id)` en `calificaciones` | [[RF17]] |
-| Nota en rango | `CHECK (nota BETWEEN 0 AND 10)` | [[RF17]] |
-| Aviso único por umbral | `UNIQUE (user_id, seccion_id, computo_id, umbral)` en `alertas_inasistencia` | [[RF22]] |
-| Pesos que suman 100 % | Validación en el Service (abarca varias filas) | [[RF17]] |
-| Entrega individual o grupal | `CHECK ((user_id IS NULL) <> (equipo_id IS NULL))` | [[RF15]] |
-| Auditoría inmutable | Rol `lms_app` sin UPDATE ni DELETE sobre `audits` y `login_logs` ([[Seguridad]]) | [[RF05]] |
+| Coherencia de sección | FK compuestas `(enrollment_id, section_id)` en `grades`, `attendance_records` y `submissions` | [[RF17]] |
+| Una nota por actividad y matrícula | `UNIQUE (grade_item_id, enrollment_id)` | [[RF17]] |
+| Nota en rango | `CHECK (score BETWEEN 0 AND 10)` | [[RF17]] |
+| Un registro de asistencia por sesión | `UNIQUE (session_id, enrollment_id)` | [[RF20]] |
+| Sesión QR | `CHECK (qr_validity_minutes BETWEEN 5 AND 15)`, `CHECK (qr_rotation_seconds BETWEEN 5 AND 30)` | [[RF20]] |
+| Un dispositivo activo por estudiante | `UNIQUE (student_id) WHERE status = 'active'`; `UNIQUE (credential_id)` | [[RF27]] |
+| Entrega individual o grupal | `CHECK (num_nonnulls(enrollment_id, team_id) = 1)` | [[RF15]] |
+| Una entrega por equipo e intento | `UNIQUE (assessment_id, team_id, attempt_number)` | [[RF15]] |
+| Un intento de cuestionario en curso | `UNIQUE (assessment_id, enrollment_id) WHERE status = 'in_progress'` | [[RF16]] |
+| Notificación sin duplicados | `UNIQUE (user_id, dedup_key)` + `INSERT … ON CONFLICT DO NOTHING` | [[RF23]] |
+| Alerta única | `UNIQUE (enrollment_id, alert_type, grading_component_id) WHERE closed_at IS NULL` | [[RF22]] |
+| Prerrequisito sin autorreferencia | `CHECK (subject_id <> prerequisite_id)`; los ciclos se validan en el Service | [[RF07]] |
+| Fechas | `CHECK (end_date > start_date)`, `CHECK (closes_at > opens_at)`, `CHECK (grace_until >= closes_at)` | — |
 
-> [!warning] En las pruebas con SQLite
-> Los índices parciales y los `CHECK` sí existen en SQLite. `EXCLUDE`, `inet`, `jsonb` y `FOR UPDATE` no: esos casos se prueban por la lógica de la aplicación y se verifican en staging ([[ADR-013 Pruebas con Pest]]).
+## Triggers ([[ADR-027 Base de datos híbrida]])
+| Trigger | Tablas | Qué hace |
+|---|---|---|
+| `fn_audit_row` | `grades`, `attendance_records`, `enrollments`, `teaching_assignments`, `academic_periods`, `users`, `model_has_roles`, `role_has_permissions`, `system_settings`, `student_devices`, `grade_sheets`, `department_closures` | Escribe `audit_logs` con el actor de `app.user_id`. Sin actor ni `app.system_job`, rechaza la operación (`AC900`) |
+| `fn_block_mutation` | `audit_logs`, `enrollment_changes`, `attendance_scan_attempts`, `login_history`, `submission_events`, `device_events` | Impide UPDATE y DELETE (`AC901`) |
+| `fn_block_delete` | `users`, `enrollments`, `grades`, `attendance_records`, `academic_periods` | Impide el borrado físico (`AC902`) |
+| `fn_block_closed_period` | `enrollments`, `grades`, `attendance_records` | Rechaza escrituras en un período `closed`, salvo la corrección auditada del Coordinador (`AC203`) |
+
+**RLS** en `audit_logs`: el Administrador ve todo y el Jefe solo las filas de su `department_id` ([[ADR-029 Auditoría departamental del Jefe]]).
+
+## Parámetros (`system_settings`)
+Valores provisionales ([[ADR-030 Matrícula ampliada]]), con `is_confirmed = false` hasta tener el reglamento:
+
+| Clave | Valor |
+|---|---|
+| `passing_score` | 6.0 |
+| `grade_rounding` | `{"decimals":1,"mode":"half_up"}` |
+| `missing_grade_policy` | `zero` |
+| `min_attendance_percent` | 75 |
+| `attendance_alert_thresholds` | `[85, 78]` |
+| `attendance_partial_weight` | 0.5 |
+| `justified_counts_as_absence` | false |
+| `max_scans_per_student` | 3 |
+| `qr_rotation_seconds_default` | 10 |
+| `virtual_present_min_percent` | 70 |
+| `trash_retention_days` | 30 |
+| `qr_token_retention_days` | 7 |
 
 ## Volumen esperado (ISI, por período)
 | Tabla | Filas aproximadas | Nota |
 |---|---|---|
-| `accesos_recurso` | ~500 mil | La más grande: índice por (`recurso_id`, `user_id`); particionar por período si se extiende a la facultad |
-| `registros_asistencia` | ~40 mil | 244 estudiantes × ~5 materias × ~32 clases |
-| `audits` | ~100 mil | Crece siempre; la retención se define con la UES |
-| `intento_preguntas` | ~60 mil | |
+| `resource_access_logs` | ~500 mil | Particiones mensuales; índice (`resource_id`, `enrollment_id`) |
+| `qr_tokens` | ~150 mil | Rota cada 10 s; se purga a los 7 días |
+| `attendance_records` | ~40 mil | 244 estudiantes × ~5 materias × ~32 clases |
+| `audit_logs` | ~100 mil | Particiones mensuales; retención pendiente |
+| `attempt_answers` | ~60 mil | |
+
+> [!info] Diccionario completo
+> El diccionario columna por columna, el catálogo de reglas RN-001 a RN-082 y el SQL de referencia están en el documento de @Alex. Donde contradice una ADR vigente, manda la ADR.

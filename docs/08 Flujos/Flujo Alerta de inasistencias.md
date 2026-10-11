@@ -12,7 +12,7 @@ estado: revisado
 
 ```mermaid
 flowchart TD
-  E[Evento: asistencia confirmada] --> C[Recalcula el % del cómputo:<br/>asistencias ÷ clases dictadas<br/>sin contar las canceladas ni las justificadas]
+  E[Evento: asistencia confirmada] --> C[Recalcula el % del cómputo:<br/>presentes + 0,5 × tardanzas ÷ clases dictadas<br/>sin contar canceladas ni justificadas]
   C --> A{% actual}
   A -- "≥ 85 %" --> OK[Sin aviso]
   A -- "< 85 % y ≥ 78 %" --> P{¿Ya recibió el aviso preventivo<br/>en este cómputo?}
@@ -30,5 +30,6 @@ flowchart TD
 | **< 75 %** | Estado «en riesgo por inasistencia» (mínimo reglamentario) |
 
 - Los umbrales son configurables por si el reglamento cambia.
-- Los avisos no se duplican: hay una clave por estudiante, cómputo y umbral ([[RNF12]]).
+- Los avisos se guardan en `academic_alerts` y no se duplican: una alerta abierta por matrícula, tipo y cómputo ([[RNF12]]).
+- La tardanza vale 0,5 y las justificadas no cuentan como falta ([[ADR-030 Matrícula ampliada]]).
 - Las clases canceladas ([[RF32]]) y las inasistencias justificadas no cuentan como falta.

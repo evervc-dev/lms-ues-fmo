@@ -23,7 +23,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 ## 2. Consultar la auditoría
 *Requisitos: [[RF05]]*
 
-1. En **Auditoría**, filtre por usuario, fecha, acción o entidad y exporte el resultado.
+1. En **Auditoría** verá **solo los eventos de su departamento**; filtre por usuario, fecha, acción o entidad y exporte el resultado.
 2. Los registros no se pueden modificar.
 
 > [!example] Captura pendiente
@@ -37,7 +37,23 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 > [!example] Captura pendiente
 > Pantalla: revisar el desempeño docente.
 
-## 4. Proyectar la oferta académica
+## 4. Autorizar el cierre del departamento
+*Requisitos: [[RF34]]*
+
+1. En **Cierre del período**, verifique que todas las actas de su departamento estén validadas y pulse **Autorizar cierre**. Si falta alguna, se listan las secciones pendientes.
+
+> [!example] Captura pendiente
+> Pantalla: autorizar el cierre del departamento.
+
+## 5. Inscribir estudiantes en su departamento
+*Requisitos: [[RF09]]*
+
+1. Desde la sección, **Estudiantes → Inscribir**; solo en carreras de su departamento.
+
+> [!example] Captura pendiente
+> Pantalla: inscribir estudiantes en su departamento.
+
+## 6. Proyectar la oferta académica
 *Requisitos: [[RF10]]*
 
 1. En **Estadísticas de oferta** verá ingresados, egresados, aprobados y reprobados, y la propuesta de grupos para el próximo período.

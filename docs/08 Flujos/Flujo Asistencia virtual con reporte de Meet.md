@@ -22,10 +22,10 @@ sequenceDiagram
   Note over D,M: La clase ocurre en Meet
   D->>M: Descarga el reporte de asistencia (Sheets → CSV/Excel)
   D->>L: Sube el reporte en la sesión
-  L->>L: Lee las filas, normaliza las columnas (es/en), agrupa por correo y suma los tiempos
+  L->>L: meet_reports + meet_report_rows, normaliza columnas (es/en), agrupa por correo y suma los tiempos
   L-->>D: Vista previa con Presentes, Ausentes y Sin asociar
   D->>L: Asigna o descarta las filas sin asociar y confirma
-  L->>L: RegistroAsistencia por estudiante, método=MEET, % guardado
+  L->>L: attendance_records por matrícula, method=meet, meet_percent guardado
   L->>L: Auditoría
 ```
 

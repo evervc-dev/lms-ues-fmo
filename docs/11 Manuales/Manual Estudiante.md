@@ -35,8 +35,9 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 *Requisitos: [[RF29]]*
 
 1. Vaya a **Mis materias → Inscribirme con clave**.
-2. Escriba la clave que le dio su docente o coordinador.
-3. Solo verá materias de su carrera y ciclo. Si la sección está llena, la inscripción se rechaza.
+2. Escriba la clave de la **asignatura** que le dio su docente o coordinador.
+3. Elija una de las secciones que se muestran: solo aparecen las que tienen cupo y no chocan con su horario.
+4. Solo verá materias de su carrera y ciclo. Si la sección está llena, la inscripción se rechaza.
 
 > [!example] Captura pendiente
 > Pantalla: inscribirse en una materia con clave.
@@ -98,8 +99,9 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 *Requisitos: [[RF20]] · [[RF28]]*
 
 1. Con su **teléfono registrado** y la **ubicación activada** (si niega el permiso, el registro se rechaza), escanee el QR que muestra el docente.
-2. El QR vale **15 minutos** desde que se abre la sesión.
-3. Si aparece un rechazo (fuera del área, QR vencido, otro dispositivo), avise al docente: puede darle un **código temporal** de 30 segundos o registrarlo a mano.
+2. El QR de la pantalla **cambia cada 10 segundos**: escanee el que está proyectado en ese momento, no una foto.
+3. La sesión dura entre 5 y 15 minutos (lo define el docente) y tiene **3 intentos** por estudiante.
+4. Si aparece un rechazo (fuera del área, código vencido, otro dispositivo, sin intentos), avise al docente: puede darle un **código temporal** de 30 segundos o registrarlo a mano.
 
 > [!example] Captura pendiente
 > Pantalla: marcar asistencia en clase presencial.

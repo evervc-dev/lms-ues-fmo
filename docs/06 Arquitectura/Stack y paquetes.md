@@ -25,13 +25,14 @@ adr: ["[[ADR-015 Plataforma base]]", "[[ADR-016 Paquetes]]"]
 | Google Calendar | `google/apiclient` (solo Calendar) | [[RF21]] |
 | Roles y permisos | `spatie/laravel-permission` | [[RF03]] |
 | Passkey del teléfono | `laragear/webauthn` | [[RF27]], [[RF20]] |
-| Auditoría | `owen-it/laravel-auditing` | [[RF05]], [[RNF02]] |
+| Auditoría | **Triggers de PostgreSQL** + `App\Support\DbContext` (sin paquete) | [[RF05]], [[RNF02]], [[ADR-027 Base de datos híbrida]] |
+| Extensiones de PostgreSQL | `citext`, `btree_gist` | [[Modelo entidad-relación]] |
 | 2FA de la cuenta de emergencia | `pragmarx/google2fa` | [[ADR-007 Inicio de sesión con Google]] |
 | Excel (importar y exportar) | `maatwebsite/excel` | [[RF04]], [[RF19]], [[RF21]], [[RF25]] |
 | PDF | `barryvdh/laravel-dompdf` | [[RF17]], [[RF25]] |
 | Respaldos | `spatie/laravel-backup` | [[RNF04]] |
 | Sanitizar HTML | `mews/purifier` (HTMLPurifier) | [[RF11]], [[RF30]] |
-| QR | `chillerlan/php-qrcode` (genera el SVG del QR en el servidor) | [[RF20]] |
+| QR | `chillerlan/php-qrcode` (genera el SVG en el servidor; la pantalla del docente pide un token nuevo cada 10 s) | [[RF20]], [[ADR-028 QR rotativo]] |
 | Escaneo del QR | Cámara nativa del teléfono: el QR es una URL firmada, no hace falta un lector en JS | [[RF20]] |
 | Zip de carpetas | `ZipStream-PHP` (streaming, sin archivo temporal) | [[RF11]] |
 | Calidad | `pestphp/pest`, `pest-plugin-browser`, `larastan/larastan`, `laravel/pint` | [[ADR-013 Pruebas con Pest]] |

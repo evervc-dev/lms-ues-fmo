@@ -4,7 +4,7 @@ rf: "[[RF06]]"
 nombre: Gestión de períodos académicos
 prioridad: Alta
 nivel: feature
-casos: 4
+casos: 5
 estado: pendiente
 ---
 
@@ -16,7 +16,8 @@ Casos derivados de los criterios de aceptación de [[RF06]]. Nivel: **feature**.
 |---|---|---|
 | CP-RF06-01 | **Dado** un período activo, **cuando** se intenta activar otro, **entonces** se rechaza: solo puede haber un período activo. | pendiente |
 | CP-RF06-02 | **Dado** un período, **cuando** se cierra o se reabre, **entonces** solo lo puede hacer un rol con permiso y el cambio queda en la auditoría. | pendiente |
-| CP-RF06-03 | **Dado** el calendario de evaluaciones, **cuando** se sincroniza, **entonces** los usuarios involucrados reciben el evento en Google Calendar. | pendiente |
-| CP-RF06-04 | **Dado** un período cerrado, **entonces** se puede consultar y exportar a Excel o PDF. | pendiente |
+| CP-RF06-03 | **Dado** un departamento que no ha autorizado su cierre, **cuando** el Administrador intenta cerrar el período, **entonces** se rechaza ([[RF34]]). | pendiente |
+| CP-RF06-04 | **Dado** el calendario de evaluaciones, **cuando** se sincroniza, **entonces** los usuarios involucrados reciben el evento en Google Calendar. | pendiente |
+| CP-RF06-05 | **Dado** un período cerrado, **entonces** se puede consultar y exportar a Excel o PDF. | pendiente |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF06-01 …')`.
