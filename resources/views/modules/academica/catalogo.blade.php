@@ -1,0 +1,64 @@
+{{-- Catálogo de asignaturas (RF07). --}}
+<div class="flex flex-col gap-5">
+    <x-ui.encabezado :titulo="__('Catálogo de asignaturas')" :subtitulo="__('Los prerrequisitos se registran, pero no se exigen al matricular.')">
+        <x-slot:acciones>
+            <x-ui.button variante="secundario" icono="building-library" :href="route('catalogo.estructura')">{{ __('Departamentos, carreras y aulas') }}</x-ui.button>
+            <x-ui.button icono="plus" wire:click="nueva">{{ __('Nueva asignatura') }}</x-ui.button>
+        </x-slot:acciones>
+    </x-ui.encabezado>
+
+    <x-ui.card>
+        <div class="mb-4 grid gap-3 md:grid-cols-[1fr_auto]">
+            <x-ui.search wire:model.live.debounce.300ms="buscar" :placeholder="__('Buscar por código o nombre…')" />
+            <x-ui.select wire:model.live="departamento" :aria-label="__('Departamento')">
+                <option value="">{{ __('Todos los departamentos') }}</option>
+                @foreach ($departamentos as $d)<option value="{{ $d->id }}">{{ $d->code }} · {{ $d->name }}</option>@endforeach
+            </x-ui.select>
+        </div>
+        <x-ui.table :vacio="__('No hay asignaturas con esos filtros.')">
+            <x-slot:cabecera><th>{{ __('Código') }}</th><th>{{ __('Asignatura') }}</th><th>{{ __('Depto.') }}</th><th class="text-right">{{ __('Créditos') }}</th><th>{{ __('Prerrequisitos') }}</th><th class="text-right">{{ __('Secciones') }}</th><th></th></x-slot:cabecera>
+            @foreach ($asignaturas as $a)
+                <tr wire:key="asig-{{ $a->id }}">
+                    <td class="font-mono text-xs font-semibold">{{ $a->code }}</td>
+                    <td>{{ $a->name }}</td>
+                    <td>{{ $a->departamento }}</td>
+                    <td class="text-right">{{ $a->credits }}</td>
+                    <td><div class="flex flex-wrap gap-1">@forelse ($prerrequisitosDe[$a->id] ?? [] as $p)<x-ui.badge>{{ $p }}</x-ui.badge>@empty<span class="text-texto-suave">—</span>@endforelse</div></td>
+                    <td class="text-right">{{ $a->secciones }}</td>
+                    <td class="text-right"><x-ui.button tamano="sm" variante="fantasma" wire:click="editar({{ $a->id }})">{{ __('Editar') }}</x-ui.button></td>
+                </tr>
+            @endforeach
+        </x-ui.table>
+        {{ $asignaturas->links() }}
+    </x-ui.card>
+
+    <x-ui.modal nombre="asignatura" :titulo="$editando ? __('Editar asignatura') : __('Nueva asignatura')" ancho="lg">
+        <form wire:submit="guardar" id="form-asignatura" class="flex flex-col gap-4">
+            <div class="grid gap-4 sm:grid-cols-[1fr_2fr]">
+                <x-ui.field :etiqueta="__('Código')" para="codigo" error="codigo" requerido><x-ui.input id="codigo" wire:model="codigo" placeholder="PRN115" /></x-ui.field>
+                <x-ui.field :etiqueta="__('Nombre')" para="nombreAsig" error="nombre" requerido><x-ui.input id="nombreAsig" wire:model="nombre" /></x-ui.field>
+            </div>
+            <div class="grid gap-4 sm:grid-cols-2">
+                <x-ui.field :etiqueta="__('Créditos')" para="creditos" error="creditos" requerido><x-ui.input id="creditos" type="number" min="1" max="20" wire:model="creditos" /></x-ui.field>
+                <x-ui.field :etiqueta="__('Departamento')" para="departamentoId" error="departamentoId" requerido>
+                    <x-ui.select id="departamentoId" wire:model="departamentoId">
+                        <option value="">{{ __('Elija…') }}</option>
+                        @foreach ($departamentos as $d)<option value="{{ $d->id }}">{{ $d->code }} · {{ $d->name }}</option>@endforeach
+                    </x-ui.select>
+                </x-ui.field>
+            </div>
+            <x-ui.field :etiqueta="__('Prerrequisitos')" para="prerrequisitos" error="prerrequisitos" :ayuda="__('Mantenga Ctrl para elegir varios.')">
+                <x-ui.select id="prerrequisitos" wire:model="prerrequisitos" multiple size="6">
+                    @foreach ($todas as $t)
+                        @continue($t->id === $editando)
+                        <option value="{{ $t->id }}">{{ $t->code }} · {{ $t->name }}</option>
+                    @endforeach
+                </x-ui.select>
+            </x-ui.field>
+        </form>
+        <x-slot:pie>
+            <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'asignatura')">{{ __('Cancelar') }}</x-ui.button>
+            <x-ui.button type="submit" form="form-asignatura">{{ __('Guardar') }}</x-ui.button>
+        </x-slot:pie>
+    </x-ui.modal>
+</div>

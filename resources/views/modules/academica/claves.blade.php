@@ -1,0 +1,32 @@
+{{-- Claves por asignatura (RF29, maqueta 36). --}}
+<div class="flex flex-col gap-5">
+    <x-ui.encabezado :titulo="__('Matrícula')" :subtitulo="__('Con la clave, el estudiante elige una sección con cupo y sin choque de horario. La clave se muestra una sola vez.')" />
+    <x-ui.tabs :pestanas="$pestanas" />
+
+    <x-ui.card :titulo="__('Claves de las asignaturas de su carrera')">
+        <div class="mb-4 max-w-xs"><x-ui.field :etiqueta="__('Vencimiento para las claves nuevas (opcional)')" para="vence" error="vence"><x-ui.input id="vence" type="date" wire:model="vence" /></x-ui.field></div>
+        <x-ui.table :vacio="__('No hay asignaturas en su carrera.')">
+            <x-slot:cabecera><th>{{ __('Asignatura') }}</th><th class="text-right">{{ __('Secciones') }}</th><th>{{ __('Clave') }}</th><th class="text-right">{{ __('Inscritos con clave') }}</th><th class="text-right">{{ __('Acciones') }}</th></x-slot:cabecera>
+            @foreach ($claves as $c)
+                <tr wire:key="clave-{{ $c->id }}">
+                    <td><span class="font-semibold">{{ $c->code }}</span> · {{ $c->name }}</td>
+                    <td class="text-right">{{ $c->secciones }}</td>
+                    <td>@if ($c->clave_id)<x-ui.badge color="verde">{{ __('Activa') }}</x-ui.badge> <span class="text-xs text-texto-suave">{{ $c->valid_until ? __('vence :f', ['f' => \Illuminate\Support\Carbon::parse($c->valid_until)->format('d/m/Y')]) : __('sin vencimiento') }}</span>@else<x-ui.badge>{{ __('Sin clave') }}</x-ui.badge>@endif</td>
+                    <td class="text-right">{{ $c->por_clave }}</td>
+                    <td class="text-right whitespace-nowrap">
+                        <x-ui.button tamano="sm" variante="secundario" wire:click="generar({{ $c->id }})" :wire:confirm="$c->clave_id ? __('La clave actual dejará de funcionar. ¿Generar una nueva?') : null">{{ $c->clave_id ? __('Cambiar clave') : __('Generar clave') }}</x-ui.button>
+                        @if ($c->clave_id)<x-ui.button tamano="sm" variante="fantasma" wire:click="desactivar({{ $c->id }})">{{ __('Desactivar') }}</x-ui.button>@endif
+                    </td>
+                </tr>
+            @endforeach
+        </x-ui.table>
+    </x-ui.card>
+
+    <x-ui.modal nombre="clave-generada" :titulo="__('Clave de :a', ['a' => $asignaturaNueva])">
+        <div class="flex flex-col items-center gap-3 py-2 text-center">
+            <p class="text-sm text-texto-suave">{{ __('Compártala con sus estudiantes. Por seguridad no se podrá volver a ver: si se pierde, genere otra.') }}</p>
+            <p class="rounded-xl bg-marca-50 px-6 py-3 font-mono text-2xl font-semibold tracking-wider text-marca-700 ring-1 ring-marca-200" x-data x-on:click="navigator.clipboard?.writeText($el.innerText)">{{ $claveNueva }}</p>
+        </div>
+        <x-slot:pie><x-ui.button x-on:click="$dispatch('cerrar-modal', 'clave-generada')">{{ __('Listo') }}</x-ui.button></x-slot:pie>
+    </x-ui.modal>
+</div>

@@ -14,18 +14,26 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 
-    /* Rojo vino institucional de la UES. */
-    --color-marca-50: #fdf2f4;
-    --color-marca-100: #fbe5e9;
-    --color-marca-200: #f6c9d2;
-    --color-marca-300: #ee9eae;
-    --color-marca-400: #e26a83;
-    --color-marca-500: #cf3f5d;
-    --color-marca-600: #b52745;
-    --color-marca-700: #9a1d38;
-    --color-marca-800: #7f1b33;
-    --color-marca-900: #6b1a2f;
-    --color-marca-950: #3c0915;
+    /* Paleta UES (docs/13 Layout/Guía de estilo para Stitch.md). marca-600 y marca-700 son los rojos oficiales. */
+    --color-marca-50: #fdf2f3;
+    --color-marca-100: #fbe4e6;
+    --color-marca-200: #f6c6cc;
+    --color-marca-300: #ee98a3;
+    --color-marca-400: #e05f72;
+    --color-marca-500: #cb3149;
+    --color-marca-600: #ae152d;
+    --color-marca-700: #8b0e13;
+    --color-marca-800: #6e0b10;
+    --color-marca-900: #520a0d;
+    --color-marca-950: #2e0507;
+    --color-acento: #9d2235;
+
+    /* Neutros del sitio de la UES. */
+    --color-fondo: #f8f8f8;
+    --color-borde: #e2e2e2;
+    --color-texto: #1a171b;
+    --color-texto-suave: #696969;
+    --color-texto-desactivado: #ababab;
 }
 
 [x-cloak] {

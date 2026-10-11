@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Datos del Layout Aplicación: usuario, menú, período activo y avisos sin leer
+ * Datos del Layout Aplicación: usuario, roles, menú, período activo, asistencia abierta y avisos sin leer
  * (docs/13 Layout/Layout base.md). El layout los pide al inicio; no se usa un view composer
  * porque Blade compila los componentes anónimos con namespace bajo un nombre con hash.
  */
@@ -16,7 +16,7 @@ class Cabecera
     public function __construct(private Menu $menu) {}
 
     /**
-     * @return array{usuario: User, iniciales: string, menu: array{grupos: array<int, array{titulo: ?string, opciones: array<int, Opcion>}>, conTitulos: bool}, periodoActivo: ?string, avisosSinLeer: int}
+     * @return array{usuario: User, iniciales: string, roles: string, menu: array{grupos: array<int, array{titulo: ?string, opciones: array<int, Opcion>}>, conTitulos: bool}, periodoActivo: ?string, asistenciaAbierta: ?string, avisosSinLeer: int}
      */
     public function datos(): array
     {
@@ -26,9 +26,30 @@ class Cabecera
         return [
             'usuario' => $usuario,
             'iniciales' => Str::upper(Str::substr($usuario->first_name, 0, 1).Str::substr($usuario->last_name, 0, 1)),
+            'roles' => $usuario->getRoleNames()->map(fn (string $rol) => __('roles.'.$rol))->join(', ', ' y '),
             'menu' => $this->menu->para($usuario),
             'periodoActivo' => DB::table('academic_periods')->where('status', 'active')->value('name'),
+            'asistenciaAbierta' => $this->asistenciaAbierta($usuario),
             'avisosSinLeer' => $usuario->unreadNotifications()->count(),
         ];
+    }
+
+    /**
+     * Código de la materia con una sesión de asistencia abierta para el estudiante (aviso de la cabecera).
+     */
+    private function asistenciaAbierta(User $usuario): ?string
+    {
+        if (! $usuario->hasRole('estudiante')) {
+            return null;
+        }
+
+        return DB::table('attendance_sessions')
+            ->join('enrollments', 'enrollments.section_id', '=', 'attendance_sessions.section_id')
+            ->join('sections', 'sections.id', '=', 'attendance_sessions.section_id')
+            ->join('subjects', 'subjects.id', '=', 'sections.subject_id')
+            ->where('enrollments.student_id', $usuario->id)->where('enrollments.status', 'active')
+            ->where('attendance_sessions.status', 'open')
+            ->orderByDesc('attendance_sessions.opened_at')
+            ->value('subjects.code');
     }
 }

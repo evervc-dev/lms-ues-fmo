@@ -20,6 +20,46 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-11 · VISTAS · 58 de 60 vistas implementadas (sin commit; lo integra otro equipo)
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - `App\Support\Alcance` (G/D/C/S/M/P).
+  - ServiceProvider por módulo (`ModuloServiceProvider`).
+  - Traits `PaginaLivewire` y `PaginaDeSeccion`, y paginación con estilo.
+  - Services, componentes Livewire y vistas de los 9 módulos:
+    - Identidad: usuarios, roles, perfil, dispositivos, importación CSV e integraciones.
+    - Auditoría.
+    - Gestión académica: períodos, catálogo, secciones, carga académica, matrícula, claves, cambios de grupo y oferta.
+    - Contenidos.
+    - Foro.
+    - Evaluaciones: tareas, entregas, rúbricas, bancos, cuestionarios e intentos.
+    - Calificaciones: libro, boleta, acta, validación y cierre.
+    - Asistencia: sesiones, código temporal, justificaciones, cancelaciones y áreas.
+    - Inicio por rol, desempeño docente, reportes y ayuda (`php artisan ayuda:sincronizar`).
+- **Defectos corregidos:**
+  - `DbContext::within()` ocultaba el error original cuando fallaba una sentencia: ahora limpia el contexto solo si el trabajo termina bien.
+  - Dos `each()` cortaban listas.
+  - Conteos no portables a PostgreSQL.
+- **Verificado:** 115 pruebas en SQLite y en PostgreSQL 17, incluida la de humo con la demo completa y las 6 cuentas de desarrollo.
+- **Pendiente:** ver [[Plan de implementación#9. Estado de las vistas (11/10/2026)]]: QR y cámara, Meet, mensajes condicionales, envío de notificaciones, alertas, cierre del período, Excel/PDF y fórmulas provisionales de RF10 y RF33.
+
+### 2026-10-11 · BASE · Esqueleto navegable y layouts según las maquetas
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#370 (complemento)
+- **Hecho:** fase 0 de [[Plan de implementación]] ([[ADR-035 Vistas con Livewire]]):
+  - Tema con la paleta UES oficial.
+  - Layout Aplicación según la maqueta 17.
+  - Navegación con `wire:navigate`, `@persist` y `wire:current`.
+  - Registro de vistas con 60 rutas «En construcción», que muestran su ficha y su maqueta.
+  - Middlewares de spatie.
+  - Base de la Vista de sección y 7 componentes nuevos.
+  - 31 maquetas de Stitch importadas en [[Maquetas]].
+- **Verificado:**
+  - Matriz de las 60 rutas con los 6 roles (200 o 403 según la [[Matriz RBAC]]).
+  - 46 pruebas + 1 omitida en SQLite; 47 en PostgreSQL 17.
+  - Pint y el build pasan.
+- **Pendiente:** `App\Support\Alcance`, `x-ui.pagination`, `x-ui.dropzone`, `x-ui.week` y los contadores del menú ([[Plan de implementación#8.2 Lo que falta de la base (Equipo 1, antes de H1)]]).
+
 ### 2026-10-11 · BASE · Layouts, menú y componentes UI
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#370 (componentes UI y layout), OP#374 (inicio de sesión de desarrollo)

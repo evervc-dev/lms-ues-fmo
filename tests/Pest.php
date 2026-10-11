@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Support\DbContext;
 use Database\Seeders\BaseSystemSeeder;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
@@ -59,5 +60,53 @@ function usuarioCon(string ...$roles): User
         }
 
         return User::factory()->create()->assignRole($roles);
+    });
+}
+
+/**
+ * Escenario académico mínimo y coherente para probar vistas con alcance:
+ * DIA → ISI (Plan 25) → PRN115 en 2026-II activo → sección 01 con docente, coordinador de ISI,
+ * jefe de DIA y un estudiante matriculado. Otra sección (MAT115 · DCNM) queda fuera del alcance de todos.
+ *
+ * @return array<string, mixed>
+ */
+function escenario(): array
+{
+    $docente = usuarioCon('docente');
+    $coordinador = usuarioCon('coordinador');
+    $jefe = usuarioCon('jefe_departamento');
+    $estudiante = usuarioCon('estudiante');
+    $administrador = usuarioCon('administrador');
+    $soporte = usuarioCon('soporte_tecnico');
+
+    return DbContext::system(function () use ($docente, $coordinador, $jefe, $estudiante, $administrador, $soporte) {
+        $ahora = now();
+        $t = fn (array $fila) => $fila + ['created_at' => $ahora, 'updated_at' => $ahora];
+        $db = DB::class;
+
+        $dia = $db::table('departments')->insertGetId($t(['code' => 'DIA', 'name' => 'Ingeniería y Arquitectura']));
+        $dcnm = $db::table('departments')->insertGetId($t(['code' => 'DCNM', 'name' => 'Ciencias Naturales y Matemática']));
+        $isi = $db::table('careers')->insertGetId($t(['department_id' => $dia, 'code' => 'ISI', 'name' => 'Ingeniería de Sistemas Informáticos']));
+        $plan = $db::table('study_plans')->insertGetId($t(['career_id' => $isi, 'name' => 'Plan 25']));
+        $periodo = $db::table('academic_periods')->insertGetId($t(['name' => '2026-II', 'start_date' => '2026-07-27', 'end_date' => '2026-12-11', 'status' => 'active']));
+        $prn = $db::table('subjects')->insertGetId($t(['code' => 'PRN115', 'name' => 'Programación I', 'credits' => 4, 'department_id' => $dia]));
+        $mat = $db::table('subjects')->insertGetId($t(['code' => 'MAT115', 'name' => 'Matemática I', 'credits' => 4, 'department_id' => $dcnm]));
+        $db::table('career_subjects')->insert(['study_plan_id' => $plan, 'subject_id' => $prn, 'cycle' => 1]);
+        $aula = $db::table('classrooms')->insertGetId($t(['code' => 'A-101', 'capacity' => 45]));
+
+        $ulid = (string) str()->ulid();
+        $seccion = $db::table('sections')->insertGetId($t(['ulid' => $ulid, 'period_id' => $periodo, 'subject_id' => $prn, 'code' => '01', 'max_capacity' => 40]));
+        $otraUlid = (string) str()->ulid();
+        $otra = $db::table('sections')->insertGetId($t(['ulid' => $otraUlid, 'period_id' => $periodo, 'subject_id' => $mat, 'code' => '01', 'max_capacity' => 40]));
+        $db::table('section_schedules')->insert($t(['section_id' => $seccion, 'period_id' => $periodo, 'classroom_id' => $aula, 'weekday' => 1, 'start_time' => '07:00', 'end_time' => '08:40']));
+        $db::table('teaching_assignments')->insert($t(['section_id' => $seccion, 'teacher_id' => $docente->id, 'is_responsible' => true, 'started_at' => '2026-07-01']));
+        $db::table('teacher_profiles')->insert($t(['user_id' => $docente->id, 'department_id' => $dia]));
+        $db::table('career_coordinators')->insert($t(['user_id' => $coordinador->id, 'career_id' => $isi, 'valid_from' => '2025-01-01']));
+        $db::table('department_heads')->insert($t(['user_id' => $jefe->id, 'department_id' => $dia, 'valid_from' => '2025-01-01']));
+        $db::table('student_profiles')->insert($t(['user_id' => $estudiante->id, 'student_code' => 'GS21004']));
+        $db::table('student_careers')->insert($t(['student_id' => $estudiante->id, 'career_id' => $isi, 'study_plan_id' => $plan, 'current_cycle' => 1, 'status' => 'active']));
+        $matricula = $db::table('enrollments')->insertGetId($t(['student_id' => $estudiante->id, 'section_id' => $seccion, 'period_id' => $periodo, 'subject_id' => $prn, 'status' => 'active', 'enrolled_via' => 'key', 'enrolled_by' => $estudiante->id]));
+
+        return compact('docente', 'coordinador', 'jefe', 'estudiante', 'administrador', 'soporte', 'dia', 'dcnm', 'isi', 'plan', 'periodo', 'prn', 'mat', 'aula', 'seccion', 'ulid', 'otra', 'otraUlid', 'matricula');
     });
 }

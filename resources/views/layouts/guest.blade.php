@@ -5,14 +5,14 @@
 @props(['title' => null, 'ancho' => 'md'])
 
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-zinc-50">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-fondo">
 <head>
     @include('layouts::partials.head')
 </head>
 <body class="flex min-h-full flex-col items-center justify-center px-4 py-10 font-sans text-zinc-900 antialiased">
     <main class="flex w-full flex-col items-center gap-6">
         <div class="flex flex-col items-center gap-2 text-center">
-            <span class="grid size-12 place-items-center rounded-xl bg-marca-700 text-sm font-bold text-white">UES</span>
+            <span class="grid size-12 place-items-center rounded-xl bg-marca-600 text-sm font-bold text-white">UES</span>
             <p class="text-sm font-medium text-zinc-600">{{ __('Universidad de El Salvador · Facultad Multidisciplinaria de Oriente') }}</p>
         </div>
         <div @class([

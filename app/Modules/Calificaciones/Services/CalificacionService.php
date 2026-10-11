@@ -1,0 +1,308 @@
+<?php
+
+namespace App\Modules\Calificaciones\Services;
+
+use App\Models\User;
+use App\Support\Alcance;
+use App\Support\DbContext;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Calificaciones (RF17, RF18, RF34; Flujo Cálculo de nota final, Flujo Validación de actas y cierre).
+ *
+ * Nota final = Σ (peso del cómputo × nota del cómputo); nota del cómputo = promedio ponderado de sus
+ * actividades. Parámetros provisionales (system_settings, ADR-030): nota faltante = 0, 1 decimal mitad
+ * hacia arriba, se aprueba con 6.0.
+ */
+class CalificacionService
+{
+    public function __construct(private Alcance $alcance) {}
+
+    public static function notaMinima(): float
+    {
+        return (float) (json_decode((string) DB::table('system_settings')->where('key', 'passing_score')->value('value'), true) ?? 6.0);
+    }
+
+    public static function redondear(float $nota): float
+    {
+        return round($nota, 1, PHP_ROUND_HALF_UP);
+    }
+
+    /**
+     * Estructura de la sección: cómputos con sus actividades.
+     *
+     * @return Collection<int, object>
+     */
+    public function estructura(int $seccionId): Collection
+    {
+        $items = DB::table('grade_items')->leftJoin('units', 'units.id', '=', 'grade_items.unit_id')->where('grade_items.section_id', $seccionId)
+            ->orderBy('grade_items.id')->get(['grade_items.*', 'units.title as unidad']);
+
+        return DB::table('grading_components')->where('section_id', $seccionId)->orderBy('number')->get()
+            ->each(fn ($c) => $c->items = $items->where('component_id', $c->id)->values());
+    }
+
+    /**
+     * Libro de calificaciones (docente S, coordinador C en lectura): estudiantes × actividades y nota final.
+     *
+     * @return array{computos: Collection<int, object>, filas: Collection<int, object>, cerrado: bool}
+     */
+    public function libro(User $usuario, int $seccionId): array
+    {
+        abort_unless($this->alcance->puedeEnSeccion($usuario, 'calificaciones.ver', $seccionId), 403);
+        $computos = $this->estructura($seccionId);
+        $notas = DB::table('grades')->where('section_id', $seccionId)->get(['id', 'grade_item_id', 'enrollment_id', 'score', 'status'])->groupBy('enrollment_id');
+
+        $filas = DB::table('enrollments as e')->join('users as u', 'u.id', '=', 'e.student_id')->leftJoin('student_profiles as p', 'p.user_id', '=', 'u.id')
+            ->where('e.section_id', $seccionId)->where('e.status', 'active')->orderBy('u.last_name')
+            ->get(['e.id', 'e.student_id', 'u.first_name', 'u.last_name', 'p.student_code'])
+            ->map(function ($f) use ($computos, $notas) {
+                $f->notas = ($notas[$f->id] ?? collect())->keyBy('grade_item_id');
+                $f->final = $this->notaFinal($computos, $f->notas, soloPublicadas: false);
+
+                return $f;
+            });
+
+        return ['computos' => $computos, 'filas' => $filas, 'cerrado' => $this->periodoCerrado($seccionId)];
+    }
+
+    /**
+     * Boleta del estudiante en una sección (RF17): por cómputo y por unidad, solo con notas publicadas.
+     *
+     * @return array{computos: Collection<int, object>, notas: Collection<int, object>, final: float, porUnidad: Collection<string, float>}
+     */
+    public function boleta(User $estudiante, int $seccionId): array
+    {
+        $matricula = DB::table('enrollments')->where('student_id', $estudiante->id)->where('section_id', $seccionId)->where('status', 'active')->value('id') ?? abort(403);
+        $computos = $this->estructura($seccionId);
+        $notas = DB::table('grades')->where('enrollment_id', $matricula)->where('status', 'published')->get(['grade_item_id', 'score', 'comment'])->keyBy('grade_item_id');
+
+        $porUnidad = $computos->flatMap(fn ($c) => $c->items)->filter(fn ($i) => $i->is_published && $i->unidad)
+            ->groupBy('unidad')->map(fn ($items) => self::redondear($items->avg(fn ($i) => (float) ($notas[$i->id]->score ?? 0))));
+
+        return ['computos' => $computos, 'notas' => $notas, 'final' => $this->notaFinal($computos, $notas, soloPublicadas: true), 'porUnidad' => $porUnidad];
+    }
+
+    /**
+     * Notas del estudiante en todas sus materias del período y su historial (Mis notas).
+     *
+     * @return array{materias: Collection<int, object>, historial: Collection<int, object>}
+     */
+    public function misNotas(User $estudiante): array
+    {
+        abort_unless($estudiante->checkPermissionTo('calificaciones.ver'), 403);
+        $materias = DB::table('enrollments as e')->join('sections as s', 's.id', '=', 'e.section_id')->join('subjects as a', 'a.id', '=', 's.subject_id')
+            ->join('academic_periods as p', 'p.id', '=', 'e.period_id')->where('p.status', 'active')
+            ->where('e.student_id', $estudiante->id)->where('e.status', 'active')->orderBy('a.code')
+            ->get(['s.id as seccion_id', 's.ulid', 's.code as grupo', 'a.code', 'a.name'])
+            ->map(function ($m) use ($estudiante) {
+                $b = $this->boleta($estudiante, (int) $m->seccion_id);
+                $m->final = $b['final'];
+                $m->computos = $b['computos']->map(fn ($c) => (object) ['nombre' => $c->name, 'peso' => (float) $c->weight_percent,
+                    'nota' => $this->notaComputo($c, $b['notas'], true)]);
+
+                return $m;
+            });
+
+        $historial = DB::table('enrollment_results as r')->join('enrollments as e', 'e.id', '=', 'r.enrollment_id')->join('subjects as a', 'a.id', '=', 'e.subject_id')
+            ->join('academic_periods as p', 'p.id', '=', 'e.period_id')->where('e.student_id', $estudiante->id)
+            ->orderByDesc('p.start_date')->orderBy('a.code')->get(['p.name as periodo', 'a.code', 'a.name', 'r.final_score', 'r.result']);
+
+        return ['materias' => $materias, 'historial' => $historial];
+    }
+
+    /**
+     * Calificación directa de una actividad (borrador hasta publicar).
+     */
+    public function calificar(User $docente, int $itemId, int $matriculaId, float $nota, ?string $comentario = null): void
+    {
+        $item = DB::table('grade_items')->where('id', $itemId)->first() ?? abort(404);
+        abort_unless($this->alcance->puedeEnSeccion($docente, 'calificaciones.gestionar', (int) $item->section_id), 403);
+        if ($nota < 0 || $nota > 10) {
+            throw ValidationException::withMessages(['nota' => __('La nota debe estar entre 0 y 10.')]);
+        }
+        if ($this->periodoCerrado((int) $item->section_id)) {
+            throw ValidationException::withMessages(['nota' => __('El período está cerrado: pida la corrección al Coordinador.')]);
+        }
+
+        DbContext::run(fn () => DB::table('grades')->updateOrInsert(
+            ['grade_item_id' => $itemId, 'enrollment_id' => $matriculaId],
+            ['section_id' => $item->section_id, 'score' => $nota, 'score_before_penalty' => $nota, 'comment' => $comentario, 'graded_by' => $docente->id,
+                'status' => $item->is_published ? 'published' : 'draft', 'published_at' => $item->is_published ? now() : null, 'updated_at' => now(), 'created_at' => now()],
+        ), 'grade.saved');
+    }
+
+    /**
+     * Publica las notas de una actividad: el estudiante las ve en su boleta.
+     */
+    public function publicar(User $docente, int $itemId): int
+    {
+        $item = DB::table('grade_items')->where('id', $itemId)->first() ?? abort(404);
+        abort_unless($this->alcance->puedeEnSeccion($docente, 'calificaciones.gestionar', (int) $item->section_id), 403);
+
+        return DbContext::run(function () use ($itemId) {
+            DB::table('grade_items')->where('id', $itemId)->update(['is_published' => true, 'updated_at' => now()]);
+
+            return DB::table('grades')->where('grade_item_id', $itemId)->where('status', 'draft')->update(['status' => 'published', 'published_at' => now(), 'updated_at' => now()]);
+        }, 'grades.published');
+    }
+
+    /**
+     * Corrección de una nota con el período cerrado (Coordinador, motivo obligatorio, auditada).
+     */
+    public function corregir(User $coordinador, int $notaId, float $nueva, string $motivo): void
+    {
+        $nota = DB::table('grades')->where('id', $notaId)->first() ?? abort(404);
+        abort_unless($this->alcance->puedeEnSeccion($coordinador, 'calificaciones.corregir', (int) $nota->section_id), 403);
+        abort_unless($coordinador->hasRole('coordinador'), 403);
+        if ($nueva < 0 || $nueva > 10) {
+            throw ValidationException::withMessages(['nota' => __('La nota debe estar entre 0 y 10.')]);
+        }
+
+        DbContext::run(fn () => DB::table('grades')->where('id', $notaId)->update(['score' => $nueva, 'updated_at' => now()]), 'grade.corrected', $motivo, allowClosedPeriod: true);
+    }
+
+    /**
+     * Acta de la sección (RF34): nota final de cada estudiante y estado del acta.
+     *
+     * @return array{acta: object|null, filas: Collection<int, object>, minima: float}
+     */
+    public function acta(User $usuario, int $seccionId): array
+    {
+        $libro = $this->libro($usuario, $seccionId);
+        $minima = self::notaMinima();
+
+        return [
+            'acta' => DB::table('grade_sheets')->where('section_id', $seccionId)->first(),
+            'filas' => $libro['filas']->each(function ($f) use ($minima): void {
+                $f->aprobado = $f->final >= $minima;
+            }),
+            'minima' => $minima,
+        ];
+    }
+
+    public function publicarActa(User $docente, int $seccionId): void
+    {
+        abort_unless($this->alcance->puedeEnSeccion($docente, 'actas.publicar', $seccionId), 403);
+        $acta = DB::table('grade_sheets')->where('section_id', $seccionId)->first();
+        if ($acta && in_array($acta->status, ['published', 'validated'], true)) {
+            throw ValidationException::withMessages(['acta' => __('El acta ya fue publicada.')]);
+        }
+
+        DbContext::run(fn () => DB::table('grade_sheets')->updateOrInsert(['section_id' => $seccionId], [
+            'status' => 'published', 'published_by' => $docente->id, 'published_at' => now(), 'return_reason' => null, 'updated_at' => now(), 'created_at' => $acta->created_at ?? now(),
+        ]), 'grade_sheet.published');
+    }
+
+    /**
+     * Actas publicadas de la carrera, pendientes de validar (Coordinador).
+     *
+     * @return Collection<int, object>
+     */
+    public function actasPorValidar(User $coordinador, string $estado = 'published'): Collection
+    {
+        $consulta = DB::table('grade_sheets as g')->join('sections', 'sections.id', '=', 'g.section_id')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
+            ->leftJoin('users as u', 'u.id', '=', 'g.published_by')
+            ->where('g.status', $estado)->orderBy('g.published_at')
+            ->select('g.*', 'sections.ulid', 'sections.code as grupo', 'subjects.code', 'subjects.name', DB::raw("u.first_name || ' ' || u.last_name as docente"),
+                DB::raw("(select count(*) from enrollments e where e.section_id = sections.id and e.status = 'active') as estudiantes"));
+
+        return $this->alcance->secciones($consulta, $coordinador, 'actas.validar')->get();
+    }
+
+    public function validarActa(User $coordinador, int $seccionId): void
+    {
+        $this->resolverActa($coordinador, $seccionId, ['status' => 'validated', 'validated_by' => $coordinador->id, 'validated_at' => now()], 'grade_sheet.validated');
+    }
+
+    public function devolverActa(User $coordinador, int $seccionId, string $motivo): void
+    {
+        $this->resolverActa($coordinador, $seccionId, ['status' => 'returned', 'return_reason' => $motivo], 'grade_sheet.returned', $motivo);
+    }
+
+    /**
+     * Estado de las actas del departamento del Jefe para el período en curso (RF34).
+     *
+     * @return array{carreras: Collection<string, Collection<int, object>>, total: int, validadas: int, autorizado: object|null, periodo: object|null}
+     */
+    public function estadoCierre(User $jefe): array
+    {
+        $this->alcance->exigir($jefe, 'cierre.autorizar');
+        $periodo = DB::table('academic_periods')->where('status', 'active')->first(['id', 'name']);
+        $departamentos = $this->alcance->departamentos($jefe);
+
+        $secciones = DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
+            ->leftJoin('grade_sheets as g', 'g.section_id', '=', 'sections.id')
+            ->leftJoin('career_subjects', 'career_subjects.subject_id', '=', 'subjects.id')
+            ->leftJoin('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
+            ->leftJoin('careers', 'careers.id', '=', 'study_plans.career_id')
+            ->where('sections.period_id', $periodo?->id)->whereIn('subjects.department_id', $departamentos)
+            ->select('sections.id', 'sections.code as grupo', 'subjects.code', 'subjects.name', DB::raw("coalesce(g.status, 'draft') as estado"), DB::raw("coalesce(min(careers.code), '—') as carrera"))
+            ->groupBy('sections.id', 'sections.code', 'subjects.code', 'subjects.name', 'g.status')
+            ->orderBy('subjects.code')->get();
+
+        return [
+            'carreras' => $secciones->groupBy('carrera'),
+            'total' => $secciones->count(),
+            'validadas' => $secciones->where('estado', 'validated')->count(),
+            'autorizado' => $periodo ? DB::table('department_closures')->where('period_id', $periodo->id)->whereIn('department_id', $departamentos)->first() : null,
+            'periodo' => $periodo,
+        ];
+    }
+
+    public function autorizarCierre(User $jefe): void
+    {
+        $estado = $this->estadoCierre($jefe);
+        if ($estado['periodo'] === null || $estado['autorizado']) {
+            throw ValidationException::withMessages(['cierre' => __('No hay un cierre pendiente de autorizar.')]);
+        }
+        if ($estado['total'] === 0 || $estado['validadas'] < $estado['total']) {
+            throw ValidationException::withMessages(['cierre' => __('Faltan actas por validar: :n de :t.', ['n' => $estado['total'] - $estado['validadas'], 't' => $estado['total']])]);
+        }
+
+        DbContext::run(function () use ($jefe, $estado) {
+            foreach ($this->alcance->departamentos($jefe) as $departamento) {
+                DB::table('department_closures')->insert(['period_id' => $estado['periodo']->id, 'department_id' => $departamento, 'authorized_by' => $jefe->id,
+                    'authorized_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+            }
+        }, 'department_closure.authorized');
+    }
+
+    /**
+     * @param  Collection<int, object>  $computos
+     * @param  Collection<int|string, object>  $notas  por grade_item_id
+     */
+    public function notaFinal(Collection $computos, Collection $notas, bool $soloPublicadas): float
+    {
+        $pesos = $computos->sum(fn ($c) => (float) $c->weight_percent) ?: 100;
+
+        return self::redondear($computos->sum(fn ($c) => (float) $c->weight_percent * $this->notaComputo($c, $notas, $soloPublicadas)) / $pesos);
+    }
+
+    /**
+     * @param  Collection<int|string, object>  $notas
+     */
+    public function notaComputo(object $computo, Collection $notas, bool $soloPublicadas): float
+    {
+        $items = collect($computo->items)->when($soloPublicadas, fn ($c) => $c->filter(fn ($i) => (bool) $i->is_published));
+        $pesos = $items->sum(fn ($i) => (float) $i->weight_percent);
+
+        return $pesos > 0 ? $items->sum(fn ($i) => (float) $i->weight_percent * (float) ($notas[$i->id]->score ?? 0)) / $pesos : 0.0;
+    }
+
+    private function resolverActa(User $coordinador, int $seccionId, array $cambios, string $evento, ?string $motivo = null): void
+    {
+        abort_unless($this->alcance->puedeEnSeccion($coordinador, 'actas.validar', $seccionId), 403);
+        if (DB::table('grade_sheets')->where('section_id', $seccionId)->value('status') !== 'published') {
+            throw ValidationException::withMessages(['acta' => __('El acta no está publicada.')]);
+        }
+        DbContext::run(fn () => DB::table('grade_sheets')->where('section_id', $seccionId)->update($cambios + ['updated_at' => now()]), $evento, $motivo);
+    }
+
+    private function periodoCerrado(int $seccionId): bool
+    {
+        return DB::table('sections')->join('academic_periods', 'academic_periods.id', '=', 'sections.period_id')->where('sections.id', $seccionId)->value('academic_periods.status') === 'closed';
+    }
+}

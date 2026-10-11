@@ -1,0 +1,145 @@
+<?php
+
+namespace App\Modules\Identidad\Services;
+
+use App\Models\User;
+use App\Support\Alcance;
+use App\Support\DbContext;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Carga masiva de usuarios (RF04, Flujo Carga masiva de usuarios). Columnas: carnet, nombres, apellidos,
+ * correo, rol, carrera, plan, ciclo. El Coordinador solo importa estudiantes de su carrera; el
+ * Administrador, cualquier rol. Hoy lee CSV; el Excel llega con su librería (y el proceso, a la cola
+ * «importaciones»).
+ */
+class ImportacionService
+{
+    public const COLUMNAS = ['carnet', 'nombres', 'apellidos', 'correo', 'rol', 'carrera', 'plan', 'ciclo'];
+
+    public function __construct(private Alcance $alcance) {}
+
+    /**
+     * Lee y valida el archivo sin guardar nada.
+     *
+     * @return array{validas: Collection<int, array<string, mixed>>, errores: Collection<int, array<string, mixed>>, duplicados: int}
+     */
+    public function vistaPrevia(User $actor, string $ruta): array
+    {
+        $alcance = $this->alcance->exigir($actor, 'usuarios.importar');
+        $filas = $this->leer($ruta);
+        $carreras = DB::table('careers')->when($alcance === 'C', fn ($q) => $q->whereIn('id', $this->alcance->carreras($actor)))->pluck('id', 'code')->mapWithKeys(fn ($id, $c) => [mb_strtoupper($c) => (int) $id]);
+        $existentes = DB::table('users')->pluck('institutional_email')->map(fn ($c) => mb_strtolower($c))->flip();
+        $vistos = [];
+        $validas = collect();
+        $errores = collect();
+        $duplicados = 0;
+
+        foreach ($filas as $n => $f) {
+            $correo = mb_strtolower(trim($f['correo'] ?? ''));
+            $rol = mb_strtolower(trim($f['rol'] ?? 'estudiante')) ?: 'estudiante';
+            $carrera = $carreras[mb_strtoupper(trim($f['carrera'] ?? ''))] ?? null;
+            $error = match (true) {
+                ! str_ends_with($correo, '@ues.edu.sv') => ['correo', __('El correo no es @ues.edu.sv')],
+                $existentes->has($correo) || isset($vistos[$correo]) => ['correo', __('El correo ya existe')],
+                ! in_array($rol, ['estudiante', 'docente', 'coordinador', 'jefe_departamento', 'administrador', 'soporte_tecnico'], true) => ['rol', __('El rol no existe')],
+                $alcance === 'C' && $rol !== 'estudiante' => ['rol', __('Solo puede importar estudiantes')],
+                $rol === 'estudiante' && $carrera === null => ['carrera', __('La carrera no existe o no es suya')],
+                $rol === 'estudiante' && ! DB::table('study_plans')->where('career_id', $carrera)->where('name', trim($f['plan'] ?? ''))->exists() => ['plan', __('El plan no existe en la carrera')],
+                $rol === 'estudiante' && ((int) ($f['ciclo'] ?? 0) < 1 || (int) ($f['ciclo'] ?? 0) > 12) => ['ciclo', __('El ciclo debe estar entre 1 y 12')],
+                blank($f['nombres'] ?? null) || blank($f['apellidos'] ?? null) => ['nombres', __('Faltan nombres o apellidos')],
+                default => null,
+            };
+            if ($error) {
+                $error[1] === __('El correo ya existe') && $duplicados++;
+                $errores->push(['fila' => $n + 2, 'campo' => $error[0], 'mensaje' => $error[1], 'datos' => $f]);
+
+                continue;
+            }
+            $vistos[$correo] = true;
+            $validas->push($f + ['_correo' => $correo, '_rol' => $rol, '_carrera' => $carrera]);
+        }
+
+        return ['validas' => $validas, 'errores' => $errores, 'duplicados' => $duplicados];
+    }
+
+    /**
+     * Crea las cuentas válidas y registra el lote con sus errores.
+     */
+    public function importar(User $actor, string $ruta, string $nombre): int
+    {
+        $previa = $this->vistaPrevia($actor, $ruta);
+
+        return DbContext::run(function () use ($actor, $previa, $nombre) {
+            $lote = DB::table('import_batches')->insertGetId(['kind' => 'users', 'file_name' => $nombre, 'uploaded_by' => $actor->id,
+                'total_rows' => $previa['validas']->count() + $previa['errores']->count(), 'valid_rows' => $previa['validas']->count(), 'error_rows' => $previa['errores']->count(),
+                'status' => 'finished', 'finished_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+            foreach ($previa['validas'] as $f) {
+                $usuario = User::query()->create(['institutional_email' => $f['_correo'], 'first_name' => trim($f['nombres']), 'last_name' => trim($f['apellidos']), 'is_active' => true]);
+                DB::table('users')->where('id', $usuario->id)->update(['import_batch_id' => $lote]);
+                $usuario->assignRole($f['_rol']);
+                if ($f['_rol'] === 'estudiante') {
+                    DB::table('student_profiles')->insert(['user_id' => $usuario->id, 'student_code' => mb_strtoupper(trim($f['carnet'] ?? '')) ?: null, 'created_at' => now(), 'updated_at' => now()]);
+                    DB::table('student_careers')->insert(['student_id' => $usuario->id, 'career_id' => $f['_carrera'],
+                        'study_plan_id' => DB::table('study_plans')->where('career_id', $f['_carrera'])->where('name', trim($f['plan']))->value('id'),
+                        'current_cycle' => (int) $f['ciclo'], 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+                }
+            }
+            foreach ($previa['errores'] as $e) {
+                DB::table('import_batch_errors')->insert(['batch_id' => $lote, 'row_number' => $e['fila'], 'field' => $e['campo'], 'message' => $e['mensaje'], 'raw_data' => json_encode($e['datos']), 'created_at' => now()]);
+            }
+
+            return $lote;
+        }, 'users.imported');
+    }
+
+    /**
+     * @return array{lote: object, errores: Collection<int, object>}
+     */
+    public function lote(User $actor, int $id): array
+    {
+        $alcance = $this->alcance->exigir($actor, 'usuarios.importar');
+        $lote = DB::table('import_batches as b')->join('users as u', 'u.id', '=', 'b.uploaded_by')->where('b.id', $id)
+            ->when($alcance !== 'G', fn ($q) => $q->where('b.uploaded_by', $actor->id))
+            ->first(['b.*', DB::raw("u.first_name || ' ' || u.last_name as subio")]) ?? abort(404);
+
+        return ['lote' => $lote, 'errores' => DB::table('import_batch_errors')->where('batch_id', $id)->orderBy('row_number')->get()];
+    }
+
+    /**
+     * @return Collection<int, object>
+     */
+    public function lotes(User $actor): Collection
+    {
+        $alcance = $this->alcance->exigir($actor, 'usuarios.importar');
+
+        return DB::table('import_batches')->when($alcance !== 'G', fn ($q) => $q->where('uploaded_by', $actor->id))->orderByDesc('created_at')->limit(20)->get();
+    }
+
+    /**
+     * @return array<int, array<string, string>>
+     */
+    private function leer(string $ruta): array
+    {
+        $manejador = fopen($ruta, 'r') ?: throw ValidationException::withMessages(['archivo' => __('No se pudo leer el archivo.')]);
+        $primera = (string) fgets($manejador);
+        $separador = substr_count($primera, ';') > substr_count($primera, ',') ? ';' : ',';
+        $encabezado = array_map(fn ($c) => mb_strtolower(trim(str_replace("\xEF\xBB\xBF", '', $c))), str_getcsv($primera, $separador));
+        if (array_diff(['correo', 'nombres', 'apellidos'], $encabezado)) {
+            fclose($manejador);
+            throw ValidationException::withMessages(['archivo' => __('Faltan columnas. Use: :c.', ['c' => implode(', ', self::COLUMNAS)])]);
+        }
+        $filas = [];
+        while (($linea = fgetcsv($manejador, null, $separador)) !== false) {
+            if (count(array_filter($linea, fn ($v) => trim((string) $v) !== '')) === 0) {
+                continue;
+            }
+            $filas[] = array_combine($encabezado, array_pad(array_slice($linea, 0, count($encabezado)), count($encabezado), ''));
+        }
+        fclose($manejador);
+
+        return $filas;
+    }
+}

@@ -1,8 +1,9 @@
 {{--
-    Botón o enlace con aspecto de botón.
-    <x-ui.button variante="primario|secundario|peligro|fantasma" tamano="sm|md" icono="plus" href="…">Texto</x-ui.button>
+    Botón o enlace con aspecto de botón (docs/13 Layout/Guía de estilo para Stitch.md, §7).
+    <x-ui.button variante="primario|secundario|peligro|peligro-solido|fantasma" tamano="sm|md" icono="plus" href="…">Texto</x-ui.button>
+    Los enlaces internos navegan con wire:navigate (ADR-035); :navegar="false" lo desactiva.
 --}}
-@props(['variante' => 'primario', 'tamano' => 'md', 'icono' => null, 'href' => null, 'type' => 'button'])
+@props(['variante' => 'primario', 'tamano' => 'md', 'icono' => null, 'href' => null, 'type' => 'button', 'navegar' => true])
 
 @php
     $clases = [
@@ -12,16 +13,18 @@
             default => 'px-4 py-2 text-sm',
         },
         match ($variante) {
-            'secundario' => 'bg-white text-zinc-800 ring-1 ring-inset ring-zinc-300 hover:bg-zinc-50',
-            'peligro' => 'bg-red-600 text-white hover:bg-red-700',
-            'fantasma' => 'text-zinc-700 hover:bg-zinc-100',
-            default => 'bg-marca-700 text-white hover:bg-marca-800',
+            'secundario' => 'bg-white text-texto ring-1 ring-inset ring-borde hover:bg-zinc-50',
+            'peligro' => 'bg-white text-red-700 ring-1 ring-inset ring-red-700 hover:bg-red-50',
+            'peligro-solido' => 'bg-red-700 text-white hover:bg-red-800',
+            'fantasma' => 'text-texto hover:bg-zinc-100',
+            default => 'bg-marca-600 text-white hover:bg-marca-700',
         },
     ];
+    $interno = $href && (str_starts_with($href, '/') || str_starts_with($href, url('/')));
 @endphp
 
 @if ($href)
-    <a href="{{ $href }}" {{ $attributes->class($clases) }}>
+    <a href="{{ $href }}" @if ($navegar && $interno) wire:navigate @endif {{ $attributes->class($clases) }}>
         @if ($icono)
             <x-ui.icon :name="$icono" class="size-4" />
         @endif

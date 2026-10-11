@@ -1,0 +1,83 @@
+<?php
+
+namespace App\Modules\Identidad\Livewire;
+
+use App\Modules\Identidad\Services\DispositivoService;
+use App\Modules\Identidad\Services\PerfilService;
+use App\Support\Navegacion\PaginaLivewire;
+use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
+
+/**
+ * Mi perfil (maqueta 16): Datos personales · Dispositivo de asistencia · Notificaciones · Sesiones.
+ * Cada pestaña tiene su ruta del registro de vistas (perfil, perfil.dispositivo, perfil.notificaciones, perfil.sesiones).
+ */
+#[Layout('layouts::app')]
+class Perfil extends Component
+{
+    use PaginaLivewire;
+    use WithFileUploads;
+
+    public string $pestana = 'datos';
+
+    public string $motivo = '';
+
+    /** @var TemporaryUploadedFile|null */
+    public $justificacion = null;
+
+    public function mount(string $pestana = 'datos'): void
+    {
+        $this->pestana = $pestana;
+    }
+
+    public function alternarCorreo(string $evento, PerfilService $perfil): void
+    {
+        $activo = $perfil->alternarCorreo(auth()->user(), $evento);
+        $this->dispatch('aviso', tipo: 'exito', mensaje: $activo ? __('Recibirá ese aviso también por correo.') : __('Ese aviso ya no le llegará por correo; lo verá en la plataforma.'));
+    }
+
+    public function cerrarOtras(PerfilService $perfil): void
+    {
+        $n = $perfil->cerrarOtrasSesiones(auth()->user(), session()->getId());
+        $this->dispatch('aviso', tipo: 'exito', mensaje: trans_choice('{0} No había otras sesiones abiertas.|{1} Se cerró 1 sesión.|[2,*] Se cerraron :count sesiones.', $n));
+    }
+
+    public function solicitarCambio(DispositivoService $dispositivos): void
+    {
+        $this->validate([
+            'motivo' => 'required|string|min:5|max:300',
+            'justificacion' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:5120',
+        ], [], ['motivo' => 'motivo', 'justificacion' => 'justificación']);
+
+        $ruta = $this->justificacion?->store('justificaciones-dispositivo');
+        $dispositivos->solicitarCambio(auth()->user(), $this->motivo, $ruta ?: null);
+
+        $this->reset('motivo', 'justificacion');
+        $this->dispatch('cerrar-modal', 'solicitar-cambio');
+        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Solicitud enviada. Soporte le avisará cuando la resuelva.'));
+    }
+
+    public function render(PerfilService $perfil): View
+    {
+        $usuario = auth()->user();
+        $pestanas = collect([
+            ['clave' => 'datos', 'ruta' => 'perfil', 'etiqueta' => __('Datos personales'), 'permiso' => null],
+            ['clave' => 'dispositivo', 'ruta' => 'perfil.dispositivo', 'etiqueta' => __('Dispositivo de asistencia'), 'permiso' => 'dispositivo.registrar'],
+            ['clave' => 'notificaciones', 'ruta' => 'perfil.notificaciones', 'etiqueta' => __('Notificaciones'), 'permiso' => 'notificaciones.preferencias'],
+            ['clave' => 'sesiones', 'ruta' => 'perfil.sesiones', 'etiqueta' => __('Sesiones'), 'permiso' => 'perfil.sesiones.cerrar'],
+        ])->filter(fn ($p) => $p['permiso'] === null || $usuario->checkPermissionTo($p['permiso']))
+            ->map(fn ($p) => ['etiqueta' => $p['etiqueta'], 'url' => route($p['ruta']), 'activa' => $p['clave'] === $this->pestana])->values()->all();
+
+        return $this->pagina('modules.identidad.perfil', [
+            'usuario' => $usuario,
+            'pestanas' => $pestanas,
+            'datos' => $this->pestana === 'datos' ? $perfil->datos($usuario) : null,
+            'preferencias' => $this->pestana === 'notificaciones' ? $perfil->preferencias($usuario) : null,
+            'sesiones' => $this->pestana === 'sesiones' ? $perfil->sesiones($usuario) : null,
+            'dispositivo' => $this->pestana === 'dispositivo' ? $perfil->dispositivo($usuario) : null,
+        ], titulo: __('Mi perfil'));
+    }
+}
