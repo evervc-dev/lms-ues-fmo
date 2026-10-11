@@ -2,20 +2,13 @@
 
 namespace App\Providers;
 
-use App\Modules\Identidad\Livewire\EntrarComo;
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\ServiceProvider;
-use Livewire\Livewire;
-
 /**
- * Módulo Identidad y acceso (ADR-017): rutas y componentes Livewire.
+ * Módulo Identidad y acceso (ADR-017): componentes Livewire y rutas.
  */
-class IdentidadServiceProvider extends ServiceProvider
+class IdentidadServiceProvider extends ModuloServiceProvider
 {
-    public function boot(): void
+    protected function modulo(): string
     {
-        Livewire::component('identidad.entrar-como', EntrarComo::class);
-
-        Route::middleware('web')->group(app_path('Modules/Identidad/routes.php'));
+        return 'Identidad';
     }
 }

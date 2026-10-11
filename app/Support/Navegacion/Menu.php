@@ -68,6 +68,7 @@ class Menu
             url: $existe ? route($opcion['ruta'], $parametros) : null,
             activa: $existe && $this->request->routeIs($opcion['ruta'], $opcion['ruta'].'.*')
                 && collect($parametros)->every(fn ($valor, $clave) => $this->request->query($clave) === $valor),
+            pendiente: $existe && Vistas::pendiente($opcion['ruta']),
         );
     }
 }

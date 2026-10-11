@@ -1,0 +1,274 @@
+<?php
+
+namespace App\Modules\Academica\Services;
+
+use App\Models\User;
+use App\Support\Alcance;
+use App\Support\DbContext;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Matrícula (RF09, RF29, ADR-030, ADR-032; Flujo Matrícula y cambio de grupo).
+ * Valida cupo, duplicado y choque de horario; NO los prerrequisitos. Docente (S), Coordinador (C),
+ * Jefe (D) y Administrador (G) inscriben; el estudiante se automatricula con la clave de la asignatura.
+ * Retirar exige motivo y lo hacen Coordinador, Jefe y Administrador.
+ */
+class MatriculaService
+{
+    private const VIA = ['G' => 'admin', 'D' => 'head', 'C' => 'coordinator', 'S' => 'teacher'];
+
+    public function __construct(private Alcance $alcance, private HorarioService $horarios) {}
+
+    /**
+     * @param  array{buscar?: string, seccion?: string|int}  $filtros
+     */
+    public function matriculas(User $actor, array $filtros = [], int $porPagina = 25): LengthAwarePaginator
+    {
+        $buscar = mb_strtolower(trim($filtros['buscar'] ?? ''));
+        $consulta = DB::table('enrollments')->join('users', 'users.id', '=', 'enrollments.student_id')
+            ->join('sections', 'sections.id', '=', 'enrollments.section_id')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
+            ->leftJoin('student_profiles', 'student_profiles.user_id', '=', 'users.id')
+            ->where('enrollments.period_id', PeriodoService::activoId())
+            ->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(users.institutional_email) like ?', ["%{$buscar}%"])
+                ->orWhereRaw("lower(users.first_name || ' ' || users.last_name) like ?", ["%{$buscar}%"])
+                ->orWhereRaw('lower(subjects.code) like ?', ["%{$buscar}%"])))
+            ->when($filtros['seccion'] ?? null, fn ($q, $s) => $q->where('enrollments.section_id', $s))
+            ->orderBy('subjects.code')->orderBy('users.last_name')
+            ->select('enrollments.id', 'enrollments.status', 'enrollments.enrolled_via', 'enrollments.created_at', 'users.first_name', 'users.last_name',
+                'users.institutional_email', 'student_profiles.student_code', 'subjects.code', 'sections.code as grupo', 'sections.id as section_id');
+
+        return $this->alcance->secciones($consulta, $actor, 'matricula.gestionar')->paginate($porPagina);
+    }
+
+    /**
+     * Inscribe a un estudiante en una sección de su alcance.
+     */
+    public function inscribir(User $actor, int $estudianteId, int $seccionId): int
+    {
+        $alcance = $this->alcance->exigir($actor, 'matricula.gestionar');
+        if (! $this->alcance->puedeEnSeccion($actor, 'matricula.gestionar', $seccionId)) {
+            abort(403);
+        }
+        if (! DB::table('student_careers')->where('student_id', $estudianteId)->where('status', 'active')->exists()) {
+            throw ValidationException::withMessages(['estudiante' => __('La persona no es estudiante activo.')]);
+        }
+
+        return $this->matricular($estudianteId, $seccionId, self::VIA[$alcance] ?? 'admin', $actor->id);
+    }
+
+    public function retirar(User $actor, int $matriculaId, string $motivo): void
+    {
+        $alcance = $this->alcance->exigir($actor, 'matricula.gestionar');
+        $matricula = DB::table('enrollments')->where('id', $matriculaId)->first() ?? abort(404);
+        if ($alcance === 'S' || ! $this->alcance->puedeEnSeccion($actor, 'matricula.gestionar', (int) $matricula->section_id)) {
+            abort(403);
+        }
+        if ($matricula->status !== 'active') {
+            throw ValidationException::withMessages(['motivo' => __('La matrícula ya no está activa.')]);
+        }
+
+        DbContext::run(function () use ($matricula, $motivo, $actor) {
+            DB::table('enrollments')->where('id', $matricula->id)->update(['status' => 'withdrawn', 'updated_at' => now()]);
+            DB::table('enrollment_changes')->insert(['enrollment_id' => $matricula->id, 'change_type' => 'withdrawn', 'reason' => $motivo, 'actor_id' => $actor->id, 'occurred_at' => now()]);
+        }, 'enrollment.withdrawn', $motivo);
+    }
+
+    /**
+     * Asignaturas de la clave: la clave se compara con las vigentes del período (se guardan con hash).
+     *
+     * @return array{asignatura: object, secciones: Collection<int, object>}
+     */
+    public function seccionesPorClave(User $estudiante, string $clave): array
+    {
+        $this->alcance->exigir($estudiante, 'matricula.automatricular');
+        $periodo = PeriodoService::activoId();
+        $plan = DB::table('student_careers')->where('student_id', $estudiante->id)->where('status', 'active')->value('study_plan_id');
+
+        $candidatas = DB::table('enrollment_keys')->join('subjects', 'subjects.id', '=', 'enrollment_keys.subject_id')
+            ->join('career_subjects', fn ($j) => $j->on('career_subjects.subject_id', '=', 'subjects.id')->where('career_subjects.study_plan_id', $plan))
+            ->where('enrollment_keys.period_id', $periodo)->where('enrollment_keys.is_active', true)
+            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', now()))
+            ->get(['enrollment_keys.key_hash', 'subjects.id', 'subjects.code', 'subjects.name']);
+        $asignatura = $candidatas->first(fn ($k) => Hash::check(trim($clave), $k->key_hash));
+
+        if ($asignatura === null) {
+            throw ValidationException::withMessages(['clave' => __('La clave no es válida, venció o no corresponde a una materia de su carrera.')]);
+        }
+
+        $secciones = DB::table('sections')->where('period_id', $periodo)->where('subject_id', $asignatura->id)->where('status', 'open')
+            ->select('id', 'code', 'max_capacity', DB::raw("(select count(*) from enrollments e where e.section_id = sections.id and e.status = 'active') as inscritos"))
+            ->orderBy('code')->get()
+            ->map(function ($s) use ($estudiante) {
+                $s->llena = (int) $s->inscritos >= (int) $s->max_capacity;
+                $s->choque = $this->horarios->chocaEstudiante($estudiante->id, (int) $s->id);
+                $s->horario = DB::table('section_schedules')->leftJoin('classrooms', 'classrooms.id', '=', 'section_schedules.classroom_id')
+                    ->where('section_id', $s->id)->orderBy('weekday')->get(['weekday', 'start_time', 'end_time', 'classrooms.code as aula']);
+
+                return $s;
+            });
+
+        return ['asignatura' => $asignatura, 'secciones' => $secciones];
+    }
+
+    public function automatricular(User $estudiante, string $clave, int $seccionId): int
+    {
+        $opciones = $this->seccionesPorClave($estudiante, $clave);
+        if (! $opciones['secciones']->contains('id', $seccionId)) {
+            throw ValidationException::withMessages(['seccion' => __('Elija una de las secciones de la materia.')]);
+        }
+
+        return $this->matricular($estudiante->id, $seccionId, 'key', $estudiante->id);
+    }
+
+    /**
+     * Claves vigentes por asignatura del período (Coordinador, su carrera).
+     *
+     * @return Collection<int, object>
+     */
+    public function claves(User $actor): Collection
+    {
+        $this->alcance->exigir($actor, 'matricula.claves.gestionar');
+        $periodo = PeriodoService::activoId();
+
+        return DB::table('subjects')
+            ->whereIn('subjects.id', DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
+                ->whereIn('study_plans.career_id', $this->alcance->carreras($actor))->select('career_subjects.subject_id'))
+            ->leftJoin('enrollment_keys as k', fn ($j) => $j->on('k.subject_id', '=', 'subjects.id')->where('k.period_id', $periodo)->where('k.is_active', true))
+            ->select('subjects.id', 'subjects.code', 'subjects.name', 'k.id as clave_id', 'k.valid_until', 'k.updated_at as generada',
+                DB::raw('(select count(*) from enrollments e where e.subject_id = subjects.id and e.period_id = '.(int) $periodo." and e.status = 'active' and e.enrolled_via = 'key') as por_clave"),
+                DB::raw('(select count(*) from sections s where s.subject_id = subjects.id and s.period_id = '.(int) $periodo.') as secciones'))
+            ->orderBy('subjects.code')->get();
+    }
+
+    /**
+     * Genera (o cambia) la clave de una asignatura. Devuelve la clave en claro una sola vez: se guarda con hash.
+     */
+    public function generarClave(User $actor, int $asignaturaId, ?string $vence = null): string
+    {
+        $this->alcance->exigir($actor, 'matricula.claves.gestionar');
+        if (! $this->claves($actor)->contains('id', $asignaturaId)) {
+            abort(403);
+        }
+        $periodo = PeriodoService::activoId();
+        $codigo = DB::table('subjects')->where('id', $asignaturaId)->value('code');
+        $clave = $codigo.'-'.Str::upper(Str::random(5));
+
+        DbContext::run(function () use ($asignaturaId, $periodo, $clave, $vence) {
+            DB::table('enrollment_keys')->where('subject_id', $asignaturaId)->where('period_id', $periodo)->where('is_active', true)->update(['is_active' => false, 'updated_at' => now()]);
+            DB::table('enrollment_keys')->insert(['subject_id' => $asignaturaId, 'period_id' => $periodo, 'key_hash' => Hash::make($clave),
+                'valid_until' => $vence ? $vence.' 23:59:59' : null, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        }, 'enrollment_key.generated');
+
+        return $clave;
+    }
+
+    public function desactivarClave(User $actor, int $asignaturaId): void
+    {
+        $this->alcance->exigir($actor, 'matricula.claves.gestionar');
+        if (! $this->claves($actor)->contains('id', $asignaturaId)) {
+            abort(403);
+        }
+        DbContext::run(fn () => DB::table('enrollment_keys')->where('subject_id', $asignaturaId)->where('period_id', PeriodoService::activoId())
+            ->where('is_active', true)->update(['is_active' => false, 'updated_at' => now()]), 'enrollment_key.disabled');
+    }
+
+    /**
+     * Solicitudes de cambio de grupo de la carrera (o todas).
+     *
+     * @return Collection<int, object>
+     */
+    public function solicitudes(User $actor, string $estado = 'pending'): Collection
+    {
+        $consulta = DB::table('section_change_requests as r')->join('enrollments as e', 'e.id', '=', 'r.enrollment_id')
+            ->join('users as u', 'u.id', '=', 'e.student_id')->join('sections as origen', 'origen.id', '=', 'e.section_id')
+            ->join('sections as destino', 'destino.id', '=', 'r.target_section_id')->join('subjects', 'subjects.id', '=', 'origen.subject_id')
+            ->leftJoin('student_profiles as p', 'p.user_id', '=', 'u.id')
+            ->when($estado === 'pending', fn ($q) => $q->where('r.status', 'pending'), fn ($q) => $q->where('r.status', '!=', 'pending'))
+            ->orderBy('r.created_at')
+            ->select('r.id', 'r.status', 'r.justification', 'r.created_at', 'r.resolved_at', 'u.first_name', 'u.last_name', 'p.student_code',
+                'subjects.code', 'subjects.name', 'origen.code as grupo_origen', 'destino.code as grupo_destino', 'destino.id as destino_id', 'e.student_id');
+
+        return $this->alcance->secciones($consulta, $actor, 'matricula.gestionar', 'origen.id')->get();
+    }
+
+    /**
+     * Aprueba un cambio de grupo: la matrícula pasa a «transferida» y se crea la nueva, enlazada con transferred_to_id.
+     * Pendiente (RF09): las entregas y notas quedan en la matrícula anterior; falta definir cómo se trasladan a la nueva.
+     */
+    public function aprobarCambio(User $actor, int $solicitudId): void
+    {
+        $solicitud = $this->solicitudPendiente($actor, $solicitudId);
+        $origen = DB::table('enrollments')->where('id', $solicitud->enrollment_id)->first();
+        $destino = DB::table('sections')->where('id', $solicitud->target_section_id)->first();
+
+        $this->validarCupoYChoque((int) $origen->student_id, (int) $destino->id, (int) $origen->section_id);
+
+        DbContext::run(function () use ($actor, $solicitud, $origen, $destino) {
+            DB::table('enrollments')->where('id', $origen->id)->update(['status' => 'transferred', 'updated_at' => now()]);
+            $nueva = DB::table('enrollments')->insertGetId(['student_id' => $origen->student_id, 'section_id' => $destino->id, 'period_id' => $origen->period_id,
+                'subject_id' => $origen->subject_id, 'status' => 'active', 'enrolled_via' => 'group_change', 'enrolled_by' => $actor->id, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('enrollments')->where('id', $origen->id)->update(['transferred_to_id' => $nueva]);
+            DB::table('enrollment_changes')->insert(['enrollment_id' => $origen->id, 'change_type' => 'transferred', 'reason' => $solicitud->justification, 'actor_id' => $actor->id, 'occurred_at' => now()]);
+            DB::table('section_change_requests')->where('id', $solicitud->id)->update(['status' => 'approved', 'resolved_by' => $actor->id, 'resolved_at' => now(), 'updated_at' => now()]);
+        }, 'enrollment.group_changed');
+    }
+
+    public function rechazarCambio(User $actor, int $solicitudId, string $motivo): void
+    {
+        $solicitud = $this->solicitudPendiente($actor, $solicitudId);
+        DbContext::run(fn () => DB::table('section_change_requests')->where('id', $solicitud->id)
+            ->update(['status' => 'rejected', 'resolved_by' => $actor->id, 'resolved_at' => now(), 'updated_at' => now()]), 'enrollment.group_change_rejected', $motivo);
+    }
+
+    private function solicitudPendiente(User $actor, int $solicitudId): object
+    {
+        $solicitud = DB::table('section_change_requests')->where('id', $solicitudId)->first() ?? abort(404);
+        $seccion = (int) DB::table('enrollments')->where('id', $solicitud->enrollment_id)->value('section_id');
+        if (! $this->alcance->puedeEnSeccion($actor, 'matricula.gestionar', $seccion)) {
+            abort(403);
+        }
+        if ($solicitud->status !== 'pending') {
+            throw ValidationException::withMessages(['solicitud' => __('La solicitud ya fue resuelta.')]);
+        }
+
+        return $solicitud;
+    }
+
+    private function matricular(int $estudianteId, int $seccionId, string $via, int $actorId): int
+    {
+        $seccion = DB::table('sections')->where('id', $seccionId)->first() ?? abort(404);
+        if (DB::table('enrollments')->where('student_id', $estudianteId)->where('period_id', $seccion->period_id)
+            ->where('subject_id', $seccion->subject_id)->where('status', 'active')->exists()) {
+            throw ValidationException::withMessages(['seccion' => __('El estudiante ya está inscrito en esta materia en el período.')]);
+        }
+        $this->validarCupoYChoque($estudianteId, $seccionId);
+
+        return DbContext::run(function () use ($estudianteId, $seccion, $via, $actorId) {
+            $id = DB::table('enrollments')->insertGetId(['student_id' => $estudianteId, 'section_id' => $seccion->id, 'period_id' => $seccion->period_id,
+                'subject_id' => $seccion->subject_id, 'status' => 'active', 'enrolled_via' => $via, 'enrolled_by' => $actorId, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('enrollment_changes')->insert(['enrollment_id' => $id, 'change_type' => 'enrolled', 'actor_id' => $actorId, 'occurred_at' => now()]);
+
+            return $id;
+        }, 'enrollment.created');
+    }
+
+    private function validarCupoYChoque(int $estudianteId, int $seccionId, ?int $ignorarSeccion = null): void
+    {
+        $seccion = DB::table('sections')->where('id', $seccionId)->first();
+        if ($seccion->status !== 'open') {
+            throw ValidationException::withMessages(['seccion' => __('La sección no está abierta.')]);
+        }
+        $inscritos = DB::table('enrollments')->where('section_id', $seccionId)->where('status', 'active')->count();
+        if ($inscritos >= (int) $seccion->max_capacity) {
+            throw ValidationException::withMessages(['seccion' => __('La sección está llena.')]);
+        }
+        if ($choque = $this->horarios->chocaEstudiante($estudianteId, $seccionId, $ignorarSeccion)) {
+            throw ValidationException::withMessages(['seccion' => __('Choca con el horario de :seccion.', ['seccion' => $choque])]);
+        }
+    }
+}

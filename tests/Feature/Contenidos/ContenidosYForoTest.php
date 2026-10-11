@@ -1,0 +1,122 @@
+<?php
+
+use App\Modules\Comunicacion\Livewire\Foro;
+use App\Modules\Comunicacion\Livewire\HiloForo;
+use App\Modules\Contenidos\Livewire\ContenidosSeccion;
+use App\Modules\Contenidos\Livewire\Importar;
+use App\Support\DbContext;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+
+use function Pest\Laravel\actingAs;
+
+uses(RefreshDatabase::class);
+
+/** Una unidad con un recurso de lectura manual. */
+function unidadConRecurso(array $e, string $completion = 'manual'): array
+{
+    return DbContext::system(function () use ($e, $completion) {
+        $unidad = DB::table('units')->insertGetId(['section_id' => $e['seccion'], 'title' => 'Unidad 1 · Fundamentos', 'position' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        $ulid = (string) str()->ulid();
+        $recurso = DB::table('resources')->insertGetId(['ulid' => $ulid, 'unit_id' => $unidad, 'resource_type' => 'page', 'title' => 'Lectura guiada', 'html_content' => '<p>Hola</p>',
+            'completion_mode' => $completion, 'position' => 1, 'created_at' => now(), 'updated_at' => now()]);
+
+        return compact('unidad', 'recurso', 'ulid');
+    });
+}
+
+it('shows the units to the enrolled student and records manual progress', function () {
+    $e = escenario();
+    $c = unidadConRecurso($e);
+    actingAs($e['estudiante']);
+
+    Livewire::test(ContenidosSeccion::class, ['seccion' => $e['ulid']])->assertSee('Unidad 1 · Fundamentos')->assertSee('Ya lo leí')->call('marcarLeido', $c['recurso']);
+
+    expect(DB::table('resource_progress')->where('enrollment_id', $e['matricula'])->where('resource_id', $c['recurso'])->value('origin'))->toBe('manual');
+});
+
+it('completes an automatic resource when the student opens it and logs the access', function () {
+    $e = escenario();
+    $c = unidadConRecurso($e, 'automatic');
+
+    actingAs($e['estudiante'])->get(route('secciones.recurso', ['seccion' => $e['ulid'], 'recurso' => $c['ulid']]))->assertOk()->assertSeeText('Lectura guiada');
+
+    expect(DB::table('resource_access_logs')->where('enrollment_id', $e['matricula'])->count())->toBe(1)
+        ->and(DB::table('resource_progress')->where('enrollment_id', $e['matricula'])->value('origin'))->toBe('rule');
+});
+
+it('forbids the contents of a section outside the student enrollments', function () {
+    $e = escenario();
+
+    actingAs($e['estudiante'])->get(route('secciones.contenidos', ['seccion' => $e['otraUlid']]))->assertForbidden();
+});
+
+it('lets the teacher publish a file and move it to the trash and back', function () {
+    Storage::fake();
+    $e = escenario();
+    $c = unidadConRecurso($e);
+    actingAs($e['docente']);
+
+    Livewire::test(ContenidosSeccion::class, ['seccion' => $e['ulid']])
+        ->call('nuevoRecurso', $c['unidad'])->set('tipo', 'file')->set('tituloRecurso', 'Guía 1')
+        ->set('archivo', UploadedFile::fake()->create('guia.pdf', 100, 'application/pdf'))->call('agregarRecurso')->assertHasNoErrors()
+        ->call('eliminar', $c['recurso']);
+
+    expect(DB::table('resources')->where('title', 'Guía 1')->value('file_path'))->not->toBeNull()
+        ->and(DB::table('resources')->where('id', $c['recurso'])->value('deleted_at'))->not->toBeNull();
+
+    actingAs($e['docente'])->get(route('secciones.papelera', ['seccion' => $e['ulid']]))->assertOk()->assertSeeText('Lectura guiada');
+});
+
+it('does not let a student manage contents', function () {
+    $e = escenario();
+
+    actingAs($e['estudiante'])->get(route('secciones.papelera', ['seccion' => $e['ulid']]))->assertForbidden();
+});
+
+it('imports the units of a previous section of the same subject', function () {
+    $e = escenario();
+    $anterior = DbContext::system(function () use ($e) {
+        $periodo = DB::table('academic_periods')->insertGetId(['name' => '2026-I', 'start_date' => '2026-02-02', 'end_date' => '2026-06-19', 'status' => 'closed', 'created_at' => now(), 'updated_at' => now()]);
+        $seccion = DB::table('sections')->insertGetId(['ulid' => (string) str()->ulid(), 'period_id' => $periodo, 'subject_id' => $e['prn'], 'code' => '01', 'max_capacity' => 40, 'created_at' => now(), 'updated_at' => now()]);
+        $unidad = DB::table('units')->insertGetId(['section_id' => $seccion, 'title' => 'Unidad heredada', 'position' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('resources')->insert(['ulid' => (string) str()->ulid(), 'unit_id' => $unidad, 'resource_type' => 'link', 'title' => 'Manual PHP', 'url' => 'https://php.net', 'completion_mode' => 'manual', 'position' => 1, 'created_at' => now(), 'updated_at' => now()]);
+
+        return $seccion;
+    });
+    actingAs($e['docente']);
+
+    Livewire::test(Importar::class, ['seccion' => $e['ulid']])->set('origen', $anterior)->call('importar');
+
+    expect(DB::table('units')->where('section_id', $e['seccion'])->value('title'))->toBe('Unidad heredada')
+        ->and(DB::table('content_copies')->count())->toBe(1);
+});
+
+it('shows the teacher the access heat map', function () {
+    $e = escenario();
+    unidadConRecurso($e);
+
+    actingAs($e['docente'])->get(route('secciones.analitica', ['seccion' => $e['ulid']]))->assertOk()->assertSeeText(['Mapa de calor', 'Lectura guiada']);
+});
+
+it('opens a thread, answers it nested and lets the teacher close it', function () {
+    $e = escenario();
+    actingAs($e['estudiante']);
+    Livewire::test(Foro::class, ['seccion' => $e['ulid']])->set('titulo', 'Duda de recursividad')->set('mensaje', '¿Cómo se detiene?')->call('crear');
+    $hilo = (int) DB::table('forum_threads')->value('id');
+    $raiz = (int) DB::table('forum_posts')->value('id');
+
+    actingAs($e['docente']);
+    Livewire::test(HiloForo::class, ['seccion' => $e['ulid'], 'hilo' => $hilo])
+        ->call('responderA', $raiz)->set('mensaje', 'Con el caso base.')->call('responder')->assertHasNoErrors()
+        ->call('moderar', 'cerrar', null);
+
+    expect(DB::table('forum_posts')->where('parent_post_id', $raiz)->value('body_html'))->toBe('Con el caso base.')
+        ->and((bool) DB::table('forum_threads')->where('id', $hilo)->value('is_closed'))->toBeTrue();
+
+    actingAs($e['estudiante']);
+    Livewire::test(HiloForo::class, ['seccion' => $e['ulid'], 'hilo' => $hilo])->set('mensaje', 'Gracias')->call('responder')->assertHasErrors(['mensaje']);
+});

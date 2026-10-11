@@ -1,51 +1,55 @@
 {{--
     Menú unificado (ADR-034). Recibe $menu de App\Support\Navegacion\Menu.
-    Dentro del layout se muestra completo o contraído a íconos según «contraido» (Alpine).
+    $compacto = true en el menú fijo (se contrae a íconos con $store.menu.contraido); false en el panel móvil.
+    La opción activa la marca wire:current, porque el menú fijo persiste entre páginas (ADR-035).
 --}}
-<nav aria-label="{{ __('Menú principal') }}" class="flex flex-1 flex-col gap-4 overflow-y-auto px-3 py-4">
+@php
+    $contraido = $compacto ? '$store.menu.contraido' : 'false';
+    $clasesActiva = 'bg-marca-50 text-marca-700 font-semibold before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-r before:bg-marca-600 [&_[data-slot=icon]]:text-marca-600';
+@endphp
+
+<nav aria-label="{{ __('Menú principal') }}" class="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
     @foreach ($menu['grupos'] as $grupo)
-        <div class="flex flex-col gap-1">
+        <div class="flex flex-col gap-0.5">
             @if ($menu['conTitulos'] && $grupo['titulo'])
-                <p x-show="! contraido" class="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-zinc-500">{{ $grupo['titulo'] }}</p>
-                <hr x-show="contraido" x-cloak class="mx-2 border-zinc-200">
+                <p x-show="! {{ $contraido }}" class="px-3 pb-1.5 text-xs font-semibold uppercase tracking-wider text-texto-suave">{{ $grupo['titulo'] }}</p>
+                <hr x-show="{{ $contraido }}" x-cloak class="mx-2 mb-1 border-borde">
             @endif
             @foreach ($grupo['opciones'] as $opcion)
                 @if ($opcion->disponible())
                     <a
                         href="{{ $opcion->url }}"
+                        wire:navigate
+                        wire:current="{{ $clasesActiva }}"
                         @if ($opcion->activa) aria-current="page" @endif
-                        :title="contraido ? @js($opcion->etiqueta) : null"
+                        :title="{{ $contraido }} ? @js($opcion->etiqueta) : null"
                         @class([
-                            'group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition',
-                            'bg-marca-50 text-marca-800' => $opcion->activa,
-                            'text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900' => ! $opcion->activa,
+                            'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-texto transition hover:bg-zinc-100',
+                            $clasesActiva => $opcion->activa,
                         ])
                     >
-                        <x-ui.icon :name="$opcion->icono" @class(['text-marca-700' => $opcion->activa, 'text-zinc-500 group-hover:text-zinc-700' => ! $opcion->activa]) />
-                        <span x-show="! contraido" class="truncate">{{ $opcion->etiqueta }}</span>
+                        <x-ui.icon :name="$opcion->icono" class="text-texto-suave group-hover:text-texto" />
+                        <span x-show="! {{ $contraido }}" class="flex-1 truncate">{{ $opcion->etiqueta }}</span>
+                        @if ($opcion->pendiente)
+                            <span x-show="! {{ $contraido }}" class="size-1.5 rounded-full bg-texto-desactivado" title="{{ __('En construcción') }}"></span>
+                        @endif
                     </a>
                 @else
-                    <span
-                        aria-disabled="true"
-                        :title="contraido ? @js($opcion->etiqueta.' (pronto)') : null"
-                        class="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-zinc-400"
-                    >
+                    <span aria-disabled="true" :title="{{ $contraido }} ? @js($opcion->etiqueta.' (pronto)') : null" class="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2 text-sm text-texto-desactivado">
                         <x-ui.icon :name="$opcion->icono" />
-                        <span x-show="! contraido" class="flex-1 truncate">{{ $opcion->etiqueta }}</span>
-                        <span x-show="! contraido" class="text-[10px] font-semibold uppercase tracking-wide">{{ __('Pronto') }}</span>
+                        <span x-show="! {{ $contraido }}" class="flex-1 truncate">{{ $opcion->etiqueta }}</span>
+                        <span x-show="! {{ $contraido }}" class="text-[10px] font-semibold uppercase tracking-wide">{{ __('Pronto') }}</span>
                     </span>
                 @endif
             @endforeach
         </div>
     @endforeach
 
-    @if (Route::has('logout'))
-        <form method="POST" action="{{ route('logout') }}" class="mt-auto">
-            @csrf
-            <button type="submit" :title="contraido ? @js(__('Cerrar sesión')) : null" class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900">
-                <x-ui.icon name="arrow-right-start-on-rectangle" class="text-zinc-500" />
-                <span x-show="! contraido">{{ __('Cerrar sesión') }}</span>
-            </button>
-        </form>
-    @endif
+    <form method="POST" action="{{ route('logout') }}" class="mt-auto">
+        @csrf
+        <button type="submit" :title="{{ $contraido }} ? @js(__('Cerrar sesión')) : null" class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-texto hover:bg-zinc-100">
+            <x-ui.icon name="arrow-right-start-on-rectangle" class="text-texto-suave" />
+            <span x-show="! {{ $contraido }}">{{ __('Cerrar sesión') }}</span>
+        </button>
+    </form>
 </nav>

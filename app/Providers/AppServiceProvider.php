@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Support\Alcance;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -11,7 +12,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Una instancia por petición: guarda en memoria los departamentos y carreras del usuario.
+        $this->app->scoped(Alcance::class);
     }
 
     /**

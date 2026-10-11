@@ -2,16 +2,13 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\Facades\Route;
-use Illuminate\Support\ServiceProvider;
-
 /**
- * Módulo Dashboards y reportes (ADR-017): panel de inicio por rol (RF24).
+ * Módulo Dashboards y reportes (ADR-017): componentes Livewire y rutas.
  */
-class ReportesServiceProvider extends ServiceProvider
+class ReportesServiceProvider extends ModuloServiceProvider
 {
-    public function boot(): void
+    protected function modulo(): string
     {
-        Route::middleware('web')->group(app_path('Modules/Reportes/routes.php'));
+        return 'Reportes';
     }
 }

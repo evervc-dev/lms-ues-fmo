@@ -1,0 +1,32 @@
+<?php
+
+use App\Modules\Academica\Livewire\CargaAcademica;
+use App\Modules\Academica\Livewire\Catalogo;
+use App\Modules\Academica\Livewire\ClavesMatricula;
+use App\Modules\Academica\Livewire\Estructura;
+use App\Modules\Academica\Livewire\EstudiantesSeccion;
+use App\Modules\Academica\Livewire\Matricula;
+use App\Modules\Academica\Livewire\MisMaterias;
+use App\Modules\Academica\Livewire\Oferta;
+use App\Modules\Academica\Livewire\PeriodoDetalle;
+use App\Modules\Academica\Livewire\Periodos;
+use App\Modules\Academica\Livewire\Secciones;
+use App\Modules\Academica\Livewire\SolicitudesCambio;
+use Illuminate\Support\Facades\Route;
+
+// Vistas del registro (config/vistas.php): mismo nombre y URI.
+Route::middleware('auth')->group(function (): void {
+    Route::livewire('/periodos', Periodos::class)->middleware('permission:periodos.gestionar')->name('periodos');
+    Route::livewire('/periodos/{periodo}', PeriodoDetalle::class)->middleware('permission:periodos.gestionar')->whereNumber('periodo')->name('periodos.show');
+    Route::livewire('/catalogo', Catalogo::class)->middleware('permission:asignaturas.gestionar')->name('catalogo');
+    Route::livewire('/catalogo/estructura', Estructura::class)->middleware('permission:asignaturas.gestionar')->name('catalogo.estructura');
+    // Docente (contenidos.gestionar), Coordinador (contenidos.analitica.ver) y Jefe (cierre.autorizar): los roles con un ámbito de secciones.
+    Route::livewire('/secciones', Secciones::class)->middleware('permission:contenidos.gestionar|contenidos.analitica.ver|cierre.autorizar')->name('secciones');
+    Route::livewire('/carga-academica', CargaAcademica::class)->middleware('permission:secciones.gestionar')->name('carga-academica');
+    Route::livewire('/matricula', Matricula::class)->middleware('permission:matricula.gestionar')->name('matricula');
+    Route::livewire('/matricula/claves', ClavesMatricula::class)->middleware('permission:matricula.claves.gestionar')->name('matricula.claves');
+    Route::livewire('/matricula/solicitudes', SolicitudesCambio::class)->middleware('permission:matricula.gestionar')->name('matricula.solicitudes');
+    Route::livewire('/materias', MisMaterias::class)->middleware('permission:matricula.automatricular')->name('materias');
+    Route::livewire('/secciones/{seccion}/estudiantes', EstudiantesSeccion::class)->middleware('permission:matricula.gestionar')->name('secciones.estudiantes');
+    Route::livewire('/oferta', Oferta::class)->middleware('permission:oferta.estadisticas.ver')->name('oferta');
+});

@@ -59,12 +59,24 @@ it('hides an option when the role loses its permission', function () {
     expect(menuDe($usuario->fresh())['Consultas'])->not->toContain('auditoria');
 });
 
-it('disables options whose route does not exist yet', function () {
-    $opciones = collect(app(Menu::class)->para(usuarioCon('estudiante'))['grupos'])->flatMap(fn ($grupo) => $grupo['opciones'])->keyBy('clave');
+it('marks options that still lead to an under-construction page', function () {
+    config(['navegacion.grupos.0.opciones' => [
+        ['clave' => 'inicio', 'etiqueta' => 'Inicio', 'ruta' => 'inicio', 'icono' => 'home'],
+        ['clave' => 'calendario', 'etiqueta' => 'Google Calendar', 'ruta' => 'perfil.google-calendar', 'icono' => 'calendar-days'],
+    ]]);
+    $opciones = collect(app(Menu::class)->para(usuarioCon('docente'))['grupos'][0]['opciones'])->keyBy('clave');
 
-    expect($opciones['inicio']->url)->toBe(route('inicio'))
-        ->and($opciones['mis-materias']->url)->toBeNull()
-        ->and($opciones['mis-materias']->disponible())->toBeFalse();
+    expect($opciones['inicio']->pendiente)->toBeFalse()
+        ->and($opciones['calendario']->url)->toBe(route('perfil.google-calendar'))
+        ->and($opciones['calendario']->pendiente)->toBeTrue();
+});
+
+it('disables options whose route does not exist', function () {
+    config(['navegacion.grupos.0.opciones' => [['clave' => 'fantasma', 'etiqueta' => 'Fantasma', 'ruta' => 'no.existe', 'icono' => 'home']]]);
+
+    $opcion = app(Menu::class)->para(usuarioCon('estudiante'))['grupos'][0]['opciones'][0];
+
+    expect($opcion->url)->toBeNull()->and($opcion->disponible())->toBeFalse();
 });
 
 it('shows group titles only when there are at least two titled groups', function () {
