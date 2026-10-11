@@ -25,15 +25,21 @@ ENV VITE_APP_NAME="LMS UES" \
     VITE_REVERB_APP_KEY=${VITE_REVERB_APP_KEY}
 RUN bun run build
 
-# 3. Imagen final
-FROM php:8.4-fpm-alpine
-COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
+# 3. Imagen final con los paquetes precompilados de PHP 8.4 de Alpine: sin compilar extensiones
+#    (install-php-extensions descarga clang/LLVM, cientos de MB).
+FROM alpine:3.22
+RUN apk add --no-cache \
+        php84 php84-fpm php84-opcache php84-pdo_pgsql php84-intl php84-zip php84-pcntl php84-posix \
+        php84-bcmath php84-mbstring php84-xml php84-dom php84-xmlwriter php84-xmlreader php84-simplexml \
+        php84-tokenizer php84-session php84-fileinfo php84-ctype php84-curl php84-openssl php84-phar \
+        php84-iconv php84-sodium php84-sockets \
+        nginx supervisor curl su-exec tzdata \
+    && ln -sf /usr/bin/php84 /usr/bin/php \
+    && adduser -u 82 -D -S -H -G www-data www-data
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
-RUN install-php-extensions pdo_pgsql intl zip pcntl bcmath opcache \
-    && apk add --no-cache nginx supervisor curl su-exec tzdata
 
-COPY docker/php.ini /usr/local/etc/php/conf.d/zz-lms.ini
-COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-lms.conf
+COPY docker/php.ini /etc/php84/conf.d/99-lms.ini
+COPY docker/php-fpm.conf /etc/php84/php-fpm.d/zz-lms.conf
 COPY docker/nginx.conf /etc/nginx/http.d/default.conf
 COPY docker/supervisord.conf /etc/supervisord.conf
 COPY docker/entrypoint.sh /usr/local/bin/lms-entrypoint
