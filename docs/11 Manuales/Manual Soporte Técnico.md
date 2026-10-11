@@ -1,0 +1,31 @@
+---
+tipo: manual
+rol: "[[Soporte Técnico]]"
+ayuda_ruta: /ayuda/soporte-tecnico
+estado: esqueleto
+---
+
+# Manual del Soporte Técnico
+
+Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exista la interfaz. Se publica en la app en `/ayuda/soporte-tecnico` ([[Ayuda en la app]]).
+
+## 1. Ingresar al sistema
+*Requisitos: [[RF01]]*
+
+1. Abra la plataforma y pulse **Iniciar sesión con Google**.
+2. Elija su cuenta institucional **@ues.edu.sv**. Otras cuentas son rechazadas.
+3. Si aparece «Su cuenta no está habilitada», contacte al Administrador: su usuario aún no fue dado de alta.
+4. Su sesión se cierra sola tras 30 minutos sin actividad. Desde **Mi perfil → Sesiones** puede cerrar las sesiones abiertas en otros equipos.
+
+> [!example] Captura pendiente
+> Pantalla: ingresar al sistema.
+
+## 2. Atender solicitudes de cambio de teléfono
+*Requisitos: [[RF27]]*
+
+1. Abra **Dispositivos → Solicitudes pendientes**. La identidad ya la garantiza la sesión de Google del estudiante.
+2. Revise el motivo y, si hubo un cambio en los últimos 30 días, la justificación adjunta.
+3. Pulse **Aprobar** (revoca el dispositivo anterior) o **Rechazar** con un motivo. El estudiante recibe un aviso y la acción queda auditada.
+
+> [!example] Captura pendiente
+> Pantalla: atender solicitudes de cambio de teléfono.

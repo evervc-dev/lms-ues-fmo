@@ -1,0 +1,26 @@
+---
+tipo: prueba
+rf: "[[RF21]]"
+nombre: Asistencia virtual y gestión de videoconferencias
+prioridad: Media
+nivel: browser + feature
+casos: 8
+estado: pendiente
+---
+
+# CP-RF21 · Asistencia virtual y gestión de videoconferencias
+
+Casos derivados de los criterios de aceptación de [[RF21]]. Nivel: **browser + feature**. Ver [[Estrategia de pruebas]].
+
+| ID | Caso (Dado / Cuando / Entonces) | Estado |
+|---|---|---|
+| CP-RF21-01 | **Dado** el docente, **cuando** programa una clase virtual, **entonces** se crea el evento en Google Calendar con enlace de Meet y se invita a los matriculados. | pendiente |
+| CP-RF21-02 | **Dado** una clase finalizada, **cuando** el docente sube el reporte de Meet (CSV o Excel exportado de Google Sheets), **entonces** el sistema lo lee, suma el tiempo de cada estudiante y muestra una vista previa antes de confirmar. | pendiente |
+| CP-RF21-03 | **Dado** una fila del reporte con un correo `@ues.edu.sv` matriculado, **entonces** se asocia automáticamente al estudiante. | pendiente |
+| CP-RF21-04 | **Dado** una fila sin correo o con un correo que no está en la sección (entró por el enlace sin su cuenta), **entonces** aparece en «Sin asociar» y el docente la asigna a mano o la descarta. | pendiente |
+| CP-RF21-05 | **Dado** un estudiante matriculado que no aparece en el reporte, **entonces** queda Ausente. | pendiente |
+| CP-RF21-06 | **Dado** un porcentaje igual o mayor a 70 % de la duración programada, **entonces** queda Presente; si es menor, Ausente. | pendiente |
+| CP-RF21-07 | **Dado** un reporte que ya se subió para esa sesión, **cuando** se sube otro, **entonces** reemplaza al anterior y el cambio queda en la auditoría. | pendiente |
+| CP-RF21-08 | **Dado** un reporte cuya fecha no coincide con la sesión, **entonces** se rechaza con un aviso. | pendiente |
+
+> Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF21-01 …')`.

@@ -1,0 +1,87 @@
+---
+tipo: calidad
+estado: revisado
+rnf: ["[[RNF07]]", "[[RNF14]]"]
+adr: ["[[ADR-014 Ramas y CI en GitHub Actions]]"]
+---
+
+# Flujo de ramas y CI
+
+Decidido el 10/10/2026 ([[ADR-014 Ramas y CI en GitHub Actions]]).
+
+## Ramas
+| Rama | Propósito | Protección |
+|---|---|---|
+| `main` | Producción | **Protegida.** Solo recibe PR desde `test`. Exige **2 aprobaciones**, CI en verde, navegador y k6 en verde. Sin push directo ni force-push |
+| `test` | Integración y pruebas | Protegida. Recibe PR desde `feature/*`. Exige **1 aprobación** y CI en verde |
+| `feature/RFxx-op<ID>-<desc>` | Trabajo diario, p. ej. `feature/RF20-op123-qr-gps` | Libre |
+| `hotfix/<desc>` | Urgencias de producción | PR a `main` (2 aprobaciones); luego se une de vuelta a `test` |
+
+```mermaid
+gitGraph
+  commit id: "inicio"
+  branch test
+  checkout test
+  branch feature/RF20-qr
+  checkout feature/RF20-qr
+  commit id: "QR 15 min"
+  commit id: "validación GPS"
+  checkout test
+  merge feature/RF20-qr id: "PR (1 aprobación)"
+  checkout main
+  merge test id: "Release (2 aprobaciones)" tag: "v0.1.0"
+```
+
+## Pipeline (GitHub Actions)
+| Etapa | PR a `test` | PR a `main` |
+|---|---|---|
+| Pint (`--test`) | ✅ | ✅ |
+| Larastan nivel 5 | ✅ | ✅ |
+| Pest unit, feature y arch con cobertura ≥ 70 % | ✅ | ✅ |
+| Pest Browser (5 flujos críticos) | ✅ | ✅ |
+| k6 contra **staging** | — | ✅ |
+| Revisión humana | 1 | 2 |
+
+```yaml
+# .github/workflows/ci.yml (borrador)
+name: CI
+on:
+  pull_request:
+    branches: [test, main]
+jobs:
+  calidad:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', coverage: pcov }
+      - run: composer install --no-interaction --prefer-dist
+      - run: cp .env.example .env && php artisan key:generate
+      - run: vendor/bin/pint --test
+      - run: vendor/bin/phpstan analyse --level=5
+      - run: vendor/bin/pest --parallel --coverage --min=70
+        env: { DB_CONNECTION: sqlite, DB_DATABASE: ':memory:' }
+  navegador:
+    needs: calidad
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4' }
+      - uses: oven-sh/setup-bun@v2
+      - run: composer install --no-interaction && bun install --frozen-lockfile && bun run build
+      - run: bunx playwright install --with-deps chromium
+      - run: vendor/bin/pest --group=browser
+```
+
+> [!info] Entornos ([[ADR-019 Entornos]])
+> `test` se despliega en **staging** y `main` en **producción**. No hay previews por PR.
+
+## Revisión de código
+Lo que debe confirmar el revisor:
+- [ ] El título del PR lleva el RF y `OP#<ID>` del paquete de trabajo de OpenProject, p. ej. `RF20 · Validación GPS (OP#123)` ([[OpenProject]]).
+- [ ] Hay pruebas para cada criterio de aceptación tocado.
+- [ ] Las Policies cubren el alcance del rol ([[Matriz RBAC]]).
+- [ ] Los cambios a entidades críticas quedan auditados ([[RNF02]]).
+- [ ] Los textos están en español ([[RNF11]]).
+- [ ] No hay secretos ni datos reales en el código.

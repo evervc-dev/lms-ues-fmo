@@ -1,0 +1,21 @@
+---
+tipo: prueba
+rf: "[[RF08]]"
+nombre: Gestión de grupos o secciones
+prioridad: Alta
+nivel: feature
+casos: 3
+estado: pendiente
+---
+
+# CP-RF08 · Gestión de grupos o secciones
+
+Casos derivados de los criterios de aceptación de [[RF08]]. Nivel: **feature**. Ver [[Estrategia de pruebas]].
+
+| ID | Caso (Dado / Cuando / Entonces) | Estado |
+|---|---|---|
+| CP-RF08-01 | **Dado** un docente o un aula ya ocupados en ese día y hora, **cuando** se guarda la sección, **entonces** se rechaza indicando el conflicto. | pendiente |
+| CP-RF08-02 | **Dado** una sección, **entonces** puede tener más de un docente. | pendiente |
+| CP-RF08-03 | **Dado** un cambio de horario o aula, **entonces** se notifica a los estudiantes y docentes involucrados ([[RF23]]). | pendiente |
+
+> Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF08-01 …')`.
