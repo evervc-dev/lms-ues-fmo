@@ -45,7 +45,8 @@ La documentación vive en el vault de Obsidian en `docs/`. Antes de implementar 
   - Tablas y columnas en **inglés snake_case**; modelos en inglés singular (`Enrollment`, `AttendanceRecord`). PK `bigint`, más `ulid` en las entidades expuestas en URL. Fechas `timestamptz` en UTC.
   - Soft delete **solo** en `units` y `resources`. Notas, asistencia, entregas y progreso se ligan a `enrollment_id`.
   - **Híbrido:** restricciones declarativas (UNIQUE, CHECK, FK compuestas, índices parciales, EXCLUDE) y **triggers solo de auditoría e inmutabilidad** en PostgreSQL. Las operaciones de varios pasos van en los Services, dentro de `App\Support\DbContext::run()`, que fija el actor (`app.user_id`); sin él, el trigger rechaza la escritura (`AC900`). Los errores SQL se traducen con `App\Support\DbError`.
-  - SQL que el Schema Builder no soporta va en `database/sql/` y se ejecuta desde la migración con `DB::unprepared()`.
+  - **Migraciones adaptativas (ADR-033):** deben correr en SQLite (por defecto) y en PostgreSQL. Usa `App\Support\Database\Adaptive`: `partialUnique()` en ambos; `check()`, `citext()` y `pgsqlFile()` solo en PostgreSQL. El SQL propio de PostgreSQL va en `database/sql/pgsql/` (y su reversa en `99_drop.sql`). Prueba siempre `migrate:fresh` en SQLite.
+  - En PostgreSQL toda escritura en tablas auditadas va dentro de `DbContext::run()` (o `DbContext::system()` en seeders y jobs); la lectura de auditoría fija `DbContext::auditScope()`.
   - El modelo de referencia es `docs/07 Datos/Modelo entidad-relación.md`; no inventes tablas ni columnas.
 - Permisos con `spatie/laravel-permission`, con los nombres exactos de la Matriz RBAC (p. ej. `asistencia.sesion.abrir`).
 - Todo cambio en una entidad crítica se audita con los triggers de PostgreSQL (no uses paquetes de auditoría).
@@ -56,7 +57,7 @@ La documentación vive en el vault de Obsidian en `docs/`. Antes de implementar 
 
 - **Pest**. Cada criterio de aceptación tiene una prueba con su ID: `it('CP-RF20-03 rechaza fuera del área', ...)`.
 - `composer check` debe pasar: Pint, Larastan nivel 5 y cobertura ≥ 70 %.
-- Las pruebas Feature y Browser usan **PostgreSQL** (`lms_test`); las Unit y Arch no usan base de datos.
+- Las pruebas usan **SQLite en memoria** por defecto y la CI las repite en **PostgreSQL**. Las que dependen de triggers, RLS, CHECK o EXCLUDE se saltan fuera de pgsql con `->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', ...)`.
 - Ramas: `<modulo>-rfxx-<corto>` (propiedad `rama` del RF; p. ej. `asistencia-rf20-qr`), creada desde `test` → PR a `test` → PR a `main`. Nunca hagas push a `main` ni a `test`.
 
 ## Gestión del trabajo: OpenProject
@@ -142,10 +143,12 @@ En el PR: título con `RFxx` y `OP#<ID>`; descripción con los CP cubiertos, cap
 
 - `search-docs` **antes** de usar una característica de Laravel, Livewire, Pest, Horizon o Reverb: consulta la documentación de la versión instalada, no la de tu memoria.
 - `database-schema` antes de escribir una migración o una consulta.
-- `list-routes` antes de crear rutas.
-- `tinker` para verificar comportamiento; `database-query` para leer datos (solo lectura).
+- `php artisan route:list --except-vendor` antes de crear rutas (Boost 2.10 no trae herramienta de rutas).
+- `database-query` para leer datos (solo lectura); `php artisan tinker --execute '...'` solo si una prueba no lo cubre.
+- `database-connections` para saber si la conexión activa es `sqlite` o `pgsql` antes de razonar sobre restricciones o triggers (ADR-033).
 - `last-error`, `read-log-entries` y `browser-logs` al depurar, antes de suponer la causa.
 - `application-info` al empezar una sesión: versiones y paquetes instalados.
+- `record-rule` para dejar una regla del proyecto que descubras (va a `.ai/rules`); avisa al usuario cuando lo hagas.
 
 ## Prohibido
 
@@ -253,6 +256,16 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 
 - Laravel can be deployed using [Laravel Cloud](https://cloud.laravel.com/), which is the fastest way to deploy and scale production Laravel applications.
 - Activate the `deploying-to-cloud` skill whenever deploying to Laravel Cloud, configuring Cloud environments or resources, using the Cloud CLI, or troubleshooting Cloud deployments.
+
+=== tests rules ===
+
+# Test Enforcement
+
+- Add or update tests for behavior and logic changes when a test provides meaningful regression coverage.
+- Pure copy, styling, and layout-only changes do not require new or updated tests.
+- When test coverage applies, run the affected tests and ensure they pass.
+- Test the changed behavior and its important failure modes, but do not add tests beyond them.
+- Read the `testing-best-practices` skill before writing tests.
 
 === laravel/core rules ===
 

@@ -17,7 +17,7 @@ Un identificador `RFxx`, un flujo o un `CP-RFxx-NN`, y el `OP#<ID>` de su paquet
    - el flujo de `docs/08 Flujos/` relacionado
    - la sección del módulo en `docs/07 Datos/Modelo entidad-relación.md`
    - los permisos del RF en `docs/04 Roles/Matriz RBAC.md`
-   - el estado actual del código y del esquema (Boost: `database-schema`, `list-routes`)
+   - el estado actual del código y del esquema (Boost: `database-schema`; rutas con `php artisan route:list`)
 2. **Dudas.** Lista lo que el vault no define y pregúntalo: opciones + *(Recomendado)*, máximo 4 por ronda.
 3. **Plan.** Presenta el plan con el formato de la guía y **espera aprobación**.
 4. **Estado.** Pon el RF en `estado: en-desarrollo` en el vault y la tarea en *En progreso* en OpenProject (`scripts/openproject.py estado <ID> "En progreso"`).

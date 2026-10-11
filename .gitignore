@@ -28,3 +28,6 @@ Thumbs.db
 /docs/.obsidian/workspace*.json
 /docs/.obsidian/cache
 /docs/.trash/
+
+# Vault abierto desde la raíz por error (el vault es docs/)
+/.obsidian/

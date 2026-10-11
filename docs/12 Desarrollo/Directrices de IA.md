@@ -20,7 +20,7 @@ flowchart LR
 ```
 - **Una sola fuente:** las directrices propias viven en `.ai/guidelines/`. Boost las combina con las suyas (Laravel 12, Livewire, Pest, Pint) en **`AGENTS.md`**, que leen las 5 herramientas. `CLAUDE.md` solo importa `AGENTS.md`, así que no se duplica nada (`config/boost.php` lo configura).
 - **No edite** `AGENTS.md` ni los archivos MCP: edite `.ai/guidelines/` y corra `php artisan boost:update`. `composer setup` ya lo ejecuta.
-- **MCP de Boost:** da a la IA herramientas sobre la app real: documentación según la versión instalada, esquema de la base de datos, rutas, tinker, logs y errores.
+- **MCP de Boost (verificado, 2.10):** `application-info`, `database-connections`, `database-schema`, `database-query`, `search-docs`, `last-error`, `read-log-entries`, `browser-logs`, `get-absolute-url` y `record-rule`. **No** trae herramientas de rutas ni tinker: se usan `php artisan route:list` y `tinker --execute`.
 - **Skills de Boost:** Boost 2 también instala skills (Horizon, Livewire, Tailwind, pruebas, buenas prácticas, `infer-conventions`) en la carpeta de cada herramienta.
 
 ## Ya instalado en el repositorio
@@ -32,7 +32,7 @@ php artisan boost:install --guidelines --skills --mcp --no-interaction
 ## Por herramienta
 | Herramienta | Directrices | MCP de Boost | Skills | Extra |
 |---|---|---|---|---|
-| **Claude Code** | `CLAUDE.md` → `AGENTS.md` | `.mcp.json` | `.claude/skills/` | Skill `orquesta-lms` + 4 subagentes |
+| **Claude Code** | `CLAUDE.md` → `AGENTS.md` | `.mcp.json` (activado en `.claude/settings.json`) | `.claude/skills/` | Skill `orquesta-lms` + 4 subagentes |
 | **Codex** | `AGENTS.md` | `.codex/config.toml` | `.agents/skills/` | — |
 | **GitHub Copilot** | `AGENTS.md` | `.vscode/mcp.json` | `.github/skills/` | — |
 | **Cursor** | `AGENTS.md` | `.cursor/mcp.json` | `.cursor/skills/` | — |
@@ -99,7 +99,8 @@ La documentación vive en el vault de Obsidian en `docs/`. Antes de implementar 
   - Tablas y columnas en **inglés snake_case**; modelos en inglés singular (`Enrollment`, `AttendanceRecord`). PK `bigint`, más `ulid` en las entidades expuestas en URL. Fechas `timestamptz` en UTC.
   - Soft delete **solo** en `units` y `resources`. Notas, asistencia, entregas y progreso se ligan a `enrollment_id`.
   - **Híbrido:** restricciones declarativas (UNIQUE, CHECK, FK compuestas, índices parciales, EXCLUDE) y **triggers solo de auditoría e inmutabilidad** en PostgreSQL. Las operaciones de varios pasos van en los Services, dentro de `App\Support\DbContext::run()`, que fija el actor (`app.user_id`); sin él, el trigger rechaza la escritura (`AC900`). Los errores SQL se traducen con `App\Support\DbError`.
-  - SQL que el Schema Builder no soporta va en `database/sql/` y se ejecuta desde la migración con `DB::unprepared()`.
+  - **Migraciones adaptativas (ADR-033):** deben correr en SQLite (por defecto) y en PostgreSQL. Usa `App\Support\Database\Adaptive`: `partialUnique()` en ambos; `check()`, `citext()` y `pgsqlFile()` solo en PostgreSQL. El SQL propio de PostgreSQL va en `database/sql/pgsql/` (y su reversa en `99_drop.sql`). Prueba siempre `migrate:fresh` en SQLite.
+  - En PostgreSQL toda escritura en tablas auditadas va dentro de `DbContext::run()` (o `DbContext::system()` en seeders y jobs); la lectura de auditoría fija `DbContext::auditScope()`.
   - El modelo de referencia es `docs/07 Datos/Modelo entidad-relación.md`; no inventes tablas ni columnas.
 - Permisos con `spatie/laravel-permission`, con los nombres exactos de la Matriz RBAC (p. ej. `asistencia.sesion.abrir`).
 - Todo cambio en una entidad crítica se audita con los triggers de PostgreSQL (no uses paquetes de auditoría).
@@ -109,7 +110,7 @@ La documentación vive en el vault de Obsidian en `docs/`. Antes de implementar 
 ## Pruebas y calidad
 - **Pest**. Cada criterio de aceptación tiene una prueba con su ID: `it('CP-RF20-03 rechaza fuera del área', ...)`.
 - `composer check` debe pasar: Pint, Larastan nivel 5 y cobertura ≥ 70 %.
-- Las pruebas Feature y Browser usan **PostgreSQL** (`lms_test`); las Unit y Arch no usan base de datos.
+- Las pruebas usan **SQLite en memoria** por defecto y la CI las repite en **PostgreSQL**. Las que dependen de triggers, RLS, CHECK o EXCLUDE se saltan fuera de pgsql con `->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', ...)`.
 - Ramas: `<modulo>-rfxx-<corto>` (propiedad `rama` del RF; p. ej. `asistencia-rf20-qr`), creada desde `test` → PR a `test` → PR a `main`. Nunca hagas push a `main` ni a `test`.
 
 ## Gestión del trabajo: OpenProject
@@ -188,10 +189,12 @@ En el PR: título con `RFxx` y `OP#<ID>`; descripción con los CP cubiertos, cap
 ## Uso de Laravel Boost (MCP)
 - `search-docs` **antes** de usar una característica de Laravel, Livewire, Pest, Horizon o Reverb: consulta la documentación de la versión instalada, no la de tu memoria.
 - `database-schema` antes de escribir una migración o una consulta.
-- `list-routes` antes de crear rutas.
-- `tinker` para verificar comportamiento; `database-query` para leer datos (solo lectura).
+- `php artisan route:list --except-vendor` antes de crear rutas (Boost 2.10 no trae herramienta de rutas).
+- `database-query` para leer datos (solo lectura); `php artisan tinker --execute '...'` solo si una prueba no lo cubre.
+- `database-connections` para saber si la conexión activa es `sqlite` o `pgsql` antes de razonar sobre restricciones o triggers (ADR-033).
 - `last-error`, `read-log-entries` y `browser-logs` al depurar, antes de suponer la causa.
 - `application-info` al empezar una sesión: versiones y paquetes instalados.
+- `record-rule` para dejar una regla del proyecto que descubras (va a `.ai/rules`); avisa al usuario cuando lo hagas.
 
 ## Prohibido
 - Push directo a `main` o `test`. Saltarse pruebas o Pint. Desactivar la cobertura.
@@ -235,7 +238,7 @@ Un identificador `RFxx`, un flujo o un `CP-RFxx-NN`, y el `OP#<ID>` de su paquet
    - el flujo de `docs/08 Flujos/` relacionado
    - la sección del módulo en `docs/07 Datos/Modelo entidad-relación.md`
    - los permisos del RF en `docs/04 Roles/Matriz RBAC.md`
-   - el estado actual del código y del esquema (Boost: `database-schema`, `list-routes`)
+   - el estado actual del código y del esquema (Boost: `database-schema`; rutas con `php artisan route:list`)
 2. **Dudas.** Lista lo que el vault no define y pregúntalo: opciones + *(Recomendado)*, máximo 4 por ronda.
 3. **Plan.** Presenta el plan con el formato de la guía y **espera aprobación**.
 4. **Estado.** Pon el RF en `estado: en-desarrollo` en el vault y la tarea en *En progreso* en OpenProject (`scripts/openproject.py estado <ID> "En progreso"`).
@@ -256,10 +259,10 @@ Un identificador `RFxx`, un flujo o un `CP-RFxx-NN`, y el `OP#<ID>` de su paquet
 ---
 name: explorador-lms
 description: Lee el vault docs/, el código y el esquema de base de datos del LMS UES y devuelve un resumen del contexto necesario para un RF. Solo lectura.
-tools: Read, Grep, Glob, mcp__laravel-boost__database-schema, mcp__laravel-boost__list-routes, mcp__laravel-boost__search-docs, mcp__laravel-boost__application-info
+tools: Read, Grep, Glob, mcp__laravel-boost__database-schema, mcp__laravel-boost__database-connections, mcp__laravel-boost__database-query, Bash, mcp__laravel-boost__search-docs, mcp__laravel-boost__application-info
 ---
 
-Eres el explorador del LMS UES. **No editas archivos.**
+Eres el explorador del LMS UES. **No editas archivos.** Bash solo para comandos de lectura (`php artisan route:list`, `git log`, `git diff`).
 
 Para el RF que te pidan, devuelve:
 1. Los criterios de aceptación y los ID de CP.
@@ -277,7 +280,7 @@ Sé concreto: rutas y citas, sin opiniones.
 ---
 name: implementador-lms
 description: Implementa en el LMS UES el plan ya aprobado de un RF (migraciones, modelos, Services con permiso y alcance, Livewire) siguiendo las convenciones del proyecto.
-tools: Read, Edit, Write, Grep, Glob, Bash, mcp__laravel-boost__search-docs, mcp__laravel-boost__database-schema, mcp__laravel-boost__tinker, mcp__laravel-boost__last-error
+tools: Read, Edit, Write, Grep, Glob, Bash, mcp__laravel-boost__search-docs, mcp__laravel-boost__database-schema, mcp__laravel-boost__database-query, mcp__laravel-boost__read-log-entries, mcp__laravel-boost__last-error
 ---
 
 Eres el implementador del LMS UES. Trabajas **solo sobre el plan aprobado** que recibes.

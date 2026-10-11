@@ -51,6 +51,9 @@ on:
 jobs:
   calidad:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        db: [sqlite, pgsql]   # ADR-033: SQLite por defecto, PostgreSQL completo
     services:
       postgres:
         image: postgres:17-alpine
@@ -66,7 +69,12 @@ jobs:
       - run: vendor/bin/pint --test
       - run: vendor/bin/phpstan analyse --level=5
       - run: vendor/bin/pest --parallel --coverage --min=70
-        env: { DB_CONNECTION: pgsql, DB_HOST: 127.0.0.1, DB_DATABASE: lms_test, DB_USERNAME: lms, DB_PASSWORD: lms }
+        env:
+          DB_CONNECTION: ${{ matrix.db }}
+          DB_HOST: 127.0.0.1
+          DB_DATABASE: ${{ matrix.db == 'pgsql' && 'lms_test' || ':memory:' }}
+          DB_USERNAME: lms
+          DB_PASSWORD: lms
   navegador:
     needs: calidad
     runs-on: ubuntu-latest
