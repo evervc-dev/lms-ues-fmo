@@ -81,7 +81,7 @@ jobs:
 Lo que debe confirmar el revisor:
 - [ ] El título del PR lleva el RF y `OP#<ID>` del paquete de trabajo de OpenProject, p. ej. `RF20 · Validación GPS (OP#123)` ([[OpenProject]]).
 - [ ] Hay pruebas para cada criterio de aceptación tocado.
-- [ ] Las Policies cubren el alcance del rol ([[Matriz RBAC]]).
+- [ ] Los Services exigen el permiso y aplican el alcance del rol ([[Matriz RBAC]]); no se agregaron Policies.
 - [ ] Los cambios a entidades críticas quedan auditados ([[RNF02]]).
 - [ ] Los textos están en español ([[RNF11]]).
 - [ ] No hay secretos ni datos reales en el código.

@@ -11,7 +11,7 @@ estado: borrador
 ## Qué hace
 - Inicio de sesión **solo con Google `@ues.edu.sv`**, para usuarios dados de alta; más una cuenta de emergencia con 2FA.
 - Alta individual y **carga masiva CSV/Excel** al inicio de cada período; activar, desactivar y reactivar sin perder historial.
-- **RBAC** con 6 roles y alcance de datos por Policies.
+- **RBAC** con 6 roles; el alcance de datos lo aplican los Services ([[ADR-026 Autorización sin Policies]]).
 - **Dispositivo único** del estudiante con Passkey/WebAuthn; Soporte autoriza los cambios.
 - Historial de inicios de sesión; cierre remoto de sesiones; expiración a los 30 min.
 
@@ -44,6 +44,6 @@ views:
 
 ## Notas técnicas
 - Laravel Socialite (Google) con validación de `hd` en el servidor.
-- spatie/laravel-permission + Policies.
+- spatie/laravel-permission + `App\Support\Alcance` en los Services (sin Policies).
 - Paquete WebAuthn para Laravel (por elegir en la fase 7).
 - Importación en cola con informe por fila.

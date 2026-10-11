@@ -22,7 +22,7 @@ Un identificador `RFxx`, un flujo o un `CP-RFxx-NN`, y el `OP#<ID>` de su paquet
 3. **Plan.** Presenta el plan con el formato de la guía y **espera aprobación**.
 4. **Estado.** Pon el RF en `estado: en-desarrollo` en el vault y la tarea en *En progreso* en OpenProject (`scripts/openproject.py estado <ID> "En progreso"`).
 5. **Ejecución:**
-   - `implementador-lms`: migraciones → modelos → Services → Policies → Livewire.
+   - `implementador-lms`: migraciones → modelos → Services (permiso + alcance) → Livewire.
    - `probador-lms`, en paralelo cuando se pueda: una prueba Pest por CP, con su ID.
    - Corre `composer check`.
 6. **Revisión.** `revisor-lms` contrasta el diff con el RF, las ADR, la Matriz RBAC y la DoD, y devuelve hallazgos con evidencia. Corrige y repite hasta que no queden hallazgos.

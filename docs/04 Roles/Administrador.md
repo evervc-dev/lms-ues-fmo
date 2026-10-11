@@ -33,6 +33,7 @@ Las celdas con su alcance están en [[Matriz RBAC]].
 - `usuarios.importar`
 - `roles.gestionar`
 - `integraciones.gestionar`
+- `horizon.ver`
 - `auditoria.ver`
 - `periodos.gestionar`
 - `asignaturas.gestionar`

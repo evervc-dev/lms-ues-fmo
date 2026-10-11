@@ -46,7 +46,7 @@ flowchart TB
 
 | Contenedor | Responsabilidad | Escala |
 |---|---|---|
-| **web** | HTTP, componentes Livewire, Policies | Horizontal: sin estado ([[RNF06]]) |
+| **web** | HTTP, componentes Livewire, Services (con autorización) | Horizontal: sin estado ([[RNF06]]) |
 | **horizon** | Notificaciones, importaciones, reportes, llamadas a Google | Por supervisor ([[Colas, programador y tiempo real]]) |
 | **scheduler** | Tareas periódicas | Una sola instancia (`onOneServer`) |
 | **reverb** | Notificaciones en tiempo real ([[ADR-010 Notificaciones en tiempo real]]) | Con Redis como escalado |

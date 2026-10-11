@@ -10,7 +10,7 @@ fuentes: [Requerimientos.pdf p.18-19]
 # ADR-017 · Código organizado por módulo de dominio
 
 ## Decisión
-*Decidido por el equipo el 10/10/2026:* `app/Modules/<Modulo>/`, uno por cada módulo del vault, con sus Models, Services, Livewire, Policies, Jobs y rutas.
+*Decidido por el equipo el 10/10/2026:* `app/Modules/<Modulo>/`, uno por cada módulo del vault, con sus Models, Services, Livewire, Jobs y rutas.
 
 ## Consecuencias
 - Cumple la «arquitectura modular» de [[RNF06]].

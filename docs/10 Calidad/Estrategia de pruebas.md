@@ -13,7 +13,7 @@ Decidida el 10/10/2026 ([[ADR-013 Pruebas con Pest]]).
 ```mermaid
 flowchart TB
   B["Navegador · Pest Browser + Playwright<br/>5 flujos críticos"]
-  F["Feature · Pest<br/>HTTP, Livewire, Policies, colas"]
+  F["Feature · Pest<br/>HTTP, Livewire, Services, colas"]
   U["Unit · Pest<br/>cálculos y reglas de negocio"]
   A["Arquitectura · Pest arch()<br/>reglas de capas"]
   B --> F --> U
@@ -23,8 +23,8 @@ flowchart TB
 | Nivel | Qué prueba | Herramienta | Cuándo corre |
 |---|---|---|---|
 | **Unit** | Lógica pura: nota final con ponderación y redondeo, % de asistencia, suma de tiempos del reporte de Meet, penalización por tardanza, extracción aleatoria de preguntas, validación de GPS y vigencia del QR | Pest | Cada push |
-| **Feature** | Rutas, componentes Livewire, Form Requests, Policies por rol y alcance, jobs, notificaciones y eventos | Pest + `Livewire::test()` | Cada push |
-| **Arquitectura** | Los controladores no usan Eloquent directo, los modelos no dependen de Livewire, no hay `dd()` ni `env()` fuera de config | Pest `arch()` | Cada push |
+| **Feature** | Rutas, componentes Livewire con su validación, Services con permiso y alcance por rol, jobs, notificaciones y eventos | Pest + `Livewire::test()` | Cada push |
+| **Arquitectura** | Los controladores no usan Eloquent directo, los modelos no dependen de Livewire, no hay `dd()` ni `env()` fuera de config, **no existen clases Policy ni Gates** (salvo el Gate `viewHorizon` en `HorizonServiceProvider`) | Pest `arch()` | Cada push |
 | **Navegador** | Los 5 flujos críticos de punta a punta | Pest Browser (Playwright) | PR a `test` y a `main` |
 | **Carga** | 500 usuarios ([[RNF03]]) y 100 exámenes simultáneos ([[RNF10]]) | k6. Ver [[Pruebas de carga]] | Antes de cada release, contra `test` |
 | **Estático** | Estilo PSR-12 y tipos | Pint + Larastan nivel 5 | Cada push |

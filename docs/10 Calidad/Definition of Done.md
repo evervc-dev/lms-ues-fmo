@@ -11,7 +11,7 @@ Una historia o RF está **terminado** cuando:
 - [ ] Tiene pruebas Pest para cada criterio, y en navegador si es uno de los flujos críticos ([[Estrategia de pruebas]]).
 - [ ] La cobertura global sigue en 70 % o más.
 - [ ] Pint y Larastan nivel 5 pasan sin errores.
-- [ ] Las Policies y permisos coinciden con la [[Matriz RBAC]].
+- [ ] Permisos y alcance aplicados en los Services coinciden con la [[Matriz RBAC]] (sin Policies).
 - [ ] Los cambios críticos se auditan ([[RNF02]]) y las operaciones críticas van en transacción ([[RNF08]]).
 - [ ] La interfaz está en español, es responsive desde 360 px y no tiene errores graves de accesibilidad ([[RNF05]], [[RNF11]]).
 - [ ] Se aprobó el PR a `test`, con 1 revisión y la CI en verde ([[Flujo de ramas y CI]]).

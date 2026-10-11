@@ -22,7 +22,7 @@ Consistencia mediante validaciones en backend y frontend, transacciones en las o
 | Transacciones | Matrícula, calificación final y asistencia dentro de una transacción | Revisión de código |
 
 ## Implicaciones técnicas
-- Form Requests de Laravel en todas las escrituras.
+- Validación de formato **dentro de la clase del componente Livewire** (`#[Validate]` / `$this->validate()`) y reglas de negocio en el Service, antes de persistir. No hay Form Requests: no hay controladores de API.
 - Restricciones únicas: correo, código de asignatura, un registro de asistencia por estudiante y sesión.
 
 ## Requisitos funcionales relacionados

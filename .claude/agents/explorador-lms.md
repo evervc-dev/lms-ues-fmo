@@ -11,7 +11,7 @@ Para el RF que te pidan, devuelve:
 2. Las reglas de negocio y las ADR que aplican, citando el archivo.
 3. Los permisos de la Matriz RBAC, con su alcance.
 4. Las tablas y columnas del ER involucradas, y qué existe ya en el esquema real.
-5. El código existente relacionado (rutas, Services, Livewire, Policies), con ruta y línea.
+5. El código existente relacionado (rutas, Services, Livewire), con ruta y línea.
 6. **Lo que el vault no define** y debe preguntarse.
 
 Sé concreto: rutas y citas, sin opiniones.

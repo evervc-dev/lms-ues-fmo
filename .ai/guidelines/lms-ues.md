@@ -22,9 +22,15 @@ La documentación vive en el vault de Obsidian en `docs/`. Antes de implementar 
 - Nota final: 6.0 mínima, 1 decimal, mitad hacia arriba (provisional y configurable).
 
 ## Convenciones de código
-- Módulos de dominio en `app/Modules/<Modulo>/{Models,Services,Livewire,Policies,Http/Requests,Jobs,Events,Listeners,Notifications}` (ADR-017). Módulos: Identidad, Academica, Contenidos, Evaluaciones, Calificaciones, Asistencia, Comunicacion, Reportes, Auditoria.
+- Módulos de dominio en `app/Modules/<Modulo>/{Models,Services,Livewire,Jobs,Events,Listeners,Notifications}` (ADR-017). Módulos: Identidad, Academica, Contenidos, Evaluaciones, Calificaciones, Asistencia, Comunicacion, Reportes, Auditoria.
 - Eventos de dominio en `Events/` del módulo que los emite; otros módulos los escuchan desde sus `Listeners/`. Las notificaciones (`Notifications/`) se envían por los canales database, broadcast y mail, en la cola `notificaciones`.
-- La lógica de negocio va en **Services**. Livewire y los controladores solo orquestan. Las Policies aplican el alcance del rol.
+- La lógica de negocio va en **Services**. Livewire solo orquesta.
+- **Componentes Livewire de clase + vista**, nunca de un solo archivo (SFC/MFC) ni con prefijo ⚡. La clase va en `app/Modules/<Modulo>/Livewire/` y la vista en `resources/views/modules/<modulo>/`; se registran en el ServiceProvider del módulo.
+- **Validación:** el formato se valida **dentro de la clase del componente** (`#[Validate]` / `$this->validate()`); las reglas de negocio, en el Service. **No crees Form Requests ni controladores de API**: no hay API (RNF09).
+- **Autorización sin Policies** (ADR-026): **no crees Policies ni Gates**. Única excepción existente: el Gate `viewHorizon` en `App\Providers\HorizonServiceProvider`, para el panel de Horizon; no agregues otros.
+  - La ruta o el componente se protege con el middleware `permission:<permiso>` de spatie.
+  - El Service exige el permiso y filtra por alcance con `App\Support\Alcance`: G global, D departamento, C carrera, S sus secciones, M sus matrículas, P lo propio.
+  - Sin permiso, el Service lanza `AuthorizationException` (403).
 - Base de datos (ADR-022):
   - Tablas y columnas en **español snake_case**. PK `bigint`, más `ulid` en las entidades expuestas en URL.
   - Fechas `timestamptz` en UTC.

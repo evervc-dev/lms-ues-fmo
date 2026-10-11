@@ -19,4 +19,4 @@ Será un **monolito Laravel con Livewire** para la interfaz, con Blade y Alpine.
 - No se diseña una API REST pública. Las integraciones son salientes, hacia Google.
 - La interactividad (acordeones, drag and drop, autoguardado de exámenes) se resuelve con Livewire y Alpine.
 - El tiempo real que pide [[RNF12]] se resuelve con Laravel Reverb ([[ADR-010 Notificaciones en tiempo real]]).
-- La autorización usa spatie/laravel-permission más Policies por recurso. Ver [[Matriz RBAC]].
+- La autorización usa spatie/laravel-permission y el alcance se aplica en los Services, sin Policies ([[ADR-026 Autorización sin Policies]]). Ver [[Matriz RBAC]].

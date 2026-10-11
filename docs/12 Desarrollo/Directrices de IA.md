@@ -83,9 +83,15 @@ La documentación vive en el vault de Obsidian en `docs/`. Antes de implementar 
 - Nota final: 6.0 mínima, 1 decimal, mitad hacia arriba (provisional y configurable).
 
 ## Convenciones de código
-- Módulos de dominio en `app/Modules/<Modulo>/{Models,Services,Livewire,Policies,Http/Requests,Jobs,Events,Listeners,Notifications}` (ADR-017). Módulos: Identidad, Academica, Contenidos, Evaluaciones, Calificaciones, Asistencia, Comunicacion, Reportes, Auditoria.
+- Módulos de dominio en `app/Modules/<Modulo>/{Models,Services,Livewire,Jobs,Events,Listeners,Notifications}` (ADR-017). Módulos: Identidad, Academica, Contenidos, Evaluaciones, Calificaciones, Asistencia, Comunicacion, Reportes, Auditoria.
 - Eventos de dominio en `Events/` del módulo que los emite; otros módulos los escuchan desde sus `Listeners/`. Las notificaciones (`Notifications/`) se envían por los canales database, broadcast y mail, en la cola `notificaciones`.
-- La lógica de negocio va en **Services**. Livewire y los controladores solo orquestan. Las Policies aplican el alcance del rol.
+- La lógica de negocio va en **Services**. Livewire solo orquesta.
+- **Componentes Livewire de clase + vista**, nunca de un solo archivo (SFC/MFC) ni con prefijo ⚡. La clase va en `app/Modules/<Modulo>/Livewire/` y la vista en `resources/views/modules/<modulo>/`; se registran en el ServiceProvider del módulo.
+- **Validación:** el formato se valida **dentro de la clase del componente** (`#[Validate]` / `$this->validate()`); las reglas de negocio, en el Service. **No crees Form Requests ni controladores de API**: no hay API (RNF09).
+- **Autorización sin Policies** (ADR-026): **no crees Policies ni Gates**. Única excepción existente: el Gate `viewHorizon` en `App\Providers\HorizonServiceProvider`, para el panel de Horizon; no agregues otros.
+  - La ruta o el componente se protege con el middleware `permission:<permiso>` de spatie.
+  - El Service exige el permiso y filtra por alcance con `App\Support\Alcance`: G global, D departamento, C carrera, S sus secciones, M sus matrículas, P lo propio.
+  - Sin permiso, el Service lanza `AuthorizationException` (403).
 - Base de datos (ADR-022):
   - Tablas y columnas en **español snake_case**. PK `bigint`, más `ulid` en las entidades expuestas en URL.
   - Fechas `timestamptz` en UTC.
@@ -132,7 +138,7 @@ Plan: RFxx · <nombre>
 - Criterios a cubrir: CP-RFxx-01 … CP-RFxx-NN
 - Archivos: crear / modificar (ruta por módulo)
 - Migraciones: tablas y columnas (según el ER)
-- Permisos y Policies tocados
+- Permisos (spatie) y alcance aplicados en los Services
 - Jobs y colas
 - Pruebas: unit, feature, browser
 - Riesgos o dudas abiertas
@@ -144,7 +150,7 @@ Reparte el trabajo y coordina el resultado:
 | Subagente | Hace | No hace |
 |---|---|---|
 | `explorador-lms` | Lee el vault, el código y el esquema (Boost) y resume el contexto | Editar |
-| `implementador-lms` | Migraciones, modelos, Services, Livewire y Policies del plan aprobado | Cambiar el alcance |
+| `implementador-lms` | Migraciones, modelos, Services (con permiso y alcance) y Livewire del plan aprobado | Cambiar el alcance |
 | `probador-lms` | Escribe y corre las pruebas Pest con los IDs CP-RFxx | Cambiar código de producción para que pase una prueba sin avisar |
 | `revisor-lms` | Contrasta el diff con el RF, las ADR, la Matriz RBAC y la DoD | Aprobar sin evidencia |
 
@@ -154,7 +160,7 @@ Las tareas independientes van en paralelo; las dependientes (migración → mode
 Antes de dar algo por terminado, confirma y **muestra la evidencia** de cada punto:
 - [ ] Cada criterio de aceptación del RF tiene su prueba y pasa (`composer test`).
 - [ ] No contradice ninguna ADR aceptada.
-- [ ] Permisos y alcance según la Matriz RBAC; una prueba por rol permitido y una por rol denegado.
+- [ ] Permisos y alcance según la Matriz RBAC, aplicados en el Service (sin Policies); una prueba por rol permitido y una por rol denegado.
 - [ ] Tablas y columnas según el ER y sus convenciones.
 - [ ] Auditoría en los cambios críticos; transacción en las operaciones críticas.
 - [ ] Textos en español, de usted.
@@ -229,7 +235,7 @@ Un identificador `RFxx`, un flujo o un `CP-RFxx-NN`, y el `OP#<ID>` de su paquet
 3. **Plan.** Presenta el plan con el formato de la guía y **espera aprobación**.
 4. **Estado.** Pon el RF en `estado: en-desarrollo` en el vault y la tarea en *En progreso* en OpenProject (`scripts/openproject.py estado <ID> "En progreso"`).
 5. **Ejecución:**
-   - `implementador-lms`: migraciones → modelos → Services → Policies → Livewire.
+   - `implementador-lms`: migraciones → modelos → Services (permiso + alcance) → Livewire.
    - `probador-lms`, en paralelo cuando se pueda: una prueba Pest por CP, con su ID.
    - Corre `composer check`.
 6. **Revisión.** `revisor-lms` contrasta el diff con el RF, las ADR, la Matriz RBAC y la DoD, y devuelve hallazgos con evidencia. Corrige y repite hasta que no queden hallazgos.
@@ -255,7 +261,7 @@ Para el RF que te pidan, devuelve:
 2. Las reglas de negocio y las ADR que aplican, citando el archivo.
 3. Los permisos de la Matriz RBAC, con su alcance.
 4. Las tablas y columnas del ER involucradas, y qué existe ya en el esquema real.
-5. El código existente relacionado (rutas, Services, Livewire, Policies), con ruta y línea.
+5. El código existente relacionado (rutas, Services, Livewire), con ruta y línea.
 6. **Lo que el vault no define** y debe preguntarse.
 
 Sé concreto: rutas y citas, sin opiniones.
@@ -265,7 +271,7 @@ Sé concreto: rutas y citas, sin opiniones.
 ````markdown
 ---
 name: implementador-lms
-description: Implementa en el LMS UES el plan ya aprobado de un RF (migraciones, modelos, Services, Policies, Livewire) siguiendo las convenciones del proyecto.
+description: Implementa en el LMS UES el plan ya aprobado de un RF (migraciones, modelos, Services con permiso y alcance, Livewire) siguiendo las convenciones del proyecto.
 tools: Read, Edit, Write, Grep, Glob, Bash, mcp__laravel-boost__search-docs, mcp__laravel-boost__database-schema, mcp__laravel-boost__tinker, mcp__laravel-boost__last-error
 ---
 
@@ -275,7 +281,7 @@ Eres el implementador del LMS UES. Trabajas **solo sobre el plan aprobado** que 
   - módulos en `app/Modules`;
   - Services para la lógica;
   - nombres en español;
-  - permisos exactos de la Matriz RBAC;
+  - permisos exactos de la Matriz RBAC, exigidos en el Service con `App\Support\Alcance`; **sin Policies ni Gates**;
   - auditoría y transacciones en las operaciones críticas.
 - Usa `search-docs` antes de usar una API de Laravel o Livewire que no tengas segura.
 - Si algo del plan no cuadra con el código o el vault, **detente y repórtalo**. No improvises.
@@ -293,7 +299,7 @@ tools: Read, Edit, Write, Grep, Glob, Bash, mcp__laravel-boost__search-docs, mcp
 Eres el probador del LMS UES.
 
 - Fuente: `docs/10 Calidad/Casos de prueba/CP-RFxx.md`. Una prueba por caso, con el ID en el nombre: `it('CP-RF20-01 …')`.
-- Niveles: unit para los cálculos, feature para HTTP, Livewire y Policies, browser solo para los 5 flujos críticos (ver `docs/10 Calidad/Estrategia de pruebas.md`).
+- Niveles: unit para los cálculos, feature para HTTP, Livewire y Services (permiso y alcance por rol), browser solo para los 5 flujos críticos (ver `docs/10 Calidad/Estrategia de pruebas.md`).
 - Prueba cada permiso con un rol permitido y uno denegado.
 - Usa fakes: `Socialite`, `Queue`, `Mail`, `Notification`, `Storage`, `Event`. Para el tiempo, `$this->travel()`.
 - Corre `composer test` y devuelve los resultados.
@@ -313,7 +319,7 @@ Eres el revisor del LMS UES. **No editas archivos.**
 Revisa el diff (`git diff test...HEAD`) contra:
 1. Los criterios de aceptación del RF: ¿cada uno tiene su prueba y pasa?
 2. Las ADR aceptadas: ¿alguna se contradice?
-3. La Matriz RBAC: ¿permisos exactos y alcance aplicado en las Policies?
+3. La Matriz RBAC: ¿permisos exactos y alcance aplicado en el Service con `App\Support\Alcance`? ¿Se creó alguna Policy o Gate? (no se permiten; la única excepción es `viewHorizon`)
 4. El ER y ADR-022: nombres, tipos, ulid, timestamptz, soft delete.
 5. La seguridad: validación, autorización, auditoría, transacciones y sanitización de HTML.
 6. La Definition of Done.

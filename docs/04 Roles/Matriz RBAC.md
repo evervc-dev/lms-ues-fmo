@@ -6,7 +6,7 @@ fuente: Roles y permisos.pdf
 
 # Matriz RBAC
 
-Permisos con nombres listos para `spatie/laravel-permission`. Cada celda indica el **alcance** de datos con que se concede el permiso. El alcance se aplica con Policies; spatie solo dice si el permiso existe.
+Permisos con nombres listos para `spatie/laravel-permission`. Cada celda indica el **alcance** de datos con que se concede el permiso. spatie dice si el usuario tiene el permiso; **el alcance lo aplica cada Service** con `App\Support\Alcance`. No se usan Policies ([[ADR-026 Autorización sin Policies]]).
 
 **Alcances:** **G** = global · **D** = su departamento · **C** = su carrera · **S** = las secciones que imparte · **M** = las asignaturas donde está matriculado · **P** = solo lo propio · vacío = sin permiso.
 
@@ -20,6 +20,7 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 | `usuarios.importar` | G | | | | | | [[RF04]] |
 | `roles.gestionar` | G | | | | | | [[RF03]] |
 | `integraciones.gestionar` | G | | | | | | [[RNF09]] |
+| `horizon.ver` | G | | | | | | Panel de colas `/horizon`, vía el Gate `viewHorizon`, la única excepción de [[ADR-026 Autorización sin Policies]] |
 | `auditoria.ver` | G | **G** | | | | | [[RF05]], [[ADR-004 Acceso a la auditoría]] |
 | `dispositivo.registrar` | | | | | P | | [[RF27]] |
 | `dispositivo.solicitar-cambio` | | | | | P | | [[RF27]] |

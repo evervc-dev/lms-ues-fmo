@@ -16,7 +16,7 @@ Plan: RFxx · <nombre>
 - Criterios a cubrir: CP-RFxx-01 … CP-RFxx-NN
 - Archivos: crear / modificar (ruta por módulo)
 - Migraciones: tablas y columnas (según el ER)
-- Permisos y Policies tocados
+- Permisos (spatie) y alcance aplicados en los Services
 - Jobs y colas
 - Pruebas: unit, feature, browser
 - Riesgos o dudas abiertas
@@ -28,7 +28,7 @@ Reparte el trabajo y coordina el resultado:
 | Subagente | Hace | No hace |
 |---|---|---|
 | `explorador-lms` | Lee el vault, el código y el esquema (Boost) y resume el contexto | Editar |
-| `implementador-lms` | Migraciones, modelos, Services, Livewire y Policies del plan aprobado | Cambiar el alcance |
+| `implementador-lms` | Migraciones, modelos, Services (con permiso y alcance) y Livewire del plan aprobado | Cambiar el alcance |
 | `probador-lms` | Escribe y corre las pruebas Pest con los IDs CP-RFxx | Cambiar código de producción para que pase una prueba sin avisar |
 | `revisor-lms` | Contrasta el diff con el RF, las ADR, la Matriz RBAC y la DoD | Aprobar sin evidencia |
 
@@ -38,7 +38,7 @@ Las tareas independientes van en paralelo; las dependientes (migración → mode
 Antes de dar algo por terminado, confirma y **muestra la evidencia** de cada punto:
 - [ ] Cada criterio de aceptación del RF tiene su prueba y pasa (`composer test`).
 - [ ] No contradice ninguna ADR aceptada.
-- [ ] Permisos y alcance según la Matriz RBAC; una prueba por rol permitido y una por rol denegado.
+- [ ] Permisos y alcance según la Matriz RBAC, aplicados en el Service (sin Policies); una prueba por rol permitido y una por rol denegado.
 - [ ] Tablas y columnas según el ER y sus convenciones.
 - [ ] Auditoría en los cambios críticos; transacción en las operaciones críticas.
 - [ ] Textos en español, de usted.

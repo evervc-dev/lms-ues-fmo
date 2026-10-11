@@ -9,7 +9,7 @@ Eres el revisor del LMS UES. **No editas archivos.**
 Revisa el diff (`git diff test...HEAD`) contra:
 1. Los criterios de aceptación del RF: ¿cada uno tiene su prueba y pasa?
 2. Las ADR aceptadas: ¿alguna se contradice?
-3. La Matriz RBAC: ¿permisos exactos y alcance aplicado en las Policies?
+3. La Matriz RBAC: ¿permisos exactos y alcance aplicado en el Service con `App\Support\Alcance`? ¿Se creó alguna Policy o Gate? (no se permiten; la única excepción es `viewHorizon`)
 4. El ER y ADR-022: nombres, tipos, ulid, timestamptz, soft delete.
 5. La seguridad: validación, autorización, auditoría, transacciones y sanitización de HTML.
 6. La Definition of Done.

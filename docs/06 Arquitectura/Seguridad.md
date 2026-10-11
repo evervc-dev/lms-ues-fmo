@@ -10,7 +10,7 @@ rnf: ["[[RNF01]]", "[[RNF02]]", "[[RNF08]]"]
 |---|---|
 | Acceso con cuentas ajenas | Solo Google `@ues.edu.sv`, validado en el servidor; sin autorregistro ([[ADR-007 Inicio de sesión con Google]]) |
 | Sesiones | En PostgreSQL; expiran a los 30 min; cookie `Secure`, `HttpOnly` y `SameSite=Lax`; regenerada al entrar; listado y cierre remoto desde el perfil |
-| Autorización | spatie/permission + Policies por alcance; se prueba por rol ([[Matriz RBAC]]) |
+| Autorización | spatie/permission (middleware `permission:` + `can()` en el Service) y alcance aplicado en el Service con `App\Support\Alcance`; **sin Policies ni Gates**, salvo el Gate `viewHorizon` del panel de Horizon ([[ADR-026 Autorización sin Policies]]); se prueba por rol ([[Matriz RBAC]]) |
 | CSRF / XSS / inyección SQL | Token CSRF de Laravel; escape de Blade; HTMLPurifier en el editor y los foros; Eloquent parametrizado |
 | Fraude de asistencia | QR de 15 min + GPS en el área + WebAuthn del dispositivo + un registro por sesión ([[Flujo Asistencia con QR]]) |
 | Fuerza bruta | Rate limit en el inicio de sesión de emergencia, en las claves de matrícula (5 intentos / 15 min) y en los códigos temporales |
