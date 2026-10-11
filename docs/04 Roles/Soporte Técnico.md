@@ -12,6 +12,8 @@ fuente: Roles y permisos.pdf p.5–6
 
 **Alcance de datos:** Global, pero sin privilegios académicos: no ve notas ni contenidos. No matricula ([[ADR-032 Ajustes por el documento de roles]]).
 
+**Navegación:** [[Layout Soporte Técnico]] (menú, vistas y flujos).
+
 ## Funcionalidades
 ### Dispositivos
 - Aprobar o rechazar las solicitudes de cambio de teléfono que los estudiantes hacen con su sesión de Google ([[RF27]], [[Flujo Registro y cambio de dispositivo]]).

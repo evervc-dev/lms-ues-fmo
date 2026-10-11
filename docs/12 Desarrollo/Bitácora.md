@@ -20,6 +20,17 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-11 · DOC · Layouts y navegación por rol
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:** nueva carpeta `13 Layout/`:
+  - [[Layout base]]: 4 layouts, cabecera, menú unificado y vistas comunes (Inicio, Notificaciones, Mi perfil).
+  - [[Vista de sección]] con sus pestañas por permiso.
+  - Una nota por rol, con menú, árbol de vistas y flujos en Mermaid.
+  - [[Mapa de vistas]]: ruta, layout, componente Livewire, permiso y RF de 68 vistas.
+- **Decisiones:** [[ADR-034 Navegación y layouts]]: menú unificado por grupos para usuarios con varios roles, ☰ en el teléfono para todos y una sola Vista de sección.
+- **Ajustes:** los manuales del Coordinador y de Soporte usan los nombres del menú nuevo («Importar estudiantes», «Solicitudes de dispositivo»).
+- **Pendiente:** 7 dudas de diseño en [[Layout base#Dudas y sugerencias]].
+
 ### 2026-10-11 · BASE · Datos de prueba completos
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**

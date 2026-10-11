@@ -19,6 +19,7 @@ Sistema de gestión del aprendizaje para Ingeniería de Sistemas Informáticos d
 - **Módulos:** [[Identidad y acceso]] · [[Gestión académica]] · [[Contenidos]] · [[Actividades y evaluaciones]] · [[Calificaciones y progreso]] · [[Asistencia]] · [[Comunicación y notificaciones]] · [[Dashboards y reportes]] · [[Auditoría]]
 - **Técnico:** [[Visión de arquitectura]] · [[Stack y paquetes]] · [[Seguridad]] · [[Integraciones con Google]] · [[Modelo entidad-relación]]
 - **Flujos:** [[Flujo Asistencia con QR]] · [[Flujo Asistencia virtual con reporte de Meet]] · [[Ciclo de vida del período académico]] · [[Flujo Cálculo de nota final]] (12 en `08 Flujos/`)
+- **Layout:** [[Layout base]] · [[Vista de sección]] · [[Mapa de vistas]] · por rol: [[Layout Estudiante|Estudiante]] · [[Layout Docente|Docente]] · [[Layout Coordinador|Coordinador]] · [[Layout Jefe de Departamento|Jefe]] · [[Layout Administrador|Administrador]] · [[Layout Soporte Técnico|Soporte]]
 - **Calidad:** [[Estrategia de pruebas]] · [[Flujo de ramas y CI]] · [[Definition of Done]] · [[Casos de prueba]]
 - **Manuales:** [[Guía de bienvenida]] · [[Manual Estudiante]] · [[Manual Docente]] · [[Instalación local]] · [[Despliegue]]
 - **Desarrollo:** [[Roadmap]] ([tablero de avance](https://claude.ai/artifact/1QNY5M8X5WMjDYvNDDno98)) · [[00 Plan de desarrollo]] · [[OpenProject]] · [[Setup del entorno]] · [[Directrices de IA]] · [[Plantilla del repositorio]] · [[Bitácora]]

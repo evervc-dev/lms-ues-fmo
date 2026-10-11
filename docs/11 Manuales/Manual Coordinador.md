@@ -43,7 +43,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 ## 4. Cargar estudiantes de su carrera (Excel)
 *Requisitos: [[RF04]]*
 
-1. En **Usuarios → Importar Excel**, suba el archivo con las columnas carnet, nombres, apellidos, correo, rol, carrera, plan y ciclo.
+1. En **Importar estudiantes**, suba el archivo con las columnas carnet, nombres, apellidos, correo, rol, carrera, plan y ciclo.
 2. Solo se aceptan estudiantes de **su carrera** y correos @ues.edu.sv.
 3. Revise el informe del lote: creados, duplicados omitidos y filas con error, con su motivo.
 

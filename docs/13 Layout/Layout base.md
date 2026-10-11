@@ -1,0 +1,176 @@
+---
+tipo: layout
+nombre: Layout base
+estado: borrador
+adr: ["[[ADR-034 Navegación y layouts]]"]
+rnf: ["[[RNF05]]"]
+---
+
+# Layout base
+
+Define los **layouts** de la aplicación, el **menú unificado** y las **vistas comunes** a todos los roles. El detalle de cada rol está en su nota:
+
+| Rol | Nota | Manual |
+|---|---|---|
+| [[Estudiante]] | [[Layout Estudiante]] | [[Manual Estudiante]] |
+| [[Docente]] | [[Layout Docente]] | [[Manual Docente]] |
+| [[Coordinador]] | [[Layout Coordinador]] | [[Manual Coordinador]] |
+| [[Jefe de Departamento]] | [[Layout Jefe de Departamento]] | [[Manual Jefe de Departamento]] |
+| [[Administrador]] | [[Layout Administrador]] | [[Manual Administrador]] |
+| [[Soporte Técnico]] | [[Layout Soporte Técnico]] | [[Manual Soporte Técnico]] |
+
+- **Vista común de un curso:** [[Vista de sección]].
+- **Tabla de vistas para desarrollo** (ruta, componente, permiso y RF): [[Mapa de vistas]].
+- **Decisiones:** [[ADR-034 Navegación y layouts]].
+
+> [!info] Convención de esta carpeta
+> - **Rutas** en español y en minúsculas con guiones (`/mis-notas`). Las secciones se identifican por su `ulid` (`/secciones/{seccion}`), nunca por el id numérico.
+> - Lo marcado **(propuesto)** no sale de un RF ni de un manual: es una sugerencia de diseño para confirmar con el equipo ([[#Dudas y sugerencias]]).
+
+## Los 4 layouts
+| Layout | Archivo Blade | Se usa en | Qué tiene |
+|---|---|---|---|
+| **Invitado** | `layouts/guest` | Inicio de sesión, «Cuenta no habilitada», acceso de emergencia, «Entrar como…» (solo local y staging), páginas de error | Logo de la UES FMO centrado, una tarjeta, pie con enlace a la ayuda |
+| **Aplicación** | `layouts/app` | Todas las vistas con sesión iniciada | Cabecera, menú lateral, migas de pan, contenido, avisos |
+| **Examen** | `layouts/exam` | Intento de un cuestionario ([[RF16]]) | Sin menú ni campana; temporizador del servidor, estado del autoguardado y navegación de preguntas |
+| **Proyección** | `layouts/projection` | QR rotativo de una sesión de asistencia ([[RF20]]) | Pantalla completa, QR grande, cuenta regresiva y número de registrados; **sin nombres de estudiantes** |
+
+### Layout Aplicación
+```
+┌───────────────────────────────────────────────────────────────┐
+│ ☰  [UES FMO] LMS     Período 2026-II (en curso)   ? 🔔3  (KR)▾ │  cabecera
+├──────────────┬────────────────────────────────────────────────┤
+│ Inicio       │ Inicio › Mis materias › PRN115 · 01            │  migas de pan
+│ ─ Estudio ── │ ┌───────────────────────────────────────────┐ │
+│ Escanear QR  │ │ Título de la vista            [Acción]    │ │
+│ Mis materias │ │                                           │ │
+│ Mis notas    │ │ contenido                                 │ │
+│ ─ Cuenta ─── │ │                                           │ │
+│ Mi perfil    │ └───────────────────────────────────────────┘ │
+│ Ayuda        │                                    [avisos]    │
+└──────────────┴────────────────────────────────────────────────┘
+```
+
+**Cabecera** (siempre visible):
+- **☰**: abre y cierra el menú lateral.
+- **Logo y nombre** del sistema: llevan a Inicio.
+- **Período activo** con su estado. Si el período de la vista está cerrado, se muestra «Período cerrado · solo lectura».
+- **?**: abre la ayuda contextual de esa pantalla, p. ej. `/ayuda/docente#7-tomar-asistencia-con-qr` ([[Ayuda en la app]]).
+- **🔔 Campana** con el número de avisos sin leer ([[RF23]]). Abre un panel con los últimos 10; desde ahí se va a **Notificaciones**. Llega por Reverb, con consulta cada 15 s como respaldo ([[ADR-010 Notificaciones en tiempo real]]).
+- **Menú de usuario** (iniciales o foto de Google): Mi perfil · Ayuda · Cerrar sesión.
+- **Aviso de asistencia abierta (propuesto)**: si el estudiante tiene una sesión de asistencia abierta, aparece «Asistencia abierta · PRN115 · Marcar», que lleva a Escanear QR.
+- **Cuenta de emergencia**: franja roja fija «Está usando la cuenta de emergencia» ([[ADR-007 Inicio de sesión con Google]]).
+
+**Menú lateral**:
+- Desde 1024 px queda fijo a la izquierda y se puede contraer a solo íconos. Por debajo de 1024 px se oculta y **☰** lo abre sobre el contenido (decisión: ☰ para todos los roles, [[ADR-034 Navegación y layouts]]).
+- Muestra un contador en las bandejas: pendientes de calificar, actas por validar, solicitudes.
+- Marca la opción actual y es navegable con teclado ([[RNF05]]).
+
+**Contenido**:
+- **Migas de pan** para volver a cualquier nivel.
+- **Título** de la vista con su acción principal a la derecha (p. ej. «Nueva tarea»).
+- **Avisos** (toasts) de éxito o error abajo a la derecha. Los mensajes de error usan los textos de `DbError`.
+
+### Ancho mínimo y accesibilidad
+- Usable desde **360 px** ([[RNF05]]). Las tablas se convierten en tarjetas en móvil.
+- WCAG 2.1 AA: foco visible, `aria-current` en el menú, modales con foco atrapado, contraste AA.
+- Cada estado vacío explica qué hacer («Aún no tiene materias. Inscríbase con la clave que le dio su docente»).
+
+## Menú unificado
+Un usuario puede tener **varios roles** (el Coordinador de ISI también es docente). El menú **suma** las opciones de todos sus roles, agrupadas por secciones. No hay selector de rol ([[ADR-034 Navegación y layouts]]).
+
+| Orden | Grupo | Rol que lo muestra | Opciones |
+|---|---|---|---|
+| 1 | — | Todos | Inicio |
+| 2 | **Estudio** | Estudiante | Escanear QR · Mis materias · Mis notas · Mi asistencia |
+| 3 | **Docencia** | Docente | Mis secciones · Pendientes de calificar · Bancos de preguntas · Rúbricas |
+| 4 | **Coordinación** | Coordinador | Supervisión de aulas · Carga académica · Matrícula · Importar estudiantes · Actas por validar · Clases canceladas |
+| 5 | **Jefatura** | Jefe de Departamento | Secciones del departamento · Cierre del período · Desempeño docente |
+| 6 | **Administración** | Administrador | Usuarios · Roles y permisos · Períodos · Catálogo · Carga académica · Matrícula · Áreas de asistencia · Clases canceladas · Integraciones · Colas |
+| 7 | **Soporte** | Soporte Técnico | Solicitudes de dispositivo · Diagnóstico de asistencia · Usuarios (consulta) |
+| 8 | **Consultas** | Según permiso | Reportes · Estadísticas de oferta · Auditoría |
+| 9 | **Cuenta** | Todos | Mi perfil · Ayuda · Cerrar sesión |
+
+Reglas:
+- Cada opción se muestra con `@can('<permiso>')` de spatie (no se crean Gates; [[ADR-026 Autorización sin Policies]]). **Ocultar una opción no reemplaza la verificación**: la ruta tiene el middleware `permission:` y el Service aplica el alcance.
+- Los títulos de grupo solo aparecen si el usuario tiene **dos o más** grupos; con un solo rol el menú es una lista simple.
+- Si dos grupos dan la misma opción (p. ej. Carga académica al Administrador y al Coordinador), aparece **una vez**, en el primer grupo.
+
+## Vistas comunes a todos los roles
+```
+Layout Aplicación (todos)
+├── Inicio ............................... /inicio
+│   └── Panel por rol (bloques de cada rol que tenga el usuario)
+├── Notificaciones ....................... /notificaciones
+│   ├── Filtros: todas · sin leer · por tipo
+│   └── Acciones: marcar como leída · marcar todas · abrir el elemento
+├── Mi perfil ............................ /perfil
+│   ├── Datos personales ................. /perfil
+│   ├── Dispositivo de asistencia ........ /perfil/dispositivo        (solo Estudiante)
+│   ├── Google Calendar .................. /perfil/google-calendar   (solo Docente, propuesto)
+│   ├── Notificaciones ................... /perfil/notificaciones
+│   ├── Sesiones ......................... /perfil/sesiones
+│   └── Seguridad (2FA) .................. /perfil/seguridad         (solo cuenta de emergencia)
+├── Ayuda ................................ /ayuda · /ayuda/{manual}
+└── Cerrar sesión
+```
+
+### Inicio
+El **panel por rol** ([[RF24]]) carga en menos de 3 s ([[RNF03]]). Con varios roles, muestra un bloque por rol en el orden del menú; cada bloque se puede contraer y el sistema recuerda su estado. Los bloques de cada rol están en su nota.
+
+### Mi perfil
+| Pestaña | Qué muestra | Acciones | Permiso · RF |
+|---|---|---|---|
+| **Datos personales** | Nombre y foto de Google, correo institucional, roles y asignaciones vigentes (secciones, carrera o departamento). Estudiante: carné, carrera, plan y ciclo | Solo lectura (propuesto: los datos vienen de Google y del registro académico) | — · [[RF01]], [[RF04]] |
+| **Dispositivo de asistencia** | Teléfono activo, fecha de registro y último uso; solicitudes de cambio y su estado | Registrar este teléfono (Passkey) · Solicitar cambio | `dispositivo.registrar`, `dispositivo.solicitar-cambio` · [[RF27]] |
+| **Google Calendar** (propuesto) | Si el docente dio el permiso `calendar.events` | Conectar · Desconectar | `videoconferencias.gestionar` · [[ADR-018 Calendar con OAuth del docente]] |
+| **Notificaciones** | Tabla de tipos de aviso con el interruptor «También por correo» | Guardar | `notificaciones.preferencias` · [[RF23]] |
+| **Sesiones** | Sesiones abiertas: equipo, navegador, IP aproximada, última actividad; los últimos accesos | Cerrar una sesión · Cerrar las demás | `perfil.sesiones.cerrar` · [[RNF01]] |
+| **Seguridad (2FA)** | Estado del TOTP de la cuenta de emergencia | Regenerar códigos de respaldo | Solo la cuenta de emergencia · [[ADR-007 Inicio de sesión con Google]] |
+
+### Flujo de entrada
+```mermaid
+flowchart LR
+  A["/login · Layout Invitado"] -->|Iniciar sesión con Google| G{{"Google @ues.edu.sv"}}
+  G -->|Dominio o usuario inválido| X["Cuenta no habilitada"]
+  G -->|Válido| P{"¿Estudiante sin teléfono registrado?"}
+  P -->|Sí| D["Mi perfil › Dispositivo de asistencia (aviso, no bloquea)"]
+  P -->|No| I["/inicio · Panel por rol"]
+  D --> I
+  A -.->|Solo si Google falla| E["/acceso-emergencia · contraseña + 2FA"] --> I
+  A -.->|Solo local y staging| L["/dev/entrar-como"] --> I
+```
+
+### Páginas de error (Layout Invitado)
+| Código | Título | Acción |
+|---|---|---|
+| 403 | «No tiene permiso para ver esta página» | Volver a Inicio |
+| 404 | «No encontramos lo que busca» | Volver a Inicio |
+| 419 | «Su sesión expiró» (30 min sin actividad) | Iniciar sesión de nuevo |
+| 429 | «Demasiados intentos» | Esperar e intentar |
+| 500 / 503 | «Tuvimos un problema» / «En mantenimiento» | Reintentar más tarde |
+
+## Patrones de vista
+Todas las vistas se arman con los componentes de `resources/views/components/ui/` ([[Estructura del código]]):
+
+| Patrón | Uso | Comportamiento |
+|---|---|---|
+| **Listado** | Usuarios, secciones, solicitudes | Tabla con búsqueda, filtros, orden, paginación y exportar cuando hay permiso de reportes; en móvil, tarjetas |
+| **Detalle con pestañas** | Sección, período, usuario | Cabecera con datos clave y acciones; pestañas con URL propia, para enlazarlas y volver con el botón atrás |
+| **Formulario** | Crear o editar | En **modal** si tiene hasta 6 campos; en **página** si es largo (tarea, cuestionario). Valida al salir de cada campo |
+| **Bandeja** | Pendientes de calificar, actas, solicitudes | Lista con contador en el menú; al resolver un elemento pasa al siguiente |
+| **Confirmación** | Retirar, revocar, cerrar período | Modal con lo que va a pasar; si la acción lo exige, pide el **motivo** (queda en la auditoría) |
+| **Vista previa** | Importar Excel, reporte de Meet | Muestra el resultado antes de confirmar: válidos, duplicados y errores |
+
+## Dudas y sugerencias
+Para confirmar con el equipo. Mientras tanto, se diseña con la opción recomendada.
+
+| # | Duda | Recomendación |
+|---|---|---|
+| 1 | ¿El usuario puede editar sus datos personales? | **Solo lectura**: nombre y foto vienen de Google; carné, carrera y ciclo, del registro académico. Un error se corrige con el Coordinador o el Administrador |
+| 2 | Ningún RF define quién mantiene **carreras, planes, departamentos y aulas**, aunque están en el modelo | Que los mantenga el Administrador en **Catálogo**, junto con las asignaturas ([[RF07]]) |
+| 3 | [[RF24]] no define el panel del **Jefe** ni el de **Soporte** | Usar los bloques propuestos en [[Layout Jefe de Departamento]] y [[Layout Soporte Técnico]] |
+| 4 | El estudiante llega al QR con **☰ → Escanear QR**: son dos toques en el momento más apurado | Agregar el **aviso de asistencia abierta** en la cabecera y una tarjeta en su panel |
+| 5 | ¿Hace falta una vista de **calendario** completa? | Por ahora, solo el calendario del panel ([[RF24]]); la vista completa, después de la entrega |
+| 6 | ¿Dónde ve el docente los **mensajes condicionales** que ya envió? ([[RF31]]) | En la sección, **Notas › Mensajes enviados** |
+| 7 | La **conexión con Google Calendar** hoy solo se pide al programar la primera clase ([[ADR-018 Calendar con OAuth del docente]]) | Mostrar también su estado en **Mi perfil › Google Calendar**, para reconectar si se revoca |

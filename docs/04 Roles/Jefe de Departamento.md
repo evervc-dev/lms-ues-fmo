@@ -12,6 +12,8 @@ fuente: Roles y permisos.pdf p.5
 
 **Alcance de datos:** Su departamento (`department_heads` vigente): analítica, reportes, matrícula y **auditoría** ([[ADR-029 Auditoría departamental del Jefe]]).
 
+**Navegación:** [[Layout Jefe de Departamento]] (menú, vistas y flujos).
+
 ## Funcionalidades
 ### Rendimiento docente
 - Panel de KPIs: puntualidad al abrir la asistencia QR, frecuencia de subida de recursos y tiempo promedio de revisión ([[RF33]]).
