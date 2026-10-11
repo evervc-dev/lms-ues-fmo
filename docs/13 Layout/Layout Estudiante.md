@@ -29,7 +29,7 @@ Cerrar sesión
 ```
 Layout Aplicación · Estudiante
 ├── Inicio ................................ /inicio ............................ RF24
-│   ├── [Aviso] Asistencia abierta · Marcar (propuesto)
+│   ├── [Aviso] Asistencia abierta · Marcar
 │   ├── Pendientes ordenados por fecha: tareas y cuestionarios
 │   ├── Calendario: evaluaciones y clases virtuales
 │   ├── Mis materias: tarjeta con barra de avance ........................ RF18

@@ -19,9 +19,11 @@ Los manuales describían rutas de menú sueltas («Mi perfil → Sesiones», «N
 3. **Menú ☰ para todos los roles en el teléfono:** por debajo de 1024 px el menú lateral se abre con ☰; no hay barra inferior.
 4. **Una sola Vista de sección** con pestañas por permiso (Contenidos, Actividades, Notas, Asistencia, Foro, Estudiantes, Analítica), en lugar de pantallas distintas por rol.
 
+5. **Decisiones de detalle** (mismo día): datos personales en solo lectura; el Administrador mantiene el catálogo completo (asignaturas, departamentos, carreras, planes y aulas); paneles del Jefe y de Soporte; aviso de asistencia abierta; calendario solo en el panel; mensajes enviados en la sección; estado de Google Calendar en Mi perfil. Detalle en [[Layout base#Decisiones de detalle]].
+
 ## Opciones descartadas
 - **Selector de rol activo:** más limpio, pero obliga a cambiar de modo para pasar de docente a coordinador.
-- **Barra inferior en el teléfono** (para el estudiante o para todos): más rápida para el QR, pero dos patrones distintos de navegación. Se compensa con el aviso de «Asistencia abierta» en la cabecera (propuesto en [[Layout base#Dudas y sugerencias]]).
+- **Barra inferior en el teléfono** (para el estudiante o para todos): más rápida para el QR, pero dos patrones distintos de navegación. Se compensa con el aviso de «Asistencia abierta» en la cabecera.
 - **Vista de curso distinta por rol:** más ajustada a cada uno, pero duplica pantallas y pruebas.
 
 ## Consecuencias

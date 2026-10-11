@@ -73,8 +73,8 @@ Layout Aplicación · Administrador
 ├── Catálogo .............................. /catalogo
 │   ├── Asignaturas ...................... /catalogo/asignaturas ............. RF07
 │   │   └── Código, nombre, créditos, departamento, prerrequisitos
-│   ├── Departamentos, carreras y planes (propuesto)
-│   └── Aulas (propuesto)
+│   ├── Departamentos, carreras y planes
+│   └── Aulas
 ├── Carga académica ....................... /carga-academica ................. RF08
 │   └── Igual que el Coordinador, en todas las carreras (Layout Coordinador)
 ├── Matrícula ............................. /matricula ........................ RF09
