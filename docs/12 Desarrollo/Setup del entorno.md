@@ -158,6 +158,24 @@ Con `LMS_DEV_LOGIN=true` aparece **«Entrar como…»** para elegir un usuario s
 | `estudiante.dev@ues.edu.sv` | Estudiante, ciclo 5, carné DE26001 | 5 materias, notas, alertas y notificaciones |
 | `soporte.dev@ues.edu.sv` | Soporte técnico | Solicitudes de cambio de teléfono |
 
+## Despliegue con Docker (staging en Coolify)
+La carpeta `docker/` empaqueta la app para un servidor (OP#518):
+
+| Archivo | Para qué |
+|---|---|
+| `docker/Dockerfile` | Una sola imagen: PHP 8.4 + nginx + php-fpm, dependencias de Composer y build de Vite con Bun. Se construye desde la raíz |
+| `docker/compose.yml` | Pila completa: `app` (web), `horizon`, `scheduler` y `reverb` con la misma imagen, más `postgres:17` y `redis:7` |
+| `docker/entrypoint.sh` | Rol del contenedor. Solo `app` migra y, con `LMS_DEMO_SEED=true` y la base vacía, siembra la demo |
+| `docker/nginx.conf`, `php.ini`, `php-fpm.conf`, `supervisord.conf` | Configuración del servidor web. `/app/` se pasa a Reverb, así el navegador usa el mismo dominio |
+
+**Coolify:** recurso *Docker Compose*, rama `main`, Base Directory `/`, Docker Compose Location `/docker/compose.yml`, dominio en el servicio `app`. Variables obligatorias: `APP_KEY` (`php artisan key:generate --show`), `DB_PASSWORD` y `REVERB_APP_SECRET`. Para la demo: `LMS_DEMO_SEED=true` y `LMS_DEV_LOGIN=true` (con `APP_ENV=staging`, el valor por defecto).
+
+**Local:** copie `docker/.env.example` a `docker/.env`, complete las claves y, desde la raíz:
+```bash
+docker compose --project-directory . -f docker/compose.yml --env-file docker/.env up -d --build
+```
+El compose no publica puertos (Coolify enruta por dominio); para abrirla en local agregue `ports: ["8088:80"]` al servicio `app` en un archivo de override.
+
 ## Problemas comunes
 | Síntoma | Causa | Solución |
 |---|---|---|

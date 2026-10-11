@@ -20,6 +20,16 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-11 · BASE · Docker y despliegue en Coolify
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#518 · **PR:** → test → main
+- **Hecho:** carpeta `docker/` (imagen única con roles web, horizon, scheduler y reverb) y `docker/compose.yml` con PostgreSQL 17 y Redis 7, para publicar `main` en Coolify como demo con «Entrar como…». Ver [[Setup del entorno#Despliegue con Docker (staging en Coolify)]].
+- **Decisiones:**
+  - Staging corre con `APP_ENV=staging`, dependencias de desarrollo (los seeders usan Faker) y la demo sembrada solo si la base está vacía.
+  - Echo toma el host y el puerto de la página cuando no hay `VITE_REVERB_HOST`; nginx pasa `/app/` a Reverb.
+  - Horizon atiende las 5 colas del proyecto y tiene entorno `staging`.
+- **Pendiente:** archivos en disco local (volumen `archivos`) en vez de S3/MinIO; HTTPS y `trustProxies` cuando haya dominio real.
+
 ### 2026-10-11 · VISTAS · 58 de 60 vistas implementadas (sin commit; lo integra otro equipo)
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**
