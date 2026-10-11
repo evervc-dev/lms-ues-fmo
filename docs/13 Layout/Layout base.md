@@ -22,6 +22,9 @@ Define los **layouts** de la aplicación, el **menú unificado** y las **vistas 
 - **Vista común de un curso:** [[Vista de sección]].
 - **Tabla de vistas para desarrollo** (ruta, componente, permiso y RF): [[Mapa de vistas]].
 - **Decisiones:** [[ADR-034 Navegación y layouts]].
+- **Colores, tipografía y prompts para generar pantallas con IA (Stitch):** [[Guía de estilo para Stitch]].
+- **Maquetas de las pantallas (31, hechas con Stitch):** [[Maquetas]].
+- **Cómo se construyen las vistas con Livewire (fases, patrones y orden):** [[Plan de implementación]].
 
 > [!info] Convención de esta carpeta
 > - **Rutas** en español y en minúsculas con guiones (`/mis-notas`). Las secciones se identifican por su `ulid` (`/secciones/{seccion}`), nunca por el id numérico.
@@ -170,7 +173,8 @@ Hecha el 11/10/2026 (OP#370). Sirve de referencia para construir cada vista:
 | Layouts | `resources/views/layouts/{guest,app,exam,projection}.blade.php` | `<x-layouts::app title="…" :migas="[…]" ayuda="docente#5-…">` o `#[Layout('layouts::app')]` en Livewire |
 | Menú | `config/navegacion.php` + `App\Support\Navegacion\Menu` | Se agrega una opción en el grupo de su rol con `clave`, `ruta`, `permiso` e `icono`. Las rutas que aún no existen aparecen como «Pronto» |
 | Cabecera | `App\Support\Navegacion\Cabecera` | Usuario, iniciales, menú, período activo y avisos sin leer |
-| Componentes | `resources/views/components/ui/` | `x-ui.button`, `x-ui.modal` (se abre con el evento `abrir-modal`), `x-ui.accordion` + `x-ui.accordion.item`, `x-ui.table`, `x-ui.field` + `x-ui.input` / `select` / `textarea`, `x-ui.card`, `x-ui.badge`, `x-ui.alert`, `x-ui.breadcrumbs`, `x-ui.empty-state`, `x-ui.icon`, `x-ui.toasts` |
+| Componentes | `resources/views/components/ui/` | `x-ui.button`, `x-ui.modal` (se abre con el evento `abrir-modal`), `x-ui.accordion` + `x-ui.accordion.item`, `x-ui.table`, `x-ui.field` + `x-ui.input` / `select` / `textarea`, `x-ui.card`, `x-ui.badge`, `x-ui.alert`, `x-ui.breadcrumbs`, `x-ui.empty-state`, `x-ui.icon`, `x-ui.toasts`, `x-ui.avatar`, `x-ui.dropdown`, `x-ui.tabs`, `x-ui.stat`, `x-ui.progress`, `x-ui.search`, `x-ui.skeleton`; sección: `x-seccion.cabecera`, `x-seccion.pestanas` |
+| Registro de vistas | `config/vistas.php` + `App\Support\Navegacion\Vistas` | Rutas, permisos, migas y pestañas; lo que no se implementa aún se ve como «En construcción» ([[Plan de implementación#8. Plan de integración]]) |
 | Avisos flotantes | `x-ui.toasts` (ya incluido en los layouts) | Desde Livewire: `$this->dispatch('aviso', tipo: 'exito', mensaje: '…')` |
 | Íconos | `x-ui.icon name="…"` | 47 íconos de Heroicons (MIT) copiados como SVG; para agregar uno, copie su `<path>` al arreglo del componente |
 | Color de marca | `@theme` en `resources/css/app.css` | `marca-50` … `marca-950` (rojo vino de la UES) |

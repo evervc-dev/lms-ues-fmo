@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Modules\Academica\Services;
+
+use App\Models\User;
+use App\Support\Alcance;
+use App\Support\DbContext;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Períodos académicos (RF06, Ciclo de vida del período académico).
+ * Etapas: planificación → horarios → asignación docente → listo; estados: planificado → en curso → cerrado.
+ * Solo puede haber uno en curso. El cierre exige todas las autorizaciones departamentales (RF34).
+ */
+class PeriodoService
+{
+    public const ETAPAS = ['planning' => 'Planificación', 'schedule_definition' => 'Definición de horarios', 'teacher_assignment' => 'Asignación docente', 'ready' => 'Listo'];
+
+    public const ESTADOS = ['planned' => 'Planificado', 'active' => 'En curso', 'closed' => 'Cerrado'];
+
+    public function __construct(private Alcance $alcance) {}
+
+    public static function activoId(): ?int
+    {
+        $id = DB::table('academic_periods')->where('status', 'active')->value('id');
+
+        return $id === null ? null : (int) $id;
+    }
+
+    /**
+     * @return Collection<int, object>
+     */
+    public function listar(User $actor): Collection
+    {
+        $this->alcance->exigir($actor, 'periodos.gestionar');
+
+        return DB::table('academic_periods as p')
+            ->select('p.*', DB::raw('(select count(*) from sections s where s.period_id = p.id) as secciones'),
+                DB::raw("(select count(*) from enrollments e where e.period_id = p.id and e.status = 'active') as matriculas"))
+            ->orderByDesc('start_date')->get();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function detalle(User $actor, int $periodoId): array
+    {
+        $this->alcance->exigir($actor, 'periodos.gestionar');
+        $periodo = DB::table('academic_periods')->where('id', $periodoId)->first() ?? abort(404);
+
+        $cierres = DB::table('departments as d')
+            ->leftJoin('department_closures as c', fn ($j) => $j->on('c.department_id', '=', 'd.id')->where('c.period_id', $periodoId))
+            ->leftJoin('users as u', 'u.id', '=', 'c.authorized_by')
+            ->orderBy('d.code')
+            ->get(['d.code', 'd.name', 'c.authorized_at', DB::raw("u.first_name || ' ' || u.last_name as autorizo")]);
+
+        return [
+            'periodo' => $periodo,
+            'computos' => DB::table('grading_component_templates')->where('period_id', $periodoId)->orderBy('number')->get(),
+            'cierres' => $cierres,
+            'todosAutorizados' => $cierres->every(fn ($c) => $c->authorized_at !== null),
+            'secciones' => DB::table('sections')->where('period_id', $periodoId)->count(),
+            'matriculas' => DB::table('enrollments')->where('period_id', $periodoId)->where('status', 'active')->count(),
+        ];
+    }
+
+    /**
+     * Crea el período en planificación con tres cómputos de 30 %, 30 % y 40 % (provisionales, ADR-030).
+     */
+    public function crear(User $actor, string $nombre, string $inicio, string $fin): int
+    {
+        $this->alcance->exigir($actor, 'periodos.gestionar');
+        if (DB::table('academic_periods')->where('name', $nombre)->exists()) {
+            throw ValidationException::withMessages(['nombre' => __('Ya existe un período con ese nombre.')]);
+        }
+        if (Carbon::parse($fin)->lte(Carbon::parse($inicio))) {
+            throw ValidationException::withMessages(['fin' => __('La fecha de fin debe ser posterior a la de inicio.')]);
+        }
+
+        return DbContext::run(function () use ($nombre, $inicio, $fin) {
+            $id = DB::table('academic_periods')->insertGetId(['name' => $nombre, 'start_date' => $inicio, 'end_date' => $fin,
+                'status' => 'planned', 'preparation_stage' => 'planning', 'created_at' => now(), 'updated_at' => now()]);
+            $desde = Carbon::parse($inicio);
+            foreach ([[1, 30], [2, 30], [3, 40]] as [$numero, $peso]) {
+                DB::table('grading_component_templates')->insert([
+                    'period_id' => $id, 'number' => $numero, 'name' => "Cómputo {$numero}", 'weight_percent' => $peso,
+                    'starts_on' => $desde->copy()->addWeeks(($numero - 1) * 6)->toDateString(),
+                    'ends_on' => $numero === 3 ? $fin : $desde->copy()->addWeeks($numero * 6)->subDay()->toDateString(),
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+
+            return $id;
+        }, 'period.created');
+    }
+
+    public function avanzarEtapa(User $actor, int $periodoId): string
+    {
+        $this->alcance->exigir($actor, 'periodos.gestionar');
+        $periodo = DB::table('academic_periods')->where('id', $periodoId)->first() ?? abort(404);
+        $etapas = array_keys(self::ETAPAS);
+        $siguiente = $etapas[array_search($periodo->preparation_stage, $etapas, true) + 1] ?? null;
+
+        if ($periodo->status !== 'planned' || $siguiente === null) {
+            throw ValidationException::withMessages(['etapa' => __('El período ya completó su preparación.')]);
+        }
+        DbContext::run(fn () => DB::table('academic_periods')->where('id', $periodoId)->update(['preparation_stage' => $siguiente, 'updated_at' => now()]), 'period.stage_changed');
+
+        return $siguiente;
+    }
+
+    public function activar(User $actor, int $periodoId): void
+    {
+        $this->alcance->exigir($actor, 'periodos.gestionar');
+        $periodo = DB::table('academic_periods')->where('id', $periodoId)->first() ?? abort(404);
+
+        if ($periodo->status !== 'planned' || $periodo->preparation_stage !== 'ready') {
+            throw ValidationException::withMessages(['estado' => __('Solo se activa un período planificado que terminó su preparación.')]);
+        }
+        if (DB::table('academic_periods')->where('status', 'active')->exists()) {
+            throw ValidationException::withMessages(['estado' => __('Ya hay un período en curso: solo puede haber uno activo.')]);
+        }
+        DbContext::run(fn () => DB::table('academic_periods')->where('id', $periodoId)->update(['status' => 'active', 'updated_at' => now()]), 'period.activated');
+    }
+}

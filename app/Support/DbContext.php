@@ -70,11 +70,13 @@ final class DbContext
     {
         self::apply($settings);
 
-        try {
-            return $work();
-        } finally {
-            self::apply(array_fill_keys(array_keys($settings), ''));
-        }
+        // Solo se limpia si el trabajo terminó bien. Si falla, la transacción (o su savepoint) hace rollback y
+        // PostgreSQL deshace los set_config locales; limpiar aquí, con la transacción ya abortada, fallaría
+        // (25P02) y ocultaría la excepción original.
+        $resultado = $work();
+        self::apply(array_fill_keys(array_keys($settings), ''));
+
+        return $resultado;
     }
 
     /**

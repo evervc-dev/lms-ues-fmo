@@ -1,0 +1,282 @@
+<?php
+
+namespace App\Modules\Evaluaciones\Services;
+
+use App\Models\User;
+use App\Support\Alcance;
+use App\Support\DbContext;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Actividades y tareas (RF15, ADR-006, ADR-008; Flujo Entrega de tarea).
+ * Política de entrega por tarea: estricta, gracia sin penalización o gracia con penalización de X %.
+ * Calificación con rúbrica o nota directa; anónima si la evaluación lo indica, hasta publicar las notas.
+ */
+class ActividadService
+{
+    public const POLITICAS = ['strict' => 'Cierre estricto', 'grace' => 'Gracia sin penalización', 'grace_penalty' => 'Gracia con penalización'];
+
+    public function __construct(private Alcance $alcance) {}
+
+    /**
+     * Actividades de la sección por cómputo. Para el estudiante, el estado de su entrega o intento.
+     *
+     * @return Collection<int, object>
+     */
+    public function porComputo(User $usuario, int $seccionId): Collection
+    {
+        abort_unless($this->alcance->puedeEnSeccion($usuario, 'contenidos.ver', $seccionId), 403);
+        $matricula = $this->matricula($usuario, $seccionId);
+
+        $actividades = DB::table('assessments as a')->join('grade_items as g', 'g.id', '=', 'a.grade_item_id')->where('a.section_id', $seccionId)
+            ->orderBy('a.opens_at')
+            ->get(['a.id', 'a.ulid', 'a.assessment_type', 'a.title', 'a.opens_at', 'a.closes_at', 'a.is_anonymous', 'g.component_id', 'g.weight_percent', 'g.is_published',
+                DB::raw("(select count(*) from submissions s where s.assessment_id = a.id and s.status = 'submitted') as entregas"),
+                DB::raw("(select count(*) from quiz_attempts q where q.assessment_id = a.id and q.status <> 'in_progress') as intentos")]);
+
+        if ($matricula) {
+            $entregadas = DB::table('submissions')->where('enrollment_id', $matricula)->where('status', 'submitted')->pluck('assessment_id')->flip();
+            $intentadas = DB::table('quiz_attempts')->where('enrollment_id', $matricula)->where('status', '!=', 'in_progress')->pluck('assessment_id')->flip();
+            $notas = DB::table('grades')->where('enrollment_id', $matricula)->where('status', 'published')->pluck('score', 'grade_item_id');
+            $items = DB::table('assessments')->where('section_id', $seccionId)->pluck('grade_item_id', 'id');
+            $actividades->each(function ($a) use ($entregadas, $intentadas, $notas, $items) {
+                $a->hecha = $entregadas->has($a->id) || $intentadas->has($a->id);
+                $a->nota = $notas[$items[$a->id]] ?? null;
+            });
+        }
+
+        return DB::table('grading_components')->where('section_id', $seccionId)->orderBy('number')->get()
+            ->each(fn ($c) => $c->actividades = $actividades->where('component_id', $c->id)->values());
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function tarea(User $usuario, int $seccionId, string $ulid): array
+    {
+        abort_unless($this->alcance->puedeEnSeccion($usuario, 'contenidos.ver', $seccionId), 403);
+        $tarea = DB::table('assessments as a')->join('assignment_settings as s', 's.assessment_id', '=', 'a.id')->join('grade_items as g', 'g.id', '=', 'a.grade_item_id')
+            ->where('a.section_id', $seccionId)->where('a.ulid', $ulid)->where('a.assessment_type', 'assignment')
+            ->first(['a.*', 's.*', 'g.weight_percent', 'g.is_published', 'g.id as item_id']) ?? abort(404);
+        $tarea->extensiones = json_decode((string) $tarea->allowed_extensions, true) ?: [];
+        $matricula = $this->matricula($usuario, $seccionId);
+
+        return [
+            'tarea' => $tarea,
+            'estado' => $this->estado($tarea),
+            'entrega' => $matricula ? DB::table('submissions')->where('assessment_id', $tarea->id)->where('enrollment_id', $matricula)->where('status', 'submitted')->orderByDesc('attempt_number')->first() : null,
+            'archivos' => $matricula ? DB::table('submission_files')->join('submissions', 'submissions.id', '=', 'submission_files.submission_id')
+                ->where('submissions.assessment_id', $tarea->id)->where('submissions.enrollment_id', $matricula)->where('submissions.status', 'submitted')
+                ->get(['submission_files.original_name', 'submission_files.bytes']) : collect(),
+            'retroalimentacion' => $matricula ? DB::table('submission_feedback')->join('submissions', 'submissions.id', '=', 'submission_feedback.submission_id')
+                ->where('submissions.assessment_id', $tarea->id)->where('submissions.enrollment_id', $matricula)->pluck('submission_feedback.comment') : collect(),
+            'nota' => $matricula && $tarea->is_published ? DB::table('grades')->where('grade_item_id', $tarea->item_id)->where('enrollment_id', $matricula)->where('status', 'published')->first(['score', 'comment']) : null,
+            'esEstudiante' => $matricula !== null,
+            'gestiona' => $this->alcance->puedeEnSeccion($usuario, 'tareas.gestionar', $seccionId),
+        ];
+    }
+
+    /**
+     * Entrega del estudiante (RF15): valida la ventana, la extensión, el peso y los intentos.
+     */
+    public function entregar(User $estudiante, int $seccionId, string $ulid, UploadedFile $archivo): void
+    {
+        $this->alcance->exigir($estudiante, 'tareas.entregar');
+        $datos = $this->tarea($estudiante, $seccionId, $ulid);
+        $tarea = $datos['tarea'];
+        $matricula = $this->matricula($estudiante, $seccionId) ?? abort(403);
+        $estado = $datos['estado'];
+
+        if (! in_array($estado, ['abierta', 'gracia'], true)) {
+            throw ValidationException::withMessages(['archivo' => $estado === 'proxima' ? __('La tarea aún no abre.') : __('La tarea ya cerró.')]);
+        }
+        $extension = strtolower($archivo->getClientOriginalExtension());
+        if ($tarea->extensiones && ! in_array($extension, $tarea->extensiones, true)) {
+            throw ValidationException::withMessages(['archivo' => __('Extensión no permitida. Se aceptan: :e.', ['e' => implode(', ', $tarea->extensiones)])]);
+        }
+        if ($archivo->getSize() > (int) $tarea->max_file_mb * 1024 * 1024) {
+            throw ValidationException::withMessages(['archivo' => __('El archivo supera :n MB.', ['n' => $tarea->max_file_mb])]);
+        }
+        $intentos = DB::table('submissions')->where('assessment_id', $tarea->id)->where('enrollment_id', $matricula)->where('status', 'submitted')->count();
+        if ($intentos >= (int) $tarea->max_attempts) {
+            throw ValidationException::withMessages(['archivo' => __('Ya usó los :n intentos de entrega.', ['n' => $tarea->max_attempts])]);
+        }
+
+        $tardia = $estado === 'gracia';
+        $ruta = $archivo->store("entregas/{$tarea->id}");
+        DbContext::run(function () use ($tarea, $seccionId, $matricula, $archivo, $ruta, $tardia, $estudiante) {
+            $intento = (int) DB::table('submissions')->where('assessment_id', $tarea->id)->where('enrollment_id', $matricula)->max('attempt_number') + 1;
+            $id = DB::table('submissions')->insertGetId(['ulid' => (string) Str::ulid(), 'assessment_id' => $tarea->id, 'section_id' => $seccionId, 'enrollment_id' => $matricula,
+                'attempt_number' => $intento, 'status' => 'submitted', 'is_late' => $tardia,
+                'late_penalty_applied' => $tardia && $tarea->late_policy === 'grace_penalty' ? $tarea->late_penalty_percent : 0,
+                'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('submission_files')->insert(['submission_id' => $id, 'path' => $ruta, 'original_name' => $archivo->getClientOriginalName(), 'bytes' => $archivo->getSize(), 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('submission_events')->insert(['submission_id' => $id, 'event_type' => 'submitted', 'actor_id' => $estudiante->id, 'occurred_at' => now()]);
+        }, 'submission.created');
+    }
+
+    public function cancelarEntrega(User $estudiante, int $seccionId, string $ulid): void
+    {
+        $datos = $this->tarea($estudiante, $seccionId, $ulid);
+        if ($datos['estado'] !== 'abierta' || ! $datos['entrega']) {
+            throw ValidationException::withMessages(['archivo' => __('Solo puede cancelar mientras la tarea está abierta.')]);
+        }
+        DbContext::run(function () use ($datos, $estudiante) {
+            DB::table('submissions')->where('id', $datos['entrega']->id)->update(['status' => 'cancelled', 'updated_at' => now()]);
+            DB::table('submission_events')->insert(['submission_id' => $datos['entrega']->id, 'event_type' => 'cancelled', 'actor_id' => $estudiante->id, 'occurred_at' => now()]);
+        }, 'submission.cancelled');
+    }
+
+    /**
+     * @param  array{componente: int, titulo: string, instrucciones?: string|null, abre: string, cierra: string, peso: float, politica: string, gracia?: string|null, penalizacion?: int, extensiones: array<int, string>, mb: int, intentos: int, anonima: bool, grupal: bool, rubrica?: int|null}  $datos
+     */
+    public function crearTarea(User $docente, int $seccionId, array $datos): string
+    {
+        abort_unless($this->alcance->puedeEnSeccion($docente, 'tareas.gestionar', $seccionId), 403);
+        $this->validarPeso((int) $datos['componente'], $seccionId, (float) $datos['peso']);
+        if (Carbon::parse($datos['cierra'])->lte(Carbon::parse($datos['abre']))) {
+            throw ValidationException::withMessages(['cierra' => __('El cierre debe ser posterior a la apertura.')]);
+        }
+
+        return DbContext::run(function () use ($seccionId, $datos) {
+            $item = DB::table('grade_items')->insertGetId(['component_id' => $datos['componente'], 'section_id' => $seccionId, 'item_type' => 'assignment', 'title' => $datos['titulo'],
+                'weight_percent' => $datos['peso'], 'is_published' => false, 'created_at' => now(), 'updated_at' => now()]);
+            $ulid = (string) Str::ulid();
+            $id = DB::table('assessments')->insertGetId(['ulid' => $ulid, 'section_id' => $seccionId, 'grade_item_id' => $item, 'assessment_type' => 'assignment',
+                'title' => $datos['titulo'], 'instructions' => $datos['instrucciones'] ?? null, 'opens_at' => $datos['abre'], 'closes_at' => $datos['cierra'],
+                'max_attempts' => max(1, $datos['intentos']), 'rubric_id' => $datos['rubrica'] ?? null, 'is_anonymous' => $datos['anonima'], 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('assignment_settings')->insert(['assessment_id' => $id, 'is_group' => $datos['grupal'], 'late_policy' => $datos['politica'],
+                'grace_until' => $datos['politica'] === 'strict' ? null : ($datos['gracia'] ?? null), 'late_penalty_percent' => $datos['politica'] === 'grace_penalty' ? (int) ($datos['penalizacion'] ?? 0) : 0,
+                'allowed_extensions' => json_encode(array_values($datos['extensiones'])), 'max_file_mb' => $datos['mb']]);
+
+            return $ulid;
+        }, 'assessment.created');
+    }
+
+    /**
+     * Entregas para calificar. En evaluaciones anónimas, sin nombres hasta publicar las notas (ADR-006).
+     *
+     * @return array{tarea: object, entregas: Collection<int, object>, anonima: bool, rubrica: Collection<int, object>}
+     */
+    public function entregas(User $docente, int $seccionId, string $ulid): array
+    {
+        abort_unless($this->alcance->puedeEnSeccion($docente, 'calificaciones.gestionar', $seccionId), 403);
+        $tarea = $this->tarea($docente, $seccionId, $ulid)['tarea'];
+        $anonima = (bool) $tarea->is_anonymous && ! $tarea->is_published;
+
+        $entregas = DB::table('submissions as s')->join('enrollments as e', 'e.id', '=', 's.enrollment_id')->join('users as u', 'u.id', '=', 'e.student_id')
+            ->leftJoin('grades as g', fn ($j) => $j->on('g.enrollment_id', '=', 's.enrollment_id')->where('g.grade_item_id', $tarea->item_id))
+            ->where('s.assessment_id', $tarea->id)->where('s.status', 'submitted')->orderBy('s.submitted_at')
+            ->get(['s.id', 's.enrollment_id', 's.submitted_at', 's.is_late', 's.late_penalty_applied', 'u.first_name', 'u.last_name', 'g.score', 'g.status as estado_nota',
+                DB::raw('(select f.original_name from submission_files f where f.submission_id = s.id limit 1) as archivo')])
+            ->values()->each(function ($s, $i) use ($anonima) {
+                $s->nombre = $anonima ? __('Estudiante :n', ['n' => $i + 1]) : $s->first_name.' '.$s->last_name;
+            });
+
+        $rubrica = $tarea->rubric_id ? DB::table('rubric_criteria')->where('rubric_id', $tarea->rubric_id)->orderBy('position')->get()
+            ->each(fn ($c) => $c->niveles = DB::table('rubric_levels')->where('criterion_id', $c->id)->orderByDesc('points')->get()) : collect();
+
+        return ['tarea' => $tarea, 'entregas' => $entregas, 'anonima' => $anonima, 'rubrica' => $rubrica];
+    }
+
+    /**
+     * Califica una entrega: con rúbrica (suma de los niveles elegidos) o nota directa; aplica la penalización de tardía.
+     *
+     * @param  array<int, int>  $niveles  criterio => nivel
+     */
+    public function calificarEntrega(User $docente, int $seccionId, int $entregaId, ?float $nota, array $niveles, ?string $comentario): float
+    {
+        abort_unless($this->alcance->puedeEnSeccion($docente, 'calificaciones.gestionar', $seccionId), 403);
+        $entrega = DB::table('submissions')->where('id', $entregaId)->where('section_id', $seccionId)->first() ?? abort(404);
+        $tarea = DB::table('assessments')->join('grade_items', 'grade_items.id', '=', 'assessments.grade_item_id')->where('assessments.id', $entrega->assessment_id)
+            ->first(['assessments.rubric_id', 'grade_items.id as item_id', 'grade_items.is_published']);
+
+        $puntos = [];
+        if ($tarea->rubric_id && $niveles !== []) {
+            $nivelesValidos = DB::table('rubric_levels')->join('rubric_criteria', 'rubric_criteria.id', '=', 'rubric_levels.criterion_id')
+                ->where('rubric_criteria.rubric_id', $tarea->rubric_id)->whereIn('rubric_levels.id', array_values($niveles))->get(['rubric_levels.id', 'rubric_levels.points', 'rubric_levels.criterion_id']);
+            $puntos = $nivelesValidos->all();
+            $nota = (float) $nivelesValidos->sum('points');
+        }
+        if ($nota === null || $nota < 0 || $nota > 10) {
+            throw ValidationException::withMessages(['nota' => __('Escriba una nota entre 0 y 10 o complete la rúbrica.')]);
+        }
+        $final = round($nota * (1 - (float) $entrega->late_penalty_applied / 100), 2);
+
+        DbContext::run(function () use ($docente, $entrega, $tarea, $nota, $final, $puntos, $comentario) {
+            DB::table('submission_rubric_scores')->where('submission_id', $entrega->id)->delete();
+            foreach ($puntos as $p) {
+                DB::table('submission_rubric_scores')->insert(['submission_id' => $entrega->id, 'criterion_id' => $p->criterion_id, 'level_id' => $p->id, 'points' => $p->points]);
+            }
+            if ($comentario) {
+                DB::table('submission_feedback')->insert(['submission_id' => $entrega->id, 'comment' => $comentario, 'author_id' => $docente->id, 'created_at' => now(), 'updated_at' => now()]);
+            }
+            DB::table('grades')->updateOrInsert(['grade_item_id' => $tarea->item_id, 'enrollment_id' => $entrega->enrollment_id], [
+                'section_id' => $entrega->section_id, 'score' => $final, 'score_before_penalty' => $nota, 'comment' => $comentario, 'graded_by' => $docente->id,
+                'status' => $tarea->is_published ? 'published' : 'draft', 'published_at' => $tarea->is_published ? now() : null, 'updated_at' => now(), 'created_at' => now()]);
+        }, 'submission.graded');
+
+        return $final;
+    }
+
+    /**
+     * Bandeja del docente: entregas sin nota y ensayos por calificar en sus secciones (RF24).
+     *
+     * @return Collection<int, object>
+     */
+    public function pendientes(User $docente): Collection
+    {
+        $this->alcance->exigir($docente, 'calificaciones.gestionar');
+        $entregas = DB::table('submissions as s')->join('assessments as a', 'a.id', '=', 's.assessment_id')->join('sections', 'sections.id', '=', 's.section_id')
+            ->join('subjects', 'subjects.id', '=', 'sections.subject_id')
+            ->leftJoin('grades as g', fn ($j) => $j->on('g.enrollment_id', '=', 's.enrollment_id')->on('g.grade_item_id', '=', 'a.grade_item_id'))
+            ->where('s.status', 'submitted')->whereNull('g.id')
+            ->groupBy('a.id', 'a.ulid', 'a.title', 'a.closes_at', 'a.is_anonymous', 'sections.ulid', 'sections.code', 'subjects.code')
+            ->select('a.id', 'a.ulid', 'a.title', 'a.closes_at', 'a.is_anonymous', 'sections.ulid as seccion', 'sections.code as grupo', 'subjects.code', DB::raw("'tarea' as tipo"), DB::raw('count(*) as pendientes'));
+        $ensayos = DB::table('quiz_attempts as q')->join('assessments as a', 'a.id', '=', 'q.assessment_id')->join('sections', 'sections.id', '=', 'a.section_id')
+            ->join('subjects', 'subjects.id', '=', 'sections.subject_id')->where('q.status', 'pending_grading')
+            ->groupBy('a.id', 'a.ulid', 'a.title', 'a.closes_at', 'a.is_anonymous', 'sections.ulid', 'sections.code', 'subjects.code')
+            ->select('a.id', 'a.ulid', 'a.title', 'a.closes_at', 'a.is_anonymous', 'sections.ulid as seccion', 'sections.code as grupo', 'subjects.code', DB::raw("'cuestionario' as tipo"), DB::raw('count(*) as pendientes'));
+
+        return $this->alcance->secciones($entregas, $docente, 'calificaciones.gestionar')->get()
+            ->concat($this->alcance->secciones($ensayos, $docente, 'calificaciones.gestionar', 'a.section_id')->get())
+            ->sortBy('closes_at')->values();
+    }
+
+    public function estado(object $actividad): string
+    {
+        $ahora = now();
+        if ($ahora->lt(Carbon::parse($actividad->opens_at))) {
+            return 'proxima';
+        }
+        if ($ahora->lte(Carbon::parse($actividad->closes_at))) {
+            return 'abierta';
+        }
+        if (($actividad->late_policy ?? 'strict') !== 'strict' && ! empty($actividad->grace_until) && $ahora->lte(Carbon::parse($actividad->grace_until))) {
+            return 'gracia';
+        }
+
+        return 'cerrada';
+    }
+
+    public function validarPeso(int $componenteId, int $seccionId, float $peso): void
+    {
+        DB::table('grading_components')->where('id', $componenteId)->where('section_id', $seccionId)->exists() || abort(404);
+        $usado = (float) DB::table('grade_items')->where('component_id', $componenteId)->sum('weight_percent');
+        if ($peso <= 0 || $usado + $peso > 100) {
+            throw ValidationException::withMessages(['peso' => __('El peso supera el 100 % del cómputo (ya usado: :u %).', ['u' => rtrim(rtrim(number_format($usado, 2, '.', ''), '0'), '.')])]);
+        }
+    }
+
+    public function matricula(User $usuario, int $seccionId): ?int
+    {
+        $id = DB::table('enrollments')->where('student_id', $usuario->id)->where('section_id', $seccionId)->where('status', 'active')->value('id');
+
+        return $id === null ? null : (int) $id;
+    }
+}

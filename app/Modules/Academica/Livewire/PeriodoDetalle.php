@@ -1,0 +1,54 @@
+<?php
+
+namespace App\Modules\Academica\Livewire;
+
+use App\Modules\Academica\Services\PeriodoService;
+use App\Support\Navegacion\PaginaLivewire;
+use Illuminate\Contracts\View\View;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Layout;
+use Livewire\Component;
+
+/**
+ * Detalle del período (RF06, RF34): etapas, cómputos y cierres departamentales.
+ */
+#[Layout('layouts::app')]
+class PeriodoDetalle extends Component
+{
+    use PaginaLivewire;
+
+    public int $periodoId;
+
+    public function mount(int $periodo): void
+    {
+        $this->periodoId = $periodo;
+    }
+
+    public function avanzar(PeriodoService $periodos): void
+    {
+        $this->intentar(fn () => $periodos->avanzarEtapa(auth()->user(), $this->periodoId), __('Etapa actualizada.'));
+    }
+
+    public function activar(PeriodoService $periodos): void
+    {
+        $this->intentar(fn () => $periodos->activar(auth()->user(), $this->periodoId), __('El período quedó en curso.'));
+    }
+
+    private function intentar(callable $accion, string $mensaje): void
+    {
+        try {
+            $accion();
+            $this->dispatch('aviso', tipo: 'exito', mensaje: $mensaje);
+        } catch (ValidationException $e) {
+            $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
+        }
+    }
+
+    public function render(PeriodoService $periodos): View
+    {
+        $detalle = $periodos->detalle(auth()->user(), $this->periodoId);
+
+        return $this->pagina('modules.academica.periodo-detalle', $detalle + ['etapas' => PeriodoService::ETAPAS, 'estados' => PeriodoService::ESTADOS],
+            titulo: __('Período :nombre', ['nombre' => $detalle['periodo']->name]));
+    }
+}

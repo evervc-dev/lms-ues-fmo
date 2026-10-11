@@ -131,3 +131,31 @@ Las fechas se fijan con *scheduleManually* para que las relaciones no las muevan
 
 > [!warning] Por verificar en su instancia
 > El script usa la API v3 estándar. Antes de la carga real, corra `cargar --dry-run` con `OP_URL` definido: solo hace lecturas y muestra qué crearía. Si su versión de OpenProject nombra distinto algún tipo o estado, ajuste las listas `TIPOS` o el nombre del estado.
+
+## Tiempos y costos
+Configurado el 11/10/2026: se miden **horas** y un **costo simulado**, para el estudio de factibilidad económica.
+
+**Estimaciones** (cargadas en las 110 tareas abiertas de desarrollo; los Features las suman):
+- Tareas `RFxx · Back / Front / Test`: **2 h, 1,5 h y 1 h por caso de prueba** del RF, con un mínimo de 4 h por tarea.
+- Por complejidad:
+  - × **1,5** en riesgo técnico alto: RF09, RF16, RF17, RF20, RF21, RF27, RF34.
+  - × **1,25** en riesgo medio: RF01, RF04, RF05, RF11, RF15, RF23, RF25, RF33.
+- Otras tareas:
+  - Widgets del panel: 6 h por equipo.
+  - Reportes: 5 h por equipo.
+  - BASE pendientes: 6 h (OP#371), 6 h (OP#372) y 8 h (OP#375).
+- **Total: 1 013 h**, unas 7,8 h por persona por semana entre el 12/10 y el 25/11. Con 20 % de contingencia: 1 216 h.
+- Las tareas de las fases 1 a 3 (investigación y documento) no se estimaron.
+
+**Costo simulado:** tarifa de referencia de **US$ 6.50/h**. Equivale a un desarrollador junior de unos US$ 900 al mes más las prestaciones (ISSS, AFP, aguinaldo y vacaciones), entre 176 h al mes. Da **US$ 6 584.50**, o US$ 7 901.40 con contingencia.
+
+**Cada integrante:**
+- registra sus horas en su tarea (*Registrar tiempo*);
+- ajusta la estimación si la tarea resulta más grande o más chica.
+
+**Pendiente en la administración de OpenProject** (no se configura por API):
+1. Moneda **USD**: Administración → Costos → Moneda `USD`, formato `%u %n`.
+2. Activar en el proyecto los módulos **Tiempo y costos** y **Presupuestos**: Configuración del proyecto → Módulos.
+3. Tarifa por hora por defecto de **6.50** para los 20 integrantes: Administración → Usuarios → *usuario* → Tarifas.
+4. Presupuesto «Desarrollo del LMS»: 1 216 h · US$ 7 901.40.
+5. Formato de duración en **horas** (no en días de 24 h): Administración → Configuración del sistema → Formato de duración.

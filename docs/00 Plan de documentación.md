@@ -146,6 +146,7 @@ Cada módulo tiene objetivo, funciones, tabla automática de RF, roles, entidade
 | [[ADR-032 Ajustes por el documento de roles\|032]] | Actas y cierre departamental (RF34), Soporte sin matrícula, diagnóstico QR, calificación anónima, boleta por unidad, clave por asignatura, roles seguros |
 | [[ADR-033 Migraciones adaptativas\|033]] | Migraciones adaptativas: SQLite por defecto, PostgreSQL completo | ✅ aceptada |
 | [[ADR-034 Navegación y layouts\|034]] | 4 layouts, menú unificado por grupos, ☰ en el teléfono y una sola Vista de sección | ✅ aceptada |
+| [[ADR-035 Vistas con Livewire\|035]] | Cada vista es un componente Livewire de página; wire:navigate; esqueleto navegable de 68 rutas; una página por pestaña; construcción por RF | ✅ aceptada |
 
 ### Fase 9: Flujos (`08 Flujos/`) ✅
 12 flujos con diagramas validados por el parser de Mermaid (23 diagramas sin errores).

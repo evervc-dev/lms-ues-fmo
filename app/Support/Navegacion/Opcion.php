@@ -4,7 +4,7 @@ namespace App\Support\Navegacion;
 
 /**
  * Una opción del menú ya resuelta para el usuario. Si la ruta aún no existe, $url es null y se
- * muestra deshabilitada («Pronto»).
+ * muestra deshabilitada («Pronto»); si es una página provisional del registro de vistas, $pendiente es true.
  */
 final readonly class Opcion
 {
@@ -14,6 +14,7 @@ final readonly class Opcion
         public string $icono,
         public ?string $url,
         public bool $activa,
+        public bool $pendiente = false,
     ) {}
 
     public function disponible(): bool

@@ -1,0 +1,68 @@
+{{-- Detalle del período (RF06, RF34). --}}
+@php
+    $orden = array_keys($etapas);
+    $actual = array_search($periodo->preparation_stage, $orden, true);
+@endphp
+<div class="flex flex-col gap-5">
+    <x-ui.encabezado :titulo="__('Período :nombre', ['nombre' => $periodo->name])"
+        :subtitulo="\Illuminate\Support\Carbon::parse($periodo->start_date)->format('d/m/Y').' – '.\Illuminate\Support\Carbon::parse($periodo->end_date)->format('d/m/Y')">
+        <div class="mt-2"><x-ui.badge :color="['active' => 'verde', 'planned' => 'azul', 'closed' => 'gris'][$periodo->status]">{{ __($estados[$periodo->status]) }}</x-ui.badge></div>
+        <x-slot:acciones>
+            @if ($periodo->status === 'planned' && $periodo->preparation_stage !== 'ready')
+                <x-ui.button variante="secundario" wire:click="avanzar">{{ __('Pasar a :etapa', ['etapa' => __($etapas[$orden[$actual + 1]])]) }}</x-ui.button>
+            @endif
+            @if ($periodo->status === 'planned' && $periodo->preparation_stage === 'ready')
+                <x-ui.button wire:click="activar" wire:confirm="{{ __('El período quedará en curso. ¿Continuar?') }}">{{ __('Poner en curso') }}</x-ui.button>
+            @endif
+        </x-slot:acciones>
+    </x-ui.encabezado>
+
+    <div class="grid gap-3 sm:grid-cols-3">
+        <x-ui.stat :etiqueta="__('Secciones')" :valor="$secciones" icono="building-office" />
+        <x-ui.stat :etiqueta="__('Matrículas activas')" :valor="number_format($matriculas)" icono="users" />
+        <x-ui.stat :etiqueta="__('Cierres autorizados')" :valor="$cierres->whereNotNull('authorized_at')->count().' / '.$cierres->count()" icono="lock-closed" :tono="$todosAutorizados ? 'exito' : 'aviso'" />
+    </div>
+
+    @if ($periodo->status === 'planned')
+        <x-ui.card :titulo="__('Preparación')">
+            <ol class="grid gap-3 sm:grid-cols-4">
+                @foreach ($etapas as $clave => $etiqueta)
+                    @php($i = array_search($clave, $orden, true))
+                    <li @class(['rounded-lg p-3 ring-1', 'bg-emerald-50 ring-emerald-200' => $i < $actual, 'bg-marca-50 ring-marca-200' => $i === $actual, 'ring-borde' => $i > $actual])>
+                        <p class="text-xs font-semibold uppercase text-texto-suave">{{ __('Etapa :n', ['n' => $i + 1]) }}</p>
+                        <p class="font-medium text-texto">{{ __($etiqueta) }}</p>
+                    </li>
+                @endforeach
+            </ol>
+        </x-ui.card>
+    @endif
+
+    <div class="grid gap-5 lg:grid-cols-2">
+        <x-ui.card :titulo="__('Cómputos')" :descripcion="__('Pesos provisionales hasta el reglamento académico.')">
+            <x-ui.table>
+                <x-slot:cabecera><th>{{ __('Cómputo') }}</th><th>{{ __('Fechas') }}</th><th class="text-right">{{ __('Peso') }}</th></x-slot:cabecera>
+                @foreach ($computos as $c)
+                    <tr><td>{{ $c->name }}</td><td>{{ \Illuminate\Support\Carbon::parse($c->starts_on)->format('d/m') }} – {{ \Illuminate\Support\Carbon::parse($c->ends_on)->format('d/m/Y') }}</td><td class="text-right">{{ rtrim(rtrim($c->weight_percent, '0'), '.') }} %</td></tr>
+                @endforeach
+            </x-ui.table>
+        </x-ui.card>
+
+        <x-ui.card :titulo="__('Cierres departamentales')" :descripcion="__('El período solo se cierra cuando todos los departamentos autorizaron (RF34).')">
+            <ul class="divide-y divide-borde text-sm">
+                @foreach ($cierres as $c)
+                    <li class="flex items-center justify-between gap-3 py-2.5">
+                        <span><span class="font-medium">{{ $c->code }}</span> · {{ $c->name }}</span>
+                        @if ($c->authorized_at)
+                            <x-ui.badge color="verde">{{ __('Autorizado por :quien', ['quien' => $c->autorizo]) }}</x-ui.badge>
+                        @else
+                            <x-ui.badge color="ambar">{{ __('Pendiente') }}</x-ui.badge>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+            @if ($periodo->status === 'active')
+                <p class="mt-3 text-xs text-texto-suave">{{ __('El cierre del período (congelar notas finales) se habilita con RF34.') }}</p>
+            @endif
+        </x-ui.card>
+    </div>
+</div>

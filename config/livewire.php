@@ -194,7 +194,7 @@ return [
 
     'navigate' => [
         'show_progress_bar' => true,
-        'progress_bar_color' => '#2299dd',
+        'progress_bar_color' => '#AE152D', // Rojo UES (docs/13 Layout/Guía de estilo para Stitch.md)
     ],
 
     /*

@@ -6,7 +6,7 @@
 @props(['title'])
 
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-zinc-950">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-texto">
 <head>
     @include('layouts::partials.head')
 </head>

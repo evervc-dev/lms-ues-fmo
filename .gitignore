@@ -31,3 +31,6 @@ Thumbs.db
 
 # Vault abierto desde la raíz por error (el vault es docs/)
 /.obsidian/
+
+# Variables de la pila Docker local
+/docker/.env

@@ -1,0 +1,124 @@
+<?php
+
+use App\Modules\Asistencia\Livewire\AreasAsistencia;
+use App\Modules\Asistencia\Livewire\AsistenciaSeccion;
+use App\Modules\Asistencia\Livewire\ClasesCanceladas;
+use App\Modules\Asistencia\Livewire\EscanearQr;
+use App\Modules\Asistencia\Livewire\SesionAsistencia;
+use App\Modules\Asistencia\Services\AsistenciaService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+
+use function Pest\Laravel\actingAs;
+
+uses(RefreshDatabase::class);
+
+function sesionAbierta(array $e, int $minutos = 10): string
+{
+    actingAs($e['docente']);
+
+    return app(AsistenciaService::class)->abrir($e['docente'], $e['seccion'], $minutos);
+}
+
+it('opens a session between 5 and 15 minutes, only one at a time', function () {
+    $e = escenario();
+    actingAs($e['docente']);
+
+    Livewire::test(AsistenciaSeccion::class, ['seccion' => $e['ulid']])->set('minutos', 20)->call('abrir')->assertHasErrors(['minutos']);
+    Livewire::test(AsistenciaSeccion::class, ['seccion' => $e['ulid']])->set('minutos', 10)->call('abrir')->assertRedirect();
+
+    expect(fn () => sesionAbierta($e))->toThrow(ValidationException::class);
+});
+
+it('lets the student record attendance with a temporary code only once', function () {
+    $e = escenario();
+    $sesion = sesionAbierta($e);
+    $codigo = app(AsistenciaService::class)->generarCodigo($e['docente'], $e['seccion'], $sesion, $e['matricula']);
+    actingAs($e['estudiante']);
+
+    Livewire::test(EscanearQr::class)->set('codigo', '000000')->call('usarCodigo')->assertHasErrors(['codigo']);
+    Livewire::test(EscanearQr::class)->set('codigo', $codigo)->call('usarCodigo')->assertHasNoErrors()->assertSee('Asistencia registrada');
+    Livewire::test(EscanearQr::class)->set('codigo', $codigo)->call('usarCodigo')->assertHasErrors(['codigo']);
+
+    expect(DB::table('attendance_records')->where('enrollment_id', $e['matricula'])->value('method'))->toBe('code');
+});
+
+it('rejects an expired temporary code', function () {
+    $e = escenario();
+    $sesion = sesionAbierta($e);
+    $codigo = app(AsistenciaService::class)->generarCodigo($e['docente'], $e['seccion'], $sesion, $e['matricula']);
+    $this->travel(31)->seconds();
+
+    expect(fn () => app(AsistenciaService::class)->usarCodigo($e['estudiante'], $codigo))->toThrow(ValidationException::class);
+});
+
+it('requires a reason to correct a record and closes the session marking the rest absent', function () {
+    $e = escenario();
+    $sesion = sesionAbierta($e);
+    actingAs($e['docente']);
+
+    Livewire::test(SesionAsistencia::class, ['seccion' => $e['ulid'], 'sesion' => $sesion])->call('cerrar');
+    expect(DB::table('attendance_records')->where('enrollment_id', $e['matricula'])->value('status'))->toBe('absent');
+
+    Livewire::test(SesionAsistencia::class, ['seccion' => $e['ulid'], 'sesion' => $sesion])
+        ->call('abrirCorreccion', $e['matricula'], 'present')->call('corregir')->assertHasErrors(['motivo'])
+        ->set('motivo', 'Llegó con el docente.')->call('corregir')->assertHasNoErrors();
+
+    $registro = DB::table('attendance_records')->where('enrollment_id', $e['matricula'])->first();
+    expect($registro->status)->toBe('present')->and($registro->correction_reason)->toBe('Llegó con el docente.');
+});
+
+it('lets the student justify an absence and the teacher accept it', function () {
+    $e = escenario();
+    $sesion = sesionAbierta($e);
+    app(AsistenciaService::class)->cerrar($e['docente'], $e['seccion'], $sesion);
+    $registro = (int) DB::table('attendance_records')->value('id');
+
+    actingAs($e['estudiante']);
+    Livewire::test(AsistenciaSeccion::class, ['seccion' => $e['ulid']])->assertSee('Mi historial')
+        ->call('pedirJustificacion', $registro)->set('motivoJustificacion', 'Cita médica en el ISSS.')->call('justificar')->assertHasNoErrors();
+
+    actingAs($e['docente']);
+    Livewire::test(SesionAsistencia::class, ['seccion' => $e['ulid'], 'sesion' => $sesion])->assertSee('Cita médica')
+        ->call('revisar', (int) DB::table('attendance_justifications')->value('id'), true);
+
+    expect(DB::table('attendance_records')->where('id', $registro)->value('status'))->toBe('justified');
+});
+
+it('counts a late arrival as half when computing the percentage', function () {
+    $e = escenario();
+    foreach (['present', 'late'] as $estado) {
+        $sesion = sesionAbierta($e);
+        app(AsistenciaService::class)->marcar($e['docente'], $e['seccion'], $sesion, $e['matricula'], $estado);
+        app(AsistenciaService::class)->cerrar($e['docente'], $e['seccion'], $sesion);
+    }
+
+    expect(app(AsistenciaService::class)->miAsistencia($e['estudiante'])->first()->porcentaje)->toEqual(75.0);
+});
+
+it('lets the coordinator approve a class cancellation requested by the teacher', function () {
+    $e = escenario();
+    actingAs($e['docente']);
+    app(AsistenciaService::class)->solicitarCancelacion($e['docente'], $e['seccion'], now()->addDay()->toDateString(), 'cancellation', 'Fumigación del edificio.');
+    actingAs($e['coordinador']);
+
+    Livewire::test(ClasesCanceladas::class)->assertSee('Fumigación del edificio.')->call('resolver', (int) DB::table('class_cancellations')->value('id'), true);
+
+    expect(DB::table('class_cancellations')->value('status'))->toBe('approved');
+});
+
+it('validates the attendance area radius', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(AreasAsistencia::class)->call('nueva')->set('nombre', 'Campus')->set('latitud', '13.4393')->set('longitud', '-88.1597')->set('radio', 5)->call('guardar')->assertHasErrors(['radio']);
+    Livewire::test(AreasAsistencia::class)->call('nueva')->set('nombre', 'Campus')->set('latitud', '13.4393')->set('longitud', '-88.1597')->set('radio', 450)->call('guardar')->assertHasNoErrors();
+});
+
+it('renders my attendance for the student', function () {
+    $e = escenario();
+
+    actingAs($e['estudiante'])->get(route('mi-asistencia'))->assertOk()->assertSeeText(['Mi asistencia', 'PRN115']);
+});

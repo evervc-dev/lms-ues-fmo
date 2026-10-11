@@ -13,7 +13,7 @@
                         <x-ui.icon name="chevron-right" class="size-4 text-zinc-400" />
                     @endif
                     @if (! $loop->last && ! empty($miga['url']))
-                        <a href="{{ $miga['url'] }}" class="hover:text-marca-700 hover:underline">{{ $miga['etiqueta'] }}</a>
+                        <a href="{{ $miga['url'] }}" wire:navigate class="hover:text-marca-700 hover:underline">{{ $miga['etiqueta'] }}</a>
                     @else
                         <span @if ($loop->last) aria-current="page" class="font-medium text-zinc-900" @endif>{{ $miga['etiqueta'] }}</span>
                     @endif
