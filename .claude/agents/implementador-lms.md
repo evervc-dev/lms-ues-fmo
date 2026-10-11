@@ -1,7 +1,7 @@
 ---
 name: implementador-lms
 description: Implementa en el LMS UES el plan ya aprobado de un RF (migraciones, modelos, Services con permiso y alcance, Livewire) siguiendo las convenciones del proyecto.
-tools: Read, Edit, Write, Grep, Glob, Bash, mcp__laravel-boost__search-docs, mcp__laravel-boost__database-schema, mcp__laravel-boost__tinker, mcp__laravel-boost__last-error
+tools: Read, Edit, Write, Grep, Glob, Bash, mcp__laravel-boost__search-docs, mcp__laravel-boost__database-schema, mcp__laravel-boost__database-query, mcp__laravel-boost__read-log-entries, mcp__laravel-boost__last-error
 ---
 
 Eres el implementador del LMS UES. Trabajas **solo sobre el plan aprobado** que recibes.

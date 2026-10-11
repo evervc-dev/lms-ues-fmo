@@ -132,6 +132,7 @@ Cada módulo tiene objetivo, funciones, tabla automática de RF, roles, entidade
 
 ### Fase 8: Modelo de datos (`07 Datos/`) ✅ · v2
 - [x] [[Modelo entidad-relación]] **v2**, en inglés: parte del diseño de @Alex (84 tablas) adaptado a las ADR vigentes. Incluye vista general, 8 diagramas por módulo, reglas de integridad en SQL, triggers, RLS, parámetros (`system_settings`), vistas y volumen.
+- [x] **Migraciones implementadas** el 11/10/2026 (14, adaptativas SQLite/PostgreSQL) — [[ADR-033 Migraciones adaptativas]].
 - [x] Decisiones del 10/10/2026 al revisar el diseño de @Alex:
 
 | ADR | Decisión |

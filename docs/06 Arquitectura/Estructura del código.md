@@ -31,14 +31,14 @@ app/
 │   ├── Comunicacion/         → [[Comunicación y notificaciones]]
 │   ├── Reportes/             → [[Dashboards y reportes]]
 │   └── Auditoria/            → [[Auditoría]]
-├── Support/                  Transversal: Alcance (autorización), DbContext (transacción + actor de auditoría), DbError (errores SQL a español), Geo, Redondeo
+├── Support/                  Transversal: Alcance (autorización), DbContext (transacción + actor de auditoría), DbError (errores SQL a español), Database/Adaptive (migraciones SQLite/PostgreSQL), Geo, Redondeo
 └── Providers/                Un ServiceProvider por módulo carga sus rutas, políticas y eventos
 resources/views/
 ├── components/ui/            Botón, modal, acordeón, tabla… (Tailwind propio)
 └── modules/<modulo>/         vistas Blade de los componentes del módulo, en minúsculas
 resources/ayuda/              Manuales para /ayuda ([[Ayuda en la app]])
 database/migrations/          Globales (Laravel exige una sola carpeta; los nombres llevan el prefijo del módulo)
-database/sql/                 SQL que el Schema Builder no soporta: EXCLUDE, índices parciales, triggers, RLS, particiones, vistas
+database/sql/pgsql/           Capa solo de PostgreSQL (ADR-033): 00 extensiones, 01 EXCLUDE, 02 auditoría, 03 inmutabilidad, 04 RLS, 05 vistas y particiones, 99 reversa
 tests/
 ├── Unit/<Modulo>/  Feature/<Modulo>/  Browser/  Arch/
 └── load/                     Scripts k6

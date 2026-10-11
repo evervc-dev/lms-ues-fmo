@@ -20,6 +20,36 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-11 · BASE · Datos de prueba completos
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - 4 seeders: `BaseSystemSeeder` (todos los entornos), `InstitutionSeeder`, `DemoPeopleSeeder` y `DemoAcademicSeeder` (solo fuera de producción), dentro de `DbContext::system()`. Detalle en [[Setup del entorno#Datos de prueba]].
+  - Catálogo inventado y volumen realista para staging y k6: 244 estudiantes, 30 docentes, 70 secciones y un período cerrado con resultados.
+  - Las 6 cuentas `*.dev@ues.edu.sv` tienen datos para revisar el diseño de cada rol.
+- **Defecto corregido:** en SQLite, el índice parcial «una sola cuenta de emergencia» perdía su `WHERE` al reconstruirse `users`, y solo permitía un usuario normal. Nuevo `Adaptive::restorePartialUnique()` y prueba de regresión ([[ADR-033 Migraciones adaptativas]]).
+- **Verificado:**
+  - SQLite: sin choques de aula, docente ni estudiante.
+  - PostgreSQL 17: siembra completa con CHECK, FK compuestas y triggers activos. La auditoría registró 29 498 cambios con evento `seed`, y AC900 sigue rechazando escrituras sin actor.
+  - Pruebas: 7 en PostgreSQL; 8 + 1 omitida en SQLite.
+- **Hallazgo (pendiente de decidir):** el vault dice que `enrollment_results` «se congela» al cerrar el período, pero ningún trigger lo impide; hoy se puede modificar.
+- **Pendiente:** factories del resto de modelos, `Alcance`, CI, Larastan (no está instalado).
+
+### 2026-10-11 · BASE · Migraciones adaptativas del modelo v2
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - **Laravel Boost** revisado: el MCP responde con 10 herramientas. Se corrigieron las directrices y los subagentes, porque Boost 2.10 no tiene `list-routes` ni `tinker`. Nuevo `.claude/settings.json` que activa el MCP y permisos de comandos de prueba.
+  - **spatie/laravel-permission** instalado.
+  - **14 migraciones** del [[Modelo entidad-relación]] v2, adaptativas ([[ADR-033 Migraciones adaptativas]]): SQLite por defecto y la capa completa de PostgreSQL en `database/sql/pgsql/`.
+  - `App\Support\Database\Adaptive`, `DbContext` (que limpia el contexto al terminar), `DbError`, `User` y factory, y seeder.
+  - `.env.example` y `phpunit.xml` pasan a SQLite; el puerto de PostgreSQL del compose es configurable (`DB_FORWARD_PORT`).
+  - `tests/Feature/Database/SchemaTest.php`.
+- **Verificado:**
+  - SQLite: 99 tablas, 16 índices parciales, FK compuestas, ida y vuelta, `migrate:fresh --seed`.
+  - PostgreSQL 17 (contenedor temporal): 101 tablas, 27 triggers, 71 CHECK, EXCLUDE, RLS con un rol sin privilegios, ida y vuelta, `migrate:fresh`.
+  - Pruebas: 7 en PostgreSQL y 7 + 1 omitida en SQLite.
+- **Decisiones:** ADR-033; `notifications` compatible con Laravel (uuid + `notifiable`).
+- **Pendiente:** factories del resto de modelos, roles sembrados, `Alcance`, CI.
+
 ### 2026-10-10 · RF34 · Revisión del documento de roles
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**

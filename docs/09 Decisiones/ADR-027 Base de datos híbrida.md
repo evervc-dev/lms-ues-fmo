@@ -9,6 +9,9 @@ fuentes: ["Diseño de Base de Datos – Sistema de Gestión Académica (PostgreS
 
 # ADR-027 · Base de datos híbrida: restricciones y auditoría en PostgreSQL, operaciones en los Services
 
+> [!note] Actualizada por [[ADR-033 Migraciones adaptativas]]
+> Las pruebas corren por defecto en **SQLite** y en la CI también en **PostgreSQL**; la capa propia de PostgreSQL se aplica solo con `DB_CONNECTION=pgsql`.
+
 ## Contexto
 El diseño de @Alex pone las reglas críticas en la base de datos: funciones `sp_*` para matricular, marcar QR y cerrar períodos, triggers de auditoría y RLS. Nuestra arquitectura las ponía en los Services de Laravel ([[ADR-026 Autorización sin Policies]]) y probaba en SQLite ([[ADR-013 Pruebas con Pest]]).
 

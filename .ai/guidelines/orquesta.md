@@ -61,10 +61,12 @@ En el PR: título con `RFxx` y `OP#<ID>`; descripción con los CP cubiertos, cap
 ## Uso de Laravel Boost (MCP)
 - `search-docs` **antes** de usar una característica de Laravel, Livewire, Pest, Horizon o Reverb: consulta la documentación de la versión instalada, no la de tu memoria.
 - `database-schema` antes de escribir una migración o una consulta.
-- `list-routes` antes de crear rutas.
-- `tinker` para verificar comportamiento; `database-query` para leer datos (solo lectura).
+- `php artisan route:list --except-vendor` antes de crear rutas (Boost 2.10 no trae herramienta de rutas).
+- `database-query` para leer datos (solo lectura); `php artisan tinker --execute '...'` solo si una prueba no lo cubre.
+- `database-connections` para saber si la conexión activa es `sqlite` o `pgsql` antes de razonar sobre restricciones o triggers (ADR-033).
 - `last-error`, `read-log-entries` y `browser-logs` al depurar, antes de suponer la causa.
 - `application-info` al empezar una sesión: versiones y paquetes instalados.
+- `record-rule` para dejar una regla del proyecto que descubras (va a `.ai/rules`); avisa al usuario cuando lo hagas.
 
 ## Prohibido
 - Push directo a `main` o `test`. Saltarse pruebas o Pint. Desactivar la cobertura.
