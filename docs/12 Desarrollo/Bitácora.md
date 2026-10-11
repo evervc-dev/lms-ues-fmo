@@ -20,6 +20,19 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-11 · BASE · Layouts, menú y componentes UI
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#370 (componentes UI y layout), OP#374 (inicio de sesión de desarrollo)
+- **Hecho:**
+  - 4 layouts Blade (Invitado, Aplicación, Examen y Proyección) y el menú unificado de [[ADR-034 Navegación y layouts]] (`config/navegacion.php` + `App\Support\Navegacion`).
+  - 15 componentes `x-ui.*`, páginas de error en español y traducción de los roles (`lang/es/roles.php`).
+  - **Entrar como…** (`/dev/entrar-como`, solo con `LMS_DEV_LOGIN` y fuera de producción), `/login`, `/logout` y un `/inicio` con un bloque por rol.
+  - ServiceProvider de los módulos Identidad y Reportes, que cargan `app/Modules/<Modulo>/routes.php`.
+- **Decisiones:** los layouts piden sus datos a `Cabecera` en lugar de usar un view composer, porque Blade compila los componentes anónimos con namespace bajo un nombre con hash y el composer nunca se ejecutaba. Íconos de Heroicons copiados como SVG, sin dependencia nueva. Sin modo oscuro: los colores son variables `@theme`.
+- **Verificado:** 32 pruebas + 1 omitida en SQLite; 33 en PostgreSQL 17; Pint; el CSS compila con todas las clases.
+- **Defecto encontrado (no corregido):** `bun run build` falla porque `resources/js/echo.js` importa `laravel-echo` y `pusher-js`, que no están en `package.json`.
+- **Pendiente:** contadores del menú, aviso de «Asistencia abierta» (con RF20), ayuda en `/ayuda` y panel real (RF24).
+
 ### 2026-10-11 · DOC · Layouts y navegación por rol
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:** nueva carpeta `13 Layout/`:
@@ -29,7 +42,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
   - [[Mapa de vistas]]: ruta, layout, componente Livewire, permiso y RF de 68 vistas.
 - **Decisiones:** [[ADR-034 Navegación y layouts]]: menú unificado por grupos para usuarios con varios roles, ☰ en el teléfono para todos y una sola Vista de sección.
 - **Ajustes:** los manuales del Coordinador y de Soporte usan los nombres del menú nuevo («Importar estudiantes», «Solicitudes de dispositivo»).
-- **Pendiente:** 7 dudas de diseño en [[Layout base#Dudas y sugerencias]].
+- **Decisiones de detalle** (mismo día): se aceptaron las 7 recomendaciones ([[Layout base#Decisiones de detalle]]); [[RF07]], [[RF24]] y [[RF31]] actualizados.
 
 ### 2026-10-11 · BASE · Datos de prueba completos
 - **Autor:** IA (Claude Code), a pedido del equipo

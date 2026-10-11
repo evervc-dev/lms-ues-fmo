@@ -147,7 +147,7 @@ php artisan reverb:start --debug      # ya incluido en composer dev / dev:win
 Fechas de la demo: hoy hay una **sesión de asistencia abierta** en PRN115-01 (de `docente.dev`) y una clase virtual próxima en BAD115-02; la Tarea 2 está abierta y con entregas por calificar.
 
 ## Inicio de sesión en desarrollo
-Con `LMS_DEV_LOGIN=true` aparece **«Entrar como…»** para elegir un usuario sembrado por rol, sin Google. Esto existe en local y staging; **nunca en producción** ([[Entornos]]).
+Con `LMS_DEV_LOGIN=true` aparece **«Entrar como…»** para elegir un usuario sembrado por rol, sin Google. Esto existe en local y staging; **nunca en producción** ([[Entornos]]). Se entra por `/login` → **Entrar como…** (`/dev/entrar-como`): muestra las 6 cuentas de desarrollo y un buscador por correo o nombre para entrar como cualquier otro usuario sembrado.
 
 | Cuenta | Rol | Qué ve en la demo |
 |---|---|---|

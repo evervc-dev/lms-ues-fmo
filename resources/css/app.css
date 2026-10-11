@@ -4,8 +4,30 @@
 @source '../../storage/framework/views/*.php';
 @source '../**/*.blade.php';
 @source '../**/*.js';
+@source '../../config/navegacion.php';
 
+/*
+ * Tema del LMS (ADR-034). Los colores son variables: el modo oscuro, si se aprueba,
+ * se agrega redefiniéndolas sin tocar las vistas.
+ */
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+
+    /* Rojo vino institucional de la UES. */
+    --color-marca-50: #fdf2f4;
+    --color-marca-100: #fbe5e9;
+    --color-marca-200: #f6c9d2;
+    --color-marca-300: #ee9eae;
+    --color-marca-400: #e26a83;
+    --color-marca-500: #cf3f5d;
+    --color-marca-600: #b52745;
+    --color-marca-700: #9a1d38;
+    --color-marca-800: #7f1b33;
+    --color-marca-900: #6b1a2f;
+    --color-marca-950: #3c0915;
+}
+
+[x-cloak] {
+    display: none !important;
 }

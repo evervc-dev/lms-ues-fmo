@@ -206,7 +206,6 @@ Cada módulo tiene objetivo, funciones, tabla automática de RF, roles, entidade
 
 ## Pendiente de confirmar con el equipo
 **Decisiones abiertas**
-- [ ] Layouts: 7 dudas de diseño en [[Layout base#Dudas y sugerencias]] (datos personales, catálogo, paneles de Jefe y Soporte, acceso rápido al QR…).
 - [ ] [[ADR-020 Hosting y almacenamiento]]: dónde se hospeda y dónde se guardan los archivos.
 - [ ] Prioridades de RF29–RF33 (propuestas: RF29 Media-Alta, el resto Media).
 - [ ] 2 puntos de la [[Matriz RBAC]]: ¿el Jefe asigna docentes? ¿El Admin ve contenidos y notas?

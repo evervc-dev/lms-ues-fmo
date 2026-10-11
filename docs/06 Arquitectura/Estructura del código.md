@@ -31,10 +31,13 @@ app/
 │   ├── Comunicacion/         → [[Comunicación y notificaciones]]
 │   ├── Reportes/             → [[Dashboards y reportes]]
 │   └── Auditoria/            → [[Auditoría]]
-├── Support/                  Transversal: Alcance (autorización), DbContext (transacción + actor de auditoría), DbError (errores SQL a español), Database/Adaptive (migraciones SQLite/PostgreSQL), Geo, Redondeo
-└── Providers/                Un ServiceProvider por módulo carga sus rutas, políticas y eventos
+├── Support/                  Transversal: Alcance (autorización), DbContext (transacción + actor de auditoría), DbError (errores SQL a español), Database/Adaptive (migraciones SQLite/PostgreSQL), Navegacion (menú unificado y cabecera, ADR-034), Geo, Redondeo
+└── Providers/                Un ServiceProvider por módulo (p. ej. IdentidadServiceProvider) carga app/Modules/<Modulo>/routes.php y registra sus componentes Livewire
+config/navegacion.php         Definición del menú por grupos, roles y permisos ([[Layout base]])
 resources/views/
-├── components/ui/            Botón, modal, acordeón, tabla… (Tailwind propio)
+├── layouts/                  Layouts guest, app, exam y projection (`<x-layouts::app>`; [[Layout base]])
+├── components/ui/            icon, button, modal, accordion, table, field, input, select, textarea, card, badge, alert, breadcrumbs, empty-state, toasts (Tailwind propio)
+├── errors/                   403, 404, 419, 429, 500 y 503 en español
 └── modules/<modulo>/         vistas Blade de los componentes del módulo, en minúsculas
 resources/ayuda/              Manuales para /ayuda ([[Ayuda en la app]])
 database/migrations/          Globales (Laravel exige una sola carpeta; los nombres llevan el prefijo del módulo)

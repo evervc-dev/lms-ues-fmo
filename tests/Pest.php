@@ -1,5 +1,9 @@
 <?php
 
+use App\Models\User;
+use App\Support\DbContext;
+use Database\Seeders\BaseSystemSeeder;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /*
@@ -43,7 +47,17 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Usuario con los roles indicados de la Matriz RBAC. Siembra roles y permisos si faltan.
+ * En PostgreSQL las escrituras auditadas exigen contexto (DbContext::system).
+ */
+function usuarioCon(string ...$roles): User
 {
-    // ..
+    return DbContext::system(function () use ($roles) {
+        if (Role::query()->doesntExist()) {
+            (new BaseSystemSeeder)->run();
+        }
+
+        return User::factory()->create()->assignRole($roles);
+    });
 }

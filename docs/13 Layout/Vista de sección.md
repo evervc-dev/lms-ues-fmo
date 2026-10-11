@@ -85,7 +85,7 @@ Vista de sección /secciones/{s}
 │   │   ├── Ponderaciones por cómputo (suman 100 %)
 │   │   ├── Publicar notas de una actividad
 │   │   ├── Mensajear a estudiantes que… (condición) ..................... RF31
-│   │   └── Mensajes enviados (propuesto)
+│   │   └── Mensajes enviados
 │   ├── [Doc] Progreso por unidad de cada estudiante ..................... RF18
 │   ├── [Doc] Acta ........................ /secciones/{s}/acta ......... RF34
 │   │   └── Resumen · Publicar acta · Observaciones si fue devuelta

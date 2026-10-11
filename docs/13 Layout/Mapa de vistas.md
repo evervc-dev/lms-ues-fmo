@@ -97,7 +97,7 @@ Referencia para desarrollo: cada vista con su **ruta**, **layout**, **componente
 | Períodos | `/periodos` | App | `academica.periodos` | `periodos.gestionar` | Adm (G) | [[RF06]] |
 | Período | `/periodos/{periodo}` | App | `academica.periodo` | `periodos.gestionar` | Adm (G) | [[RF06]], [[RF34]] |
 | Catálogo · Asignaturas | `/catalogo/asignaturas` | App | `academica.asignaturas` | `asignaturas.gestionar` | Adm (G) | [[RF07]] |
-| Catálogo · Carreras, planes y aulas (propuesto) | `/catalogo/...` | App | `academica.catalogo` | `asignaturas.gestionar` | Adm (G) | [[RF07]] |
+| Catálogo · Departamentos, carreras, planes y aulas | `/catalogo/...` | App | `academica.catalogo` | `asignaturas.gestionar` | Adm (G) | [[RF07]] |
 | Áreas de asistencia | `/areas-asistencia` | App | `asistencia.areas` | `areas-asistencia.gestionar` | Adm (G) | [[RF26]] |
 | Integraciones | `/integraciones` | App | `identidad.integraciones` | `integraciones.gestionar` | Adm (G) | [[RNF09]] |
 | Colas | `/horizon` | Horizon | (panel de Horizon) | Gate `viewHorizon` (`horizon.ver`) | Adm (G) | [[ADR-026 Autorización sin Policies]] |
