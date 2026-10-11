@@ -32,7 +32,7 @@ timeline
 
 | N.º | Módulo | Equipo | RF | CP | Peso | Doc. | Código | Hecho | Falta |
 |---|---|---|---|---|---|---|---|---|---|
-| M0 | Base técnica | E1 + E2 | — | — | 3 | 83 % | 25 % | Laravel 12, Livewire 4 (clase + vista), Horizon, Reverb, predis, Pest y Boost para 5 IA; 9 módulos con su estructura; prueba arch (sin Policies); entorno estándar con `lms_test` en PostgreSQL; GitHub y OpenProject cargados | Componentes UI, migraciones y factories núcleo (modelo v2), triggers de auditoría, `Support/DbContext`, `DbError` y `Alcance`, spatie/permission + roles sembrados, seeders + inicio de sesión de desarrollo, CI en GitHub Actions. Doc.: hosting y archivos (ADR-020) |
+| M0 | Base técnica | E1 + E2 | — | — | 3 | 83 % | 50 % | Laravel 12, Livewire 4 (clase + vista), Horizon, Reverb, predis, Pest, spatie/permission y Boost para 5 IA (MCP verificado); 9 módulos con su estructura; prueba arch (sin Policies); entorno estándar; GitHub y OpenProject cargados; **migraciones del modelo v2 completas y adaptativas** (SQLite/PostgreSQL), `DbContext`, `DbError`, `User` + factory; **seeders completos** (roles y permisos de la Matriz RBAC, estructura institucional y demo realista) | Componentes UI, factories del resto de modelos, `Support/Alcance`, inicio de sesión de desarrollo, CI en GitHub Actions (matriz SQLite/PostgreSQL). Doc.: hosting y archivos (ADR-020) |
 | M1 | [[Identidad y acceso]] | E1 | RF01, RF03, RF04, RF27 | 22 | 4,5 | 83 % | 0 % | Carpetas del módulo, ramas y Features en OpenProject | Todo el código. Doc.: 2 puntos abiertos de la Matriz RBAC; cliente OAuth con TI |
 | M2 | [[Gestión académica]] | E2 | RF06–RF10, RF29 | 30 | 6 | 83 % | 0 % | Carpetas, ramas y Features | Todo el código. Doc.: fórmula de proyección (RF10), calendario de evaluaciones, prioridad de RF29 |
 | M3 | [[Contenidos]] | E3 | RF11–RF14 | 15 | 3 | 83 % | 0 % | Carpetas, ramas y Features | Todo el código. Doc.: falta un flujo propio (subida, papelera, .zip) |
@@ -43,7 +43,7 @@ timeline
 | M8 | [[Dashboards y reportes]] | E1 + E2 | RF24, RF25, RF33 | 9 | 2 | 58 % | 0 % | Carpetas, ramas y Features | Todo el código. Doc.: falta un flujo, el manual está parcial, la fórmula de los KPIs y la prioridad de RF33 |
 | M9 | [[Auditoría]] | E1 | RF05 | 5 | 1 | 67 % | 0 % | Carpetas, ramas y Features | Todo el código. Doc.: falta un flujo; retención por definir |
 
-**Ponderados al corte:** documentación **81,5 %** · código **2,1 %** (Σ pesos = 36,5; 166 casos de prueba).
+**Ponderados al corte:** documentación **81,5 %** · código **4,1 %** (Σ pesos = 36,5; 166 casos de prueba).
 
 ## Cómo se calcula
 - **Peso:** los casos de prueba del módulo ÷ 5, redondeado a 0,5. Mide cuánto hay que construir. La base técnica pesa 3 por sus 8 tareas habilitantes.
@@ -68,3 +68,5 @@ timeline
 | 10/10/2026 | `af5811b` | 80,9 % | 2,5 % | Línea base: documentación completa en primera versión, repositorio creado, plan en OpenProject |
 | 10/10/2026 | (sin commit) | 81,0 % | 2,3 % | Modelo de datos v2 (diseño de @Alex), ADR-027 a ADR-031; 148 CP; los pesos se recalcularon |
 | 10/10/2026 | (sin commit) | 81,5 % | 2,1 % | Revisión del documento de roles (ADR-032): nuevo RF34 (actas), 166 CP |
+| 11/10/2026 | (sin commit) | 81,5 % | 3,3 % | Migraciones adaptativas del modelo v2 (ADR-033), probadas en SQLite y PostgreSQL |
+| 11/10/2026 | (sin commit) | 81,5 % | 4,1 % | Seeders: roles y permisos, estructura institucional y demo realista |

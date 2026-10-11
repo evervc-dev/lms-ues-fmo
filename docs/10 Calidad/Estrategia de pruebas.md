@@ -56,13 +56,14 @@ flowchart TB
 | GPS | Coordenadas inyectadas en la petición |
 
 ## Base de datos de pruebas
-**PostgreSQL 17**, base `lms_test` ([[ADR-027 Base de datos híbrida]], que reemplaza la decisión inicial de SQLite en memoria).
+**SQLite en memoria por defecto, y PostgreSQL en la CI** ([[ADR-033 Migraciones adaptativas]]).
 
-| Suite | Base de datos |
-|---|---|
-| Unit, Arch | Ninguna (lógica pura y reglas de arquitectura) |
-| Feature, Browser | PostgreSQL `lms_test` con `RefreshDatabase`: migraciones, restricciones, triggers y RLS reales |
+| Suite | Local (por defecto) | CI |
+|---|---|---|
+| Unit, Arch | Sin base de datos | Sin base de datos |
+| Feature, Browser | SQLite `:memory:` con `RefreshDatabase` | Matriz: **SQLite** y **PostgreSQL 17** (`lms_test`) |
 
-- **Local:** el servicio `postgres` de `docker-compose.dev.yml` crea `lms` y `lms_test`.
-- **CI:** servicio `postgres:17` en GitHub Actions ([[Flujo de ramas y CI]]).
-- Las pruebas de auditoría verifican que una escritura sin actor (`app.user_id`) falle con `AC900` y que el Jefe no vea filas de otro departamento.
+- Las pruebas de reglas propias de PostgreSQL (triggers, RLS, EXCLUDE, CHECK) usan `->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', …)`. En SQLite se saltan; en la CI con PostgreSQL corren.
+- Para correrlas en local con PostgreSQL: `DB_CONNECTION=pgsql DB_PORT=… DB_DATABASE=lms_test vendor/bin/pest tests/Feature`.
+- Ejemplo vigente: `tests/Feature/Database/SchemaTest.php`, con tablas, únicos parciales, FK compuestas y vistas en ambos motores, y auditoría solo en PostgreSQL.
+- Las escrituras de prueba en tablas auditadas usan `DbContext::system()`.

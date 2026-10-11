@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
+use App\Support\DbContext;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -11,15 +11,23 @@ class DatabaseSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * Seed the application's database.
+     * Datos base en todos los entornos; estructura y demo solo fuera de producción.
+     * En PostgreSQL las escrituras auditadas exigen contexto: DbContext::system().
      */
     public function run(): void
     {
-        // User::factory(10)->create();
+        DbContext::system(function (): void {
+            $this->call(BaseSystemSeeder::class);
 
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+            if (app()->isProduction()) {
+                return;
+            }
+
+            $this->call([
+                InstitutionSeeder::class,
+                DemoPeopleSeeder::class,
+                DemoAcademicSeeder::class,
+            ]);
+        }, 'seed');
     }
 }

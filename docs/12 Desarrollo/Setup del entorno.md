@@ -19,7 +19,7 @@ Los archivos están en la raíz del repositorio `lms-ues` ([[Plantilla del repos
 | PHP | **8.4.x** | Nativo (`php.new`) |
 | Composer | **2.x** | Nativo (viene con `php.new`) |
 | Bun | **1.2.x** o superior | Nativo |
-| PostgreSQL | **17** | Docker (`postgres:17-alpine`) |
+| Base de datos | **SQLite** por defecto; **PostgreSQL 17** opcional, igual a producción | SQLite: archivo `database/database.sqlite`. PostgreSQL: Docker (`postgres:17-alpine`) |
 | Redis | **7** | Docker (`redis:7-alpine`), cliente **predis** en PHP |
 | Mailpit / MinIO | latest | Docker |
 | Git | 2.40+ con `core.autocrlf=input` | Nativo |
@@ -83,14 +83,21 @@ composer dev:win                                     # web + queue:listen + Reve
 
 ---
 
+## Base de datos: SQLite o PostgreSQL
+Las migraciones son **adaptativas** ([[ADR-033 Migraciones adaptativas]]):
+- **Por defecto, SQLite.** `composer setup` crea `database/database.sqlite`; no hace falta Docker para programar.
+- **PostgreSQL**, igual a producción, con triggers de auditoría, RLS, EXCLUDE y particiones. En `.env`, comente `DB_CONNECTION=sqlite`, descomente el bloque `pgsql` y corra `composer fresh`.
+- Si el puerto 5432 está ocupado en su máquina, levante el compose con `DB_FORWARD_PORT=55432 docker compose -f docker-compose.dev.yml up -d` y use `DB_PORT=55432`.
+- En PostgreSQL, toda escritura en tablas auditadas pasa por `App\Support\DbContext` (o `DbContext::system()` en seeders); si no, el trigger la rechaza.
+
 ## Comandos estándar
 | Comando | Qué hace | Linux | Windows |
 |---|---|---|---|
 | `composer setup` | `composer install`, crea `.env`, `key:generate`, `migrate:fresh --seed`, `bun install`, `bun run build`, `boost:update` | ✅ | ✅ |
 | `composer dev` | Web (8000), **Horizon**, **Reverb** (8080), scheduler, **Pail** (logs) y **Vite** | ✅ | ❌ |
 | `composer dev:win` | Web, **queue:listen** (5 colas), Reverb, scheduler y Vite | — | ✅ |
-| `composer fresh` | `migrate:fresh --seed`: base de datos limpia con datos de prueba | ✅ | ✅ |
-| `composer test` | Pest en paralelo; las suites con BD usan PostgreSQL `lms_test` ([[ADR-027 Base de datos híbrida]]) | ✅ | ✅ |
+| `composer fresh` | `migrate:fresh --seed`: base de datos limpia con datos de prueba ([[#Datos de prueba]]) | ✅ | ✅ |
+| `composer test` | Pest en paralelo con SQLite en memoria; la CI las repite en PostgreSQL `lms_test` ([[ADR-033 Migraciones adaptativas]]) | ✅ | ✅ |
 | `composer check` | Pint + Larastan 5 + Pest con cobertura ≥ 70 %: lo mismo que la CI | ✅ | ✅ |
 | `php artisan migrate` | Aplica las migraciones nuevas | ✅ | ✅ |
 | `bun install` / `bun run dev` / `bun run build` | Dependencias de frontend, Vite en modo desarrollo, build | ✅ | ✅ |
@@ -127,8 +134,29 @@ php artisan reverb:start --debug      # ya incluido en composer dev / dev:win
 | Consola de MinIO | http://localhost:9001 (usuario `lms` / `lms-secret-dev`) |
 | PostgreSQL | `127.0.0.1:5432`, usuario y contraseña `lms`. Bases: `lms` (desarrollo) y `lms_test` (pruebas, la crea `scripts/postgres-init.sql`) |
 
+## Datos de prueba
+`composer fresh` (o `php artisan migrate:fresh --seed`) llena la base en unos 4 s en SQLite y 25 s en PostgreSQL. El catálogo es **inventado** hasta recibir el real de la UES.
+
+| Seeder | Entornos | Contenido |
+|---|---|---|
+| `BaseSystemSeeder` | Todos, también producción (idempotente) | 6 roles y 54 permisos de la [[Matriz RBAC]] (`database/seeders/data/rbac.php`), 13 parámetros provisionales y 15 eventos de notificación |
+| `InstitutionSeeder` | Local y staging | 3 departamentos, 4 carreras (ISI con planes 98 y 25), 50 materias en 10 ciclos, prerrequisitos, 14 aulas, área del campus y períodos 2026-I (cerrado), 2026-II (activo) y 2027-I (en planificación) |
+| `DemoPeopleSeeder` | Local y staging | 244 estudiantes, 30 docentes, jefes, coordinadores (con historial), soporte, lote de importación, dispositivos y accesos |
+| `DemoAcademicSeeder` | Local y staging | 70 secciones sin choques de aula, docente ni estudiante; ~2 200 matrículas con retiros y cambios de grupo; contenidos (con papelera), tareas, parciales con banco de preguntas, rúbricas y equipos; ~2 300 notas; ~24 000 registros de asistencia (QR, código, Meet y manual); alertas, notificaciones, foros, mensajes masivos; el período 2026-I cerrado con actas, cierres y resultados |
+
+Fechas de la demo: hoy hay una **sesión de asistencia abierta** en PRN115-01 (de `docente.dev`) y una clase virtual próxima en BAD115-02; la Tarea 2 está abierta y con entregas por calificar.
+
 ## Inicio de sesión en desarrollo
 Con `LMS_DEV_LOGIN=true` aparece **«Entrar como…»** para elegir un usuario sembrado por rol, sin Google. Esto existe en local y staging; **nunca en producción** ([[Entornos]]).
+
+| Cuenta | Rol | Qué ve en la demo |
+|---|---|---|
+| `admin.dev@ues.edu.sv` | Administrador | Todo; reportes programados |
+| `jefe.dev@ues.edu.sv` | Jefe de departamento (DIA) | Su departamento; cierre de 2026-I autorizado |
+| `coordinador.dev@ues.edu.sv` | Coordinador de ISI y docente | Solicitudes de cambio de grupo pendientes, lote de importación, DSI115-01 |
+| `docente.dev@ues.edu.sv` | Docente | PRN115-01 (sesión QR abierta) y BAD115-02 |
+| `estudiante.dev@ues.edu.sv` | Estudiante, ciclo 5, carné DE26001 | 5 materias, notas, alertas y notificaciones |
+| `soporte.dev@ues.edu.sv` | Soporte técnico | Solicitudes de cambio de teléfono |
 
 ## Problemas comunes
 | Síntoma | Causa | Solución |

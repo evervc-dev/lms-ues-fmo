@@ -2,7 +2,7 @@
 tipo: datos
 estado: revisado
 version: 2
-adr: ["[[ADR-031 Modelo de datos v2 en inglés]]", "[[ADR-027 Base de datos híbrida]]", "[[ADR-015 Plataforma base]]"]
+adr: ["[[ADR-031 Modelo de datos v2 en inglés]]", "[[ADR-027 Base de datos híbrida]]", "[[ADR-033 Migraciones adaptativas]]", "[[ADR-015 Plataforma base]]"]
 rnf: ["[[RNF08]]", "[[RNF06]]", "[[RNF02]]"]
 fuente: "Diseño de Base de Datos – Sistema de Gestión Académica (PostgreSQL + Laravel), @Alex, 09/10/2026 + decisiones del vault"
 ---
@@ -16,6 +16,30 @@ Modelo para **PostgreSQL 17**, en inglés ([[ADR-031 Modelo de datos v2 en ingl�
 - equipos por tarea.
 
 Las restricciones y la auditoría viven en PostgreSQL; las operaciones de varios pasos, en los Services ([[ADR-027 Base de datos híbrida]]).
+
+## Implementación (migraciones)
+**Implementado el 11/10/2026** en `database/migrations/` con migraciones adaptativas ([[ADR-033 Migraciones adaptativas]]): SQLite por defecto y la capa completa en PostgreSQL.
+
+| Migración | Tablas |
+|---|---|
+| `0001_01_01_000000_create_users_table` | `users`, `sessions` (+ extensiones `citext` y `btree_gist` en PostgreSQL) |
+| `2026_10_11_034332_create_permission_tables` | Tablas de spatie/laravel-permission |
+| `…100100_create_academic_structure_tables` | `departments`, `careers`, `study_plans`, `academic_periods`, `period_calendar_events`, `grading_component_templates`, `subjects`, `subject_prerequisites`, `career_subjects`, `classrooms` |
+| `…100200_create_identity_tables` | `import_batches`, `import_batch_errors`, `student_profiles`, `teacher_profiles`, `department_heads`, `career_coordinators`, `student_careers`, `login_history`, `student_devices`, `device_events`, `device_change_requests` |
+| `…100300_create_section_and_enrollment_tables` | `sections`, `enrollment_keys`, `section_schedules`, `teaching_assignments`, `enrollments`, `enrollment_changes`, `section_change_requests`, `class_cancellations` |
+| `…100400_create_content_tables` | `units`, `resources`, `resource_files`, `resource_access_logs` (particionada en PostgreSQL), `resource_progress`, `content_copies` |
+| `…100500_create_grading_tables` | `grading_components`, `grade_items`, `grades`, `grade_sheets`, `department_closures`, `enrollment_results`, `academic_alerts`, `system_settings` |
+| `…100600_create_assessment_tables` | Rúbricas, `assessments` y settings, equipos, entregas, bancos, preguntas, cuestionarios e intentos |
+| `…100700_create_attendance_tables` | Áreas, `video_sessions`, `attendance_sessions`, `qr_tokens`, registros, intentos, códigos, justificaciones, `meet_reports`, `meet_report_rows` |
+| `…100800_create_communication_tables` | Notificaciones, foros, mensajes masivos |
+| `…100900_create_reporting_and_audit_tables` | `audit_logs` (particionada en PostgreSQL), `scheduled_reports`, `exports`, `google_sync_refs`, `integrations` |
+| `…101000_apply_database_rules_and_views` | Vistas portables + `database/sql/pgsql/01…05`: EXCLUDE, triggers, RLS, `v_teacher_kpis`, `mv_offer_stats`, particiones |
+
+> [!note] Ajustes al implementar
+> - **`notifications`** es **compatible con el canal `database` de Laravel**: `uuid` como id, `notifiable` polimórfico, `data` y `read_at`. Se le agregan `event_code` y `dedup_key`, con un único parcial (`notifiable_type`, `notifiable_id`, `dedup_key`). `notification_deliveries.notification_id` es uuid.
+> - `grades`, `attendance_records` y `submissions` llevan **`section_id`** para las FK compuestas. Las tablas destino tienen `UNIQUE (id, section_id)`.
+> - `enrollments` tiene una FK de contexto `(section_id, period_id, subject_id)` hacia `sections`, solo en PostgreSQL.
+> - Se agregaron `class_cancellations.requested_by`, `submission_events.actor_id`, `questions.accepted_answers` (respuesta corta), `assessments.instructions`, `quiz_attempts.score` y `resource_access_logs` sin `created_at`.
 
 ## Convenciones
 | Tema | Regla |
