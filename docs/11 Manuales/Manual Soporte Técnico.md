@@ -23,7 +23,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 ## 2. Atender solicitudes de cambio de teléfono
 *Requisitos: [[RF27]]*
 
-1. Abra **Dispositivos → Solicitudes pendientes**. La identidad ya la garantiza la sesión de Google del estudiante.
+1. Abra **Solicitudes de dispositivo → Pendientes**. La identidad ya la garantiza la sesión de Google del estudiante.
 2. Revise el motivo y, si hubo un cambio en los últimos 30 días, la justificación adjunta.
 3. Pulse **Aprobar** (revoca el dispositivo anterior) o **Rechazar** con un motivo. El estudiante recibe un aviso y la acción queda auditada.
 

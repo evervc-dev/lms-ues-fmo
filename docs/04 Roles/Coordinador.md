@@ -12,6 +12,8 @@ fuente: Roles y permisos.pdf p.4–5
 
 **Alcance de datos:** Su carrera. Las aulas virtuales las ve solo en modo lectura.
 
+**Navegación:** [[Layout Coordinador]] (menú, vistas y flujos).
+
 ## Funcionalidades
 ### Carga académica
 - Asignar y reasignar docentes a las secciones de su carrera ([[RF08]]).

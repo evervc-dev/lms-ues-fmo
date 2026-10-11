@@ -12,6 +12,8 @@ fuente: Roles y permisos.pdf p.1–2
 
 **Alcance de datos:** Global, sobre la infraestructura y la seguridad. **No** ve contenidos ni notas de los cursos ([[ADR-032 Ajustes por el documento de roles]]).
 
+**Navegación:** [[Layout Administrador]] (menú, vistas y flujos).
+
 ## Funcionalidades
 ### Infraestructura académica
 - Abrir y administrar períodos, ciclos o semestres con sus fechas límite ([[RF06]]).

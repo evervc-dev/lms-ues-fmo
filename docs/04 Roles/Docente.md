@@ -12,6 +12,8 @@ fuente: Roles y permisos.pdf p.3–4
 
 **Alcance de datos:** Las secciones que imparte. Una sección puede tener varios docentes.
 
+**Navegación:** [[Layout Docente]] (menú, vistas y flujos).
+
 ## Funcionalidades
 ### Diseño del curso
 - Unidades colapsables, archivos con drag and drop, enlaces, video y texto enriquecido ([[RF11]], [[RF12]]).

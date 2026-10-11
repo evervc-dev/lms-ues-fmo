@@ -12,6 +12,8 @@ fuente: Roles y permisos.pdf p.2–3
 
 **Alcance de datos:** Lo propio, y las asignaturas donde está matriculado.
 
+**Navegación:** [[Layout Estudiante]] (menú, vistas y flujos).
+
 ## Funcionalidades
 ### Panel y progreso
 - Tarjetas de asignaturas del ciclo con barra de avance ([[RF24]], [[RF18]]).
