@@ -30,7 +30,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
   - ServiceProvider de los módulos Identidad y Reportes, que cargan `app/Modules/<Modulo>/routes.php`.
 - **Decisiones:** los layouts piden sus datos a `Cabecera` en lugar de usar un view composer, porque Blade compila los componentes anónimos con namespace bajo un nombre con hash y el composer nunca se ejecutaba. Íconos de Heroicons copiados como SVG, sin dependencia nueva. Sin modo oscuro: los colores son variables `@theme`.
 - **Verificado:** 32 pruebas + 1 omitida en SQLite; 33 en PostgreSQL 17; Pint; el CSS compila con todas las clases.
-- **Defecto encontrado (no corregido):** `bun run build` falla porque `resources/js/echo.js` importa `laravel-echo` y `pusher-js`, que no están en `package.json`.
+- **Defecto encontrado:** `bun run build` fallaba porque `resources/js/echo.js` importa `laravel-echo` y `pusher-js`, que no estaban en `package.json`. **Corregido en OP#517**: se agregaron como dependencias de desarrollo y se versiona `bun.lock`.
 - **Pendiente:** contadores del menú, aviso de «Asistencia abierta» (con RF20), ayuda en `/ayuda` y panel real (RF24).
 
 ### 2026-10-11 · DOC · Layouts y navegación por rol
