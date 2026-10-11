@@ -155,7 +155,7 @@ Cada módulo tiene objetivo, funciones, tabla automática de RF, roles, entidade
 
 ### Fase 10: Calidad (`10 Calidad/`) ✅
 - [x] [[Estrategia de pruebas]]: Pest, pirámide, 5 flujos críticos en navegador, servicios simulados y SQLite en memoria (riesgo documentado).
-- [x] [[Flujo de ramas y CI]]: `main` protegida, `test` y `feature/*`; PR a `test` con 1 aprobación y a `main` con 2; borrador del workflow de GitHub Actions.
+- [x] [[Flujo de ramas y CI]]: `main` protegida, `test` y ramas `<modulo>-rfxx-<corto>`; PR a `test` con 1 aprobación y a `main` con 2; borrador del workflow de GitHub Actions.
 - [x] [[Definition of Done]]
 - [x] [[Pruebas de carga]]: 4 escenarios k6 con umbrales.
 - [x] [[Registro de defectos]]: en OpenProject, tipo Bug ([[ADR-025 OpenProject como gestor del trabajo]]).

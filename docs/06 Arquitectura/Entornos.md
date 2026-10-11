@@ -10,7 +10,7 @@ Dos entornos: **producción** y **staging** ([[ADR-019 Entornos]]). No hay previ
 
 | Entorno | Rama | Datos | Uso |
 |---|---|---|---|
-| **Local** | `feature/*` | Seeders | Desarrollo ([[Instalación local]]) |
+| **Local** | `<modulo>-rfxx-<corto>` | Seeders | Desarrollo ([[Instalación local]]) |
 | **CI** | PR a `test` o a `main` | SQLite en memoria | Pruebas automáticas |
 | **Staging** | `test` | **Falsos**, sembrados (nunca de producción) | QA, demo, **k6** ([[Pruebas de carga]]) |
 | **Producción** | `main` | Reales | Usuarios |

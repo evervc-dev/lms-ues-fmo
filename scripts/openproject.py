@@ -63,7 +63,8 @@ EXTRA = {
 
 PRIORIDAD = {"Alta": ["High", "Alta"], "Media-Alta": ["High", "Alta"], "Media": ["Normal"], "Baja": ["Low", "Baja"]}
 SEVERIDAD = {"Crítica": ["Immediate", "Inmediata"], "Alta": ["High", "Alta"], "Media": ["Normal"], "Baja": ["Low", "Baja"]}
-TIPOS = {"epica": ["Epic", "Épica"], "feature": ["Feature", "Funcionalidad"], "tarea": ["Task", "Tarea"],
+FASE_RAIZ = "Fase 4: Desarrollo del sistema"
+TIPOS = {"resumen": ["Summary task", "Tarea resumen"], "epica": ["Epic", "Épica"], "feature": ["Feature", "Funcionalidad"], "tarea": ["Task", "Tarea"],
          "bug": ["Bug", "Error"], "hito": ["Milestone", "Hito"]}
 
 
@@ -115,7 +116,9 @@ class OP:
     def req(self, metodo, ruta, cuerpo=None):
         data = json.dumps(cuerpo).encode() if cuerpo is not None else None
         r = urllib.request.Request(self.url + ruta, data=data, method=metodo,
-                                   headers={"Authorization": self.auth, "Content-Type": "application/json"})
+                                   headers={"Authorization": self.auth, "Content-Type": "application/json",
+                                            # Cloudflare (error 1010) bloquea el User-Agent por defecto de urllib
+                                            "User-Agent": "lms-ues-openproject/1.0", "Accept": "application/hal+json"})
         try:
             with urllib.request.urlopen(r) as resp:
                 return json.loads(resp.read() or b"{}")
@@ -231,27 +234,33 @@ def cargar(args):
                 cuerpo["_links"]["priority"] = {"href": p["_links"]["self"]["href"]}
         for nombre_cf, valor in (("Equipo", equipo), ("RF", rf), ("Módulo", modulo)):
             aplicar_cf(cuerpo, cf, nombre_cf, valor)
+        meta = " · ".join(f"**{k}:** {v}" for k, v in (("Equipo", equipo), ("Módulo", modulo), ("Hito", HITOS[hito][0] if hito else None)) if v)
+        if meta:
+            cuerpo["description"]["raw"] = meta + ("\n\n" + descripcion if descripcion else "")
         wp = op.post(f"/api/v3/projects/{op.pid}/work_packages", cuerpo, f"{tipo}: {asunto}")
         existentes[asunto] = wp
         return wp
 
+    print(FASE_RAIZ)
+    raiz = crear(FASE_RAIZ, "resumen", descripcion="Desarrollo del LMS según `docs/00 Plan de desarrollo.md`. Entrega: 25/11/2026.")
+
     print("Hitos de fecha")
     for nombre, fecha in HITOS_FECHA:
-        crear(nombre, "hito", fecha=fecha)
+        crear(nombre, "hito", padre=raiz, fecha=fecha)
 
     print("Épicas por módulo")
-    epicas = {m: crear(f"Módulo: {m}", "epica", equipo=e, modulo=m) for m, e in MODULO_EQUIPO.items()}
+    epicas = {m: crear(f"Módulo: {m}", "epica", padre=raiz, equipo=e, modulo=m) for m, e in MODULO_EQUIPO.items()}
 
     print("Base técnica (H0)")
-    base = existentes.get("BASE · Base técnica") or crear("BASE · Base técnica", "feature", "H0", equipo="Equipo 1",
-                                                         descripcion="Base común para que los 5 equipos trabajen en paralelo desde el día 1.")
+    base = existentes.get("BASE · Base técnica") or crear("BASE · Base técnica", "feature", "H0", padre=raiz, equipo="Equipo 1",
+                                                         descripcion="Base común para que los 5 equipos trabajen en paralelo desde el día 1.\n\n**Rama:** `base-h0-tecnica`")
     for asunto, equipo in BASE_TAREAS:
         crear(f"BASE · {asunto}", "tarea", "H0", padre=base, equipo=equipo)
 
     print("Requisitos")
     features = {"BASE": base}
     for r in rfs:
-        desc = (f"**Especificación:** `{r['ruta']}`\n\n{r['descripcion']}\n\n### Criterios de aceptación\n{r['criterios']}\n\n"
+        desc = (f"**Especificación:** `{r['ruta']}` · **Rama:** `{r.get('rama', '')}`\n\n{r['descripcion']}\n\n### Criterios de aceptación\n{r['criterios']}\n\n"
                 f"**Depende de:** {', '.join(r['depende']) or '—'}")
         f = por_prefijo.get(r["id"]) or crear(f"{r['id']} · {r['nombre']}", "feature", r["hito"], epicas.get(r["modulo"]), desc,
                                                r["equipo"], r["id"], r["modulo"], r["prioridad"])
@@ -269,9 +278,8 @@ def cargar(args):
         if str(wp["id"]).startswith("nuevo:"):
             continue
         actuales = set()
-        if not op.dry:
-            for rel in op.get(f"/api/v3/work_packages/{wp['id']}/relations")["_embedded"]["elements"]:
-                actuales |= {rel["_links"]["from"]["href"], rel["_links"]["to"]["href"]}
+        for rel in op.get(f"/api/v3/work_packages/{wp['id']}/relations")["_embedded"]["elements"]:  # leer es seguro en --dry-run
+            actuales |= {rel["_links"]["from"]["href"], rel["_links"]["to"]["href"]}
         for dep in ["BASE"] + r["depende"]:
             destino = features.get(dep)
             if not destino or str(destino["id"]).startswith("nuevo:"):

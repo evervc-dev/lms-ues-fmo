@@ -15,7 +15,7 @@ fuentes: [Requerimientos.pdf p.22]
 ## Decisión
 *Decidido por el equipo el 10/10/2026:*
 - Repositorio y CI en **GitHub Actions**.
-- Ramas: `main` (protegida, producción), `test` (integración) y `feature/*`.
+- Ramas: `main` (protegida, producción), `test` (integración) y una rama por RF con formato `<modulo>-rfxx-<corto>`, creada desde `test` (actualizado el 10/10/2026).
 - Los PR van **primero a `test`**, con 1 aprobación, y luego de `test` a `main`, con 2 aprobaciones, regresión completa y k6.
 
 ## Consecuencias

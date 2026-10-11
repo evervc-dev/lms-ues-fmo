@@ -20,4 +20,4 @@ composer dev                 # Windows nativo: composer dev:win
 ```
 
 ## Trabajo
-Las tareas, defectos e hitos se gestionan en **OpenProject** (`OP#<ID>` en commits y PR). Ramas: `feature/RFxx-op<ID>-desc` → PR a `test` → PR a `main`.
+Las tareas, defectos e hitos se gestionan en **OpenProject** (`OP#<ID>` en commits y PR). Ramas: `<modulo>-rfxx-<corto>` (p. ej. `asistencia-rf20-qr`) desde `test` → PR a `test` → PR a `main`.

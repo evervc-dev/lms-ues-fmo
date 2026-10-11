@@ -105,7 +105,7 @@ La documentación vive en el vault de Obsidian en `docs/`. Antes de implementar 
 - **Pest**. Cada criterio de aceptación tiene una prueba con su ID: `it('CP-RF20-03 rechaza fuera del área', ...)`.
 - `composer check` debe pasar: Pint, Larastan nivel 5 y cobertura ≥ 70 %.
 - Las pruebas usan SQLite en memoria: no dependas de SQL propio de PostgreSQL sin una prueba alternativa.
-- Ramas: `feature/RFxx-op<ID>-descripcion` → PR a `test` → PR a `main`. Nunca hagas push a `main` ni a `test`.
+- Ramas: `<modulo>-rfxx-<corto>` (propiedad `rama` del RF; p. ej. `asistencia-rf20-qr`), creada desde `test` → PR a `test` → PR a `main`. Nunca hagas push a `main` ni a `test`.
 
 ## Gestión del trabajo: OpenProject
 - **OpenProject** registra tareas, estados, defectos y avance. **No uses GitHub Issues.**

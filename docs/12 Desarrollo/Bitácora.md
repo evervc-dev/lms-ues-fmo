@@ -20,6 +20,16 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-10 · — · Plan cargado en OpenProject y ramas por RF
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - Revisado OpenProject: solo tenía las fases académicas 1–3.
+  - Cargada la «Fase 4: Desarrollo del sistema» (OP#356): 157 paquetes, versiones H0–H4 y 66 dependencias. La carga es idempotente.
+  - 33 ramas desde `test` con el formato `<modulo>-rfxx-<corto>`, más `base-h0-tecnica`.
+  - Propiedades `rama` y `op` en cada RF.
+- **Decisiones:** convención de ramas `<modulo>-rfxx-<corto>`, que reemplaza a `feature/RFxx-op<ID>`.
+- **Pendiente:** crear en OpenProject los campos RF, Módulo y Equipo (opcional); revocar la API key temporal.
+
 ### 2026-10-10 · — · Livewire 4, estructura de módulos y primer commit
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**

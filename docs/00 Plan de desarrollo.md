@@ -81,7 +81,7 @@ views:
     groupBy:
       property: equipo
       direction: ASC
-    order: [file.name, nombre, hito, depende, prioridad, estado]
+    order: [file.name, nombre, hito, rama, op, depende, prioridad, estado]
     sort:
       - property: hito
         direction: ASC
@@ -90,7 +90,7 @@ views:
     groupBy:
       property: hito
       direction: ASC
-    order: [file.name, nombre, equipo, depende, estado]
+    order: [file.name, nombre, equipo, rama, op, depende, estado]
   - type: table
     name: Avance
     groupBy:
@@ -126,7 +126,7 @@ flowchart LR
 
 ## Reglas de trabajo
 - **Contrato primero:** nadie espera a otro equipo. Se trabaja contra las factories y seeders de H0 y contra las interfaces (Services y Events) acordadas en el ER y en los flujos.
-- **Cada RF en OpenProject:** Feature con tareas **Back · Front · Test**. Rama `feature/RFxx-op<ID>-desc`, PR a `test` con `OP#<ID>` en el título.
+- **Cada RF en OpenProject:** Feature con tareas **Back · Front · Test**. Rama `<modulo>-rfxx-<corto>` (propiedad `rama` del RF, p. ej. `asistencia-rf20-qr`), creada desde `test`; PR a `test` con `OP#<ID>` en el título.
 - **Done** = [[Definition of Done]] + el paquete de trabajo en *En test* tras el merge a `test`, y *Cerrado* tras la regresión.
 - **IA:** en [[Directrices de IA]], modo orquesta; registra el progreso en OpenProject.
 - **Seguimiento:** una reunión diaria de 15 min por equipo y una de líderes de equipo dos veces por semana, revisando el Gantt de OpenProject.

@@ -13,8 +13,8 @@ Decidido el 10/10/2026 ([[ADR-014 Ramas y CI en GitHub Actions]]).
 | Rama | Propósito | Protección |
 |---|---|---|
 | `main` | Producción | **Protegida.** Solo recibe PR desde `test`. Exige **2 aprobaciones**, CI en verde, navegador y k6 en verde. Sin push directo ni force-push |
-| `test` | Integración y pruebas | Protegida. Recibe PR desde `feature/*`. Exige **1 aprobación** y CI en verde |
-| `feature/RFxx-op<ID>-<desc>` | Trabajo diario, p. ej. `feature/RF20-op123-qr-gps` | Libre |
+| `test` | Integración y pruebas | Protegida. Recibe PR desde las ramas de módulo. Exige **1 aprobación** y CI en verde |
+| `<modulo>-rfxx-<corto>` | Una por RF, creada desde `test`, p. ej. `asistencia-rf20-qr`. El nombre está en la propiedad `rama` de cada RF; la base técnica es `base-h0-tecnica` | Libre |
 | `hotfix/<desc>` | Urgencias de producción | PR a `main` (2 aprobaciones); luego se une de vuelta a `test` |
 
 ```mermaid
@@ -22,12 +22,12 @@ gitGraph
   commit id: "inicio"
   branch test
   checkout test
-  branch feature/RF20-qr
-  checkout feature/RF20-qr
+  branch asistencia-rf20-qr
+  checkout asistencia-rf20-qr
   commit id: "QR 15 min"
   commit id: "validación GPS"
   checkout test
-  merge feature/RF20-qr id: "PR (1 aprobación)"
+  merge asistencia-rf20-qr id: "PR (1 aprobación)"
   checkout main
   merge test id: "Release (2 aprobaciones)" tag: "v0.1.0"
 ```

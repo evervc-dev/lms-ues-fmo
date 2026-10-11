@@ -8,6 +8,21 @@ adr: ["[[ADR-025 OpenProject como gestor del trabajo]]"]
 
 **OpenProject es la fuente de verdad del trabajo:** tareas, hitos, defectos, horas y estado ([[ADR-025 OpenProject como gestor del trabajo]]). GitHub Issues y Projects **no se usan**.
 
+## Instancia del proyecto
+| Dato | Valor |
+|---|---|
+| URL | `https://project-api.drippshop.store` (OpenProject 15.5, detrás de Cloudflare) |
+| Proyecto | **Plataforma LMS Académica**, identificador `plataforma-lms-academica` (id 4) |
+| Desarrollo | Summary task **«Fase 4: Desarrollo del sistema»** (OP#356), junto a las fases 1–3 académicas |
+| Base técnica | OP#368 |
+| Carga inicial | 10/10/2026: 157 paquetes (1 fase, 2 hitos, 9 épicas, 33 features, 112 tareas), 5 versiones H0–H4 y 66 relaciones *follows* |
+| ID por RF | Propiedad `op` de cada RF del vault (p. ej. RF20 → `op: 449`) |
+| Campos personalizados | **No existen** en esta instancia: el equipo, el módulo, el hito y la rama van en la descripción de cada paquete. Si se crean después, el script los usará |
+| Versión «Sprint 1» | Preexistente; no se usa en el desarrollo |
+
+> [!note] Cloudflare
+> El servidor rechaza el *User-Agent* por defecto de Python (error 1010). El script envía `lms-ues-openproject/1.0`.
+
 ## Quién es dueño de qué
 | Dato | Dónde |
 |---|---|
@@ -84,7 +99,7 @@ Script: `scripts/openproject.py` ([[Plantilla del repositorio]]). Solo usa la bi
 ```bash
 export OP_URL="https://openproject.su-dominio"      # Windows: $env:OP_URL="..."
 export OP_TOKEN="<token>"                           # Mi cuenta → Tokens de acceso → API
-export OP_PROYECTO="lms-ues"
+export OP_PROYECTO="plataforma-lms-academica"
 export LMS_VAULT="docs"
 
 python scripts/openproject.py cargar --dry-run      # se conecta, solo lee, y muestra qué crearía
@@ -107,7 +122,7 @@ Las fechas se fijan con *scheduleManually* para que las relaciones no las muevan
 | Acción | Cómo |
 |---|---|
 | Tomar una tarea | Asígnesela y póngala en *En progreso* |
-| Rama | `feature/RF20-op123-qr-gps` |
+| Rama | La de la propiedad `rama` del RF, p. ej. `asistencia-rf20-qr`; también va en la descripción del Feature |
 | Commits y PR | Incluyen `OP#123`; título del PR: `RF20 · Validación GPS (OP#123)` |
 | Cambiar estado (personas o IA) | En la interfaz, o `python scripts/openproject.py estado 123 "En test"` |
 | Comentar el avance (IA) | `python scripts/openproject.py comentar 123 "CP-RF20-01..04 pasan; falta WebAuthn"` |
