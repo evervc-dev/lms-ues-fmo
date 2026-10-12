@@ -10,12 +10,14 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Auditoría (RF05, ADR-029): el Administrador ve to do; el Jefe, solo su departamento.
+ * Auditoría (RF05, ADR-029): el Administrador ve todo; el Jefe, solo su departamento.
  * En PostgreSQL la RLS lo garantiza (DbContext::auditScope); el filtro por departamento se aplica
  * igual en la consulta, para SQLite y como segunda barrera. Los registros nunca se modifican.
  */
 class AuditoriaService
 {
+    public const MAXIMO_EXPORTACION = 10000;
+
     public function __construct(private Alcance $alcance) {}
 
     /**
@@ -24,6 +26,23 @@ class AuditoriaService
     public function listar(User $actor, array $filtros, int $porPagina = 25): LengthAwarePaginator
     {
         return $this->conAlcance($actor, fn (Builder $q) => $q->orderByDesc('audit_logs.occurred_at')->paginate($porPagina), $filtros);
+    }
+
+    /**
+     * Exportación CSV (CP-RF05-02): los mismos eventos y filtros que la consulta, hasta 10 000 filas.
+     *
+     * @param  array{desde?: string, hasta?: string, accion?: string, entidad?: string, buscar?: string}  $filtros
+     * @return array{columnas: array<int, string>, filas: array<int, array<int, string|int|null>>}
+     */
+    public function exportar(User $actor, array $filtros): array
+    {
+        $filas = $this->conAlcance($actor, fn (Builder $q) => $q->orderByDesc('audit_logs.occurred_at')->limit(self::MAXIMO_EXPORTACION)->get(), $filtros);
+
+        return [
+            'columnas' => [__('Fecha (UTC)'), __('Usuario'), __('IP'), __('Evento'), __('Entidad'), __('ID'), __('Acción'), __('Antes'), __('Después'), __('Motivo')],
+            'filas' => $filas->map(fn (object $e) => [(string) $e->occurred_at, $e->actor ?? __('Sistema'), $e->ip_address, $e->event_type, $e->entity_type,
+                $e->entity_id, $e->action, $e->old_values, $e->new_values, $e->reason])->all(),
+        ];
     }
 
     /**
