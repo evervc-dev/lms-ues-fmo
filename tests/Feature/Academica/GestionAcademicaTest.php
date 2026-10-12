@@ -140,6 +140,40 @@ describe('matrícula (RF09, RF29)', function () {
         expect(DB::table('enrollments')->where('student_id', $e['estudiante']->id)->where('status', 'active')->value('enrolled_via'))->toBe('key');
     });
 
+    it('CP-RF29-05 bloquea la auto-matrícula 15 minutos tras 5 claves fallidas', function () {
+        $e = escenario();
+        actingAs($e['coordinador']);
+        $clave = Livewire::test(ClavesMatricula::class)->call('generar', $e['prn'])->get('claveNueva');
+        actingAs($e['estudiante']);
+        $matricula = app(MatriculaService::class);
+
+        foreach (range(1, 5) as $intento) {
+            expect(fn () => $matricula->seccionesPorClave($e['estudiante'], 'CLAVE-FALSA'))->toThrow(ValidationException::class, 'no es válida');
+        }
+        expect(fn () => $matricula->seccionesPorClave($e['estudiante'], $clave))->toThrow(ValidationException::class, 'Demasiados intentos');
+
+        $this->travel(16)->minutes();
+        expect($matricula->seccionesPorClave($e['estudiante'], $clave)['asignatura']->code)->toBe('PRN115');
+    });
+
+    it('CP-RF09-07 recibe la solicitud de cambio de grupo dentro del plazo y la rechaza fuera de él', function () {
+        $e = escenario();
+        $dos = grupoDos($e);
+        actingAs($e['estudiante']);
+
+        $this->travelTo('2026-08-18 10:00');
+        Livewire::test(MisMaterias::class)->call('abrirCambio', $e['matricula'])->assertSee('terminó el 17/08/2026');
+        expect(fn () => app(MatriculaService::class)->solicitarCambio($e['estudiante'], $e['matricula'], $dos, 'Trabajo por las mañanas'))
+            ->toThrow(ValidationException::class, 'Fuera de plazo');
+
+        $this->travelTo('2026-08-10 10:00');
+        Livewire::test(MisMaterias::class)->call('abrirCambio', $e['matricula'])->assertSee('Grupo 02')
+            ->set('destino', $dos)->set('justificacion', 'Trabajo por las mañanas')->call('solicitarCambio')->assertHasNoErrors();
+
+        expect(DB::table('section_change_requests')->where('enrollment_id', $e['matricula'])->first())
+            ->status->toBe('pending')->target_section_id->toBe($dos);
+    });
+
     it('approves a group change and transfers the enrollment', function () {
         $e = escenario();
         $destino = grupoDos($e);

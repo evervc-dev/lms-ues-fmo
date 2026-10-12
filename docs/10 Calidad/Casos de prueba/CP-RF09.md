@@ -20,7 +20,7 @@ Casos derivados de los criterios de aceptación de [[RF09]]. Nivel: **feature**.
 | CP-RF09-04 | **Dado** el docente o el jefe, **cuando** inscribe, **entonces** solo puede hacerlo en su ámbito: sus secciones o su departamento. | pendiente |
 | CP-RF09-05 | **Dado** Soporte Técnico, **cuando** intenta inscribir, **entonces** se rechaza: no tiene privilegios académicos ([[ADR-032 Ajustes por el documento de roles]]). | pendiente |
 | CP-RF09-06 | **Dado** un estudiante ya matriculado en la misma materia y período, **entonces** se rechaza. | pendiente |
-| CP-RF09-07 | **Dado** un estudiante, **cuando** solicita un cambio de grupo con justificación dentro de las **3 primeras semanas**, **entonces** la solicitud va al Coordinador; fuera de plazo se rechaza. | pendiente |
+| CP-RF09-07 | **Dado** un estudiante, **cuando** solicita un cambio de grupo con justificación dentro de las **3 primeras semanas**, **entonces** la solicitud va al Coordinador; fuera de plazo se rechaza. | pasa |
 | CP-RF09-08 | **Dado** el Coordinador, **cuando** aprueba el cambio, **entonces** el estudiante pasa a la nueva sección conservando entregas y notas, y queda en el historial y en la auditoría. | pendiente |
 | CP-RF09-09 | **Dado** dos inscripciones simultáneas al último cupo, **entonces** solo una se acepta. | pendiente |
 | CP-RF09-10 | **Dado** una matrícula o un cambio, **entonces** el estudiante recibe una notificación ([[RF23]]). | pendiente |

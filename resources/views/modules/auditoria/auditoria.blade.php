@@ -3,7 +3,9 @@
     $acciones = ['insert' => __('Creación'), 'update' => __('Cambio'), 'delete' => __('Eliminación')];
 @endphp
 <div class="flex flex-col gap-5">
-    <x-ui.encabezado :titulo="__('Auditoría')" :subtitulo="$subtitulo.' '.__('Los registros no se pueden modificar.')" />
+    <x-ui.encabezado :titulo="__('Auditoría')" :subtitulo="$subtitulo.' '.__('Los registros no se pueden modificar.')">
+        <x-slot:acciones><x-ui.button variante="secundario" icono="arrow-up-tray" wire:click="exportar">{{ __('Exportar CSV') }}</x-ui.button></x-slot:acciones>
+    </x-ui.encabezado>
 
     <x-ui.card>
         <div class="mb-4 grid gap-3 md:grid-cols-5">

@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\Asistencia\Livewire\DiagnosticoAsistencia;
+use App\Modules\Auditoria\Livewire\Auditoria;
+use App\Modules\Auditoria\Services\AuditoriaService;
 use App\Modules\Comunicacion\Livewire\Notificaciones;
 use App\Support\DbContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -27,6 +29,25 @@ it('shows the department head only the events of their department', function () 
 
     actingAs($e['jefe'])->get(route('auditoria'))->assertOk()->assertSeeText('grade.corrected.dia')->assertDontSeeText('grade.corrected.dcnm');
     actingAs($e['administrador'])->get(route('auditoria'))->assertOk()->assertSeeText(['grade.corrected.dia', 'grade.corrected.dcnm']);
+});
+
+it('CP-RF05-02 exporta a CSV los eventos filtrados dentro de su alcance', function () {
+    $e = escenario();
+    if (DB::connection()->getDriverName() === 'pgsql') {
+        $this->markTestSkipped('En PostgreSQL los eventos los escriben los triggers; la RLS se prueba en SchemaTest.');
+    }
+    eventoDeAuditoria($e['dia'], 'grade.corrected.dia');
+    eventoDeAuditoria($e['dcnm'], 'grade.corrected.dcnm');
+
+    $delJefe = app(AuditoriaService::class)->exportar($e['jefe'], []);
+    $filtrado = app(AuditoriaService::class)->exportar($e['administrador'], ['buscar' => 'dcnm']);
+
+    expect(collect($delJefe['filas'])->pluck(3)->all())->toBe(['grade.corrected.dia'])
+        ->and(collect($filtrado['filas'])->pluck(3)->all())->toBe(['grade.corrected.dcnm'])
+        ->and($delJefe['columnas'])->toContain('Antes', 'Después');
+
+    actingAs($e['administrador']);
+    Livewire::test(Auditoria::class)->call('exportar')->assertFileDownloaded('auditoria-'.now()->format('Y-m-d').'.csv');
 });
 
 it('forbids the audit trail to coordinators', function () {
