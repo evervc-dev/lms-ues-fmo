@@ -2,7 +2,10 @@
 
 use App\Models\User;
 use App\Modules\Identidad\Livewire\Usuarios;
+use App\Modules\Identidad\Services\RolService;
+use App\Modules\Identidad\Services\UsuarioService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
 use function Pest\Laravel\actingAs;
@@ -84,4 +87,16 @@ it('shows the user record with current assignments', function () {
     actingAs($e['administrador'])->get(route('usuarios.show', $e['docente']->id))
         ->assertOk()
         ->assertSeeText(['Asignaciones vigentes', 'PRN115 · 01']);
+});
+
+it('CP-RF03-03 no deja desactivar al último Administrador activo', function () {
+    $administrador = usuarioCon('administrador');
+    $soporte = usuarioCon('soporte_tecnico');
+    actingAs($administrador);
+    app(RolService::class)->alternar($administrador, 'soporte_tecnico', 'usuarios.gestionar');
+    actingAs($soporte);
+
+    expect(fn () => app(UsuarioService::class)->desactivar($soporte->fresh(), $administrador->id, 'Prueba'))
+        ->toThrow(ValidationException::class, 'último Administrador activo')
+        ->and($administrador->fresh()->is_active)->toBeTrue();
 });
