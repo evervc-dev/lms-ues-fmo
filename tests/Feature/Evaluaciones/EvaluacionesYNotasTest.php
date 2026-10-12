@@ -116,6 +116,29 @@ it('runs a quiz attempt in the exam layout and grades it automatically', functio
         ->and(DB::table('grades')->value('status'))->toBe('draft');
 });
 
+it('CP-RF16-05 muestra al docente el porcentaje de aciertos por pregunta al cerrar el cuestionario', function () {
+    $e = escenario();
+    $c = computos($e);
+    actingAs($e['docente']);
+    $banco = app(CuestionarioService::class)->crearBanco($e['docente'], 'Banco PRN', $e['prn']);
+    Livewire::test(Banco::class, ['banco' => $banco])->set('tipo', 'true_false')->set('enunciado', 'PHP es interpretado')->set('correcta', 0)->call('agregar')->assertHasNoErrors();
+    Livewire::test(NuevoCuestionario::class, ['seccion' => $e['ulid']])->set('titulo', 'Parcial 1')->set('componente', $c[1])->set('banco', $banco)->set('cantidad', 1)
+        ->set('abre', now()->subHour()->format('Y-m-d\TH:i'))->set('cierra', now()->addHour()->format('Y-m-d\TH:i'))->call('guardar')->assertHasNoErrors();
+    $ulid = (string) DB::table('assessments')->where('title', 'Parcial 1')->value('ulid');
+
+    actingAs($e['estudiante']);
+    Livewire::test(Cuestionario::class, ['seccion' => $e['ulid'], 'cuestionario' => $ulid])->call('comenzar');
+    $intento = (string) DB::table('quiz_attempts')->value('ulid');
+    $falso = DB::table('question_options')->where('text', 'Falso')->value('id');
+    Livewire::test(Intento::class, ['intento' => $intento])->set('opciones.'.DB::table('attempt_answers')->value('id'), $falso)->call('terminar');
+
+    actingAs($e['docente']);
+    Livewire::test(Cuestionario::class, ['seccion' => $e['ulid'], 'cuestionario' => $ulid])->assertDontSee('Aciertos por pregunta');
+    $this->travel(2)->hours();
+    Livewire::test(Cuestionario::class, ['seccion' => $e['ulid'], 'cuestionario' => $ulid])
+        ->assertSee('Aciertos por pregunta')->assertSee('PHP es interpretado')->assertSee('0 de 1 respuestas');
+});
+
 it('computes the weighted final grade with missing grades as zero', function () {
     $e = escenario();
     $c = computos($e);

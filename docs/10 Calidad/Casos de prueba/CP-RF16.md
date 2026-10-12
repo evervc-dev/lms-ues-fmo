@@ -18,6 +18,6 @@ Casos derivados de los criterios de aceptación de [[RF16]]. Nivel: **browser + 
 | CP-RF16-02 | **Dado** el tiempo límite, **cuando** se agota, **entonces** el intento se envía automáticamente con lo guardado. | pendiente |
 | CP-RF16-03 | **Dado** una pérdida de conexión, **cuando** el estudiante vuelve, **entonces** recupera sus respuestas, que se guardan cada 30 s ([[RNF10]]). | pendiente |
 | CP-RF16-04 | **Dado** una pregunta de opción múltiple incorrecta, **cuando** se publica la revisión, **entonces** se muestra la justificación de la respuesta correcta. | pendiente |
-| CP-RF16-05 | **Dado** un cuestionario cerrado, **entonces** el docente ve el porcentaje de aciertos por pregunta. | pendiente |
+| CP-RF16-05 | **Dado** un cuestionario cerrado, **entonces** el docente ve el porcentaje de aciertos por pregunta. | pasa |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF16-01 …')`.

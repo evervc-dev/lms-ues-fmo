@@ -112,10 +112,23 @@ class UsuarioService
         if ($usuarioId === $actor->id) {
             throw ValidationException::withMessages(['motivo' => __('No puede desactivar su propia cuenta.')]);
         }
+        if ($this->esUltimoAdministrador($usuarioId)) {
+            throw ValidationException::withMessages(['motivo' => __('Es el último Administrador activo: asigne el rol a otra persona antes de desactivarlo.')]);
+        }
 
         DbContext::run(fn () => User::query()->whereKey($usuarioId)->update([
             'is_active' => false, 'deactivated_at' => now(), 'deactivated_by' => $actor->id,
         ]), 'user.deactivated', $motivo);
+    }
+
+    /**
+     * CP-RF03-03: el sistema nunca se queda sin un Administrador activo.
+     */
+    public function esUltimoAdministrador(int $usuarioId): bool
+    {
+        $administradores = User::role('administrador')->where('is_active', true)->pluck('id');
+
+        return $administradores->contains($usuarioId) && $administradores->count() === 1;
     }
 
     public function reactivar(User $actor, int $usuarioId): void
