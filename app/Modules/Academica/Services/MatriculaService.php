@@ -6,9 +6,11 @@ use App\Models\User;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -20,6 +22,11 @@ use Illuminate\Validation\ValidationException;
  */
 class MatriculaService
 {
+    /** CP-RF29-05: 5 claves fallidas seguidas bloquean la auto-matrícula 15 minutos. */
+    public const CLAVES_FALLIDAS = 5;
+
+    public const BLOQUEO_SEGUNDOS = 900;
+
     private const VIA = ['G' => 'admin', 'D' => 'head', 'C' => 'coordinator', 'S' => 'teacher'];
 
     public function __construct(private Alcance $alcance, private HorarioService $horarios) {}
@@ -86,6 +93,10 @@ class MatriculaService
     public function seccionesPorClave(User $estudiante, string $clave): array
     {
         $this->alcance->exigir($estudiante, 'matricula.automatricular');
+        $limite = 'automatricula:'.$estudiante->id;
+        if (RateLimiter::tooManyAttempts($limite, self::CLAVES_FALLIDAS)) {
+            throw ValidationException::withMessages(['clave' => __('Demasiados intentos con claves no válidas. Intente de nuevo en :min minutos.', ['min' => (int) ceil(RateLimiter::availableIn($limite) / 60)])]);
+        }
         $periodo = PeriodoService::activoId();
         $plan = DB::table('student_careers')->where('student_id', $estudiante->id)->where('status', 'active')->value('study_plan_id');
 
@@ -97,8 +108,10 @@ class MatriculaService
         $asignatura = $candidatas->first(fn ($k) => Hash::check(trim($clave), $k->key_hash));
 
         if ($asignatura === null) {
+            RateLimiter::hit($limite, self::BLOQUEO_SEGUNDOS);
             throw ValidationException::withMessages(['clave' => __('La clave no es válida, venció o no corresponde a una materia de su carrera.')]);
         }
+        RateLimiter::clear($limite);
 
         $secciones = DB::table('sections')->where('period_id', $periodo)->where('subject_id', $asignatura->id)->where('status', 'open')
             ->select('id', 'code', 'max_capacity', DB::raw("(select count(*) from enrollments e where e.section_id = sections.id and e.status = 'active') as inscritos"))
@@ -197,6 +210,71 @@ class MatriculaService
     }
 
     /**
+     * Último día para pedir cambio de grupo (CP-RF09-07): inicio del período + sus semanas de cambio (3 por defecto).
+     */
+    public function plazoDeCambio(int $periodoId): Carbon
+    {
+        $periodo = DB::table('academic_periods')->where('id', $periodoId)->first(['start_date', 'group_change_weeks']) ?? abort(404);
+
+        return Carbon::parse($periodo->start_date)->addWeeks((int) $periodo->group_change_weeks)->endOfDay();
+    }
+
+    /**
+     * Grupos de la misma materia a los que el estudiante puede pedir cambiarse, con su plazo.
+     *
+     * @return array{materia: object, plazo: Carbon, abierto: bool, pendiente: bool, secciones: Collection<int, object>}
+     */
+    public function opcionesDeCambio(User $estudiante, int $matriculaId): array
+    {
+        $this->alcance->exigir($estudiante, 'matricula.solicitar-cambio');
+        $matricula = $this->matriculaPropia($estudiante, $matriculaId);
+        $plazo = $this->plazoDeCambio((int) $matricula->period_id);
+
+        $secciones = DB::table('sections')->where('period_id', $matricula->period_id)->where('subject_id', $matricula->subject_id)
+            ->where('status', 'open')->where('id', '!=', $matricula->section_id)
+            ->select('id', 'code', 'max_capacity', DB::raw("(select count(*) from enrollments e where e.section_id = sections.id and e.status = 'active') as inscritos"))
+            ->orderBy('code')->get()
+            ->each(function (object $s) use ($estudiante, $matricula): void {
+                $s->llena = (int) $s->inscritos >= (int) $s->max_capacity;
+                $s->choque = $this->horarios->chocaEstudiante($estudiante->id, (int) $s->id, (int) $matricula->section_id);
+            });
+
+        return [
+            'materia' => DB::table('subjects')->where('id', $matricula->subject_id)->first(['code', 'name']),
+            'plazo' => $plazo,
+            'abierto' => now()->lte($plazo),
+            'pendiente' => DB::table('section_change_requests')->where('enrollment_id', $matricula->id)->where('status', 'pending')->exists(),
+            'secciones' => $secciones,
+        ];
+    }
+
+    /**
+     * El estudiante pide cambiar de grupo con una justificación, dentro del plazo (CP-RF09-07). La resuelve el Coordinador.
+     */
+    public function solicitarCambio(User $estudiante, int $matriculaId, int $seccionDestinoId, string $justificacion): void
+    {
+        $opciones = $this->opcionesDeCambio($estudiante, $matriculaId);
+        if (! $opciones['abierto']) {
+            throw ValidationException::withMessages(['destino' => __('Fuera de plazo: los cambios de grupo se pedían hasta el :fecha.', ['fecha' => $opciones['plazo']->format('d/m/Y')])]);
+        }
+        if ($opciones['pendiente']) {
+            throw ValidationException::withMessages(['destino' => __('Ya tiene una solicitud de cambio pendiente en esta materia.')]);
+        }
+        if (! $opciones['secciones']->contains('id', $seccionDestinoId)) {
+            throw ValidationException::withMessages(['destino' => __('Elija otro grupo abierto de la misma materia.')]);
+        }
+        if (trim($justificacion) === '') {
+            throw ValidationException::withMessages(['justificacion' => __('Explique por qué necesita el cambio.')]);
+        }
+        $this->validarCupoYChoque($estudiante->id, $seccionDestinoId, (int) DB::table('enrollments')->where('id', $matriculaId)->value('section_id'));
+
+        DbContext::run(fn () => DB::table('section_change_requests')->insert([
+            'enrollment_id' => $matriculaId, 'target_section_id' => $seccionDestinoId, 'justification' => trim($justificacion),
+            'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+        ]), 'enrollment.change.requested');
+    }
+
+    /**
      * Aprueba un cambio de grupo: la matrícula pasa a «transferida» y se crea la nueva, enlazada con transferred_to_id.
      * Pendiente (RF09): las entregas y notas quedan en la matrícula anterior; falta definir cómo se trasladan a la nueva.
      */
@@ -255,6 +333,12 @@ class MatriculaService
 
             return $id;
         }, 'enrollment.created');
+    }
+
+    private function matriculaPropia(User $estudiante, int $matriculaId): object
+    {
+        return DB::table('enrollments')->where('id', $matriculaId)->where('student_id', $estudiante->id)->where('status', 'active')
+            ->where('period_id', PeriodoService::activoId())->first() ?? abort(404);
     }
 
     private function validarCupoYChoque(int $estudianteId, int $seccionId, ?int $ignorarSeccion = null): void

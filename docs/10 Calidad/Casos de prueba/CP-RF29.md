@@ -18,7 +18,7 @@ Casos derivados de los criterios de aceptación de [[RF29]]. Nivel: **feature**.
 | CP-RF29-02 | **Dado** que ninguna sección tiene cupo o todas chocan con su horario, **entonces** se le informa y no se matricula. | pendiente |
 | CP-RF29-03 | **Dado** una asignatura de otra carrera o ciclo, **entonces** no se acepta su clave. | pendiente |
 | CP-RF29-04 | **Dado** una sección llena, **entonces** se rechaza aunque la clave sea correcta ([[RF09]]). | pendiente |
-| CP-RF29-05 | **Dado** 5 intentos fallidos seguidos, **entonces** se bloquea por 15 minutos. | pendiente |
+| CP-RF29-05 | **Dado** 5 intentos fallidos seguidos, **entonces** se bloquea por 15 minutos. | pasa |
 | CP-RF29-06 | **Dado** el Coordinador, **cuando** cambia o desactiva la clave, **entonces** la anterior deja de funcionar. | pendiente |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF29-01 …')`.
