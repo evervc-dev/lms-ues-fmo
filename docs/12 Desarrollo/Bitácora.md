@@ -20,6 +20,24 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-11 · VARIOS · Cierres rápidos (RF03, RF05, RF09, RF16, RF29) y bug del disco
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#381 · OP#389 · OP#405 · OP#433 · OP#493 · bug OP#519 · **PR:** → test
+- **Hecho:**
+  - Exportar la auditoría a CSV con los mismos filtros y alcance (RLS) que la consulta, hasta 10 000 filas.
+  - Porcentaje de aciertos por pregunta para el docente cuando el cuestionario cierra.
+  - Bloqueo de 15 minutos tras 5 claves de auto-matrícula fallidas seguidas.
+  - No se puede desactivar al último Administrador activo.
+  - El estudiante pide cambio de grupo desde «Mis materias» con justificación, dentro del plazo del período.
+  - `.env.example` usa el disco `local`: el disco `archivos` no existía y rompía toda subida.
+- **CP cubiertos:** CP-RF03-03, CP-RF05-02, CP-RF09-07, CP-RF16-05, CP-RF29-05 (primeras pruebas con el ID del caso).
+- **Decisiones:**
+  - Acierto = la respuesta obtuvo el valor completo de la pregunta; los ensayos cuentan cuando tienen nota.
+  - El plazo de cambio de grupo es `start_date` + `group_change_weeks` del período, hasta el fin de ese día.
+- **Pendiente:**
+  - Llevar notas y entregas a la nueva matrícula al aprobar un cambio de grupo.
+  - Larastan no está en `require-dev`, aunque `composer check` lo usa.
+
 ### 2026-10-11 · BASE · Docker y despliegue en Coolify
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#518 · **PR:** → test → main
