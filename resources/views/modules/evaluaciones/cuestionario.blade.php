@@ -45,6 +45,21 @@
             </x-ui.table>
         </x-ui.card>
 
+        @if ($aciertos->isNotEmpty())
+            <x-ui.card :titulo="__('Aciertos por pregunta')" :descripcion="__('Intentos enviados, de la pregunta más difícil a la más fácil. Un acierto es la respuesta con el valor completo.')">
+                <ul class="flex flex-col gap-3">
+                    @foreach ($aciertos as $p)
+                        <li wire:key="acierto-{{ $p->id }}">
+                            <p class="text-sm">{{ \Illuminate\Support\Str::limit($p->statement, 140) }}</p>
+                            <x-ui.progress class="mt-1" :valor="$p->porcentaje" :tono="$p->porcentaje < 50 ? 'error' : ($p->porcentaje < 75 ? 'aviso' : 'exito')"
+                                :etiqueta="__('Aciertos')" />
+                            <p class="mt-0.5 text-xs text-texto-suave">{{ __(':a de :r respuestas', ['a' => $p->aciertos, 'r' => $p->respuestas]) }}</p>
+                        </li>
+                    @endforeach
+                </ul>
+            </x-ui.card>
+        @endif
+
         @if ($ensayosPendientes->isNotEmpty())
             <x-ui.card :titulo="__('Ensayos por calificar')" :descripcion="__('Califique cada ensayo de 0 a 1 (proporción del valor de la pregunta).')">
                 <ul class="flex flex-col gap-4">

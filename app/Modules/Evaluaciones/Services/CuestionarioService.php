@@ -141,10 +141,12 @@ class CuestionarioService
             ->first(['a.*', 's.time_limit_minutes', 's.navigation', 's.review_published', 'g.weight_percent', 'g.is_published', 'g.id as item_id']) ?? abort(404);
         $matricula = $this->actividades->matricula($usuario, $seccionId);
         $gestiona = $this->alcance->puedeEnSeccion($usuario, 'cuestionarios.gestionar', $seccionId);
+        $estado = $this->actividades->estado($c);
 
         return [
             'cuestionario' => $c,
-            'estado' => $this->actividades->estado($c),
+            'estado' => $estado,
+            'aciertos' => $gestiona && $estado === 'cerrada' ? $this->aciertos((int) $c->id) : collect(),
             'preguntas' => (int) DB::table('quiz_question_rules')->where('assessment_id', $c->id)->sum('quantity'),
             'misIntentos' => $matricula ? DB::table('quiz_attempts')->where('assessment_id', $c->id)->where('enrollment_id', $matricula)->orderBy('attempt_number')->get() : collect(),
             'intentos' => $gestiona ? DB::table('quiz_attempts as q')->join('enrollments as e', 'e.id', '=', 'q.enrollment_id')->join('users as u', 'u.id', '=', 'e.student_id')
@@ -152,6 +154,25 @@ class CuestionarioService
             'esEstudiante' => $matricula !== null,
             'gestiona' => $gestiona,
         ];
+    }
+
+    /**
+     * Porcentaje de aciertos por pregunta en los intentos enviados (CP-RF16-05), de la más difícil a la más fácil.
+     * Acierto = la respuesta obtuvo el valor completo de la pregunta; los ensayos cuentan cuando ya tienen nota.
+     *
+     * @return Collection<int, object>
+     */
+    public function aciertos(int $cuestionarioId): Collection
+    {
+        return DB::table('attempt_answers as r')->join('quiz_attempts as q', 'q.id', '=', 'r.attempt_id')->join('questions as p', 'p.id', '=', 'r.question_id')
+            ->where('q.assessment_id', $cuestionarioId)->whereNotNull('q.submitted_at')->whereNotNull('r.score')
+            ->groupBy('p.id', 'p.statement', 'p.question_type')
+            ->selectRaw('p.id, p.statement, p.question_type, count(*) as respuestas, sum(case when r.score >= 1 then 1 else 0 end) as aciertos')
+            ->get()
+            ->each(function (object $p): void {
+                $p->porcentaje = (int) round(100 * (int) $p->aciertos / max(1, (int) $p->respuestas));
+            })
+            ->sortBy([['porcentaje', 'asc'], ['id', 'asc']])->values();
     }
 
     /**
