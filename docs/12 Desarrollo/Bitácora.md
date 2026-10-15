@@ -20,6 +20,32 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-13 · RF04 · Gestión de usuarios completa: edición, varios roles y asignaciones
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#385 · **PR:** → test → main
+- **Hecho:**
+  - El Administrador edita nombres y apellidos y los roles del usuario, que puede tener varios.
+  - Asigna desde la ficha (y al crear) la carrera que coordina, el departamento que dirige, el perfil docente y la carrera del estudiante.
+  - Auditoría por triggers de las cinco tablas de asignación (`06_audit_assignments.sql`).
+  - «Asignar docente» (RF08) solo ofrece y acepta docentes con el rol y la cuenta activos.
+  - Al desactivar una cuenta se cierran sus sesiones.
+- **CP cubiertos:** CP-RF04-01 a CP-RF04-14 (06 y 14 solo en PostgreSQL). Suite completa en verde en SQLite y en PostgreSQL 17.
+- **Decisiones:** [[ADR-036 Auditoría de asignaciones académicas]] (pendiente de aceptación):
+  - Todo con `usuarios.gestionar` y alcance G; nadie edita sus propios roles.
+  - Cada rol va atado a su asignación.
+  - Relevo con histórico; el relevado pierde el rol.
+  - El carné no se modifica.
+  - El ciclo va de 1 a 12.
+  - No se quita Docente con secciones abiertas ni Estudiante con matrículas activas.
+  - El Jefe no cambia.
+- **Pendiente:**
+  - Aceptar ADR-036.
+  - `composer check` no puede quedar en verde por causas anteriores a este cambio: Pint en `bootstrap/providers.php`, Larastan sin instalar y sin driver de cobertura.
+  - Defectos aparte:
+    - la importación permite roles sin su asignación y deja `student_code` nulo sin carné, y no va en cola;
+    - `DbError` no se usa (errores 23505 llegan como 500);
+    - el Mapa de vistas nombra mal `identidad.usuario-detalle`.
+
 ### 2026-10-11 · VARIOS · Cierres rápidos (RF03, RF05, RF09, RF16, RF29) y bug del disco
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#381 · OP#389 · OP#405 · OP#433 · OP#493 · bug OP#519 · **PR:** → test

@@ -4,8 +4,8 @@ rf: "[[RF04]]"
 nombre: Gestión de usuarios
 prioridad: Alta
 nivel: feature
-casos: 6
-estado: pendiente
+casos: 14
+estado: pasa
 ---
 
 # CP-RF04 · Gestión de usuarios
@@ -14,11 +14,21 @@ Casos derivados de los criterios de aceptación de [[RF04]]. Nivel: **feature**.
 
 | ID | Caso (Dado / Cuando / Entonces) | Estado |
 |---|---|---|
-| CP-RF04-01 | **Dado** el Coordinador, **cuando** importa un Excel, **entonces** solo puede dar de alta estudiantes de su carrera; el Administrador, de cualquiera. | pendiente |
-| CP-RF04-02 | **Dado** un archivo Excel (o CSV) válido, **cuando** se importa, **entonces** se crean los usuarios y se muestra un resumen: creados, omitidos por duplicado y rechazados con el motivo por fila. | pendiente |
-| CP-RF04-03 | **Dado** un correo que no termina en `@ues.edu.sv`, **entonces** la fila o el formulario se rechaza. | pendiente |
-| CP-RF04-04 | **Dado** un correo que ya existe, **entonces** no se crea un duplicado. | pendiente |
-| CP-RF04-05 | **Dado** un usuario desactivado, **entonces** no puede entrar pero su historial académico sigue consultable; al reactivarlo recupera el acceso. | pendiente |
-| CP-RF04-06 | **Dado** cualquier alta, baja o cambio de rol, **entonces** queda en la auditoría ([[RF05]]). | pendiente |
+| CP-RF04-01 | **Dado** el Coordinador, **cuando** importa un Excel, **entonces** solo puede dar de alta estudiantes de su carrera; el Administrador, de cualquiera. | pasa |
+| CP-RF04-02 | **Dado** un archivo Excel (o CSV) válido, **cuando** se importa, **entonces** se crean los usuarios y se muestra un resumen: creados, omitidos por duplicado y rechazados con el motivo por fila. | pasa |
+| CP-RF04-03 | **Dado** un correo que no termina en `@ues.edu.sv`, **entonces** la fila o el formulario se rechaza. | pasa |
+| CP-RF04-04 | **Dado** un correo que ya existe, **entonces** no se crea un duplicado. | pasa |
+| CP-RF04-05 | **Dado** un usuario desactivado, **entonces** no puede entrar, se cierran sus sesiones abiertas y su historial académico sigue consultable; al reactivarlo recupera el acceso. | pasa |
+| CP-RF04-06 | **Dado** cualquier alta, baja o cambio de rol, **entonces** queda en la auditoría ([[RF05]]). | pasa |
+| CP-RF04-07 | **Dado** el Administrador, **cuando** edita los nombres y apellidos de un usuario, **entonces** se guardan y el cambio queda en la auditoría; el correo no se edita. | pasa |
+| CP-RF04-08 | **Dado** un usuario, **cuando** el Administrador le asigna varios roles, **entonces** los conserva todos; se rechaza dejarlo sin roles, que el actor modifique sus propios roles (incluido concederse Administrador), quitar el rol al último Administrador activo o editar los roles de la cuenta de emergencia. | pasa |
+| CP-RF04-09 | **Dado** el rol Coordinador, **cuando** se concede, **entonces** exige una carrera; si la carrera ya tenía coordinador vigente, a ese se le cierra con `valid_to` = hoy y el nuevo empieza hoy; el relevado pierde el rol Coordinador y conserva sus otros roles (no se releva al propio actor ni a la cuenta de emergencia); al quitar el rol se cierra su coordinación. | pasa |
+| CP-RF04-10 | **Dado** el rol Jefe de Departamento, **cuando** se concede, **entonces** exige un departamento, con el mismo relevo, histórico y pérdida de rol del relevado que el Coordinador; al quitar el rol se cierra su jefatura. | pasa |
+| CP-RF04-11 | **Dado** el rol Docente, **cuando** se concede, **entonces** exige un departamento (perfil docente) y desde ese momento el docente aparece en «Asignar docente» de la carga académica ([[RF08]]); sin el rol o con la cuenta inactiva no aparece ni se puede asignar, y no se le quita el rol si tiene secciones asignadas en un período no cerrado. | pasa |
+| CP-RF04-12 | **Dado** el rol Estudiante, **cuando** se concede, **entonces** exige carrera, un plan de esa carrera, ciclo de 1 a 12 y carné único; el carné no se puede modificar después; no se le quita el rol si tiene matrículas activas; al cambiar de carrera, la anterior queda `changed` y se crea la nueva activa. | pasa |
+| CP-RF04-13 | **Dado** un Coordinador, un Jefe o Soporte, **cuando** intenta editar datos, roles o asignaciones de un usuario, **entonces** recibe 403; Soporte sí puede consultar la ficha. | pasa |
+| CP-RF04-14 | **Dado** PostgreSQL, **cuando** cambia un perfil docente o de estudiante, una carrera del estudiante, una coordinación o una jefatura, **entonces** queda en `audit_logs` ([[ADR-036 Auditoría de asignaciones académicas]]). | pasa |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF04-01 …')`.
+>
+> **13/10/2026:** los 14 casos están automatizados en `tests/Feature/Identidad/` y pasan en SQLite y en PostgreSQL 17. CP-RF04-06 y CP-RF04-14 solo corren en PostgreSQL. CP-RF04-05 prueba «no puede entrar» con el acceso de desarrollo, porque el inicio con Google ([[RF01]]) aún no existe.

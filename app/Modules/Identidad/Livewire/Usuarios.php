@@ -2,10 +2,12 @@
 
 namespace App\Modules\Identidad\Livewire;
 
+use App\Modules\Identidad\Services\AsignacionService;
 use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -43,6 +45,20 @@ class Usuarios extends Component
     #[Validate('required|in:administrador,jefe_departamento,coordinador,docente,estudiante,soporte_tecnico', as: 'rol')]
     public string $rolNuevo = 'estudiante';
 
+    public ?int $carreraCoordina = null;
+
+    public ?int $departamentoJefatura = null;
+
+    public ?int $departamentoDocente = null;
+
+    public ?int $carreraEstudiante = null;
+
+    public ?int $planEstudiante = null;
+
+    public ?int $cicloEstudiante = null;
+
+    public string $carne = '';
+
     public ?int $desactivarId = null;
 
     public string $motivo = '';
@@ -60,14 +76,65 @@ class Usuarios extends Component
         return app(UsuarioService::class)->listar(auth()->user(), ['buscar' => $this->buscar, 'rol' => $this->rol, 'estado' => $this->estado]);
     }
 
+    /**
+     * Si el plan elegido no es de la nueva carrera, se limpia para que elija otro.
+     */
+    public function updatedCarreraEstudiante(): void
+    {
+        $plan = $this->opciones['planes']->firstWhere('id', $this->planEstudiante);
+        if ($plan === null || (int) $plan->career_id !== $this->carreraEstudiante) {
+            $this->planEstudiante = null;
+        }
+    }
+
     public function crear(UsuarioService $usuarios): void
     {
         $this->validate();
-        $usuario = $usuarios->crear(auth()->user(), ['correo' => $this->correo, 'nombres' => $this->nombres, 'apellidos' => $this->apellidos, 'rol' => $this->rolNuevo]);
+        $this->validarAsignacion();
+        $usuario = $usuarios->crear(auth()->user(), [
+            'correo' => $this->correo, 'nombres' => $this->nombres, 'apellidos' => $this->apellidos, 'rol' => $this->rolNuevo,
+            'asignacion' => $this->asignacion(),
+        ]);
 
-        $this->reset('correo', 'nombres', 'apellidos', 'rolNuevo');
+        $this->reset('correo', 'nombres', 'apellidos', 'rolNuevo', 'carreraCoordina', 'departamentoJefatura', 'departamentoDocente',
+            'carreraEstudiante', 'planEstudiante', 'cicloEstudiante', 'carne');
         $this->dispatch('cerrar-modal', 'nuevo-usuario');
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Se creó la cuenta de :correo.', ['correo' => $usuario->institutional_email]));
+    }
+
+    /**
+     * Solo el formato de los campos de asignación. Que el rol exija su asignación es regla de negocio
+     * (UsuarioService / AsignacionService).
+     */
+    private function validarAsignacion(): void
+    {
+        $this->validate([
+            'carreraCoordina' => 'nullable|integer', 'departamentoJefatura' => 'nullable|integer', 'departamentoDocente' => 'nullable|integer',
+            'carreraEstudiante' => 'nullable|integer', 'planEstudiante' => 'nullable|integer',
+            'cicloEstudiante' => 'nullable|integer|between:1,'.AsignacionService::CICLO_MAXIMO, 'carne' => 'nullable|string|max:20',
+        ], [], [
+            'carreraCoordina' => __('carrera que coordina'), 'departamentoJefatura' => __('departamento que dirige'),
+            'departamentoDocente' => __('departamento del docente'), 'carreraEstudiante' => __('carrera'),
+            'planEstudiante' => __('plan de estudios'), 'cicloEstudiante' => __('ciclo'), 'carne' => __('carné'),
+        ]);
+    }
+
+    /**
+     * Datos de asignación del rol elegido, en el formato de AsignacionService::aplicar(), sin los campos vacíos.
+     *
+     * @return array<string, mixed>
+     */
+    private function asignacion(): array
+    {
+        $datos = match ($this->rolNuevo) {
+            'coordinador' => ['carrera' => $this->carreraCoordina],
+            'jefe_departamento' => ['departamento' => $this->departamentoJefatura],
+            'docente' => ['departamento' => $this->departamentoDocente],
+            'estudiante' => ['carrera' => $this->carreraEstudiante, 'plan' => $this->planEstudiante, 'ciclo' => $this->cicloEstudiante, 'carne' => $this->carne],
+            default => [],
+        };
+
+        return array_filter($datos, fn ($valor) => $valor !== null && $valor !== '');
     }
 
     public function confirmarDesactivar(int $usuario): void
@@ -91,6 +158,17 @@ class Usuarios extends Component
     {
         $usuarios->reactivar(auth()->user(), $usuario);
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('La cuenta quedó activa de nuevo.'));
+    }
+
+    /**
+     * Catálogos de los selectores de asignación.
+     *
+     * @return array{departamentos: Collection<int, object>, carreras: Collection<int, object>, planes: Collection<int, object>}
+     */
+    #[Computed]
+    public function opciones(): array
+    {
+        return app(AsignacionService::class)->opciones();
     }
 
     public function render(UsuarioService $usuarios): View

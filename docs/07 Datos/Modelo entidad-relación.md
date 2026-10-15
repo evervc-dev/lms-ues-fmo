@@ -33,7 +33,8 @@ Las restricciones y la auditoría viven en PostgreSQL; las operaciones de varios
 | `…100700_create_attendance_tables` | Áreas, `video_sessions`, `attendance_sessions`, `qr_tokens`, registros, intentos, códigos, justificaciones, `meet_reports`, `meet_report_rows` |
 | `…100800_create_communication_tables` | Notificaciones, foros, mensajes masivos |
 | `…100900_create_reporting_and_audit_tables` | `audit_logs` (particionada en PostgreSQL), `scheduled_reports`, `exports`, `google_sync_refs`, `integrations` |
-| `…101000_apply_database_rules_and_views` | Vistas portables + `database/sql/pgsql/01…05`: EXCLUDE, triggers, RLS, `v_teacher_kpis`, `mv_offer_stats`, particiones |
+| `…101000_apply_database_rules_and_views` | Vistas portables + `database/sql/pgsql/01…05`: EXCLUDE, triggers, RLS, `v_teacher_kpis`, `mv_offer_stats`, particiones (`06` lo aplica la migración siguiente) |
+| `2026_10_13_000000_audit_identity_assignments` | Sin tablas nuevas: `database/sql/pgsql/06_audit_assignments.sql` agrega `fn_audit_row` a `teacher_profiles`, `student_profiles`, `student_careers`, `career_coordinators` y `department_heads` ([[ADR-036 Auditoría de asignaciones académicas]]) |
 
 > [!note] Ajustes al implementar
 > - **`notifications`** es **compatible con el canal `database` de Laravel**: `uuid` como id, `notifiable` polimórfico, `data` y `read_at`. Se le agregan `event_code` y `dedup_key`, con un único parcial (`notifiable_type`, `notifiable_id`, `dedup_key`). `notification_deliveries.notification_id` es uuid.
@@ -938,7 +939,7 @@ erDiagram
 ## Triggers ([[ADR-027 Base de datos híbrida]])
 | Trigger | Tablas | Qué hace |
 |---|---|---|
-| `fn_audit_row` | `grades`, `attendance_records`, `enrollments`, `teaching_assignments`, `academic_periods`, `users`, `model_has_roles`, `role_has_permissions`, `system_settings`, `student_devices`, `grade_sheets`, `department_closures` | Escribe `audit_logs` con el actor de `app.user_id`. Sin actor ni `app.system_job`, rechaza la operación (`AC900`) |
+| `fn_audit_row` | `grades`, `attendance_records`, `enrollments`, `teaching_assignments`, `academic_periods`, `users`, `model_has_roles`, `role_has_permissions`, `system_settings`, `student_devices`, `grade_sheets`, `department_closures`, `teacher_profiles`, `student_profiles`, `student_careers`, `career_coordinators`, `department_heads` ([[ADR-036 Auditoría de asignaciones académicas]]) | Escribe `audit_logs` con el actor de `app.user_id`. Sin actor ni `app.system_job`, rechaza la operación (`AC900`) |
 | `fn_block_mutation` | `audit_logs`, `enrollment_changes`, `attendance_scan_attempts`, `login_history`, `submission_events`, `device_events` | Impide UPDATE y DELETE (`AC901`) |
 | `fn_block_delete` | `users`, `enrollments`, `grades`, `attendance_records`, `academic_periods` | Impide el borrado físico (`AC902`) |
 | `fn_block_closed_period` | `enrollments`, `grades`, `attendance_records` | Rechaza escrituras en un período `closed`, salvo la corrección auditada del Coordinador (`AC203`) |
