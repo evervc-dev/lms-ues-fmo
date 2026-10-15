@@ -48,7 +48,7 @@ class ImportacionService
                 $alcance === 'C' && $rol !== 'estudiante' => ['rol', __('Solo puede importar estudiantes')],
                 $rol === 'estudiante' && $carrera === null => ['carrera', __('La carrera no existe o no es suya')],
                 $rol === 'estudiante' && ! DB::table('study_plans')->where('career_id', $carrera)->where('name', trim($f['plan'] ?? ''))->exists() => ['plan', __('El plan no existe en la carrera')],
-                $rol === 'estudiante' && ((int) ($f['ciclo'] ?? 0) < 1 || (int) ($f['ciclo'] ?? 0) > 12) => ['ciclo', __('El ciclo debe estar entre 1 y 12')],
+                $rol === 'estudiante' && ((int) ($f['ciclo'] ?? 0) < 1 || (int) ($f['ciclo'] ?? 0) > AsignacionService::CICLO_MAXIMO) => ['ciclo', __('El ciclo debe estar entre 1 y :maximo', ['maximo' => AsignacionService::CICLO_MAXIMO])],
                 blank($f['nombres'] ?? null) || blank($f['apellidos'] ?? null) => ['nombres', __('Faltan nombres o apellidos')],
                 default => null,
             };

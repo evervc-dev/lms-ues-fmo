@@ -6,7 +6,18 @@
                 <x-ui.badge color="marca">{{ __('roles.'.$rol->name) }}</x-ui.badge>
             @endforeach
             <x-ui.badge :color="$usuario->is_active ? 'verde' : 'gris'">{{ $usuario->is_active ? __('Activo') : __('Inactivo') }}</x-ui.badge>
+            @if ($esEmergencia)
+                <x-ui.badge color="rojo">{{ __('Cuenta de emergencia') }}</x-ui.badge>
+            @endif
         </div>
+        @if ($gestiona)
+            <x-slot:acciones>
+                <x-ui.button variante="secundario" icono="user-circle" wire:click="editarDatos">{{ __('Editar datos') }}</x-ui.button>
+                @unless ($esEmergencia || $esPropio)
+                    <x-ui.button icono="shield-check" wire:click="editarRoles">{{ __('Roles y asignaciones') }}</x-ui.button>
+                @endunless
+            </x-slot:acciones>
+        @endif
     </x-ui.encabezado>
 
     <div class="grid gap-5 lg:grid-cols-2">
@@ -14,6 +25,9 @@
             <dl class="flex flex-col gap-3 text-sm">
                 @if ($estudiante)
                     <div><dt class="text-texto-suave">{{ __('Estudiante') }}</dt><dd>{{ $estudiante->carrera }} · {{ $estudiante->plan }} · {{ __('ciclo :ciclo', ['ciclo' => $estudiante->ciclo]) }} · {{ __('carné :carne', ['carne' => $estudiante->carne]) }}</dd></div>
+                @endif
+                @if ($docenteEn && in_array('docente', $rolesActuales, true))
+                    <div><dt class="text-texto-suave">{{ __('Docente del departamento') }}</dt><dd>{{ $docenteEn }}</dd></div>
                 @endif
                 @if ($coordina)
                     <div><dt class="text-texto-suave">{{ __('Coordina') }}</dt><dd>{{ implode(', ', $coordina) }}</dd></div>
@@ -31,7 +45,7 @@
                         </dd>
                     </div>
                 @endif
-                @if (! $estudiante && ! $coordina && ! $dirige && $secciones->isEmpty())
+                @if (! $estudiante && ! ($docenteEn && in_array('docente', $rolesActuales, true)) && ! $coordina && ! $dirige && $secciones->isEmpty())
                     <p class="text-texto-suave">{{ __('Sin asignaciones vigentes.') }}</p>
                 @endif
             </dl>
@@ -59,4 +73,57 @@
             @endforeach
         </x-ui.table>
     </x-ui.card>
+
+    @if ($gestiona)
+        <x-ui.modal nombre="editar-datos" :titulo="__('Editar datos')">
+            <form wire:submit="guardarDatos" id="form-editar-datos" class="flex flex-col gap-4">
+                <x-ui.field :etiqueta="__('Correo institucional')" para="correo-fijo" :ayuda="__('El correo institucional no se puede modificar.')">
+                    <x-ui.input id="correo-fijo" :value="$usuario->institutional_email" disabled />
+                </x-ui.field>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <x-ui.field :etiqueta="__('Nombres')" para="nombres" error="nombres" requerido><x-ui.input id="nombres" wire:model="nombres" maxlength="80" /></x-ui.field>
+                    <x-ui.field :etiqueta="__('Apellidos')" para="apellidos" error="apellidos" requerido><x-ui.input id="apellidos" wire:model="apellidos" maxlength="80" /></x-ui.field>
+                </div>
+            </form>
+            <x-slot:pie>
+                <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'editar-datos')">{{ __('Cancelar') }}</x-ui.button>
+                <x-ui.button type="submit" form="form-editar-datos">{{ __('Guardar') }}</x-ui.button>
+            </x-slot:pie>
+        </x-ui.modal>
+
+        @unless ($esEmergencia || $esPropio)
+            <x-ui.modal nombre="editar-roles" :titulo="__('Roles y asignaciones')" ancho="lg">
+                <form wire:submit="guardarRoles" id="form-editar-roles" class="flex flex-col gap-4">
+                    <fieldset>
+                        <legend class="text-sm font-medium text-zinc-800">{{ __('Roles') }}</legend>
+                        <p class="mt-1 text-xs text-texto-suave">{{ __('Los roles con ámbito requieren su asignación. Al quitar Coordinador o Jefe se cierra su vigencia; los perfiles docente y de estudiante se conservan como historial.') }}</p>
+                        <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                            @foreach ($rolesDisponibles as $opcion)
+                                <label class="flex items-center gap-2 text-sm" wire:key="rol-{{ $opcion }}">
+                                    <input type="checkbox" value="{{ $opcion }}" wire:model.live="roles" class="size-4 rounded border-borde text-marca-600 focus:ring-marca-600">
+                                    {{ __('roles.'.$opcion) }}
+                                </label>
+                            @endforeach
+                        </div>
+                        @error('roles')
+                            <p class="mt-1 text-xs font-medium text-red-700">{{ $message }}</p>
+                        @enderror
+                    </fieldset>
+
+                    @foreach (['coordinador', 'jefe_departamento', 'docente', 'estudiante'] as $rolAsignacion)
+                        @if (in_array($rolAsignacion, $roles, true))
+                            <div class="flex flex-col gap-3 rounded-lg border border-borde p-3" wire:key="asignacion-{{ $rolAsignacion }}">
+                                <p class="text-sm font-medium text-texto">{{ __('roles.'.$rolAsignacion) }}</p>
+                                @include('modules.identidad.partials.asignacion', ['rolAsignacion' => $rolAsignacion, 'opciones' => $this->opciones, 'prefijoError' => 'asignaciones.'.$rolAsignacion])
+                            </div>
+                        @endif
+                    @endforeach
+                </form>
+                <x-slot:pie>
+                    <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'editar-roles')">{{ __('Cancelar') }}</x-ui.button>
+                    <x-ui.button type="submit" form="form-editar-roles">{{ __('Guardar') }}</x-ui.button>
+                </x-slot:pie>
+            </x-ui.modal>
+        @endunless
+    @endif
 </div>

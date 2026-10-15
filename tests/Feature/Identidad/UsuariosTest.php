@@ -1,10 +1,12 @@
 <?php
 
 use App\Models\User;
+use App\Modules\Identidad\Livewire\EntrarComo;
 use App\Modules\Identidad\Livewire\Usuarios;
-use App\Modules\Identidad\Services\RolService;
 use App\Modules\Identidad\Services\UsuarioService;
+use App\Support\DbContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -51,25 +53,45 @@ it('creates an institutional account with its role', function () {
 
     Livewire::test(Usuarios::class)
         ->set('correo', 'ab12345@ues.edu.sv')->set('nombres', 'Ana')->set('apellidos', 'Ruiz')->set('rolNuevo', 'docente')
+        ->set('departamentoDocente', $e['dia'])
         ->call('crear')
         ->assertHasNoErrors()
         ->assertDispatched('aviso');
 
-    expect(User::query()->where('institutional_email', 'ab12345@ues.edu.sv')->first()->hasRole('docente'))->toBeTrue();
+    $usuario = User::query()->where('institutional_email', 'ab12345@ues.edu.sv')->first();
+    expect($usuario->hasRole('docente'))->toBeTrue()
+        ->and(DB::table('teacher_profiles')->where('user_id', $usuario->id)->value('department_id'))->toBe($e['dia']);
 });
 
-it('rejects accounts outside the institutional domain', function () {
+it('CP-RF04-03 rechaza correos fuera del dominio institucional', function () {
     $e = escenario();
     actingAs($e['administrador']);
 
     Livewire::test(Usuarios::class)
-        ->set('correo', 'ana@gmail.com')->set('nombres', 'Ana')->set('apellidos', 'Ruiz')
+        ->set('correo', 'ana@gmail.com')->set('nombres', 'Ana')->set('apellidos', 'Ruiz')->set('rolNuevo', 'soporte_tecnico')
         ->call('crear')
         ->assertHasErrors(['correo']);
+
+    expect(User::query()->where('institutional_email', 'ana@gmail.com')->exists())->toBeFalse();
 });
 
-it('deactivates an account with a reason and keeps it', function () {
+it('CP-RF04-04 no crea un duplicado de un correo existente', function () {
     $e = escenario();
+    $correo = $e['docente']->institutional_email;
+    actingAs($e['administrador']);
+
+    Livewire::test(Usuarios::class)
+        ->set('correo', mb_strtoupper($correo))->set('nombres', 'Ana')->set('apellidos', 'Ruiz')->set('rolNuevo', 'soporte_tecnico')
+        ->call('crear')
+        ->assertHasErrors(['correo']);
+
+    expect(User::query()->whereRaw('lower(institutional_email) = ?', [mb_strtolower($correo)])->count())->toBe(1);
+});
+
+it('CP-RF04-05 desactiva la cuenta con motivo, cierra sus sesiones, le impide entrar, conserva su historial y la reactiva', function () {
+    config(['lms.dev_login' => true]);
+    $e = escenario();
+    DB::table('sessions')->insert(['id' => 'sesion-del-docente', 'user_id' => $e['docente']->id, 'payload' => '', 'last_activity' => now()->getTimestamp()]);
     actingAs($e['administrador']);
 
     Livewire::test(Usuarios::class)
@@ -78,8 +100,35 @@ it('deactivates an account with a reason and keeps it', function () {
         ->call('desactivar')
         ->assertHasNoErrors();
 
-    expect($e['docente']->fresh()->is_active)->toBeFalse()->and($e['docente']->fresh()->deactivated_by)->toBe($e['administrador']->id);
+    expect($e['docente']->fresh()->is_active)->toBeFalse()->and($e['docente']->fresh()->deactivated_by)->toBe($e['administrador']->id)
+        ->and(DB::table('sessions')->where('user_id', $e['docente']->id)->exists())->toBeFalse();
+    Livewire::test(EntrarComo::class)->call('entrar', $e['docente']->id)->assertNotFound();
+    actingAs($e['administrador'])->get(route('usuarios.show', $e['docente']->id))->assertOk()->assertSeeText('PRN115 · 01');
+
+    Livewire::test(Usuarios::class)->call('reactivar', $e['docente']->id)->assertHasNoErrors();
+    Livewire::test(EntrarComo::class)->call('entrar', $e['docente']->id)->assertRedirect(route('inicio'));
+
+    $this->assertAuthenticatedAs($e['docente']->fresh());
 });
+
+it('CP-RF04-06 audita el alta, la concesión y la remoción de roles y la baja de un usuario', function () {
+    $e = escenario();
+    $usuarios = app(UsuarioService::class);
+    actingAs($e['administrador']);
+
+    $nuevo = $usuarios->crear($e['administrador'], ['correo' => 'ab12345@ues.edu.sv', 'nombres' => 'Ana', 'apellidos' => 'Ruiz', 'rol' => 'soporte_tecnico']);
+    $usuarios->cambiarRoles($e['administrador'], $nuevo->id, ['soporte_tecnico', 'docente'], ['docente' => ['departamento' => $e['dia']]]);
+    $usuarios->cambiarRoles($e['administrador'], $nuevo->id, ['docente']);
+    $usuarios->desactivar($e['administrador'], $nuevo->id, 'Finalizó su contrato.');
+
+    DbContext::auditScope(all: true);
+    $auditoria = DB::table('audit_logs')->where('actor_user_id', $e['administrador']->id)->get(['entity_type', 'entity_id', 'action', 'event_type']);
+
+    expect($auditoria->where('entity_type', 'users')->where('entity_id', $nuevo->id)->pluck('action')->all())->toContain('insert', 'update')
+        ->and($auditoria->where('entity_type', 'model_has_roles')->where('action', 'insert')->count())->toBeGreaterThanOrEqual(2)
+        ->and($auditoria->where('entity_type', 'model_has_roles')->where('action', 'delete')->count())->toBeGreaterThanOrEqual(1)
+        ->and($auditoria->pluck('event_type')->filter()->all())->toContain('user.created', 'user.roles_changed', 'user.deactivated');
+})->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'Requiere PostgreSQL');
 
 it('shows the user record with current assignments', function () {
     $e = escenario();
@@ -90,13 +139,14 @@ it('shows the user record with current assignments', function () {
 });
 
 it('CP-RF03-03 no deja desactivar al último Administrador activo', function () {
+    // Con alcance G (ADR-036) el actor válido siempre es otro Administrador activo,
+    // así que la regla solo se alcanza forzando un actor inactivo (defensa en profundidad del Service).
+    $actor = usuarioCon('administrador');
     $administrador = usuarioCon('administrador');
-    $soporte = usuarioCon('soporte_tecnico');
-    actingAs($administrador);
-    app(RolService::class)->alternar($administrador, 'soporte_tecnico', 'usuarios.gestionar');
-    actingAs($soporte);
+    DbContext::system(fn () => $actor->update(['is_active' => false]));
+    actingAs($actor);
 
-    expect(fn () => app(UsuarioService::class)->desactivar($soporte->fresh(), $administrador->id, 'Prueba'))
+    expect(fn () => app(UsuarioService::class)->desactivar($actor->fresh(), $administrador->id, 'Prueba'))
         ->toThrow(ValidationException::class, 'último Administrador activo')
         ->and($administrador->fresh()->is_active)->toBeTrue();
 });

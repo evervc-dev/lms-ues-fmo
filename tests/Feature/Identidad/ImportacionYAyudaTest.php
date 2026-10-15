@@ -5,6 +5,7 @@ use App\Modules\Comunicacion\Livewire\Ayuda;
 use App\Modules\Identidad\Livewire\ImportarUsuarios;
 use App\Modules\Identidad\Livewire\Integraciones;
 use App\Modules\Reportes\Livewire\Reportes;
+use App\Support\DbContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
@@ -22,7 +23,29 @@ function csvDeImportacion(array $filas): UploadedFile
     return UploadedFile::fake()->createWithContent('nuevo_ingreso.csv', $contenido);
 }
 
-it('previews and imports students of the coordinator career, rejecting invalid rows', function () {
+it('CP-RF04-01 limita al Coordinador a estudiantes de su carrera y deja al Administrador importar de cualquiera', function () {
+    $e = escenario();
+    DbContext::system(function () use ($e) {
+        $carrera = DB::table('careers')->insertGetId(['department_id' => $e['dcnm'], 'code' => 'LMA', 'name' => 'Licenciatura en Matemática', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('study_plans')->insert(['career_id' => $carrera, 'name' => 'Plan 20', 'created_at' => now(), 'updated_at' => now()]);
+    });
+    $filas = [
+        ['AB26001', 'Ana', 'Ruiz', 'ab26001@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1'],
+        ['RD26002', 'Rosa', 'Díaz', 'rd26002@ues.edu.sv', 'estudiante', 'LMA', 'Plan 20', '1'],
+    ];
+
+    actingAs($e['coordinador']);
+    $delCoordinador = Livewire::test(ImportarUsuarios::class)->set('archivo', csvDeImportacion($filas))->get('previa');
+    actingAs($e['administrador']);
+    $delAdministrador = Livewire::test(ImportarUsuarios::class)->set('archivo', csvDeImportacion($filas))->get('previa');
+
+    expect($delCoordinador['validas'])->toBe(1)
+        ->and(collect($delCoordinador['errores'])->map(fn ($error) => [$error['fila'], $error['campo']])->all())->toBe([[3, 'carrera']])
+        ->and($delAdministrador['validas'])->toBe(2)
+        ->and($delAdministrador['errores'])->toBe([]);
+});
+
+it('CP-RF04-02 importa las filas válidas y resume creados, duplicados y rechazados por fila', function () {
     $e = escenario();
     actingAs($e['coordinador']);
     $archivo = csvDeImportacion([
@@ -33,7 +56,7 @@ it('previews and imports students of the coordinator career, rejecting invalid r
     ]);
 
     $c = Livewire::test(ImportarUsuarios::class)->set('archivo', $archivo);
-    expect($c->get('previa')['validas'])->toBe(1)->and(count($c->get('previa')['errores']))->toBe(3);
+    expect($c->get('previa')['validas'])->toBe(1)->and($c->get('previa')['duplicados'])->toBe(1)->and(count($c->get('previa')['errores']))->toBe(3);
 
     $c->call('importar')->assertRedirect();
     $nueva = User::query()->where('institutional_email', 'ab26001@ues.edu.sv')->first();
