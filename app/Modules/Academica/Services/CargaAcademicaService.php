@@ -5,6 +5,7 @@ namespace App\Modules\Academica\Services;
 use App\Models\User;
 use App\Support\Alcance;
 use App\Support\DbContext;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -59,7 +60,8 @@ class CargaAcademicaService
     }
 
     /**
-     * Docentes que se pueden asignar (con perfil docente), con su carga en el período.
+     * Docentes que se pueden asignar (activos, con perfil docente y con el rol docente vigente), con su carga en el período.
+     * Al quitar el rol el perfil se conserva como historial (RF04), por eso se exige también el rol.
      *
      * @return Collection<int, object>
      */
@@ -67,7 +69,7 @@ class CargaAcademicaService
     {
         return DB::table('teacher_profiles')->join('users', 'users.id', '=', 'teacher_profiles.user_id')
             ->join('departments', 'departments.id', '=', 'teacher_profiles.department_id')
-            ->where('users.is_active', true)
+            ->tap(fn (Builder $q) => $this->soloDocentesActivos($q))
             ->select('users.id', 'users.first_name', 'users.last_name', 'departments.code as departamento',
                 DB::raw('(select count(*) from teaching_assignments t join sections s on s.id = t.section_id where t.teacher_id = users.id and t.ended_at is null and s.period_id = '.(int) $periodoId.') as carga'))
             ->orderBy('users.last_name')->get();
@@ -122,6 +124,9 @@ class CargaAcademicaService
         if (! DB::table('teacher_profiles')->where('user_id', $docenteId)->exists()) {
             throw ValidationException::withMessages(['docente' => __('La persona no tiene perfil docente.')]);
         }
+        if (! $this->soloDocentesActivos(DB::table('users')->where('users.id', $docenteId))->exists()) {
+            throw ValidationException::withMessages(['docente' => __('La persona no es un docente activo.')]);
+        }
         if (DB::table('teaching_assignments')->where('section_id', $seccionId)->where('teacher_id', $docenteId)->whereNull('ended_at')->exists()) {
             throw ValidationException::withMessages(['docente' => __('Ese docente ya está asignado a la sección.')]);
         }
@@ -174,5 +179,19 @@ class CargaAcademicaService
         if (! $this->asignaturas($actor)->contains('id', $asignaturaId)) {
             abort(403);
         }
+    }
+
+    /**
+     * Restringe una consulta que une `users` a los usuarios activos con el rol docente: al quitar el rol,
+     * el perfil docente se conserva como historial (RF04) y no basta para asignar secciones.
+     */
+    private function soloDocentesActivos(Builder $consulta): Builder
+    {
+        return $consulta->where('users.is_active', true)
+            ->whereExists(fn ($q) => $q->select(DB::raw(1))->from('model_has_roles')
+                ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+                ->whereColumn('model_has_roles.model_id', 'users.id')
+                ->where('model_has_roles.model_type', (new User)->getMorphClass())
+                ->where('roles.name', 'docente'));
     }
 }

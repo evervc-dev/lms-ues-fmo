@@ -80,12 +80,13 @@
                     <x-ui.field :etiqueta="__('Apellidos')" para="apellidos" error="apellidos" requerido><x-ui.input id="apellidos" wire:model="apellidos" /></x-ui.field>
                 </div>
                 <x-ui.field :etiqueta="__('Rol')" para="rolNuevo" error="rolNuevo" requerido>
-                    <x-ui.select id="rolNuevo" wire:model="rolNuevo">
+                    <x-ui.select id="rolNuevo" wire:model.live="rolNuevo">
                         @foreach (['estudiante', 'docente', 'coordinador', 'jefe_departamento', 'soporte_tecnico', 'administrador'] as $opcion)
                             <option value="{{ $opcion }}">{{ __('roles.'.$opcion) }}</option>
                         @endforeach
                     </x-ui.select>
                 </x-ui.field>
+                @include('modules.identidad.partials.asignacion', ['rolAsignacion' => $rolNuevo, 'carneFijo' => false, 'opciones' => $this->opciones, 'prefijoError' => 'asignacion'])
             </form>
             <x-slot:pie>
                 <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'nuevo-usuario')">{{ __('Cancelar') }}</x-ui.button>

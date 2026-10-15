@@ -1,4 +1,9 @@
 -- Reversa de la capa PostgreSQL (down de la migración de extras).
+DROP TRIGGER IF EXISTS teacher_profiles_audit ON teacher_profiles;
+DROP TRIGGER IF EXISTS student_profiles_audit ON student_profiles;
+DROP TRIGGER IF EXISTS student_careers_audit ON student_careers;
+DROP TRIGGER IF EXISTS career_coordinators_audit ON career_coordinators;
+DROP TRIGGER IF EXISTS department_heads_audit ON department_heads;
 DROP MATERIALIZED VIEW IF EXISTS mv_offer_stats;
 DROP VIEW IF EXISTS v_teacher_kpis;
 DROP FUNCTION IF EXISTS fn_ensure_month_partition(text, date);
