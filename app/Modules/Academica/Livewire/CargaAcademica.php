@@ -8,6 +8,7 @@ use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -15,6 +16,7 @@ use Livewire\Component;
 
 /**
  * Carga académica (RF08, maquetas 23 y 24): secciones, horarios, aulas y docentes, sin choques.
+ * Quien gestiona secciones crea y programa; el Jefe (ADR-037) solo asigna docentes y cambia el cupo en su departamento.
  */
 #[Layout('layouts::app')]
 class CargaAcademica extends Component
@@ -46,6 +48,8 @@ class CargaAcademica extends Component
     public ?int $docenteId = null;
 
     public bool $responsable = true;
+
+    public int $cupoNuevo = 40;
 
     #[Computed]
     public function secciones(): Collection
@@ -81,6 +85,23 @@ class CargaAcademica extends Component
         $this->terminar('docente', __('Docente asignado.'));
     }
 
+    public function abrirCupo(int $seccion): void
+    {
+        $this->cupoNuevo = (int) ($this->secciones->firstWhere('id', $seccion)->max_capacity ?? 0);
+        $this->abrir('cupo', $seccion);
+    }
+
+    public function cambiarCupo(CargaAcademicaService $carga): void
+    {
+        $this->validate(['cupoNuevo' => 'required|integer|min:1|max:200'], [], ['cupoNuevo' => 'cupo']);
+        try {
+            $carga->cambiarCupo(auth()->user(), (int) $this->seccionId, $this->cupoNuevo);
+        } catch (ValidationException $excepcion) {
+            throw ValidationException::withMessages(['cupoNuevo' => $excepcion->errors()['cupo'] ?? collect($excepcion->errors())->flatten()->all()]);
+        }
+        $this->terminar('cupo', __('Cupo actualizado.'));
+    }
+
     public function quitarDocente(int $seccion, int $docente, CargaAcademicaService $carga): void
     {
         $carga->quitarDocente(auth()->user(), $seccion, $docente);
@@ -99,6 +120,8 @@ class CargaAcademica extends Component
     public function render(CargaAcademicaService $carga): View
     {
         $secciones = $this->secciones;
+        $actor = auth()->user();
+        $gestiona = $actor->checkPermissionTo('secciones.gestionar');
 
         return $this->pagina('modules.academica.carga-academica', [
             'periodo' => DB::table('academic_periods')->where('id', PeriodoService::activoId())->value('name'),
@@ -108,7 +131,10 @@ class CargaAcademica extends Component
                 'choques' => $secciones->where('estado', 'choque')->count(),
                 'ocupacion' => $secciones->sum('max_capacity') ? round(100 * $secciones->sum('inscritos') / $secciones->sum('max_capacity'), 1) : 0,
             ],
-            'asignaturas' => $carga->asignaturas(auth()->user()),
+            'gestiona' => $gestiona,
+            'asignaDocentes' => $actor->checkPermissionTo('secciones.asignar-docente'),
+            'cambiaCupo' => $actor->checkPermissionTo('secciones.cupo'),
+            'asignaturas' => $gestiona ? $carga->asignaturas($actor) : collect(),
             'docentes' => $carga->docentesDisponibles(PeriodoService::activoId()),
             'aulas' => DB::table('classrooms')->orderBy('code')->get(['id', 'code', 'capacity']),
             'actual' => $this->seccionId ? $secciones->firstWhere('id', $this->seccionId) : null,

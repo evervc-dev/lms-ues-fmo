@@ -1,16 +1,21 @@
 {{-- Usuarios (RF04, maqueta 29). --}}
 <div class="flex flex-col gap-5">
     <x-ui.encabezado :titulo="__('Usuarios')" :subtitulo="__('Cuentas institucionales @ues.edu.sv. Las cuentas se desactivan, nunca se eliminan.')">
-        @if ($gestiona)
+        @if ($importa || $puedeCrear)
             <x-slot:acciones>
-                <x-ui.button variante="secundario" icono="arrow-up-tray" :href="route('usuarios.importar')">{{ __('Importar Excel') }}</x-ui.button>
-                <x-ui.button icono="plus" x-on:click="$dispatch('abrir-modal', 'nuevo-usuario')">{{ __('Nuevo usuario') }}</x-ui.button>
+                @if ($importa)
+                    <x-ui.button variante="secundario" icono="arrow-up-tray" :href="route('usuarios.importar')">{{ __('Importar Excel') }}</x-ui.button>
+                @endif
+                @if ($puedeCrear)
+                    <x-ui.button icono="plus" x-on:click="$dispatch('abrir-modal', 'nuevo-usuario')">{{ __('Nuevo usuario') }}</x-ui.button>
+                @endif
             </x-slot:acciones>
         @endif
     </x-ui.encabezado>
 
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <x-ui.stat :etiqueta="__('Cuentas')" :valor="number_format($resumen['total'])" icono="users" />
+        <x-ui.stat :etiqueta="__('Cuentas')" :valor="number_format($resumen['total'])" icono="users"
+            :detalle="__(':n sin rol', ['n' => $resumen['sinRol']])" />
         <x-ui.stat :etiqueta="__('Activas')" :valor="number_format($resumen['activos'])" icono="check-circle" tono="exito"
             :detalle="__(':n inactivas', ['n' => $resumen['total'] - $resumen['activos']])" />
         <x-ui.stat :etiqueta="__('Estudiantes')" :valor="number_format($resumen['porRol']['estudiante'] ?? 0)" icono="academic-cap" />
@@ -25,6 +30,7 @@
                 @foreach (['administrador', 'jefe_departamento', 'coordinador', 'docente', 'estudiante', 'soporte_tecnico'] as $opcion)
                     <option value="{{ $opcion }}">{{ __('roles.'.$opcion) }}</option>
                 @endforeach
+                <option value="{{ \App\Modules\Identidad\Services\UsuarioService::SIN_ROL }}">{{ __('Sin rol') }}</option>
             </x-ui.select>
             <x-ui.select wire:model.live="estado" :aria-label="__('Estado')">
                 <option value="">{{ __('Todos los estados') }}</option>
@@ -55,7 +61,7 @@
                     </td>
                     <td class="text-texto-suave">{{ $usuario->last_login_at?->timezone('America/El_Salvador')->format('d/m/Y H:i') ?? '—' }}</td>
                     <td class="text-right">
-                        @if ($gestiona && $usuario->id !== auth()->id())
+                        @if ($controlTotal && $usuario->id !== auth()->id())
                             @if ($usuario->is_active)
                                 <x-ui.button tamano="sm" variante="peligro" wire:click="confirmarDesactivar({{ $usuario->id }})">{{ __('Desactivar') }}</x-ui.button>
                             @else
@@ -69,7 +75,7 @@
         {{ $this->usuarios->links() }}
     </x-ui.card>
 
-    @if ($gestiona)
+    @if ($puedeCrear)
         <x-ui.modal nombre="nuevo-usuario" :titulo="__('Nuevo usuario')">
             <form wire:submit="crear" id="form-nuevo-usuario" class="flex flex-col gap-4">
                 <x-ui.field :etiqueta="__('Correo institucional')" para="correo" error="correo" :ayuda="__('Debe terminar en @ues.edu.sv.')" requerido>
@@ -81,7 +87,7 @@
                 </div>
                 <x-ui.field :etiqueta="__('Rol')" para="rolNuevo" error="rolNuevo" requerido>
                     <x-ui.select id="rolNuevo" wire:model.live="rolNuevo">
-                        @foreach (['estudiante', 'docente', 'coordinador', 'jefe_departamento', 'soporte_tecnico', 'administrador'] as $opcion)
+                        @foreach (array_values(array_intersect(['estudiante', 'docente', 'coordinador', 'jefe_departamento', 'soporte_tecnico', 'administrador'], $rolesCreables)) as $opcion)
                             <option value="{{ $opcion }}">{{ __('roles.'.$opcion) }}</option>
                         @endforeach
                     </x-ui.select>
@@ -93,7 +99,9 @@
                 <x-ui.button type="submit" form="form-nuevo-usuario">{{ __('Crear cuenta') }}</x-ui.button>
             </x-slot:pie>
         </x-ui.modal>
+    @endif
 
+    @if ($controlTotal)
         <x-ui.modal nombre="desactivar-usuario" :titulo="__('Desactivar cuenta')">
             <form wire:submit="desactivar" id="form-desactivar" class="flex flex-col gap-4">
                 <p class="text-sm text-texto-suave">{{ __('La persona no podrá entrar. Sus notas, entregas y asistencia se conservan y el cambio queda en la auditoría.') }}</p>

@@ -4,7 +4,7 @@ rf: "[[RF04]]"
 nombre: Gestión de usuarios
 prioridad: Alta
 nivel: feature
-casos: 14
+casos: 18
 estado: pasa
 ---
 
@@ -26,7 +26,11 @@ Casos derivados de los criterios de aceptación de [[RF04]]. Nivel: **feature**.
 | CP-RF04-10 | **Dado** el rol Jefe de Departamento, **cuando** se concede, **entonces** exige un departamento, con el mismo relevo, histórico y pérdida de rol del relevado que el Coordinador; al quitar el rol se cierra su jefatura. | pasa |
 | CP-RF04-11 | **Dado** el rol Docente, **cuando** se concede, **entonces** exige un departamento (perfil docente) y desde ese momento el docente aparece en «Asignar docente» de la carga académica ([[RF08]]); sin el rol o con la cuenta inactiva no aparece ni se puede asignar, y no se le quita el rol si tiene secciones asignadas en un período no cerrado. | pasa |
 | CP-RF04-12 | **Dado** el rol Estudiante, **cuando** se concede, **entonces** exige carrera, un plan de esa carrera, ciclo de 1 a 12 y carné único; el carné no se puede modificar después; no se le quita el rol si tiene matrículas activas; al cambiar de carrera, la anterior queda `changed` y se crea la nueva activa. | pasa |
-| CP-RF04-13 | **Dado** un Coordinador, un Jefe o Soporte, **cuando** intenta editar datos, roles o asignaciones de un usuario, **entonces** recibe 403; Soporte sí puede consultar la ficha. | pasa |
+| CP-RF04-13 | **Dado** un Coordinador, o Soporte sobre una cuenta con roles que no asigna (p. ej. un docente sin `usuarios.crear-docente`), **cuando** intenta editar datos, roles o asignaciones, **entonces** recibe 403; Soporte sí puede consultar la ficha ([[ADR-037 Jerarquía de creación y asignación de roles]]). | pasa |
+| CP-RF04-15 | **Dado** Soporte, **cuando** crea un estudiante con su carrera, **entonces** se crea; no puede crear Administradores, Jefes, Coordinadores, Soporte ni (sin permiso) Docentes, no edita otras cuentas y no desactiva. | pasa |
+| CP-RF04-16 | **Dado** que el Administrador concede `usuarios.crear-docente` a un Soporte, **entonces** ese Soporte crea docentes con su departamento; al retirarlo, ya no. Solo el Administrador lo concede, y solo a Soporte. | pasa |
+| CP-RF04-18 | **Dado** una cuenta sin roles (p. ej. un autorregistro), **cuando** Soporte le corrige los datos y le da el rol Estudiante con su carrera, **entonces** se aplica; no puede darle Coordinador. La lista de Usuarios filtra «Sin rol» y el resumen cuenta esas cuentas ([[ADR-038 Autorregistro sin rol]]). | pasa |
+| CP-RF04-17 | **Dado** un Jefe, **cuando** da Docente (perfil en su departamento) y Coordinador (carrera de su departamento) a un usuario existente, **entonces** se aplica; fuera de su departamento, al crear cuentas, editar datos, dar otros roles o desactivar recibe 403. Ve solo su personal (más la cuenta cuyo correo escribe completo) y no ve accesos ni dispositivo. | pasa |
 | CP-RF04-14 | **Dado** PostgreSQL, **cuando** cambia un perfil docente o de estudiante, una carrera del estudiante, una coordinación o una jefatura, **entonces** queda en `audit_logs` ([[ADR-036 Auditoría de asignaciones académicas]]). | pasa |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF04-01 …')`.

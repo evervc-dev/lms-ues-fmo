@@ -5,7 +5,9 @@
 @endphp
 <div class="flex flex-col gap-5">
     <x-ui.encabezado :titulo="__('Carga académica · Período :p', ['p' => $periodo ?? '—'])" :subtitulo="__('Secciones, horarios, aulas y docentes. El sistema rechaza los choques de aula y de docente.')">
-        <x-slot:acciones><x-ui.button icono="plus" wire:click="abrir('nueva-seccion')">{{ __('Nueva sección') }}</x-ui.button></x-slot:acciones>
+        @if ($gestiona)
+            <x-slot:acciones><x-ui.button icono="plus" wire:click="abrir('nueva-seccion')">{{ __('Nueva sección') }}</x-ui.button></x-slot:acciones>
+        @endif
     </x-ui.encabezado>
 
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -32,7 +34,7 @@
                     <td>
                         @forelse ($s->docentes as $d)
                             <span class="flex items-center gap-1">{{ $d->first_name }} {{ $d->last_name }}@unless ($d->is_responsible)<span class="text-xs text-texto-suave">({{ __('co-docente') }})</span>@endunless
-                                <button type="button" wire:click="quitarDocente({{ $s->id }}, {{ $d->id }})" wire:confirm="{{ __('¿Quitar a este docente de la sección?') }}" class="text-texto-suave hover:text-red-700" aria-label="{{ __('Quitar docente') }}"><x-ui.icon name="x-mark" class="size-4" /></button></span>
+                                @if ($asignaDocentes)<button type="button" wire:click="quitarDocente({{ $s->id }}, {{ $d->id }})" wire:confirm="{{ __('¿Quitar a este docente de la sección?') }}" class="text-texto-suave hover:text-red-700" aria-label="{{ __('Quitar docente') }}"><x-ui.icon name="x-mark" class="size-4" /></button>@endif</span>
                         @empty
                             <span class="text-amber-700">{{ __('Sin asignar') }}</span>
                         @endforelse
@@ -42,46 +44,55 @@
                     <td class="text-right">{{ $s->inscritos }} / {{ $s->max_capacity }}</td>
                     <td><x-ui.badge :color="$estados[$s->estado][0]">{{ $estados[$s->estado][1] }}</x-ui.badge></td>
                     <td class="text-right whitespace-nowrap">
-                        <x-ui.button tamano="sm" variante="fantasma" wire:click="abrir('horario', {{ $s->id }})">{{ __('Horario') }}</x-ui.button>
-                        <x-ui.button tamano="sm" variante="secundario" wire:click="abrir('docente', {{ $s->id }})">{{ __('Asignar docente') }}</x-ui.button>
+                        @if ($gestiona)
+                            <x-ui.button tamano="sm" variante="fantasma" wire:click="abrir('horario', {{ $s->id }})">{{ __('Horario') }}</x-ui.button>
+                        @endif
+                        @if ($cambiaCupo)
+                            <x-ui.button tamano="sm" variante="fantasma" wire:click="abrirCupo({{ $s->id }})">{{ __('Cupo') }}</x-ui.button>
+                        @endif
+                        @if ($asignaDocentes)
+                            <x-ui.button tamano="sm" variante="secundario" wire:click="abrir('docente', {{ $s->id }})">{{ __('Asignar docente') }}</x-ui.button>
+                        @endif
                     </td>
                 </tr>
             @endforeach
         </x-ui.table>
     </x-ui.card>
 
-    <x-ui.modal nombre="nueva-seccion" :titulo="__('Nueva sección')">
-        <form wire:submit="crearSeccion" id="form-seccion" class="flex flex-col gap-4">
-            <x-ui.field :etiqueta="__('Asignatura')" para="asignaturaId" error="asignaturaId" requerido>
-                <x-ui.select id="asignaturaId" wire:model="asignaturaId"><option value="">{{ __('Elija…') }}</option>@foreach ($asignaturas as $a)<option value="{{ $a->id }}">{{ $a->code }} · {{ $a->name }}</option>@endforeach</x-ui.select>
-            </x-ui.field>
-            <div class="grid gap-4 sm:grid-cols-2">
-                <x-ui.field :etiqueta="__('Grupo')" para="grupo" error="grupo" requerido><x-ui.input id="grupo" wire:model="grupo" /></x-ui.field>
-                <x-ui.field :etiqueta="__('Cupo máximo')" para="cupo" error="cupo" requerido><x-ui.input id="cupo" type="number" wire:model="cupo" /></x-ui.field>
-            </div>
-        </form>
-        <x-slot:pie>
-            <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'nueva-seccion')">{{ __('Cancelar') }}</x-ui.button>
-            <x-ui.button type="submit" form="form-seccion">{{ __('Crear sección') }}</x-ui.button>
-        </x-slot:pie>
-    </x-ui.modal>
+    @if ($gestiona)
+        <x-ui.modal nombre="nueva-seccion" :titulo="__('Nueva sección')">
+            <form wire:submit="crearSeccion" id="form-seccion" class="flex flex-col gap-4">
+                <x-ui.field :etiqueta="__('Asignatura')" para="asignaturaId" error="asignaturaId" requerido>
+                    <x-ui.select id="asignaturaId" wire:model="asignaturaId"><option value="">{{ __('Elija…') }}</option>@foreach ($asignaturas as $a)<option value="{{ $a->id }}">{{ $a->code }} · {{ $a->name }}</option>@endforeach</x-ui.select>
+                </x-ui.field>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <x-ui.field :etiqueta="__('Grupo')" para="grupo" error="grupo" requerido><x-ui.input id="grupo" wire:model="grupo" /></x-ui.field>
+                    <x-ui.field :etiqueta="__('Cupo máximo')" para="cupo" error="cupo" requerido><x-ui.input id="cupo" type="number" wire:model="cupo" /></x-ui.field>
+                </div>
+            </form>
+            <x-slot:pie>
+                <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'nueva-seccion')">{{ __('Cancelar') }}</x-ui.button>
+                <x-ui.button type="submit" form="form-seccion">{{ __('Crear sección') }}</x-ui.button>
+            </x-slot:pie>
+        </x-ui.modal>
 
-    <x-ui.modal nombre="horario" :titulo="__('Agregar horario').($actual ? ' · '.$actual->code.' · '.$actual->grupo : '')">
-        <form wire:submit="agregarHorario" id="form-horario" class="flex flex-col gap-4">
-            <div class="grid gap-4 sm:grid-cols-3">
-                <x-ui.field :etiqueta="__('Día')" para="dia" error="dia"><x-ui.select id="dia" wire:model="dia">@foreach ($dias as $n => $d)<option value="{{ $n }}">{{ $d }}</option>@endforeach</x-ui.select></x-ui.field>
-                <x-ui.field :etiqueta="__('Inicio')" para="inicio" error="inicio"><x-ui.input id="inicio" type="time" wire:model="inicio" /></x-ui.field>
-                <x-ui.field :etiqueta="__('Fin')" para="fin" error="fin"><x-ui.input id="fin" type="time" wire:model="fin" /></x-ui.field>
-            </div>
-            <x-ui.field :etiqueta="__('Aula')" para="aulaId" error="aula">
-                <x-ui.select id="aulaId" wire:model="aulaId"><option value="">{{ __('Virtual / sin aula') }}</option>@foreach ($aulas as $a)<option value="{{ $a->id }}">{{ $a->code }} ({{ $a->capacity }})</option>@endforeach</x-ui.select>
-            </x-ui.field>
-        </form>
-        <x-slot:pie>
-            <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'horario')">{{ __('Cancelar') }}</x-ui.button>
-            <x-ui.button type="submit" form="form-horario">{{ __('Agregar') }}</x-ui.button>
-        </x-slot:pie>
-    </x-ui.modal>
+        <x-ui.modal nombre="horario" :titulo="__('Agregar horario').($actual ? ' · '.$actual->code.' · '.$actual->grupo : '')">
+            <form wire:submit="agregarHorario" id="form-horario" class="flex flex-col gap-4">
+                <div class="grid gap-4 sm:grid-cols-3">
+                    <x-ui.field :etiqueta="__('Día')" para="dia" error="dia"><x-ui.select id="dia" wire:model="dia">@foreach ($dias as $n => $d)<option value="{{ $n }}">{{ $d }}</option>@endforeach</x-ui.select></x-ui.field>
+                    <x-ui.field :etiqueta="__('Inicio')" para="inicio" error="inicio"><x-ui.input id="inicio" type="time" wire:model="inicio" /></x-ui.field>
+                    <x-ui.field :etiqueta="__('Fin')" para="fin" error="fin"><x-ui.input id="fin" type="time" wire:model="fin" /></x-ui.field>
+                </div>
+                <x-ui.field :etiqueta="__('Aula')" para="aulaId" error="aula">
+                    <x-ui.select id="aulaId" wire:model="aulaId"><option value="">{{ __('Virtual / sin aula') }}</option>@foreach ($aulas as $a)<option value="{{ $a->id }}">{{ $a->code }} ({{ $a->capacity }})</option>@endforeach</x-ui.select>
+                </x-ui.field>
+            </form>
+            <x-slot:pie>
+                <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'horario')">{{ __('Cancelar') }}</x-ui.button>
+                <x-ui.button type="submit" form="form-horario">{{ __('Agregar') }}</x-ui.button>
+            </x-slot:pie>
+        </x-ui.modal>
+    @endif
 
     <x-ui.modal nombre="docente" :titulo="__('Asignar docente').($actual ? ' · '.$actual->code.' · '.$actual->grupo : '')">
         <form wire:submit="asignarDocente" id="form-docente" class="flex flex-col gap-4">
@@ -95,4 +106,19 @@
             <x-ui.button type="submit" form="form-docente">{{ __('Asignar') }}</x-ui.button>
         </x-slot:pie>
     </x-ui.modal>
+
+    @if ($cambiaCupo)
+        <x-ui.modal nombre="cupo" :titulo="__('Cupo de la sección').($actual ? ' · '.$actual->code.' · '.$actual->grupo : '')">
+            <form wire:submit="cambiarCupo" id="form-cupo" class="flex flex-col gap-4">
+                <x-ui.field :etiqueta="__('Cupo máximo')" para="cupoNuevo" error="cupoNuevo"
+                    :ayuda="$actual ? __('Inscritos: :n · mínimo de la sección: :m', ['n' => $actual->inscritos, 'm' => $actual->min_capacity]) : null" requerido>
+                    <x-ui.input id="cupoNuevo" type="number" min="1" wire:model="cupoNuevo" />
+                </x-ui.field>
+            </form>
+            <x-slot:pie>
+                <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'cupo')">{{ __('Cancelar') }}</x-ui.button>
+                <x-ui.button type="submit" form="form-cupo">{{ __('Guardar') }}</x-ui.button>
+            </x-slot:pie>
+        </x-ui.modal>
+    @endif
 </div>

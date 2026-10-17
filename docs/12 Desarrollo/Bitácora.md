@@ -20,6 +20,30 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-17 · RF01 · Autorregistro sin rol
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#377 · **PR:** → test
+- **Hecho:**
+  - Una cuenta `@ues.edu.sv` válida que no existe se crea sin rol al primer ingreso y entra a un inicio con aviso.
+  - Soporte da el primer rol. Filtro «Sin rol» en Usuarios.
+  - El botón de Google ya no usa `wire:navigate`: el XHR de Livewire chocaba con el CORS de Google.
+- **CP cubiertos:** CP-RF01-03 (reescrito), CP-RF04-18.
+- **Decisiones:** [[ADR-038 Autorregistro sin rol]] (pendiente). Reemplaza «No hay autorregistro» de ADR-007 y ajusta el punto 2 de ADR-037.
+- **Pendiente:** aceptar ADR-038.
+
+### 2026-10-17 · RF04 · Jerarquía de creación y asignación de roles
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#¿? · **PR:** → test
+- **Hecho:**
+  - `JerarquiaService`: qué roles asigna cada rol. El Administrador, todos; Soporte, estudiantes y docentes con permiso; el Jefe, Docente y Coordinador en su departamento.
+  - Soporte crea y corrige estudiantes, importa y matricula en cualquier sección.
+  - El Jefe asigna roles, docentes a secciones y cupos en su departamento.
+  - Solo el Administrador desactiva y concede `usuarios.crear-docente`.
+  - Permisos nuevos `usuarios.crear-docente`, `usuarios.roles.asignar` y `secciones.cupo`; cambiar el cupo de una sección (no existía).
+- **CP cubiertos:** CP-RF04-13 (actualizado), CP-RF04-15 a 17, CP-RF08-04 y 05, CP-RF09-11.
+- **Decisiones:** [[ADR-037 Jerarquía de creación y asignación de roles]] (pendiente). Reemplaza en parte a ADR-032.
+- **Pendiente:** aceptar ADR-037; `enrolled_via` propio para Soporte (CHECK); la importación de docentes no crea su perfil (defecto previo).
+
 ### 2026-10-17 · RF01 · Inicio de sesión con Google @ues.edu.sv
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#377 · **PR:** → test

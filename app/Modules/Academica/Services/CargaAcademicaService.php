@@ -5,6 +5,7 @@ namespace App\Modules\Academica\Services;
 use App\Models\User;
 use App\Support\Alcance;
 use App\Support\DbContext;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -17,6 +18,12 @@ use Illuminate\Validation\ValidationException;
 class CargaAcademicaService
 {
     private const DIAS = [1 => 'Lun', 2 => 'Mar', 3 => 'Mié', 4 => 'Jue', 5 => 'Vie', 6 => 'Sáb', 7 => 'Dom'];
+
+    /** Permisos que dan acceso a la carga académica (ADR-037). */
+    public const PERMISOS = ['secciones.gestionar', 'secciones.asignar-docente', 'secciones.cupo'];
+
+    /** Cupo máximo de una sección. */
+    public const CUPO_MAXIMO = 200;
 
     public function __construct(private Alcance $alcance, private HorarioService $horarios) {}
 
@@ -38,7 +45,7 @@ class CargaAcademicaService
         $consulta->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(subjects.code) like ?', ["%{$buscar}%"])->orWhereRaw('lower(subjects.name) like ?', ["%{$buscar}%"])));
         $consulta->when($filtros['ciclo'] ?? null, fn ($q, $c) => $q->havingRaw('min(career_subjects.cycle) = ?', [(int) $c]));
 
-        $secciones = $this->alcance->secciones($consulta, $actor, 'secciones.gestionar')->get();
+        $secciones = $this->visibles($consulta, $actor)->get();
         $ids = $secciones->pluck('id')->all();
 
         $docentes = DB::table('teaching_assignments')->join('users', 'users.id', '=', 'teaching_assignments.teacher_id')
@@ -120,7 +127,7 @@ class CargaAcademicaService
     public function asignarDocente(User $actor, int $seccionId, int $docenteId, bool $responsable = true): void
     {
         $this->alcance->exigir($actor, 'secciones.asignar-docente');
-        $this->exigirSeccion($actor, $seccionId);
+        $this->exigirSeccion($actor, $seccionId, 'secciones.asignar-docente');
         if (! DB::table('teacher_profiles')->where('user_id', $docenteId)->exists()) {
             throw ValidationException::withMessages(['docente' => __('La persona no tiene perfil docente.')]);
         }
@@ -146,7 +153,7 @@ class CargaAcademicaService
     public function quitarDocente(User $actor, int $seccionId, int $docenteId): void
     {
         $this->alcance->exigir($actor, 'secciones.asignar-docente');
-        $this->exigirSeccion($actor, $seccionId);
+        $this->exigirSeccion($actor, $seccionId, 'secciones.asignar-docente');
 
         DbContext::run(fn () => DB::table('teaching_assignments')->where('section_id', $seccionId)->where('teacher_id', $docenteId)->whereNull('ended_at')
             ->update(['ended_at' => now()->toDateString(), 'is_responsible' => false, 'updated_at' => now()]), 'section.teacher_removed');
@@ -167,11 +174,59 @@ class CargaAcademicaService
             ->orderBy('code')->get(['id', 'code', 'name']);
     }
 
-    private function exigirSeccion(User $actor, int $seccionId): void
+    private function exigirSeccion(User $actor, int $seccionId, string $permiso = 'secciones.gestionar'): void
     {
-        if (! $this->alcance->puedeEnSeccion($actor, 'secciones.gestionar', $seccionId)) {
+        if (! $this->alcance->puedeEnSeccion($actor, $permiso, $seccionId)) {
             abort(403);
         }
+    }
+
+    /**
+     * Cambia el cupo máximo (ADR-037: Administrador y Jefe en su departamento). No baja de los inscritos activos
+     * ni del cupo mínimo de la sección.
+     */
+    public function cambiarCupo(User $actor, int $seccionId, int $cupoMaximo): void
+    {
+        $this->alcance->exigir($actor, 'secciones.cupo');
+        $this->exigirSeccion($actor, $seccionId, 'secciones.cupo');
+        if ($cupoMaximo < 1 || $cupoMaximo > self::CUPO_MAXIMO) {
+            throw ValidationException::withMessages(['cupo' => __('El cupo debe estar entre 1 y :max.', ['max' => self::CUPO_MAXIMO])]);
+        }
+
+        // La sección queda bloqueada mientras se cuentan los inscritos: una inscripción simultánea espera.
+        DbContext::run(function () use ($seccionId, $cupoMaximo) {
+            $seccion = DB::table('sections')->where('id', $seccionId)->lockForUpdate()->first(['min_capacity']);
+            $inscritos = DB::table('enrollments')->where('section_id', $seccionId)->where('status', 'active')->count();
+
+            if ($cupoMaximo < $inscritos) {
+                throw ValidationException::withMessages(['cupo' => __('Hay :n estudiantes inscritos: el cupo no puede ser menor.', ['n' => $inscritos])]);
+            }
+            if ($cupoMaximo < (int) $seccion->min_capacity) {
+                throw ValidationException::withMessages(['cupo' => __('El cupo no puede ser menor que el mínimo de la sección (:min).', ['min' => $seccion->min_capacity])]);
+            }
+
+            DB::table('sections')->where('id', $seccionId)->update(['max_capacity' => $cupoMaximo, 'updated_at' => now()]);
+        }, 'section.capacity_changed');
+    }
+
+    /**
+     * Secciones que el actor ve en la carga académica: la unión de las que gestiona, en las que asigna docentes
+     * y en las que cambia el cupo.
+     *
+     * @throws AuthorizationException
+     */
+    private function visibles(Builder $consulta, User $actor): Builder
+    {
+        $permisos = array_values(array_filter(self::PERMISOS, fn (string $permiso) => $this->alcance->de($actor, $permiso) !== null));
+        if ($permisos === []) {
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+        }
+
+        return $consulta->where(function ($q) use ($permisos, $actor) {
+            foreach ($permisos as $permiso) {
+                $q->orWhereIn('sections.id', $this->alcance->secciones(DB::table('sections'), $actor, $permiso)->select('sections.id'));
+            }
+        });
     }
 
     private function exigirAsignaturaEnAlcance(User $actor, int $asignaturaId): void
