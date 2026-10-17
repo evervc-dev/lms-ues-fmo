@@ -9,13 +9,45 @@ use App\Modules\Identidad\Livewire\RolesPermisos;
 use App\Modules\Identidad\Livewire\SolicitudesDispositivo;
 use App\Modules\Identidad\Livewire\UsuarioDetalle;
 use App\Modules\Identidad\Livewire\Usuarios;
+use App\Modules\Identidad\Services\GoogleAuthService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
+use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
 
 Route::middleware('guest')->group(function (): void {
     Route::view('/login', 'modules.identidad.login')->name('login');
     Route::livewire('/dev/entrar-como', EntrarComo::class)->name('dev.entrar-como');
+
+    // RF01 (ADR-007): `hd` solo filtra el selector de Google; la validación real está en GoogleAuthService.
+    Route::get('/auth/google', function (GoogleAuthService $servicio) {
+        if (! $servicio->configurado()) {
+            return redirect()->route('login')->withErrors(['google' => __('El inicio de sesión con Google no está configurado; contacte al administrador.')]);
+        }
+
+        return Socialite::driver('google')->with(['hd' => $servicio->dominio()])->redirect();
+    })->name('auth.google');
+
+    Route::get('/auth/google/callback', function (Request $request, GoogleAuthService $servicio) {
+        if ($request->filled('error')) {
+            return redirect()->route('login')->withErrors(['google' => __('Se canceló el inicio de sesión con Google.')]);
+        }
+
+        try {
+            $perfil = Socialite::driver('google')->user();
+        } catch (InvalidStateException) {
+            return redirect()->route('login')->withErrors(['google' => __('La solicitud de inicio de sesión expiró; intente de nuevo.')]);
+        } catch (Throwable $excepcion) {
+            report($excepcion);
+
+            return redirect()->route('login')->withErrors(['google' => __('No se pudo conectar con Google; intente de nuevo.')]);
+        }
+
+        $servicio->autenticar($perfil);
+
+        return redirect()->intended(route('inicio'));
+    })->name('auth.google.callback');
 });
 
 Route::post('/logout', function (Request $request) {
