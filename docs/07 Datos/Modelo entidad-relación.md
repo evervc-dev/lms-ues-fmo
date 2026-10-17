@@ -119,7 +119,7 @@ erDiagram
     inet ip_address
     text user_agent
     varchar result "success, failure"
-    varchar failure_reason "domain, not_registered, inactive"
+    varchar failure_reason "domain, not_registered, inactive, sub_mismatch"
     timestamptz occurred_at
   }
   import_batches {

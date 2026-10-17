@@ -20,6 +20,24 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-17 · RF01 · Inicio de sesión con Google @ues.edu.sv
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#377 · **PR:** → test
+- **Hecho:**
+  - Socialite (Google) con `hd` en el redirect y validación en el servidor de `hd`, `email_verified` y el sufijo del correo (`GoogleAuthService`).
+  - Vínculo del `sub` en el primer ingreso; cada intento queda en `login_history` con IP, user agent, resultado y motivo.
+  - `php artisan google:verificar`: revisa la configuración, la conexión con Google y la validez del cliente OAuth.
+- **CP cubiertos:** CP-RF01-01 a CP-RF01-06.
+- **Decisiones:**
+  - Las credenciales salen del `.env` (`config/services.php`), no de la pantalla Integraciones.
+  - Si el usuario ya tiene un `sub` vinculado y Google envía otro (cuenta reciclada), se rechaza con motivo `sub_mismatch`.
+  - Motivos de `login_history` en inglés, como en los seeders: `domain`, `not_registered`, `inactive`, `sub_mismatch`.
+  - El comando valida el cliente canjeando un código inválido: `invalid_grant` = credenciales válidas; `invalid_client` = inválidas. La URI de redirección solo se comprueba en un ingreso real.
+  - El valor por defecto de `session.lifetime` pasa de 120 a 30 min (RNF01).
+- **Pendiente:**
+  - Cuenta de emergencia con contraseña y TOTP (tarea aparte en OP#377).
+  - Cliente OAuth de TI y prueba manual del ingreso real.
+
 ### 2026-10-13 · RF04 · Gestión de usuarios completa: edición, varios roles y asignaciones
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#385 · **PR:** → test → main
