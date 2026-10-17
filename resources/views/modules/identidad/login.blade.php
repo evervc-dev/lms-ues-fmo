@@ -8,7 +8,7 @@
         @enderror
 
         @if (app(\App\Modules\Identidad\Services\GoogleAuthService::class)->configurado())
-            <x-ui.button :href="route('auth.google')" variante="secundario" class="w-full py-2.5">{{ __('Iniciar sesión con Google') }}</x-ui.button>
+            <x-ui.button :href="route('auth.google')" :navegar="false" variante="secundario" class="w-full py-2.5">{{ __('Iniciar sesión con Google') }}</x-ui.button>
         @else
             <x-ui.button variante="secundario" class="w-full py-2.5" disabled>{{ __('Iniciar sesión con Google') }}</x-ui.button>
             <p class="text-xs text-zinc-500">{{ __('El inicio de sesión con Google no está configurado; contacte al administrador.') }}</p>

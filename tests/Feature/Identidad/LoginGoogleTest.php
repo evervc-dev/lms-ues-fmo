@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use App\Support\DbContext;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,16 +82,37 @@ it('CP-RF01-02 rejects an account outside the institutional domain and records t
     'correo no verificado' => ['rr19118@ues.edu.sv', ['email_verified' => false]],
 ]);
 
-it('CP-RF01-03 rejects an unregistered institutional account without self-registration', function () {
+it('CP-RF01-03 registers an unknown institutional account without a role and lets it in', function () {
+    Socialite::fake('google', perfilGoogle('xx99999@ues.edu.sv', ['id' => 'sub-nuevo', 'given_name' => 'Kevin Israel', 'family_name' => 'Rodríguez Rivera']));
+
+    $this->get(route('auth.google.callback'))->assertRedirect(route('inicio'));
+
+    $usuario = User::query()->where('institutional_email', 'xx99999@ues.edu.sv')->firstOrFail();
+    $this->assertAuthenticatedAs($usuario);
+    expect($usuario->only(['first_name', 'last_name', 'google_sub', 'is_active']))->toBe(['first_name' => 'Kevin Israel', 'last_name' => 'Rodríguez Rivera', 'google_sub' => 'sub-nuevo', 'is_active' => true])
+        ->and($usuario->getRoleNames()->all())->toBe([]);
+    $this->assertDatabaseHas('login_history', ['attempted_email' => 'xx99999@ues.edu.sv', 'user_id' => $usuario->id, 'result' => 'success', 'failure_reason' => null]);
+    $this->get(route('inicio'))->assertOk()->assertSeeText(['Su cuenta está activa pero aún no tiene un rol asignado', 'Comuníquese con su coordinación o con Soporte técnico.']);
+});
+
+it('CP-RF01-03 does not register the same account twice', function () {
+    Socialite::fake('google', perfilGoogle('xx99999@ues.edu.sv', ['name' => 'Ana María López', 'given_name' => null]));
+    $this->get(route('auth.google.callback'));
+    auth()->logout();
+    $this->get(route('auth.google.callback'));
+
+    expect(User::query()->where('institutional_email', 'xx99999@ues.edu.sv')->get(['first_name', 'last_name'])->toArray())
+        ->toBe([['first_name' => 'Ana', 'last_name' => 'María López']]);
+});
+
+it('CP-RF01-03 audits the self-registration as a system write', function () {
     Socialite::fake('google', perfilGoogle('xx99999@ues.edu.sv'));
 
-    $this->get(route('auth.google.callback'))->assertRedirect(route('login'));
+    $this->get(route('auth.google.callback'));
+    DbContext::auditScope(all: true);
 
-    $this->assertGuest();
-    $this->get(route('login'))->assertSeeText('Su cuenta no está habilitada; contacte al administrador.');
-    $this->assertDatabaseMissing('users', ['institutional_email' => 'xx99999@ues.edu.sv']);
-    $this->assertDatabaseHas('login_history', ['attempted_email' => 'xx99999@ues.edu.sv', 'user_id' => null, 'result' => 'failure', 'failure_reason' => 'not_registered']);
-});
+    $this->assertDatabaseHas('audit_logs', ['entity_type' => 'users', 'action' => 'insert', 'event_type' => 'user.self_registered']);
+})->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'La auditoría por triggers solo existe en PostgreSQL.');
 
 it('CP-RF01-04 rejects a deactivated account and records the attempt', function () {
     $estudiante = usuarioCon('estudiante');
@@ -152,4 +174,10 @@ it('returns to the login screen when the user cancels on Google', function () {
     $this->get(route('auth.google.callback', ['error' => 'access_denied']))->assertRedirect(route('login'));
 
     $this->get(route('login'))->assertSeeText('Se canceló el inicio de sesión con Google.');
+});
+
+it('links to Google with a full page load, not a Livewire navigation', function () {
+    $this->get(route('login'))
+        ->assertSee('href="'.route('auth.google').'"', false)
+        ->assertDontSee('href="'.route('auth.google').'" wire:navigate', false);
 });

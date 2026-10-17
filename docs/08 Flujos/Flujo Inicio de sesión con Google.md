@@ -9,7 +9,7 @@ estado: revisado
 
 # Flujo · Inicio de sesión con Google
 
-**Actores:** cualquier usuario, Google. **Precondición:** el usuario fue dado de alta ([[Flujo Carga masiva de usuarios]]).
+**Actores:** cualquier usuario, Google. **Precondición:** ninguna. Si la cuenta `@ues.edu.sv` no existe, se crea sin rol ([[ADR-038 Autorregistro sin rol]]); el alta previa ([[Flujo Carga masiva de usuarios]]) sirve para que entre ya con su rol.
 
 ```mermaid
 sequenceDiagram
@@ -25,9 +25,10 @@ sequenceDiagram
   alt hd ≠ ues.edu.sv o email no verificado
     L-->>U: «Use su correo institucional @ues.edu.sv»
     L->>L: login_history (fallido: dominio)
-  else Usuario no existe
-    L-->>U: «Su cuenta no está habilitada, contacte al administrador»
-    L->>L: login_history (fallido: no registrado)
+  else Usuario no existe (ADR-038)
+    L->>L: Crea la cuenta sin rol (auditoría: user.self_registered)
+    L->>L: Vincula el sub, regenera la sesión, login_history (éxito)
+    L-->>U: Inicio con el aviso «aún no tiene un rol asignado»
   else Usuario desactivado
     L-->>U: «Su cuenta está desactivada»
     L->>L: login_history (fallido: inactivo)
