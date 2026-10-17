@@ -86,7 +86,7 @@
                     <x-ui.dropdown alinear="derecha" ancho="w-64">
                         <x-slot:disparador>
                             <span class="flex items-center gap-2 rounded-lg p-1 hover:bg-zinc-100">
-                                <x-ui.avatar :iniciales="$iniciales" />
+                                <x-ui.avatar :iniciales="$iniciales" :foto="$usuario->avatar_url" />
                                 <span class="hidden text-left leading-tight lg:block">
                                     <span class="block text-sm font-semibold text-texto">{{ $usuario->fullName() }}</span>
                                     <span class="block text-xs text-texto-suave">{{ $roles }}</span>

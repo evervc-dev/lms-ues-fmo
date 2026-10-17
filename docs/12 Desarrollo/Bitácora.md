@@ -20,6 +20,16 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-17 · RF01 RF04 · Cierre de pendientes: ADR aceptadas, auditoría de permisos y foto de Google
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#377, OP#385 · **PR:** → test
+- **Hecho:**
+  - ADR-037 y ADR-038 aceptadas.
+  - Trigger de auditoría en `model_has_permissions` (`07_audit_permissions.sql`).
+  - Foto de perfil enlazada desde Google (`users.avatar_url`): menú, Mi perfil, Usuarios y ficha. Si no carga, se muestran las iniciales.
+- **Decisiones:** [[ADR-039 Foto de perfil enlazada desde Google]] (pendiente): la imagen no se descarga ni se aloja, para no servir contenido ajeno. Solo se aceptan enlaces https de `googleusercontent.com`.
+- **Pendiente:** aceptar ADR-039; registrar en OpenProject el defecto «importar docentes no crea su perfil».
+
 ### 2026-10-17 · RF01 · Autorregistro sin rol
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#377 · **PR:** → test
@@ -28,7 +38,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
   - Soporte da el primer rol. Filtro «Sin rol» en Usuarios.
   - El botón de Google ya no usa `wire:navigate`: el XHR de Livewire chocaba con el CORS de Google.
 - **CP cubiertos:** CP-RF01-03 (reescrito), CP-RF04-18.
-- **Decisiones:** [[ADR-038 Autorregistro sin rol]] (pendiente). Reemplaza «No hay autorregistro» de ADR-007 y ajusta el punto 2 de ADR-037.
+- **Decisiones:** [[ADR-038 Autorregistro sin rol]] (aceptada el 17/10/2026). Reemplaza «No hay autorregistro» de ADR-007 y ajusta el punto 2 de ADR-037.
 - **Pendiente:** aceptar ADR-038.
 
 ### 2026-10-17 · RF04 · Jerarquía de creación y asignación de roles
@@ -41,7 +51,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
   - Solo el Administrador desactiva y concede `usuarios.crear-docente`.
   - Permisos nuevos `usuarios.crear-docente`, `usuarios.roles.asignar` y `secciones.cupo`; cambiar el cupo de una sección (no existía).
 - **CP cubiertos:** CP-RF04-13 (actualizado), CP-RF04-15 a 17, CP-RF08-04 y 05, CP-RF09-11.
-- **Decisiones:** [[ADR-037 Jerarquía de creación y asignación de roles]] (pendiente). Reemplaza en parte a ADR-032.
+- **Decisiones:** [[ADR-037 Jerarquía de creación y asignación de roles]] (aceptada el 17/10/2026). Reemplaza en parte a ADR-032.
 - **Pendiente:** aceptar ADR-037; `enrolled_via` propio para Soporte (CHECK); la importación de docentes no crea su perfil (defecto previo).
 
 ### 2026-10-17 · RF01 · Inicio de sesión con Google @ues.edu.sv

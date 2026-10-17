@@ -35,6 +35,8 @@ Las restricciones y la auditoría viven en PostgreSQL; las operaciones de varios
 | `…100900_create_reporting_and_audit_tables` | `audit_logs` (particionada en PostgreSQL), `scheduled_reports`, `exports`, `google_sync_refs`, `integrations` |
 | `…101000_apply_database_rules_and_views` | Vistas portables + `database/sql/pgsql/01…05`: EXCLUDE, triggers, RLS, `v_teacher_kpis`, `mv_offer_stats`, particiones (`06` lo aplica la migración siguiente) |
 | `2026_10_13_000000_audit_identity_assignments` | Sin tablas nuevas: `database/sql/pgsql/06_audit_assignments.sql` agrega `fn_audit_row` a `teacher_profiles`, `student_profiles`, `student_careers`, `career_coordinators` y `department_heads` ([[ADR-036 Auditoría de asignaciones académicas]]) |
+| `2026_10_17_000000_audit_direct_permissions` | Sin tablas nuevas: `database/sql/pgsql/07_audit_permissions.sql` agrega `fn_audit_row` a `model_has_permissions` (permisos directos como `usuarios.crear-docente`, [[ADR-037 Jerarquía de creación y asignación de roles]]) |
+| `2026_10_17_234710_add_avatar_url_to_users_table` | `users.avatar_url`: enlace a la foto de Google; no se descarga ([[ADR-039 Foto de perfil enlazada desde Google]]) |
 
 > [!note] Ajustes al implementar
 > - **`notifications`** es **compatible con el canal `database` de Laravel**: `uuid` como id, `notifiable` polimórfico, `data` y `read_at`. Se le agregan `event_code` y `dedup_key`, con un único parcial (`notifiable_type`, `notifiable_id`, `dedup_key`). `notification_deliveries.notification_id` es uuid.
@@ -94,6 +96,7 @@ erDiagram
     varchar google_sub UK "linked on first login"
     varchar first_name
     varchar last_name
+    varchar avatar_url "Google picture link, never downloaded (ADR-039)"
     boolean is_active
     timestamptz deactivated_at
     bigint deactivated_by FK

@@ -1,7 +1,7 @@
 ---
 tipo: adr
 id: ADR-038
-estado: pendiente
+estado: aceptada
 fecha: 2026-10-17
 afecta: ["[[RF01]]", "[[RF04]]", "[[ADR-007 Inicio de sesión con Google]]", "[[ADR-037 Jerarquía de creación y asignación de roles]]", "[[Flujo Inicio de sesión con Google]]"]
 fuentes: ["Decisión del equipo (17/10/2026)"]
@@ -13,7 +13,7 @@ fuentes: ["Decisión del equipo (17/10/2026)"]
 [[ADR-007 Inicio de sesión con Google]] decía «No hay autorregistro»: una cuenta `@ues.edu.sv` que no existía en el sistema se rechazaba. Cada persona tenía que darse de alta antes, a mano o por CSV. El equipo considera que una cuenta institucional válida ya prueba que la persona pertenece a la universidad.
 
 ## Decisión
-*Definida por el equipo el 17/10/2026; pendiente de aceptación.*
+*Definida y aceptada por el equipo el 17/10/2026.*
 
 1. **Una cuenta `@ues.edu.sv` válida que no existe se crea al primer ingreso, sin rol.** Las validaciones de ADR-007 se mantienen: `hd`, `email_verified` y el sufijo del correo, en el servidor.
 2. **Qué se guarda:** el correo, los nombres (`given_name` y `family_name` de Google; si faltan, se parte el nombre completo), `is_active = true` y el `sub` vinculado. Sin roles ni asignaciones.
