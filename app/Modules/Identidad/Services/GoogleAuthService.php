@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\DbContext;
 use App\Support\DbError;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -15,8 +16,8 @@ use Laravel\Socialite\Contracts\User as PerfilGoogle;
  * Inicio de sesión con Google @ues.edu.sv (RF01, ADR-007, docs/08 Flujos/Flujo Inicio de sesión con Google.md).
  *
  * El parámetro `hd` del redirect solo filtra el selector de Google: aquí se valida en el servidor el claim `hd`,
- * `email_verified` y el sufijo del correo. Sin autorregistro; el `sub` se vincula en el primer ingreso y desde
- * entonces identifica al usuario. Cada intento queda en `login_history` (RNF02).
+ * `email_verified` y el sufijo del correo. Una cuenta institucional que no existe se crea sin rol (ADR-038); el `sub`
+ * se vincula en el primer ingreso y desde entonces identifica al usuario. Cada intento queda en `login_history` (RNF02).
  */
 class GoogleAuthService
 {
@@ -49,9 +50,7 @@ class GoogleAuthService
         $usuario = User::query()->where('google_sub', $sub)->first()
             ?? User::query()->where('institutional_email', $correo)->first();
 
-        if ($usuario === null) {
-            $this->rechazar($correo, null, 'not_registered', __('Su cuenta no está habilitada; contacte al administrador.'));
-        }
+        $usuario ??= $this->registrarSinRol($correo, $raw, (string) $perfil->getName());
         if ($usuario->google_sub !== null && $usuario->google_sub !== $sub) {
             $this->rechazar($correo, $usuario->id, 'sub_mismatch', __('Su cuenta no está habilitada; contacte al administrador.'));
         }
@@ -71,6 +70,46 @@ class GoogleAuthService
         $this->registrar($correo, $usuario->id, 'success');
 
         return $usuario;
+    }
+
+    /**
+     * Autorregistro sin rol (ADR-038): una cuenta @ues.edu.sv válida pertenece a la universidad. Entra sin módulos
+     * hasta que alguien le asigne un rol. Aún no hay actor, así que el alta va como escritura del sistema y queda
+     * en la auditoría como `user.self_registered`. Si dos primeros ingresos llegan a la vez, el UNIQUE del correo
+     * decide y el segundo usa la cuenta creada.
+     *
+     * @param  array<string, mixed>  $raw
+     */
+    private function registrarSinRol(string $correo, array $raw, string $nombreCompleto): User
+    {
+        [$nombres, $apellidos] = $this->nombres($raw, $nombreCompleto, $correo);
+
+        try {
+            return DbContext::system(fn () => User::query()->create([
+                'institutional_email' => $correo, 'first_name' => $nombres, 'last_name' => $apellidos, 'is_active' => true,
+            ]), 'user.self_registered');
+        } catch (UniqueConstraintViolationException) {
+            return User::query()->where('institutional_email', $correo)->firstOrFail();
+        }
+    }
+
+    /**
+     * Nombres y apellidos del perfil de Google; si faltan, se parte el nombre completo o se usa el correo.
+     *
+     * @param  array<string, mixed>  $raw
+     * @return array{0: string, 1: string}
+     */
+    private function nombres(array $raw, string $nombreCompleto, string $correo): array
+    {
+        $nombres = trim((string) ($raw['given_name'] ?? ''));
+        $apellidos = trim((string) ($raw['family_name'] ?? ''));
+        if ($nombres === '') {
+            $partes = preg_split('/\s+/', trim($nombreCompleto), 2) ?: [];
+            $nombres = ($partes[0] ?? '') !== '' ? $partes[0] : strstr($correo, '@', true);
+            $apellidos = $apellidos !== '' ? $apellidos : ($partes[1] ?? '');
+        }
+
+        return [mb_substr($nombres, 0, 100), mb_substr($apellidos, 0, 100)];
     }
 
     /**

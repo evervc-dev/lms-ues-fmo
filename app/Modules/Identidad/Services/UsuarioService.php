@@ -7,30 +7,37 @@ use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Gestión de usuarios (RF04). Ver: `usuarios.ver` (Administrador y Soporte, G);
- * crear, editar datos y roles, desactivar y reactivar: `usuarios.gestionar` con alcance G (Administrador). Nunca se eliminan.
+ * Gestión de usuarios (RF04, ADR-037). Ver: `usuarios.ver` (Administrador y Soporte, G; Jefe, D: su personal).
+ * Crear y editar datos: `usuarios.gestionar` (Administrador; Soporte solo estudiantes y, con permiso, docentes).
+ * Roles: según JerarquiaService (el Jefe, con `usuarios.roles.asignar`, da Docente y Coordinador en su departamento).
+ * Desactivar y reactivar: solo el Administrador. Nunca se eliminan.
  * Los roles con ámbito van atados a su asignación (AsignacionService).
  */
 class UsuarioService
 {
-    public function __construct(private Alcance $alcance, private AsignacionService $asignaciones) {}
+    /** Filtro de la lista: cuentas sin ningún rol, p. ej. las de un autorregistro (ADR-038). */
+    public const SIN_ROL = 'sin_rol';
+
+    public function __construct(private Alcance $alcance, private AsignacionService $asignaciones, private JerarquiaService $jerarquia) {}
 
     /**
      * @param  array{buscar?: string, rol?: string, estado?: string}  $filtros
      */
     public function listar(User $actor, array $filtros, int $porPagina = 20): LengthAwarePaginator
     {
-        $this->alcance->exigir($actor, 'usuarios.ver');
+        $alcance = $this->alcance->exigir($actor, 'usuarios.ver');
         $buscar = mb_strtolower(trim($filtros['buscar'] ?? ''));
 
         return User::query()->with('roles')
+            ->when($alcance !== 'G', fn ($q) => $this->soloPersonal($q, $actor, $buscar))
             ->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(institutional_email) like ?', ["%{$buscar}%"])
                 ->orWhereRaw("lower(first_name || ' ' || last_name) like ?", ["%{$buscar}%"])))
-            ->when($filtros['rol'] ?? null, fn ($q, $rol) => $q->role($rol))
+            ->when($filtros['rol'] ?? null, fn ($q, $rol) => $rol === self::SIN_ROL ? $q->doesntHave('roles') : $q->role($rol))
             ->when(($filtros['estado'] ?? '') === 'activos', fn ($q) => $q->where('is_active', true))
             ->when(($filtros['estado'] ?? '') === 'inactivos', fn ($q) => $q->where('is_active', false))
             ->orderBy('last_name')->orderBy('first_name')
@@ -38,16 +45,18 @@ class UsuarioService
     }
 
     /**
-     * @return array{total: int, activos: int, porRol: array<string, int>}
+     * @return array{total: int, activos: int, sinRol: int, porRol: array<string, int>}
      */
     public function resumen(User $actor): array
     {
-        $this->alcance->exigir($actor, 'usuarios.ver');
+        $personal = $this->alcance->exigir($actor, 'usuarios.ver') === 'G' ? null : $this->jerarquia->personalDe($this->alcance->departamentos($actor));
 
         return [
-            'total' => User::query()->count(),
-            'activos' => User::query()->where('is_active', true)->count(),
+            'total' => User::query()->when($personal !== null, fn ($q) => $q->whereKey($personal))->count(),
+            'activos' => User::query()->when($personal !== null, fn ($q) => $q->whereKey($personal))->where('is_active', true)->count(),
+            'sinRol' => User::query()->when($personal !== null, fn ($q) => $q->whereKey($personal))->doesntHave('roles')->count(),
             'porRol' => DB::table('model_has_roles')->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+                ->when($personal !== null, fn ($q) => $q->whereIn('model_has_roles.model_id', $personal))
                 ->groupBy('roles.name')->selectRaw('roles.name as rol, count(*) as total')->pluck('total', 'rol')->map(fn ($n) => (int) $n)->all(),
         ];
     }
@@ -59,8 +68,11 @@ class UsuarioService
      */
     public function ficha(User $actor, int $usuarioId): array
     {
-        $this->alcance->exigir($actor, 'usuarios.ver');
+        $global = $this->alcance->exigir($actor, 'usuarios.ver') === 'G';
         $usuario = User::query()->with('roles')->findOrFail($usuarioId);
+        if (! $global && ! $this->jerarquia->enAlcanceDelJefe($actor, $usuarioId)) {
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+        }
         $vigentes = $this->asignaciones->vigentes($usuarioId);
         $departamento = fn (?int $id): ?string => $id === null ? null : DB::table('departments')->where('id', $id)->value('name');
 
@@ -81,9 +93,11 @@ class UsuarioService
                 ->orderBy('subjects.code')->get(['subjects.code', 'subjects.name', 'sections.code as grupo', 'teaching_assignments.is_responsible']),
             'coordina' => array_filter([$vigentes['carreraCoordina'] === null ? null : DB::table('careers')->where('id', $vigentes['carreraCoordina'])->value('name')]),
             'dirige' => array_filter([$departamento($vigentes['departamentoJefatura'])]),
-            'dispositivo' => DB::table('student_devices')->where('student_id', $usuarioId)->where('status', 'active')->first(['created_at', 'last_used_at']),
-            'accesos' => DB::table('login_history')->where('user_id', $usuarioId)->orderByDesc('occurred_at')->limit(10)
-                ->get(['occurred_at', 'ip_address', 'result', 'failure_reason']),
+            // El Jefe (alcance D) no ve el dispositivo ni los accesos (ADR-037).
+            'dispositivo' => $global ? DB::table('student_devices')->where('student_id', $usuarioId)->where('status', 'active')->first(['created_at', 'last_used_at']) : null,
+            'accesos' => $global ? DB::table('login_history')->where('user_id', $usuarioId)->orderByDesc('occurred_at')->limit(10)
+                ->get(['occurred_at', 'ip_address', 'result', 'failure_reason']) : collect(),
+            'verAccesos' => $global,
         ];
     }
 
@@ -94,7 +108,9 @@ class UsuarioService
      */
     public function crear(User $actor, array $datos): User
     {
-        $this->exigirGlobal($actor);
+        if (! $this->jerarquia->gestionaGlobal($actor)) {
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+        }
         $correo = mb_strtolower(trim($datos['correo']));
         $rol = $datos['rol'];
         $asignacion = $datos['asignacion'] ?? [];
@@ -108,6 +124,7 @@ class UsuarioService
         if (! in_array($rol, RolService::ROLES, true)) {
             throw ValidationException::withMessages(['rol' => __('El rol elegido no existe.')]);
         }
+        $this->jerarquia->exigirCrear($actor, $rol);
         if (in_array($rol, AsignacionService::ROLES_CON_ASIGNACION, true) && ($asignacion === [] || ! $this->asignaciones->datosCompletos($rol, $asignacion))) {
             throw ValidationException::withMessages(['asignacion' => __('El rol :rol requiere su asignación.', ['rol' => __('roles.'.$rol)])]);
         }
@@ -130,8 +147,10 @@ class UsuarioService
      */
     public function actualizarDatos(User $actor, int $usuarioId, array $datos): void
     {
-        $this->exigirGlobal($actor);
-        User::query()->findOrFail($usuarioId);
+        $this->alcance->exigir($actor, 'usuarios.gestionar');
+        if (! $this->jerarquia->puedeEditarDatos($actor, User::query()->with('roles')->findOrFail($usuarioId))) {
+            throw new AuthorizationException(__('No puede modificar los datos de este usuario.'));
+        }
         $nombres = trim($datos['nombres']);
         $apellidos = trim($datos['apellidos']);
 
@@ -159,8 +178,10 @@ class UsuarioService
      */
     public function cambiarRoles(User $actor, int $usuarioId, array $roles, array $asignaciones = []): void
     {
-        $this->exigirGlobal($actor);
         $usuario = User::query()->with('roles')->findOrFail($usuarioId);
+        if (! $this->jerarquia->puedeCambiarRoles($actor, $usuario)) {
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+        }
         if ($usuarioId === $actor->id) {
             throw ValidationException::withMessages(['roles' => __('No puede modificar sus propios roles; pídaselo a otro Administrador.')]);
         }
@@ -179,6 +200,16 @@ class UsuarioService
         $actuales = $usuario->roles->pluck('name')->all();
         $quitados = array_values(array_diff($actuales, $roles));
         $nuevos = array_values(array_diff($roles, $actuales));
+        foreach ($nuevos as $rol) {
+            $this->jerarquia->exigirRol($actor, $rol);
+        }
+        foreach ($quitados as $rol) {
+            $this->jerarquia->exigirRol($actor, $rol, quitar: true);
+        }
+        // La asignación vigente (o el perfil docente, aunque hoy no tenga el rol) debe estar en su jurisdicción.
+        foreach ([...$quitados, ...$nuevos] as $rol) {
+            $this->jerarquia->exigirJurisdiccion($actor, $usuarioId, $rol);
+        }
 
         if (in_array('administrador', $quitados, true) && $this->esUltimoAdministrador($usuarioId)) {
             throw ValidationException::withMessages(['roles' => __('Es el último Administrador activo: asigne el rol a otra persona antes de quitárselo.')]);
@@ -262,15 +293,51 @@ class UsuarioService
     }
 
     /**
-     * Toda escritura de usuarios exige `usuarios.gestionar` con alcance G.
+     * Concede o retira a un Soporte el permiso directo de crear docentes (ADR-037). Solo el Administrador.
+     */
+    public function permitirCrearDocentes(User $actor, int $usuarioId, bool $permitir): void
+    {
+        $this->exigirControlTotal($actor);
+        $usuario = User::query()->findOrFail($usuarioId);
+        if (! $usuario->hasRole('soporte_tecnico')) {
+            throw ValidationException::withMessages(['roles' => __('Solo se concede a usuarios con el rol Soporte técnico.')]);
+        }
+
+        DbContext::run(fn () => $permitir
+            ? $usuario->givePermissionTo(JerarquiaService::PERMISO_CREAR_DOCENTE)
+            : $usuario->revokePermissionTo(JerarquiaService::PERMISO_CREAR_DOCENTE), 'user.permission_changed');
+    }
+
+    /**
+     * Desactivar y reactivar: solo con control total, el Administrador (ADR-037).
      *
      * @throws AuthorizationException
      */
-    private function exigirGlobal(User $actor): void
+    private function exigirControlTotal(User $actor): void
     {
-        if ($this->alcance->exigir($actor, 'usuarios.gestionar') !== 'G') {
+        if (! $this->jerarquia->controlTotal($actor)) {
             throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
         }
+    }
+
+    /**
+     * Alcance D (Jefe): el personal de su departamento y, para incorporar a alguien que ya existe,
+     * la cuenta cuyo correo escribe completo.
+     *
+     * @param  Builder<User>  $consulta
+     * @return Builder<User>
+     */
+    private function soloPersonal(Builder $consulta, User $actor, string $buscar): Builder
+    {
+        $personal = $this->jerarquia->personalDe($this->alcance->departamentos($actor));
+        $encontrado = filter_var($buscar, FILTER_VALIDATE_EMAIL) === false ? null
+            : User::query()->whereRaw('lower(institutional_email) = ?', [$buscar])->value('id');
+        if ($encontrado !== null) {
+            $this->jerarquia->recordarIncorporable((int) $encontrado);
+            $personal[] = (int) $encontrado;
+        }
+
+        return $consulta->whereKey($personal);
     }
 
     /**
@@ -278,7 +345,7 @@ class UsuarioService
      */
     public function desactivar(User $actor, int $usuarioId, string $motivo): void
     {
-        $this->exigirGlobal($actor);
+        $this->exigirControlTotal($actor);
         if ($usuarioId === $actor->id) {
             throw ValidationException::withMessages(['motivo' => __('No puede desactivar su propia cuenta.')]);
         }
@@ -306,7 +373,7 @@ class UsuarioService
 
     public function reactivar(User $actor, int $usuarioId): void
     {
-        $this->exigirGlobal($actor);
+        $this->exigirControlTotal($actor);
 
         DbContext::run(fn () => User::query()->whereKey($usuarioId)->update([
             'is_active' => true, 'deactivated_at' => null, 'deactivated_by' => null,

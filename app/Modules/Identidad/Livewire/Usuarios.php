@@ -3,6 +3,7 @@
 namespace App\Modules\Identidad\Livewire;
 
 use App\Modules\Identidad\Services\AsignacionService;
+use App\Modules\Identidad\Services\JerarquiaService;
 use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -16,7 +17,8 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Usuarios (RF04, maqueta 29). Administrador: gestiona; Soporte: consulta.
+ * Usuarios (RF04, maqueta 29, ADR-037). Administrador: todo; Soporte: crea estudiantes (y docentes con permiso);
+ * Jefe: ve su personal; Coordinador: importa estudiantes de su carrera.
  */
 #[Layout('layouts::app')]
 class Usuarios extends Component
@@ -168,14 +170,19 @@ class Usuarios extends Component
     #[Computed]
     public function opciones(): array
     {
-        return app(AsignacionService::class)->opciones();
+        return app(AsignacionService::class)->opciones(auth()->user());
     }
 
-    public function render(UsuarioService $usuarios): View
+    public function render(UsuarioService $usuarios, JerarquiaService $jerarquia): View
     {
+        $actor = auth()->user();
+
         return $this->pagina('modules.identidad.usuarios', [
-            'resumen' => $usuarios->resumen(auth()->user()),
-            'gestiona' => auth()->user()->checkPermissionTo('usuarios.gestionar'),
+            'resumen' => $usuarios->resumen($actor),
+            'puedeCrear' => $jerarquia->puedeCrear($actor),
+            'rolesCreables' => $jerarquia->rolesAsignables($actor),
+            'importa' => $actor->checkPermissionTo('usuarios.importar'),
+            'controlTotal' => $jerarquia->controlTotal($actor),
         ]);
     }
 }

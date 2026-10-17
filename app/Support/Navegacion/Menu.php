@@ -50,7 +50,7 @@ class Menu
 
     private function permitida(User $usuario, ?string $permiso): bool
     {
-        return $permiso === null || $usuario->checkPermissionTo($permiso);
+        return $permiso === null || collect(explode('|', $permiso))->contains(fn (string $uno) => $usuario->checkPermissionTo($uno));
     }
 
     /**

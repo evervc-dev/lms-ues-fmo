@@ -9,13 +9,23 @@
             @if ($esEmergencia)
                 <x-ui.badge color="rojo">{{ __('Cuenta de emergencia') }}</x-ui.badge>
             @endif
+            @if ($creaDocentes)
+                <x-ui.badge color="ambar">{{ __('Puede crear docentes') }}</x-ui.badge>
+            @endif
         </div>
-        @if ($gestiona)
+        @if ($editaDatos || $cambiaRoles || $concedeCrearDocente)
             <x-slot:acciones>
-                <x-ui.button variante="secundario" icono="user-circle" wire:click="editarDatos">{{ __('Editar datos') }}</x-ui.button>
-                @unless ($esEmergencia || $esPropio)
+                @if ($concedeCrearDocente)
+                    <x-ui.button variante="secundario" icono="academic-cap" wire:click="permitirCrearDocentes({{ $creaDocentes ? 'false' : 'true' }})">
+                        {{ $creaDocentes ? __('Retirar «crear docentes»') : __('Permitir crear docentes') }}
+                    </x-ui.button>
+                @endif
+                @if ($editaDatos)
+                    <x-ui.button variante="secundario" icono="user-circle" wire:click="editarDatos">{{ __('Editar datos') }}</x-ui.button>
+                @endif
+                @if ($cambiaRoles && ! ($esEmergencia || $esPropio))
                     <x-ui.button icono="shield-check" wire:click="editarRoles">{{ __('Roles y asignaciones') }}</x-ui.button>
-                @endunless
+                @endif
             </x-slot:acciones>
         @endif
     </x-ui.encabezado>
@@ -55,26 +65,30 @@
             <dl class="grid grid-cols-2 gap-3 text-sm">
                 <div><dt class="text-texto-suave">{{ __('Último acceso') }}</dt><dd>{{ $usuario->last_login_at?->timezone('America/El_Salvador')->format('d/m/Y H:i') ?? '—' }}</dd></div>
                 <div><dt class="text-texto-suave">{{ __('Creada') }}</dt><dd>{{ $usuario->created_at?->timezone('America/El_Salvador')->format('d/m/Y') }}</dd></div>
-                <div><dt class="text-texto-suave">{{ __('Teléfono de asistencia') }}</dt><dd>{{ $dispositivo ? __('Registrado el :fecha', ['fecha' => \Illuminate\Support\Carbon::parse($dispositivo->created_at)->format('d/m/Y')]) : '—' }}</dd></div>
+                @if ($verAccesos)
+                    <div><dt class="text-texto-suave">{{ __('Teléfono de asistencia') }}</dt><dd>{{ $dispositivo ? __('Registrado el :fecha', ['fecha' => \Illuminate\Support\Carbon::parse($dispositivo->created_at)->format('d/m/Y')]) : '—' }}</dd></div>
+                @endif
                 <div><dt class="text-texto-suave">{{ __('Desactivada') }}</dt><dd>{{ $usuario->deactivated_at?->format('d/m/Y') ?? '—' }}</dd></div>
             </dl>
         </x-ui.card>
     </div>
 
-    <x-ui.card :titulo="__('Últimos accesos')">
-        <x-ui.table :vacio="__('Sin accesos registrados.')">
-            <x-slot:cabecera><th>{{ __('Fecha') }}</th><th>{{ __('IP') }}</th><th>{{ __('Resultado') }}</th></x-slot:cabecera>
-            @foreach ($accesos as $acceso)
-                <tr>
-                    <td>{{ \Illuminate\Support\Carbon::parse($acceso->occurred_at)->timezone('America/El_Salvador')->format('d/m/Y H:i') }}</td>
-                    <td class="font-mono text-xs">{{ $acceso->ip_address }}</td>
-                    <td><x-ui.badge :color="$acceso->result === 'success' ? 'verde' : 'rojo'">{{ $acceso->result === 'success' ? __('Correcto') : __('Rechazado') }}</x-ui.badge></td>
-                </tr>
-            @endforeach
-        </x-ui.table>
-    </x-ui.card>
+    @if ($verAccesos)
+        <x-ui.card :titulo="__('Últimos accesos')">
+            <x-ui.table :vacio="__('Sin accesos registrados.')">
+                <x-slot:cabecera><th>{{ __('Fecha') }}</th><th>{{ __('IP') }}</th><th>{{ __('Resultado') }}</th></x-slot:cabecera>
+                @foreach ($accesos as $acceso)
+                    <tr>
+                        <td>{{ \Illuminate\Support\Carbon::parse($acceso->occurred_at)->timezone('America/El_Salvador')->format('d/m/Y H:i') }}</td>
+                        <td class="font-mono text-xs">{{ $acceso->ip_address }}</td>
+                        <td><x-ui.badge :color="$acceso->result === 'success' ? 'verde' : 'rojo'">{{ $acceso->result === 'success' ? __('Correcto') : __('Rechazado') }}</x-ui.badge></td>
+                    </tr>
+                @endforeach
+            </x-ui.table>
+        </x-ui.card>
+    @endif
 
-    @if ($gestiona)
+    @if ($editaDatos)
         <x-ui.modal nombre="editar-datos" :titulo="__('Editar datos')">
             <form wire:submit="guardarDatos" id="form-editar-datos" class="flex flex-col gap-4">
                 <x-ui.field :etiqueta="__('Correo institucional')" para="correo-fijo" :ayuda="__('El correo institucional no se puede modificar.')">
@@ -90,17 +104,21 @@
                 <x-ui.button type="submit" form="form-editar-datos">{{ __('Guardar') }}</x-ui.button>
             </x-slot:pie>
         </x-ui.modal>
+    @endif
 
-        @unless ($esEmergencia || $esPropio)
+    @if ($cambiaRoles && ! ($esEmergencia || $esPropio))
             <x-ui.modal nombre="editar-roles" :titulo="__('Roles y asignaciones')" ancho="lg">
                 <form wire:submit="guardarRoles" id="form-editar-roles" class="flex flex-col gap-4">
                     <fieldset>
                         <legend class="text-sm font-medium text-zinc-800">{{ __('Roles') }}</legend>
                         <p class="mt-1 text-xs text-texto-suave">{{ __('Los roles con ámbito requieren su asignación. Al quitar Coordinador o Jefe se cierra su vigencia; los perfiles docente y de estudiante se conservan como historial.') }}</p>
+                        @if (count($rolesAsignables) < count($rolesDisponibles))
+                            <p class="mt-1 text-xs text-texto-suave">{{ __('Solo puede cambiar los roles que tiene habilitados; los demás se muestran sin edición.') }}</p>
+                        @endif
                         <div class="mt-2 grid gap-2 sm:grid-cols-2">
                             @foreach ($rolesDisponibles as $opcion)
                                 <label class="flex items-center gap-2 text-sm" wire:key="rol-{{ $opcion }}">
-                                    <input type="checkbox" value="{{ $opcion }}" wire:model.live="roles" class="size-4 rounded border-borde text-marca-600 focus:ring-marca-600">
+                                    <input type="checkbox" value="{{ $opcion }}" wire:model.live="roles" @disabled(! in_array($opcion, $rolesAsignables, true)) class="size-4 rounded border-borde text-marca-600 focus:ring-marca-600 disabled:opacity-50">
                                     {{ __('roles.'.$opcion) }}
                                 </label>
                             @endforeach
@@ -111,7 +129,7 @@
                     </fieldset>
 
                     @foreach (['coordinador', 'jefe_departamento', 'docente', 'estudiante'] as $rolAsignacion)
-                        @if (in_array($rolAsignacion, $roles, true))
+                        @if (in_array($rolAsignacion, $roles, true) && in_array($rolAsignacion, $rolesAsignables, true))
                             <div class="flex flex-col gap-3 rounded-lg border border-borde p-3" wire:key="asignacion-{{ $rolAsignacion }}">
                                 <p class="text-sm font-medium text-texto">{{ __('roles.'.$rolAsignacion) }}</p>
                                 @include('modules.identidad.partials.asignacion', ['rolAsignacion' => $rolAsignacion, 'opciones' => $this->opciones, 'prefijoError' => 'asignaciones.'.$rolAsignacion])
@@ -124,6 +142,5 @@
                     <x-ui.button type="submit" form="form-editar-roles">{{ __('Guardar') }}</x-ui.button>
                 </x-slot:pie>
             </x-ui.modal>
-        @endunless
     @endif
 </div>

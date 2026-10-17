@@ -340,13 +340,11 @@ it('CP-RF04-13 prohíbe editar datos, roles y asignaciones de un usuario', funct
         ->and($e['docente']->fresh()->first_name)->not->toBe('Intruso')
         ->and($e['docente']->fresh()->getRoleNames()->all())->toBe(['docente'])
         ->and(DB::table('career_coordinators')->where('career_id', $e['isi'])->whereNull('valid_to')->value('user_id'))->toBe($e['coordinador']->id);
-})->with(['coordinador', 'jefe', 'soporte']);
+})->with(['coordinador', 'soporte']);
 
-it('CP-RF04-13 exige alcance global aunque otro rol reciba usuarios.gestionar', function () {
+it('CP-RF04-13 no deja a Soporte tocar cuentas ni roles fuera de los que asigna', function () {
     $e = escenario();
-    actingAs($e['administrador']);
-    app(RolService::class)->alternar($e['administrador'], 'soporte_tecnico', 'usuarios.gestionar');
-    $soporte = $e['soporte']->fresh();
+    $soporte = $e['soporte'];
     $usuarios = app(UsuarioService::class);
     actingAs($soporte);
 

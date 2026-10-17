@@ -63,7 +63,7 @@ return [
     'rubricas' => ['uri' => '/rubricas', 'permiso' => 'rubricas.gestionar', 'titulo' => 'Rúbricas', 'modulo' => 'Evaluaciones', 'rf' => ['RF15'], 'op' => 431],
 
     // Coordinación y jefatura
-    'carga-academica' => ['uri' => '/carga-academica', 'permiso' => 'secciones.gestionar', 'titulo' => 'Carga académica', 'modulo' => 'Academica', 'rf' => ['RF08'], 'op' => 403, 'maqueta' => '23 Carga académica'],
+    'carga-academica' => ['uri' => '/carga-academica', 'permiso' => 'secciones.gestionar|secciones.asignar-docente|secciones.cupo', 'titulo' => 'Carga académica', 'modulo' => 'Academica', 'rf' => ['RF08'], 'op' => 403, 'maqueta' => '23 Carga académica'],
     'matricula' => ['uri' => '/matricula', 'permiso' => 'matricula.gestionar', 'titulo' => 'Matrícula', 'modulo' => 'Academica', 'rf' => ['RF09'], 'op' => 407, 'maqueta' => '35 Matrícula'],
     'matricula.claves' => ['uri' => '/matricula/claves', 'permiso' => 'matricula.claves.gestionar', 'titulo' => 'Claves por asignatura', 'modulo' => 'Academica', 'rf' => ['RF29'], 'op' => 495, 'migas' => ['matricula'], 'maqueta' => '36 Claves por asignatura'],
     'matricula.solicitudes' => ['uri' => '/matricula/solicitudes', 'permiso' => 'matricula.gestionar', 'titulo' => 'Solicitudes de cambio de grupo', 'modulo' => 'Academica', 'rf' => ['RF09'], 'op' => 407, 'migas' => ['matricula'], 'maqueta' => '37 Solicitudes de cambio de grupo'],
