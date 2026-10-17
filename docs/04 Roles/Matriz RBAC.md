@@ -15,9 +15,11 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 ## Identidad, seguridad y auditoría
 | Permiso | Adm | Jefe | Coord | Doc | Est | Sop | RF |
 |---|---|---|---|---|---|---|---|
-| `usuarios.ver` | G | | | | | G | [[RF04]] |
-| `usuarios.gestionar` | G | | | | | | [[RF04]] |
-| `usuarios.importar` | G | | C | | | | [[RF04]], [[ADR-030 Matrícula ampliada]] |
+| `usuarios.ver` | G | D | | | | G | [[RF04]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
+| `usuarios.gestionar` | G | | | | | G* | [[RF04]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
+| `usuarios.crear-docente` | | | | | | (directo) | [[ADR-037 Jerarquía de creación y asignación de roles]] |
+| `usuarios.roles.asignar` | | D | | | | | [[ADR-037 Jerarquía de creación y asignación de roles]] |
+| `usuarios.importar` | G | | C | | | G* | [[RF04]], [[ADR-030 Matrícula ampliada]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `roles.gestionar` | G | | | | | | [[RF03]] |
 | `integraciones.gestionar` | G | | | | | | [[RNF09]] |
 | `horizon.ver` | G | | | | | | Panel de colas `/horizon`, vía el Gate `viewHorizon`, la única excepción de [[ADR-026 Autorización sin Policies]] |
@@ -32,8 +34,9 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 | `periodos.gestionar` | G | | | | | | [[RF06]] |
 | `asignaturas.gestionar` | G | | | | | | [[RF07]] |
 | `secciones.gestionar` | G | | C | | | | [[RF08]] |
-| `secciones.asignar-docente` | G | | C | | | | [[RF08]] |
-| `matricula.gestionar` | G | D | C | S | | | [[RF09]], [[ADR-030 Matrícula ampliada]], [[ADR-032 Ajustes por el documento de roles]] |
+| `secciones.asignar-docente` | G | D | C | | | | [[RF08]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
+| `secciones.cupo` | G | D | | | | | [[RF08]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
+| `matricula.gestionar` | G | D | C | S | | G | [[RF09]], [[ADR-030 Matrícula ampliada]], [[ADR-032 Ajustes por el documento de roles]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `matricula.claves.gestionar` | | | C | | | | [[RF29]] |
 | `matricula.automatricular` | | | | | P | | [[RF29]] |
 | `matricula.solicitar-cambio` | | | | | P | | [[RF09]] |
@@ -93,8 +96,13 @@ Todos los roles tienen además `notificaciones.preferencias` y `perfil.sesiones.
 ## Decidido
 - Notas de un período cerrado: solo las corrige el **Coordinador**, con motivo obligatorio (10/10/2026).
 
-- El **Administrador no** ve contenidos ni notas de los cursos; el **Jefe no** asigna docentes. Cerrado según el documento de roles ([[ADR-032 Ajustes por el documento de roles]]).
-- **Soporte no matricula**: no tiene privilegios académicos. Ve el diagnóstico de asistencia en solo lectura.
+- El **Administrador no** ve contenidos ni notas de los cursos ([[ADR-032 Ajustes por el documento de roles]]).
+- **Jerarquía de usuarios** ([[ADR-037 Jerarquía de creación y asignación de roles]], 17/10/2026):
+  - **Administrador:** crea y asigna todos los roles; es el único que desactiva y reactiva cuentas.
+  - **Soporte (G\*):** crea y corrige cuentas de estudiantes; de docentes solo con `usuarios.crear-docente`, que el Administrador le concede a esa persona. Nunca a administradores, jefes ni coordinadores. Matricula en cualquier sección.
+  - **Jefe:** no crea cuentas; da o quita Docente y Coordinador en su departamento, asigna docentes a sus secciones y cambia su cupo.
+  - **Coordinador:** no asigna roles; conserva la importación de estudiantes de su carrera.
+- Soporte ve el diagnóstico de asistencia en solo lectura.
 - **Roles seguros:** el Administrador asigna permisos a roles, pero no crea permisos nuevos; no se puede quitar `roles.gestionar` al último Administrador ([[RF03]]).
 - **Actas:** el docente publica, el Coordinador valida, el Jefe autoriza el cierre de su departamento y el Administrador cierra el período ([[RF34]]).
 

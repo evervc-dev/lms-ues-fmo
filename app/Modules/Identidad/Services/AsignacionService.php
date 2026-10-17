@@ -38,23 +38,23 @@ class AsignacionService
     /** Rol que depende de cada tabla de vigencias. */
     private const ROL_DE_VIGENCIA = ['career_coordinators' => 'coordinador', 'department_heads' => 'jefe_departamento'];
 
-    public function __construct(private Alcance $alcance) {}
+    public function __construct(private Alcance $alcance, private JerarquiaService $jerarquia) {}
 
     public function asignarCoordinacion(User $actor, int $usuarioId, int $carreraId): void
     {
-        $this->exigir($actor, $usuarioId, 'coordinador');
+        $this->exigir($actor, $usuarioId, 'coordinador', $carreraId);
         DbContext::run(fn () => $this->escribirCoordinacion($actor->id, $usuarioId, $carreraId), 'user.assignment_changed');
     }
 
     public function asignarJefatura(User $actor, int $usuarioId, int $departamentoId): void
     {
-        $this->exigir($actor, $usuarioId, 'jefe_departamento');
+        $this->exigir($actor, $usuarioId, 'jefe_departamento', $departamentoId);
         DbContext::run(fn () => $this->escribirJefatura($actor->id, $usuarioId, $departamentoId), 'user.assignment_changed');
     }
 
     public function perfilDocente(User $actor, int $usuarioId, int $departamentoId): void
     {
-        $this->exigir($actor, $usuarioId, 'docente');
+        $this->exigir($actor, $usuarioId, 'docente', $departamentoId);
         DbContext::run(fn () => $this->escribirDocente($usuarioId, $departamentoId), 'user.assignment_changed');
     }
 
@@ -96,7 +96,11 @@ class AsignacionService
      */
     public function escribir(User $actor, int $usuarioId, string $rol, array $datos): void
     {
-        $this->exigirGlobal($actor);
+        $this->exigirRol($actor, $usuarioId, $rol, match ($rol) {
+            'docente' => is_numeric($datos['departamento'] ?? null) ? (int) $datos['departamento'] : null,
+            'coordinador' => is_numeric($datos['carrera'] ?? null) ? (int) $datos['carrera'] : null,
+            default => null,
+        });
         if (in_array($rol, self::ROLES_CON_ASIGNACION, true) && ! User::query()->findOrFail($usuarioId)->hasRole($rol)) {
             throw ValidationException::withMessages(['roles' => __('El usuario no tiene el rol :rol.', ['rol' => __('roles.'.$rol)])]);
         }
@@ -118,7 +122,10 @@ class AsignacionService
      */
     public function cerrarPorRol(User $actor, int $usuarioId, string $rol): void
     {
-        $this->exigirGlobal($actor);
+        // Se llama tras quitar el rol en UsuarioService::cambiarRoles(), que ya validó la cuenta.
+        $this->exigirPermiso($actor);
+        $this->jerarquia->exigirRol($actor, $rol, quitar: true);
+        $this->jerarquia->exigirJurisdiccion($actor, $usuarioId, $rol);
 
         $tabla = match ($rol) {
             'coordinador' => 'career_coordinators',
@@ -186,29 +193,56 @@ class AsignacionService
     }
 
     /**
-     * Catálogos para los selectores de asignación.
+     * Catálogos para los selectores de asignación. Con actor, el Jefe solo ve su departamento y sus carreras.
      *
      * @return array{departamentos: Collection<int, object>, carreras: Collection<int, object>, planes: Collection<int, object>}
      */
-    public function opciones(): array
+    public function opciones(?User $actor = null): array
     {
+        $permitidos = $actor === null ? null : $this->jerarquia->departamentosPermitidos($actor);
+
         return [
-            'departamentos' => DB::table('departments')->orderBy('name')->get(['id', 'code', 'name']),
-            'carreras' => DB::table('careers')->orderBy('name')->get(['id', 'code', 'name', 'department_id']),
+            'departamentos' => DB::table('departments')->when($permitidos !== null, fn ($q) => $q->whereIn('id', $permitidos))->orderBy('name')->get(['id', 'code', 'name']),
+            'carreras' => DB::table('careers')->when($permitidos !== null, fn ($q) => $q->whereIn('department_id', $permitidos))->orderBy('name')->get(['id', 'code', 'name', 'department_id']),
             'planes' => DB::table('study_plans')->orderBy('name')->get(['id', 'career_id', 'name']),
         ];
     }
 
     /**
-     * Permiso con alcance G, usuario existente (404) y, si se indica, que el usuario ya tenga el rol (rol atado).
+     * Rol que el actor asigna (ADR-037), usuario existente (404) y, si se indica, que ya tenga el rol (rol atado).
      */
-    private function exigir(User $actor, int $usuarioId, ?string $rol = null): void
+    private function exigir(User $actor, int $usuarioId, ?string $rol = null, ?int $unidadNueva = null): void
     {
-        $this->exigirGlobal($actor);
+        $rol === null ? $this->exigirGlobal($actor) : $this->exigirRol($actor, $usuarioId, $rol, $unidadNueva);
         $usuario = User::query()->findOrFail($usuarioId);
 
         if ($rol !== null && ! $usuario->hasRole($rol)) {
             throw ValidationException::withMessages(['roles' => __('El usuario no tiene el rol :rol.', ['rol' => __('roles.'.$rol)])]);
+        }
+    }
+
+    /**
+     * El actor asigna el rol y, si es el Jefe, la asignación vigente y la nueva son de su departamento.
+     *
+     * @throws AuthorizationException
+     */
+    private function exigirRol(User $actor, int $usuarioId, string $rol, ?int $unidadNueva = null): void
+    {
+        $this->exigirPermiso($actor);
+        $this->jerarquia->exigirRol($actor, $rol);
+        $this->jerarquia->exigirSobreUsuario($actor, $usuarioId);
+        $this->jerarquia->exigirJurisdiccion($actor, $usuarioId, $rol, $unidadNueva);
+    }
+
+    /**
+     * `usuarios.gestionar` con alcance G (Administrador y Soporte) o `usuarios.roles.asignar` (Jefe).
+     *
+     * @throws AuthorizationException
+     */
+    private function exigirPermiso(User $actor): void
+    {
+        if (! $this->jerarquia->gestionaGlobal($actor)) {
+            $this->alcance->exigir($actor, 'usuarios.roles.asignar');
         }
     }
 

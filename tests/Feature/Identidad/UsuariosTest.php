@@ -25,10 +25,10 @@ it('lists users with their roles for the administrator', function () {
         ->assertSeeText(['Usuarios', $e['docente']->institutional_email, 'Nuevo usuario']);
 });
 
-it('lets technical support see users without managing them', function () {
+it('lets technical support create users but not deactivate them', function () {
     $e = escenario();
 
-    actingAs($e['soporte'])->get(route('usuarios'))->assertOk()->assertDontSeeText(['Nuevo usuario', 'Desactivar']);
+    actingAs($e['soporte'])->get(route('usuarios'))->assertOk()->assertSeeText('Nuevo usuario')->assertDontSeeText('Desactivar');
 });
 
 it('forbids users to the other roles', function () {

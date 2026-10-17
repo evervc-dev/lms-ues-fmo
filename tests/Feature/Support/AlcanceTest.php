@@ -26,7 +26,8 @@ it('gives each role its scope letter for a permission', function () {
         ->and($alcance->de($e['coordinador'], 'matricula.gestionar'))->toBe('C')
         ->and($alcance->de($e['docente'], 'matricula.gestionar'))->toBe('S')
         ->and($alcance->de($e['estudiante'], 'contenidos.ver'))->toBe('M')
-        ->and($alcance->de($e['soporte'], 'matricula.gestionar'))->toBeNull();
+        ->and($alcance->de($e['soporte'], 'matricula.gestionar'))->toBe('G')
+        ->and($alcance->de($e['estudiante'], 'matricula.gestionar'))->toBeNull();
 });
 
 it('limits sections to the scope of each role', function () {
@@ -49,7 +50,7 @@ it('uses the widest scope when the user has several roles', function () {
 it('rejects a user without the permission', function () {
     $e = escenario();
 
-    app(Alcance::class)->secciones(DB::table('sections'), $e['soporte'], 'matricula.gestionar');
+    app(Alcance::class)->secciones(DB::table('sections'), $e['estudiante'], 'matricula.gestionar');
 })->throws(AuthorizationException::class);
 
 it('limits students to the career of the coordinator', function () {

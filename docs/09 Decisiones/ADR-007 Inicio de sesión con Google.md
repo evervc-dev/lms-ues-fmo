@@ -9,6 +9,8 @@ fuentes: [Requerimientos.pdf p.1, Instrumentos de investigación.pdf (jefatura)]
 
 # ADR-007 · Inicio de sesión solo con Google, dominio ues.edu.sv
 
+> **17/10/2026:** «No hay autorregistro» queda reemplazado por [[ADR-038 Autorregistro sin rol]] (pendiente): una cuenta `@ues.edu.sv` válida que no existe se crea sin rol al primer ingreso.
+
 ## Contexto
 **[[RF01]]** y **[[RF02]]** pedían correo y contraseña propios del sistema, con recuperación por enlace. La **jefatura** pidió que la contraseña esté sincronizada con el correo institucional y que la plataforma esté bajo el dominio ues.edu.sv.
 

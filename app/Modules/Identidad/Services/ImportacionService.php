@@ -11,15 +11,15 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Carga masiva de usuarios (RF04, Flujo Carga masiva de usuarios). Columnas: carnet, nombres, apellidos,
- * correo, rol, carrera, plan, ciclo. El Coordinador solo importa estudiantes de su carrera; el
- * Administrador, cualquier rol. Hoy lee CSV; el Excel llega con su librería (y el proceso, a la cola
+ * correo, rol, carrera, plan, ciclo. El Coordinador solo importa estudiantes de su carrera; Soporte, estudiantes
+ * de cualquier carrera (ADR-037); el Administrador, cualquier rol. Hoy lee CSV; el Excel llega con su librería (y el proceso, a la cola
  * «importaciones»).
  */
 class ImportacionService
 {
     public const COLUMNAS = ['carnet', 'nombres', 'apellidos', 'correo', 'rol', 'carrera', 'plan', 'ciclo'];
 
-    public function __construct(private Alcance $alcance) {}
+    public function __construct(private Alcance $alcance, private JerarquiaService $jerarquia) {}
 
     /**
      * Lee y valida el archivo sin guardar nada.
@@ -29,6 +29,7 @@ class ImportacionService
     public function vistaPrevia(User $actor, string $ruta): array
     {
         $alcance = $this->alcance->exigir($actor, 'usuarios.importar');
+        $controlTotal = $this->jerarquia->controlTotal($actor);
         $filas = $this->leer($ruta);
         $carreras = DB::table('careers')->when($alcance === 'C', fn ($q) => $q->whereIn('id', $this->alcance->carreras($actor)))->pluck('id', 'code')->mapWithKeys(fn ($id, $c) => [mb_strtoupper($c) => (int) $id]);
         $existentes = DB::table('users')->pluck('institutional_email')->map(fn ($c) => mb_strtolower($c))->flip();
@@ -45,7 +46,7 @@ class ImportacionService
                 ! str_ends_with($correo, '@ues.edu.sv') => ['correo', __('El correo no es @ues.edu.sv')],
                 $existentes->has($correo) || isset($vistos[$correo]) => ['correo', __('El correo ya existe')],
                 ! in_array($rol, ['estudiante', 'docente', 'coordinador', 'jefe_departamento', 'administrador', 'soporte_tecnico'], true) => ['rol', __('El rol no existe')],
-                $alcance === 'C' && $rol !== 'estudiante' => ['rol', __('Solo puede importar estudiantes')],
+                ! $controlTotal && $rol !== 'estudiante' => ['rol', __('Solo puede importar estudiantes')],
                 $rol === 'estudiante' && $carrera === null => ['carrera', __('La carrera no existe o no es suya')],
                 $rol === 'estudiante' && ! DB::table('study_plans')->where('career_id', $carrera)->where('name', trim($f['plan'] ?? ''))->exists() => ['plan', __('El plan no existe en la carrera')],
                 $rol === 'estudiante' && ((int) ($f['ciclo'] ?? 0) < 1 || (int) ($f['ciclo'] ?? 0) > AsignacionService::CICLO_MAXIMO) => ['ciclo', __('El ciclo debe estar entre 1 y :maximo', ['maximo' => AsignacionService::CICLO_MAXIMO])],

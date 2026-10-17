@@ -8,7 +8,7 @@
     <x-ui.encabezado :titulo="__('Hola, :nombre', ['nombre' => $usuario->first_name])" :subtitulo="now()->timezone('America/El_Salvador')->translatedFormat('l j \d\e F')" />
 
     @if ($bloques === [])
-        <x-ui.card><x-ui.empty-state icono="home" :titulo="__('Su cuenta aún no tiene un rol asignado')">{{ __('Comuníquese con la administración.') }}</x-ui.empty-state></x-ui.card>
+        <x-ui.card><x-ui.empty-state icono="home" :titulo="__('Su cuenta está activa pero aún no tiene un rol asignado')">{{ __('Comuníquese con su coordinación o con Soporte técnico.') }}</x-ui.empty-state></x-ui.card>
     @endif
 
     <x-ui.accordion class="!bg-transparent !ring-0 [&>div]:mb-4 [&>div]:rounded-xl [&>div]:bg-white [&>div]:ring-1 [&>div]:ring-borde divide-y-0">

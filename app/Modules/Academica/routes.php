@@ -22,7 +22,7 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/catalogo/estructura', Estructura::class)->middleware('permission:asignaturas.gestionar')->name('catalogo.estructura');
     // Docente (contenidos.gestionar), Coordinador (contenidos.analitica.ver) y Jefe (cierre.autorizar): los roles con un ámbito de secciones.
     Route::livewire('/secciones', Secciones::class)->middleware('permission:contenidos.gestionar|contenidos.analitica.ver|cierre.autorizar')->name('secciones');
-    Route::livewire('/carga-academica', CargaAcademica::class)->middleware('permission:secciones.gestionar')->name('carga-academica');
+    Route::livewire('/carga-academica', CargaAcademica::class)->middleware('permission:secciones.gestionar|secciones.asignar-docente|secciones.cupo')->name('carga-academica');
     Route::livewire('/matricula', Matricula::class)->middleware('permission:matricula.gestionar')->name('matricula');
     Route::livewire('/matricula/claves', ClavesMatricula::class)->middleware('permission:matricula.claves.gestionar')->name('matricula.claves');
     Route::livewire('/matricula/solicitudes', SolicitudesCambio::class)->middleware('permission:matricula.gestionar')->name('matricula.solicitudes');

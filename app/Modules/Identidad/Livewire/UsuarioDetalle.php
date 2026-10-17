@@ -3,6 +3,7 @@
 namespace App\Modules\Identidad\Livewire;
 
 use App\Modules\Identidad\Services\AsignacionService;
+use App\Modules\Identidad\Services\JerarquiaService;
 use App\Modules\Identidad\Services\RolService;
 use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\Navegacion\PaginaLivewire;
@@ -16,7 +17,8 @@ use Livewire\Component;
 
 /**
  * Detalle de usuario (RF04): roles, asignaciones vigentes, dispositivo y últimos accesos.
- * El Administrador edita nombres, roles y asignaciones; Soporte solo consulta.
+ * Qué edita cada rol lo decide JerarquiaService (ADR-037): el Administrador todo; Soporte, cuentas de estudiantes
+ * (y docentes con permiso); el Jefe, los roles Docente y Coordinador de su departamento.
  */
 #[Layout('layouts::app')]
 class UsuarioDetalle extends Component
@@ -106,6 +108,15 @@ class UsuarioDetalle extends Component
     }
 
     /**
+     * El Administrador concede o retira a un Soporte el permiso de crear docentes (ADR-037).
+     */
+    public function permitirCrearDocentes(bool $permitir, UsuarioService $usuarios): void
+    {
+        $usuarios->permitirCrearDocentes(auth()->user(), $this->usuarioId, $permitir);
+        $this->dispatch('aviso', tipo: 'exito', mensaje: $permitir ? __('Ahora puede crear docentes.') : __('Ya no puede crear docentes.'));
+    }
+
+    /**
      * Catálogos de los selectores de asignación.
      *
      * @return array{departamentos: Collection<int, object>, carreras: Collection<int, object>, planes: Collection<int, object>}
@@ -113,17 +124,22 @@ class UsuarioDetalle extends Component
     #[Computed]
     public function opciones(): array
     {
-        return app(AsignacionService::class)->opciones();
+        return app(AsignacionService::class)->opciones(auth()->user());
     }
 
-    public function render(UsuarioService $usuarios): View
+    public function render(UsuarioService $usuarios, JerarquiaService $jerarquia): View
     {
-        $ficha = $usuarios->ficha(auth()->user(), $this->usuarioId);
+        $actor = auth()->user();
+        $ficha = $usuarios->ficha($actor, $this->usuarioId);
 
         return $this->pagina('modules.identidad.usuario-detalle', $ficha + [
-            'gestiona' => auth()->user()->checkPermissionTo('usuarios.gestionar'),
-            'esPropio' => $this->usuarioId === auth()->id(),
+            'editaDatos' => $jerarquia->puedeEditarDatos($actor, $ficha['usuario']),
+            'cambiaRoles' => $jerarquia->puedeCambiarRoles($actor, $ficha['usuario']),
+            'esPropio' => $this->usuarioId === $actor->id,
             'rolesDisponibles' => RolService::ROLES,
+            'rolesAsignables' => $jerarquia->rolesAsignables($actor),
+            'concedeCrearDocente' => $jerarquia->controlTotal($actor) && $ficha['usuario']->hasRole('soporte_tecnico'),
+            'creaDocentes' => $ficha['usuario']->hasDirectPermission(JerarquiaService::PERMISO_CREAR_DOCENTE),
         ], titulo: $ficha['usuario']->fullName());
     }
 
@@ -162,7 +178,9 @@ class UsuarioDetalle extends Component
             'estudiante' => ['carrera' => $this->carreraEstudiante, 'plan' => $this->planEstudiante, 'ciclo' => $this->cicloEstudiante, 'carne' => $this->carneFijo ? null : $this->carne],
         ];
 
-        $marcados = array_intersect_key($datos, array_flip($this->roles));
+        // Solo los roles que el actor asigna: las asignaciones de los demás no se tocan.
+        $asignables = app(JerarquiaService::class)->rolesAsignables(auth()->user());
+        $marcados = array_intersect_key($datos, array_flip(array_intersect($this->roles, $asignables)));
         $marcados = array_map(fn (array $campos) => array_filter($campos, fn ($valor) => $valor !== null && $valor !== ''), $marcados);
 
         return array_filter($marcados);
