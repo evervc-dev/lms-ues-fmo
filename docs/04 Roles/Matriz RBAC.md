@@ -64,6 +64,9 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 |---|---|---|---|---|---|---|---|
 | `calificaciones.ver` | | | C | S | P | | [[RF17]] |
 | `calificaciones.gestionar` | | | | S | | | [[RF17]] |
+| `calificaciones.revision.solicitar` | | | | | M | | [[RF35]], [[ADR-040 Solicitud de revisión de calificaciones]] |
+| `calificaciones.revision.resolver` | | | | S | | | [[RF35]] |
+| `calificaciones.revision.ver` | | | C | S | | | [[RF35]] |
 | `actas.publicar` | | | | S | | | [[RF34]] |
 | `actas.validar` | | | C | | | | [[RF34]] |
 | `cierre.autorizar` | | D | | | | | [[RF34]] |

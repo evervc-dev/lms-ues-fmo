@@ -1,7 +1,8 @@
 {{-- Intento de cuestionario (RF16, maqueta 10) · Layout Examen. --}}
 @php
     $terminado = $intento->status !== 'in_progress';
-    $lineal = $cuestionario->navigation === 'linear';
+    $lineal = $cuestionario->navigation === 'linear' && ! $terminado;
+    $revision = $terminado && $cuestionario->review_published;
     $sinResponder = $preguntas->filter(fn ($p) => empty($opciones[$p->respuesta_id]) && blank($textos[$p->respuesta_id] ?? null))->count();
 @endphp
 <div class="flex flex-col gap-5" @unless ($terminado) wire:poll.30s="guardar" @endunless>
@@ -28,6 +29,9 @@
                         <label @class(['flex items-center gap-3 rounded-lg p-3 ring-1 transition', 'ring-marca-300 bg-marca-50' => (int) ($opciones[$pregunta->respuesta_id] ?? 0) === (int) $o->id, 'ring-borde hover:bg-zinc-50' => (int) ($opciones[$pregunta->respuesta_id] ?? 0) !== (int) $o->id])>
                             <input type="radio" wire:model.live="opciones.{{ $pregunta->respuesta_id }}" value="{{ $o->id }}" @disabled($terminado) class="text-marca-600 focus:ring-marca-600">
                             <span class="text-sm">{{ $o->text }}</span>
+                            @if ($revision && $o->is_correct)
+                                <x-ui.badge color="verde" class="ml-auto">{{ __('Correcta') }}</x-ui.badge>
+                            @endif
                         </label>
                     @endforeach
                 @elseif ($pregunta->question_type === 'short_answer')
@@ -36,8 +40,19 @@
                     <x-ui.textarea wire:model.blur="textos.{{ $pregunta->respuesta_id }}" rows="8" :disabled="$terminado" :aria-label="__('Respuesta')" />
                 @endif
             </div>
-            @if ($terminado && $cuestionario->review_published && $pregunta->justification)
-                <x-ui.alert class="mt-4" tipo="info" :titulo="__('Justificación')">{{ $pregunta->justification }}</x-ui.alert>
+            @if ($revision)
+                <p class="mt-4 text-sm">
+                    @if ($pregunta->score === null)
+                        <x-ui.badge color="ambar">{{ __('Por calificar') }}</x-ui.badge>
+                    @else
+                        <x-ui.badge :color="(float) $pregunta->score >= 1 ? 'verde' : ((float) $pregunta->score > 0 ? 'ambar' : 'rojo')">
+                            {{ __(':p de 1 punto', ['p' => rtrim(rtrim(number_format((float) $pregunta->score, 2), '0'), '.')]) }}
+                        </x-ui.badge>
+                    @endif
+                </p>
+                @if ($pregunta->justification)
+                    <x-ui.alert class="mt-3" tipo="info" :titulo="__('Justificación')">{{ $pregunta->justification }}</x-ui.alert>
+                @endif
             @endif
         </section>
     @endif

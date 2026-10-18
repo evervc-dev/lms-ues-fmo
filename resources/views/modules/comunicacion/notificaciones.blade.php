@@ -1,6 +1,6 @@
 {{-- Notificaciones (RF23). --}}
 @php
-    $iconos = ['grade.published' => 'chart-bar', 'deadline.upcoming' => 'clock', 'resource.published' => 'book-open', 'academic_alert.opened' => 'exclamation-triangle'];
+    $iconos = ['grade.published' => 'chart-bar', 'deadline.upcoming' => 'clock', 'resource.published' => 'book-open', 'academic_alert.opened' => 'exclamation-triangle', 'grade_review.requested' => 'clipboard-document-check', 'grade_review.resolved' => 'check-circle', 'feedback.available' => 'clipboard-document-check'];
 @endphp
 <div class="flex flex-col gap-5">
     <x-ui.encabezado :titulo="__('Notificaciones')" :subtitulo="trans_choice('{0} No tiene avisos sin leer.|{1} Tiene 1 aviso sin leer.|[2,*] Tiene :count avisos sin leer.', $pendientes)">
@@ -27,7 +27,12 @@
                             @if (! empty($aviso->data['body']))
                                 <p class="text-sm text-texto-suave">{{ $aviso->data['body'] }}</p>
                             @endif
-                            <p class="mt-1 text-xs text-texto-suave">{{ $aviso->created_at->diffForHumans() }}</p>
+                            <p class="mt-1 text-xs text-texto-suave">
+                                {{ $aviso->created_at->diffForHumans() }}
+                                @if (! empty($aviso->data['url']))
+                                    · <a href="{{ $aviso->data['url'] }}" wire:navigate class="font-medium text-marca-700 hover:underline">{{ __('Ver') }}</a>
+                                @endif
+                            </p>
                         </div>
                         @unless ($aviso->read_at)
                             <x-ui.button tamano="sm" variante="fantasma" wire:click="marcarLeida('{{ $aviso->id }}')">{{ __('Marcar leída') }}</x-ui.button>

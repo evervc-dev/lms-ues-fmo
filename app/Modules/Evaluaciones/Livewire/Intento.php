@@ -49,7 +49,8 @@ class Intento extends Component
     {
         $this->guardar($cuestionarios);
         $datos = $cuestionarios->intento(auth()->user(), $this->intentoUlid);
-        $lineal = $datos['cuestionario']->navigation === 'linear';
+        // Una a una solo mientras se responde: un intento terminado se revisa con navegación libre.
+        $lineal = $datos['cuestionario']->navigation === 'linear' && $datos['intento']->status === 'in_progress';
         if ($posicion >= 0 && $posicion < $datos['preguntas']->count() && (! $lineal || $posicion > $this->actual)) {
             $this->actual = $posicion;
         }

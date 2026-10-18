@@ -22,7 +22,12 @@
                     <div class="flex items-center justify-between rounded-lg p-3 text-sm ring-1 ring-borde">
                         <span>{{ __('Intento :n', ['n' => $i->attempt_number]) }} · <x-ui.badge :color="$estadosIntento[$i->status][0]">{{ $estadosIntento[$i->status][1] }}</x-ui.badge></span>
                         @if ($i->status === 'in_progress')<x-ui.button tamano="sm" :href="route('intentos.show', $i->ulid)" :navegar="false">{{ __('Continuar') }}</x-ui.button>
-                        @elseif ($cuestionario->is_published && $i->score !== null)<span class="font-semibold">{{ number_format((float) $i->score, 1) }}</span>@endif
+                        @else
+                            <span class="flex items-center gap-3">
+                                @if ($cuestionario->review_published)<a href="{{ route('intentos.show', $i->ulid) }}" class="text-sm font-medium text-marca-700 hover:underline">{{ __('Ver revisión') }}</a>@endif
+                                @if ($cuestionario->is_published && $i->score !== null)<span class="font-semibold">{{ number_format((float) $i->score, 1) }}</span>@endif
+                            </span>
+                        @endif
                     </div>
                 @endforeach
                 @if ($estado === 'abierta' && $misIntentos->where('status', 'in_progress')->isEmpty() && $misIntentos->count() < $cuestionario->max_attempts)
@@ -34,8 +39,19 @@
         @endif
     </x-ui.card>
 
+    @if ($esEstudiante && $misIntentos->where('status', '!=', 'in_progress')->isNotEmpty())
+        <livewire:calificaciones.solicitud-revision :seccion="$seccion" :actividad="$cuestionario->ulid" :key="'revision-'.$cuestionario->ulid" />
+    @endif
+
     @if ($gestiona)
         <x-ui.card :titulo="__('Intentos')">
+            <x-slot:acciones>
+                @if ($cuestionario->review_published)
+                    <x-ui.badge color="verde">{{ __('Revisión publicada') }}</x-ui.badge>
+                @elseif ($estado === 'cerrada')
+                    <x-ui.button tamano="sm" variante="secundario" wire:click="publicarRevision" wire:confirm="{{ __('Los estudiantes verán la respuesta correcta y la justificación de cada pregunta. ¿Publicar la revisión?') }}">{{ __('Publicar revisión') }}</x-ui.button>
+                @endif
+            </x-slot:acciones>
             <x-ui.table :vacio="__('Aún no hay intentos.')">
                 <x-slot:cabecera><th>{{ __('Estudiante') }}</th><th>{{ __('Estado') }}</th><th>{{ __('Enviado') }}</th><th class="text-right">{{ __('Nota') }}</th></x-slot:cabecera>
                 @foreach ($intentos as $i)

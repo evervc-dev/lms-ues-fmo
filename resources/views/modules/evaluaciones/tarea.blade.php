@@ -31,7 +31,21 @@
                     @endif
 
                     @if ($nota)
-                        <div class="rounded-lg bg-marca-50 p-4 text-center ring-1 ring-marca-200"><p class="text-xs uppercase text-texto-suave">{{ __('Nota') }}</p><p class="text-3xl font-semibold text-marca-700">{{ number_format((float) $nota->score, 1) }}</p></div>
+                        <div class="rounded-lg bg-marca-50 p-4 text-center ring-1 ring-marca-200">
+                            <p class="text-xs uppercase text-texto-suave">{{ __('Nota') }}</p>
+                            <p class="text-3xl font-semibold text-marca-700">{{ number_format((float) $nota->score, 1) }}</p>
+                            @if ($nota->score_before_penalty !== null && (float) $nota->score_before_penalty > (float) $nota->score)
+                                <p class="mt-1 text-xs text-texto-suave">{{ __(':antes antes de la penalización por entrega tardía', ['antes' => number_format((float) $nota->score_before_penalty, 1)]) }}</p>
+                            @endif
+                        </div>
+                    @endif
+                    @if ($desglose->isNotEmpty())
+                        <x-ui.table>
+                            <x-slot:cabecera><th>{{ __('Criterio') }}</th><th>{{ __('Nivel') }}</th><th class="text-right">{{ __('Puntos') }}</th></x-slot:cabecera>
+                            @foreach ($desglose as $fila)
+                                <tr wire:key="desglose-{{ $fila->id }}"><td>{{ $fila->criterio }}</td><td>{{ $fila->nivel }}</td><td class="text-right">{{ rtrim(rtrim(number_format((float) $fila->points, 2), '0'), '.') }} / {{ rtrim(rtrim(number_format((float) $fila->maximo, 2), '0'), '.') }}</td></tr>
+                            @endforeach
+                        </x-ui.table>
                     @endif
                     @foreach ($retroalimentacion as $comentario)<x-ui.alert tipo="info" :titulo="__('Retroalimentación')">{{ $comentario }}</x-ui.alert>@endforeach
 
@@ -49,6 +63,9 @@
                     @endif
                 </div>
             </x-ui.card>
+            @if ($entrega)
+                <livewire:calificaciones.solicitud-revision :seccion="$seccion" :actividad="$tarea->ulid" :key="'revision-'.$tarea->ulid" />
+            @endif
         @endif
     </div>
 </div>

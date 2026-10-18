@@ -5,6 +5,8 @@ DROP TRIGGER IF EXISTS student_careers_audit ON student_careers;
 DROP TRIGGER IF EXISTS career_coordinators_audit ON career_coordinators;
 DROP TRIGGER IF EXISTS department_heads_audit ON department_heads;
 DROP TRIGGER IF EXISTS model_has_permissions_audit ON model_has_permissions;
+DROP TRIGGER IF EXISTS grade_review_requests_audit ON grade_review_requests;
+DROP TRIGGER IF EXISTS grade_review_items_audit ON grade_review_items;
 DROP MATERIALIZED VIEW IF EXISTS mv_offer_stats;
 DROP VIEW IF EXISTS v_teacher_kpis;
 DROP FUNCTION IF EXISTS fn_ensure_month_partition(text, date);

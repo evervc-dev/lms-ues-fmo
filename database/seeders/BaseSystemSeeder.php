@@ -65,6 +65,7 @@ class BaseSystemSeeder extends Seeder
             'trash_retention_days' => [30, 'Días en la papelera antes de purgar'],
             'qr_token_retention_days' => [7, 'Días que se conservan los tokens QR vencidos'],
             'group_change_weeks_default' => [3, 'Semanas para solicitar cambio de grupo'],
+            'grade_review_days' => [5, 'Días para solicitar la revisión de una nota publicada (RF35)'],
         ];
 
         foreach ($settings as $key => [$value, $description]) {
@@ -93,6 +94,8 @@ class BaseSystemSeeder extends Seeder
             'class.cancelled' => 'Clase cancelada o cambio de modalidad',
             'forum.reply' => 'Respuesta en un foro',
             'mass_message.sent' => 'Mensaje del docente',
+            'grade_review.requested' => 'Solicitud de revisión de una nota',
+            'grade_review.resolved' => 'Solicitud de revisión resuelta',
         ];
 
         foreach ($events as $code => $description) {

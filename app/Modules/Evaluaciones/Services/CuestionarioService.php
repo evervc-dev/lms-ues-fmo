@@ -3,6 +3,7 @@
 namespace App\Modules\Evaluaciones\Services;
 
 use App\Models\User;
+use App\Modules\Evaluaciones\Events\RevisionCuestionarioPublicada;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Support\Carbon;
@@ -262,6 +263,33 @@ class CuestionarioService
         if ($datos['intento']->status === 'in_progress') {
             $this->corregir((int) $datos['intento']->id);
         }
+    }
+
+    /**
+     * Publica la revisión del cuestionario (RF16): cada estudiante ve en su intento la respuesta correcta, sus puntos
+     * y la justificación. Avisa a los estudiantes que lo intentaron.
+     */
+    public function publicarRevision(User $docente, int $seccionId, string $ulid): void
+    {
+        abort_unless($this->alcance->puedeEnSeccion($docente, 'cuestionarios.gestionar', $seccionId), 403);
+        $datos = $this->cuestionario($docente, $seccionId, $ulid);
+        $c = $datos['cuestionario'];
+        if ($datos['estado'] !== 'cerrada') {
+            throw ValidationException::withMessages(['revision' => __('La revisión se publica cuando el cuestionario cierra.')]);
+        }
+
+        DbContext::run(fn () => DB::table('quiz_settings')->where('assessment_id', $c->id)->update(['review_published' => true]), 'quiz_review.published');
+
+        RevisionCuestionarioPublicada::dispatch((int) $c->id);
+    }
+
+    /**
+     * Recalcula la nota del intento y la de la actividad tras cambiar los puntos de una respuesta (RF35).
+     * No abre transacción: se llama dentro del DbContext::run() de quien cambia los puntos.
+     */
+    public function recalcularIntento(int $intentoId): void
+    {
+        $this->registrarNota($intentoId);
     }
 
     public function calificarEnsayo(User $docente, int $respuestaId, float $puntos): void

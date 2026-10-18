@@ -20,6 +20,27 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-18 · RF35 RF15 RF16 · Revisión de actividades y solicitud de revisión
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#385 · **PR:** → test
+- **Hecho:**
+  - **Revisión visible:**
+    - La retroalimentación se ve solo con la nota publicada y ya no se duplica al recalificar.
+    - El estudiante ve el desglose de la rúbrica y la nota antes de la penalización.
+    - Botón «Publicar revisión» del cuestionario: corrección por pregunta y navegación libre en el intento terminado.
+  - **RF35 (nuevo):**
+    - El estudiante pide revisión de preguntas, criterios o la nota general.
+    - El docente resuelve ítem por ítem en la pestaña «Revisiones» y la nota se recalcula; el Coordinador consulta.
+    - Pendientes en la bandeja del docente.
+  - **Avisos en la bandeja** (`Aviso` + `CanalAvisos`, cola `notificaciones`): nota publicada, revisión publicada, solicitud nueva y resuelta.
+- **CP cubiertos:** CP-RF35-01 a 07, CP-RF15-06, CP-RF16-04.
+- **Decisiones:** [[ADR-040 Solicitud de revisión de calificaciones]] (pendiente): plazo de 5 días configurable, una solicitud por actividad, resuelve solo el docente, avisos solo en la bandeja.
+- **Pendiente:**
+  - Aceptar ADR-040.
+  - Envío de avisos por Reverb y correo (RF23).
+  - Entregas grupales (CP-RF15-05).
+  - En instalaciones existentes, correr `php artisan db:seed --class=BaseSystemSeeder` para crear los permisos y el parámetro nuevos.
+
 ### 2026-10-17 · RF01 RF04 · Cierre de pendientes: ADR aceptadas, auditoría de permisos y foto de Google
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#377, OP#385 · **PR:** → test
