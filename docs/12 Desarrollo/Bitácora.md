@@ -20,6 +20,24 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-18 · Calidad · Pruebas de navegador con Pest 4
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#385 · **PR:** → test
+- **Hecho:**
+  - Pest 3.8 → 4.7 y PHPUnit 11 → 12; suite completa en verde tras la actualización.
+  - `pestphp/pest-plugin-browser` y Playwright con Chromium.
+  - Suite `Browser` con `Tests\BrowserTestCase`, que usa el build real de Vite.
+  - Primera prueba: el estudiante resuelve el examen que subió el docente.
+  - Terreno de prueba manual en la base local con tinker:
+    - docente `docente.examen@ues.edu.sv`;
+    - estudiantes `est.examen1` a `est.examen3@ues.edu.sv`;
+    - materia PRB101 con el «Examen de prueba».
+- **Decisiones:** los diálogos `wire:confirm` se aceptan en la prueba con `window.confirm`, porque el plugin no los maneja.
+- **Pendiente:**
+  - Pasos de CI (`bun run build`, `playwright install`).
+  - Corte de red del flujo 4.
+  - Flujos 1 y 3 en navegador.
+
 ### 2026-10-18 · RF16 · Flujo del examen: cierre automático, autoguardado y monitor
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#385 · **PR:** → test

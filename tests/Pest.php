@@ -5,6 +5,7 @@ use App\Support\DbContext;
 use Database\Seeders\BaseSystemSeeder;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
+use Tests\BrowserTestCase;
 use Tests\TestCase;
 
 /*
@@ -21,6 +22,9 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
  // ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
     ->in('Feature');
+
+// Las pruebas de navegador cargan el build real de Vite (tests/BrowserTestCase.php).
+pest()->extend(BrowserTestCase::class)->in('Browser');
 
 /*
 |--------------------------------------------------------------------------

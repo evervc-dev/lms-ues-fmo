@@ -36,6 +36,18 @@ flowchart TB
 4. Cuestionario con corte de red y reconexión sin pérdida ([[RF16]], [[RNF10]]).
 5. Subida del reporte de Meet con filas sin asociar ([[RF21]]).
 
+### Cómo se corren (desde el 18/10/2026)
+- **Pest 4** + `pestphp/pest-plugin-browser` + Playwright (Chromium). Las pruebas viven en `tests/Browser/` y usan `Tests\BrowserTestCase`, que carga el build real de Vite. Antes de correrlas: `bun run build`.
+- Comandos:
+  - `vendor/bin/pest tests/Browser`: sin ventana;
+  - `--headed`: se ve el navegador;
+  - `--debug`: se detiene en el fallo.
+- Las capturas de los fallos quedan en `tests/Browser/Screenshots` (ignorado por git).
+- **Diálogos de `wire:confirm`:** Playwright los rechaza por defecto. La prueba los acepta con `$pagina->script('window.confirm = () => true')` después de cada navegación completa.
+- **Datos:** los arma la propia prueba (`escenario()` y los servicios), con `RefreshDatabase`, incluso en SQLite en memoria. No usan la base local.
+- **CI:** `bun run build` y `bunx playwright install --with-deps chromium` antes de `pest`.
+- Primera prueba: `tests/Browser/ResolverExamenTest.php`. El docente sube un examen (V/F, opción múltiple y respuesta corta) y el estudiante lo resuelve en el navegador hasta la nota. Falta la parte de corte de red del flujo 4.
+
 ## Reglas
 - **Cobertura mínima de 70 %**, que **bloquea el merge**: `pest --coverage --min=70`, con PCOV en la CI ([[RNF07]]).
 - Cada criterio de aceptación de un RF tiene al menos un caso en [[Casos de prueba]].
