@@ -15,7 +15,7 @@ fuentes: ["Diseño de BD de @Alex, 09/10/2026"]
 *Decidido por el equipo el 10/10/2026:*
 
 **Se mantiene de ADR-022:**
-- PK `bigint` + `ulid` público en las entidades expuestas en URL; `timestamptz` en UTC.
+- PK `bigint` + `ulid` público en las entidades expuestas en URL; `timestamptz` en UTC. La app trabaja en hora de El Salvador y PostgreSQL guarda el instante: ver [[ADR-041 Zona horaria de El Salvador]].
 - Soft delete solo en `units` y `resources`.
 - GPS sin coordenadas: solo distancia, precisión y si estaba dentro.
 - **Equipos por tarea** y **bancos de preguntas del docente** (compartibles).

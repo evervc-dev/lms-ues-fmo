@@ -20,6 +20,18 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-18 · Transversal · Zona horaria de El Salvador
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#385 · **PR:** → test
+- **Hecho:**
+  - `config/app.php` usa `APP_TIMEZONE` (antes estaba fijo en UTC) y la conexión `pgsql` fija la misma zona en la sesión.
+  - Se quitó la conversión manual a UTC en Prórrogas y en el seeder demo.
+  - Prueba nueva: la hora que escribe el docente es la que ve el estudiante.
+- **Decisiones:** [[ADR-041 Zona horaria de El Salvador]] (pendiente).
+- **Pendiente:**
+  - `APP_TIMEZONE=America/El_Salvador` en Coolify y producción.
+  - `migrate:fresh --seed` en las bases SQLite locales creadas antes.
+
 ### 2026-10-18 · RF35 RF15 RF16 · Revisión de actividades y solicitud de revisión
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#385 · **PR:** → test

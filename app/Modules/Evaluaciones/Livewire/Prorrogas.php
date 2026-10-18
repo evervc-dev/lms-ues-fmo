@@ -5,7 +5,6 @@ namespace App\Modules\Evaluaciones\Livewire;
 use App\Modules\Academica\Services\SeccionService;
 use App\Modules\Evaluaciones\Services\ProrrogaService;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Carbon;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -52,9 +51,7 @@ class Prorrogas extends Component
             'motivo' => 'required|string|max:500',
         ], [], ['matricula' => __('estudiante'), 'tipo' => __('tipo'), 'hasta' => __('fecha'), 'motivo' => __('motivo')]);
 
-        // El campo datetime-local viene en hora de El Salvador; la base guarda UTC.
-        $prorrogas->conceder(auth()->user(), $this->seccionId(), $this->actividad, (int) $this->matricula, $this->tipo,
-            Carbon::parse($this->hasta, 'America/El_Salvador')->utc()->toIso8601String(), $this->motivo);
+        $prorrogas->conceder(auth()->user(), $this->seccionId(), $this->actividad, (int) $this->matricula, $this->tipo, $this->hasta, $this->motivo);
 
         $this->reset('matricula', 'hasta', 'motivo');
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Prórroga guardada. Se avisó al estudiante.'));
