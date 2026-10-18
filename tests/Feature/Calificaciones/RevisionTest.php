@@ -18,6 +18,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -64,7 +65,7 @@ function cuestionarioCalificado(array $e, bool $publicar = true): array
     }
     $cuestionarios->terminar($e['estudiante'], $intentoUlid);
     // La corrección se ve, y se puede pedir revisión, 10 minutos después del cierre (ADR-040).
-    DbContext::system(fn () => DB::table('assessments')->where('ulid', $ulid)->update(['closes_at' => now()->subMinutes(CuestionarioService::demoraRevision() + 1)]));
+    cerrarCuestionarioEn($ulid, now()->subMinutes(CuestionarioService::demoraRevision() + 1));
 
     if ($publicar) {
         actingAs($e['docente']);
@@ -72,6 +73,18 @@ function cuestionarioCalificado(array $e, bool $publicar = true): array
     }
 
     return ['ulid' => $ulid, 'intento' => (int) DB::table('quiz_attempts')->value('id'), 'respuestas' => $respuestas];
+}
+
+/**
+ * Mueve el cierre del cuestionario y el límite de sus intentos: la corrección depende de ambos (ADR-042).
+ */
+function cerrarCuestionarioEn(string $ulid, Carbon $cuando): void
+{
+    DbContext::system(function () use ($ulid, $cuando) {
+        $id = DB::table('assessments')->where('ulid', $ulid)->value('id');
+        DB::table('assessments')->where('id', $id)->update(['closes_at' => $cuando]);
+        DB::table('quiz_attempts')->where('assessment_id', $id)->update(['deadline_at' => $cuando]);
+    });
 }
 
 /**
@@ -132,7 +145,7 @@ it('replaces the feedback when the teacher grades again instead of duplicating i
 it('CP-RF16-04 shows the quiz correction on its own 10 minutes after closing and notifies once', function () {
     $e = escenario();
     $c = cuestionarioCalificado($e);
-    DbContext::system(fn () => DB::table('assessments')->where('ulid', $c['ulid'])->update(['closes_at' => now()->subMinutes(5)]));
+    cerrarCuestionarioEn($c['ulid'], now()->subMinutes(5));
     $intento = (string) DB::table('quiz_attempts')->value('ulid');
 
     actingAs($e['estudiante']);
@@ -340,7 +353,7 @@ it('CP-RF35-07 enforces one request per activity in the database', function () {
 it('CP-RF35-02 accepts a quiz request only 10 minutes after closing, with the question points then visible', function () {
     $e = escenario();
     $c = cuestionarioCalificado($e);
-    DbContext::system(fn () => DB::table('assessments')->where('ulid', $c['ulid'])->update(['closes_at' => now()->subMinutes(5)]));
+    cerrarCuestionarioEn($c['ulid'], now()->subMinutes(5));
     actingAs($e['estudiante']);
 
     Livewire::test(SolicitudRevision::class, ['seccion' => $e['ulid'], 'actividad' => $c['ulid']])->assertSeeText('Podrá solicitar revisión desde el');

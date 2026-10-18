@@ -49,17 +49,8 @@
                 @can('calificaciones.revision.resolver')
                     <livewire:evaluaciones.prorrogas :seccion="$seccion" :actividad="$cuestionario->ulid" :key="'prorrogas-'.$cuestionario->ulid" />
                 @endcan
-                <x-ui.badge :color="$revisionVisible ? 'verde' : 'gris'">
-                    {{ $revisionVisible ? __('Corrección visible para los estudiantes') : __('La corrección se mostrará el :f', ['f' => $revisionDesde->timezone('America/El_Salvador')->format('d/m/Y H:i')]) }}
-                </x-ui.badge>
             </x-slot:acciones>
-            <x-ui.table :vacio="__('Aún no hay intentos.')">
-                <x-slot:cabecera><th>{{ __('Estudiante') }}</th><th>{{ __('Estado') }}</th><th>{{ __('Enviado') }}</th><th class="text-right">{{ __('Nota') }}</th></x-slot:cabecera>
-                @foreach ($intentos as $i)
-                    <tr><td>{{ $i->first_name }} {{ $i->last_name }}</td><td><x-ui.badge :color="$estadosIntento[$i->status][0]">{{ $estadosIntento[$i->status][1] }}</x-ui.badge></td>
-                        <td>{{ $i->submitted_at ? $fecha($i->submitted_at) : '—' }}</td><td class="text-right">{{ $i->score !== null ? number_format((float) $i->score, 1) : '—' }}</td></tr>
-                @endforeach
-            </x-ui.table>
+            <livewire:evaluaciones.monitor-cuestionario :seccion="$seccion" :cuestionario="$cuestionario->ulid" :key="'monitor-'.$cuestionario->ulid" />
         </x-ui.card>
 
         @if ($aciertos->isNotEmpty())

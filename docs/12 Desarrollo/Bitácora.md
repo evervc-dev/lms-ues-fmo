@@ -20,6 +20,20 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-18 · RF16 · Flujo del examen: cierre automático, autoguardado y monitor
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#385 · **PR:** → test
+- **Hecho:**
+  - Job `CerrarIntentosVencidos` cada minuto.
+  - Autoguardado de cada respuesta al cambiarla, aviso sin conexión y advertencia al salir.
+  - Contador que se resincroniza y pregunta al servidor antes de enviar.
+  - Monitor del docente con `wire:poll.15s`: cerrar intento y minutos extra a uno, varios o todos (hasta 30 min tras el cierre).
+  - Corrección a los 10 min del fin efectivo.
+  - Auditoría de `quiz_attempts`.
+- **CP cubiertos:** CP-RF16-03, CP-RF16-06, CP-RF16-07.
+- **Decisiones:** [[ADR-042 Flujo del examen sin depender de Reverb]] (pendiente); nota en ADR-010.
+- **Pendiente:** eventos por Reverb para el monitor cuando se implemente RF23.
+
 ### 2026-10-18 · Transversal · Zona horaria de El Salvador
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#385 · **PR:** → test

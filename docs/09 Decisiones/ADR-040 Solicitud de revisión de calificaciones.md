@@ -22,7 +22,7 @@ El estudiante no tenía un canal en el sistema para pedir que el docente revisar
 
    Cada ítem lleva la explicación del estudiante.
 2. **Plazo:** `grade_review_days` (5 días calendario por defecto) desde la publicación de la nota, y antes de que se publique el acta. Con el período cerrado, no.
-   - **Cuestionario:** la corrección (respuesta correcta, puntos y justificación) se muestra **sola 10 minutos después del cierre** (`quiz_review_delay_minutes`), y desde ese momento se puede pedir revisión. No hay botón «Publicar revisión». Un job programado cada minuto (`AvisarRevisionesDisponibles`) avisa una sola vez a los estudiantes.
+   - **Cuestionario:** la corrección (respuesta correcta, puntos y justificación) se muestra **sola 10 minutos después del fin efectivo** del cuestionario, que es el cierre o el último intento con tiempo extra ([[ADR-042 Flujo del examen sin depender de Reverb]]; `quiz_review_delay_minutes`), y desde ese momento se puede pedir revisión. No hay botón «Publicar revisión». Un job programado cada minuto (`AvisarRevisionesDisponibles`) avisa una sola vez a los estudiantes.
    - **Prórroga del plazo:** el docente puede ampliar el plazo para pedir revisión a un estudiante; vale la fecha mayor entre «publicación + días» y la prórroga.
 3. **Una sola solicitud por actividad, sin retiro**: una vez enviada, el estudiante no la puede retirar (UNIQUE `enrollment_id, assessment_id`).
 4. **Quién la resuelve:**
