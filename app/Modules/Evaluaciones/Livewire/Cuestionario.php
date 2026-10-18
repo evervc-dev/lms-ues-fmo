@@ -49,12 +49,6 @@ class Cuestionario extends Component
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Ensayo calificado.'));
     }
 
-    public function publicarRevision(CuestionarioService $cuestionarios): void
-    {
-        $cuestionarios->publicarRevision(auth()->user(), $this->seccionId(), $this->cuestionarioUlid);
-        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Revisión publicada: los estudiantes ya ven la corrección de su intento.'));
-    }
-
     public function render(CuestionarioService $cuestionarios): View
     {
         $datos = $cuestionarios->cuestionario(auth()->user(), $this->seccionId(), $this->cuestionarioUlid);

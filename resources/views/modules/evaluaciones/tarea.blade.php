@@ -49,8 +49,9 @@
                     @endif
                     @foreach ($retroalimentacion as $comentario)<x-ui.alert tipo="info" :titulo="__('Retroalimentación')">{{ $comentario }}</x-ui.alert>@endforeach
 
-                    @if (in_array($estado, ['abierta', 'gracia'], true) && ! $entrega)
+                    @if (in_array($estado, ['abierta', 'gracia', 'prorroga'], true) && ! $entrega)
                         @if ($estado === 'gracia')<x-ui.alert tipo="aviso">{{ __('La tarea cerró: si entrega ahora quedará marcada como tardía.') }}</x-ui.alert>@endif
+                        @if ($estado === 'prorroga')<x-ui.alert tipo="info">{{ __('Tiene prórroga hasta el :f: su entrega cuenta a tiempo.', ['f' => $prorroga->timezone('America/El_Salvador')->format('d/m/Y H:i')]) }}</x-ui.alert>@endif
                         <form wire:submit="entregar" class="flex flex-col gap-3">
                             <x-ui.field :etiqueta="__('Archivo')" para="archivoEntrega" error="archivo" requerido>
                                 <input id="archivoEntrega" type="file" wire:model="archivo" class="text-sm" @if ($tarea->extensiones) accept="{{ collect($tarea->extensiones)->map(fn ($e) => '.'.$e)->join(',') }}" @endif>

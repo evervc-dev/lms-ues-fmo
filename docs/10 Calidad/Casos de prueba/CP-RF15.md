@@ -4,7 +4,7 @@ rf: "[[RF15]]"
 nombre: Gestión de tareas, entregas y retroalimentación
 prioridad: Media-Alta
 nivel: browser + feature
-casos: 7
+casos: 8
 estado: pendiente
 ---
 
@@ -21,5 +21,6 @@ Casos derivados de los criterios de aceptación de [[RF15]]. Nivel: **browser + 
 | CP-RF15-05 | **Dado** una entrega grupal, **cuando** un integrante entrega, **entonces** cuenta para todo el equipo. | pendiente |
 | CP-RF15-06 | **Dado** una rúbrica, **cuando** el docente marca los niveles, **entonces** la nota se calcula automáticamente. | pasa |
 | CP-RF15-07 | **Dado** una tarea con **calificación anónima** activada, **cuando** el docente califica, **entonces** ve «Estudiante 1, 2…» en vez de los nombres hasta que publica las notas ([[ADR-032 Ajustes por el documento de roles]]). | pendiente |
+| CP-RF15-08 | **Dado** una tarea cerrada, **cuando** el docente da una prórroga de entrega a un estudiante, **entonces** ese estudiante entrega hasta la fecha a tiempo y sin penalización; solo el docente de la sección la da, y no existe para cuestionarios ([[ADR-040 Solicitud de revisión de calificaciones]]). | pasa |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF15-01 …')`.

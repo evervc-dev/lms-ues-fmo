@@ -21,7 +21,7 @@ class ActividadService
 {
     public const POLITICAS = ['strict' => 'Cierre estricto', 'grace' => 'Gracia sin penalización', 'grace_penalty' => 'Gracia con penalización'];
 
-    public function __construct(private Alcance $alcance) {}
+    public function __construct(private Alcance $alcance, private ProrrogaService $prorrogas) {}
 
     /**
      * Actividades de la sección por cómputo. Para el estudiante, el estado de su entrega o intento.
@@ -68,10 +68,17 @@ class ActividadService
         $entrega = $matricula ? DB::table('submissions')->where('assessment_id', $tarea->id)->where('enrollment_id', $matricula)->where('status', 'submitted')->orderByDesc('attempt_number')->first() : null;
         // La revisión (nota, retroalimentación y rúbrica) se ve solo con las notas publicadas (ADR-006).
         $publicada = $matricula !== null && (bool) $tarea->is_published;
+        $estado = $this->estado($tarea);
+        // Con prórroga de entrega vigente, para este estudiante la tarea sigue abierta y sin penalización (ADR-040).
+        $prorroga = $matricula ? $this->prorrogas->vigente($matricula, (int) $tarea->id, 'submission') : null;
+        if ($prorroga && in_array($estado, ['gracia', 'cerrada'], true)) {
+            $estado = 'prorroga';
+        }
 
         return [
             'tarea' => $tarea,
-            'estado' => $this->estado($tarea),
+            'estado' => $estado,
+            'prorroga' => $prorroga,
             'entrega' => $entrega,
             'archivos' => $matricula ? DB::table('submission_files')->join('submissions', 'submissions.id', '=', 'submission_files.submission_id')
                 ->where('submissions.assessment_id', $tarea->id)->where('submissions.enrollment_id', $matricula)->where('submissions.status', 'submitted')
@@ -96,7 +103,7 @@ class ActividadService
         $matricula = $this->matricula($estudiante, $seccionId) ?? abort(403);
         $estado = $datos['estado'];
 
-        if (! in_array($estado, ['abierta', 'gracia'], true)) {
+        if (! in_array($estado, ['abierta', 'gracia', 'prorroga'], true)) {
             throw ValidationException::withMessages(['archivo' => $estado === 'proxima' ? __('La tarea aún no abre.') : __('La tarea ya cerró.')]);
         }
         $extension = strtolower($archivo->getClientOriginalExtension());

@@ -36,7 +36,7 @@ Las restricciones y la auditoría viven en PostgreSQL; las operaciones de varios
 | `…101000_apply_database_rules_and_views` | Vistas portables + `database/sql/pgsql/01…05`: EXCLUDE, triggers, RLS, `v_teacher_kpis`, `mv_offer_stats`, particiones (`06` lo aplica la migración siguiente) |
 | `2026_10_13_000000_audit_identity_assignments` | Sin tablas nuevas: `database/sql/pgsql/06_audit_assignments.sql` agrega `fn_audit_row` a `teacher_profiles`, `student_profiles`, `student_careers`, `career_coordinators` y `department_heads` ([[ADR-036 Auditoría de asignaciones académicas]]) |
 | `2026_10_17_000000_audit_direct_permissions` | Sin tablas nuevas: `database/sql/pgsql/07_audit_permissions.sql` agrega `fn_audit_row` a `model_has_permissions` (permisos directos como `usuarios.crear-docente`, [[ADR-037 Jerarquía de creación y asignación de roles]]) |
-| `2026_10_18_000629_create_grade_review_tables` | `grade_review_requests` y `grade_review_items` (RF35), con CHECK, el índice único parcial «una solicitud no retirada por actividad» y la auditoría `08_audit_grade_reviews.sql` ([[ADR-040 Solicitud de revisión de calificaciones]]) |
+| `2026_10_18_000629_create_grade_review_tables` | `grade_review_requests` y `grade_review_items` (RF35), y `assessment_extensions` (prórrogas), con CHECK, UNIQUE «una solicitud por actividad» y la auditoría `08_audit_grade_reviews.sql` ([[ADR-040 Solicitud de revisión de calificaciones]]) |
 | `2026_10_17_234710_add_avatar_url_to_users_table` | `users.avatar_url`: enlace a la foto de Google; no se descarga ([[ADR-039 Foto de perfil enlazada desde Google]]) |
 
 > [!note] Ajustes al implementar
@@ -643,7 +643,7 @@ erDiagram
     bigint enrollment_id FK
     bigint assessment_id FK
     bigint quiz_attempt_id FK "attempt that counts (quiz)"
-    varchar status "pending, resolved_changed, resolved_unchanged, withdrawn"
+    varchar status "pending, resolved_changed, resolved_unchanged"
     text reason
     numeric score_before
     numeric score_after
@@ -663,6 +663,16 @@ erDiagram
     text teacher_response
     numeric points_before
     numeric points_after
+  }
+  assessment_extensions {
+    bigint id PK
+    bigint section_id FK
+    bigint assessment_id FK
+    bigint enrollment_id FK
+    varchar kind "submission, review"
+    timestamptz until
+    text reason
+    bigint granted_by FK
   }
   grade_sheets {
     bigint id PK
@@ -697,6 +707,7 @@ erDiagram
   sections ||--o| grade_sheets : "final sheet"
   enrollments ||--o{ grade_review_requests : "asks review (RF35)"
   grade_review_requests ||--|{ grade_review_items : contains
+  enrollments ||--o{ assessment_extensions : "extension (RF15, RF35)"
   academic_periods ||--o{ department_closures : "authorized by department"
 ```
 

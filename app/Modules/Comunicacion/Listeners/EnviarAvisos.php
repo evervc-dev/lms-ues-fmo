@@ -7,7 +7,9 @@ use App\Modules\Calificaciones\Events\NotasPublicadas;
 use App\Modules\Calificaciones\Events\RevisionResuelta;
 use App\Modules\Calificaciones\Events\RevisionSolicitada;
 use App\Modules\Comunicacion\Notifications\Aviso;
+use App\Modules\Evaluaciones\Events\ProrrogaConcedida;
 use App\Modules\Evaluaciones\Events\RevisionCuestionarioPublicada;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 
@@ -59,6 +61,20 @@ class EnviarAvisos
         $this->enviar([$s->student_id], new Aviso('grade_review.resolved', __('Revisión resuelta: :t', ['t' => $s->title]), $cuerpo,
             route($quiz ? 'secciones.cuestionarios.show' : 'secciones.tareas.show', ['seccion' => $s->seccion, $quiz ? 'cuestionario' : 'tarea' => $s->actividad]),
             'grade_review.resolved:'.$evento->solicitud));
+    }
+
+    public function prorrogaConcedida(ProrrogaConcedida $evento): void
+    {
+        $p = DB::table('assessment_extensions as x')->join('assessments as a', 'a.id', '=', 'x.assessment_id')->join('enrollments as e', 'e.id', '=', 'x.enrollment_id')
+            ->join('sections', 'sections.id', '=', 'x.section_id')->where('x.id', $evento->prorrogaId)
+            ->first(['x.kind', 'x.until', 'x.updated_at', 'a.title', 'a.ulid', 'a.assessment_type', 'e.student_id', 'sections.ulid as seccion']);
+        $hasta = Carbon::parse($p->until)->timezone('America/El_Salvador')->format('d/m/Y H:i');
+        $quiz = $p->assessment_type === 'quiz';
+
+        $this->enviar([$p->student_id], new Aviso('extension.granted', __('Prórroga: :t', ['t' => $p->title]),
+            $p->kind === 'submission' ? __('Puede entregar hasta el :f sin penalización.', ['f' => $hasta]) : __('Puede pedir revisión de su nota hasta el :f.', ['f' => $hasta]),
+            route($quiz ? 'secciones.cuestionarios.show' : 'secciones.tareas.show', ['seccion' => $p->seccion, $quiz ? 'cuestionario' : 'tarea' => $p->ulid]),
+            'extension.granted:'.$evento->prorrogaId.':'.Carbon::parse($p->updated_at)->timestamp));
     }
 
     private function solicitud(string $ulid): object

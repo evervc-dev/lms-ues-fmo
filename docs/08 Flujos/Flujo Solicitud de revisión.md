@@ -21,9 +21,10 @@ flowchart TD
   D -- Sí --> C[Puntos nuevos → se recalcula el intento o la rúbrica → nota]
   D -- No --> K[La nota se mantiene]
   C & K --> F[Respuesta por ítem + aviso al estudiante]
-  N -.-> W[El estudiante puede retirarla mientras está pendiente]
 ```
 
 ## Reglas
-- Una solicitud por actividad; el Coordinador solo consulta.
+- Una solicitud por actividad, sin retiro; el Coordinador solo consulta.
+- Cuestionario: la corrección y la solicitud se habilitan 10 minutos después del cierre.
+- El docente puede dar una prórroga del plazo para pedir revisión.
 - Si el acta ya se publicó, la nota solo la corrige el Coordinador ([[RF17]]).

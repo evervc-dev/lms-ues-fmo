@@ -24,7 +24,7 @@
                         @if ($i->status === 'in_progress')<x-ui.button tamano="sm" :href="route('intentos.show', $i->ulid)" :navegar="false">{{ __('Continuar') }}</x-ui.button>
                         @else
                             <span class="flex items-center gap-3">
-                                @if ($cuestionario->review_published)<a href="{{ route('intentos.show', $i->ulid) }}" class="text-sm font-medium text-marca-700 hover:underline">{{ __('Ver revisión') }}</a>@endif
+                                @if ($revisionVisible)<a href="{{ route('intentos.show', $i->ulid) }}" class="text-sm font-medium text-marca-700 hover:underline">{{ __('Ver revisión') }}</a>@endif
                                 @if ($cuestionario->is_published && $i->score !== null)<span class="font-semibold">{{ number_format((float) $i->score, 1) }}</span>@endif
                             </span>
                         @endif
@@ -46,11 +46,12 @@
     @if ($gestiona)
         <x-ui.card :titulo="__('Intentos')">
             <x-slot:acciones>
-                @if ($cuestionario->review_published)
-                    <x-ui.badge color="verde">{{ __('Revisión publicada') }}</x-ui.badge>
-                @elseif ($estado === 'cerrada')
-                    <x-ui.button tamano="sm" variante="secundario" wire:click="publicarRevision" wire:confirm="{{ __('Los estudiantes verán la respuesta correcta y la justificación de cada pregunta. ¿Publicar la revisión?') }}">{{ __('Publicar revisión') }}</x-ui.button>
-                @endif
+                @can('calificaciones.revision.resolver')
+                    <livewire:evaluaciones.prorrogas :seccion="$seccion" :actividad="$cuestionario->ulid" :key="'prorrogas-'.$cuestionario->ulid" />
+                @endcan
+                <x-ui.badge :color="$revisionVisible ? 'verde' : 'gris'">
+                    {{ $revisionVisible ? __('Corrección visible para los estudiantes') : __('La corrección se mostrará el :f', ['f' => $revisionDesde->timezone('America/El_Salvador')->format('d/m/Y H:i')]) }}
+                </x-ui.badge>
             </x-slot:acciones>
             <x-ui.table :vacio="__('Aún no hay intentos.')">
                 <x-slot:cabecera><th>{{ __('Estudiante') }}</th><th>{{ __('Estado') }}</th><th>{{ __('Enviado') }}</th><th class="text-right">{{ __('Nota') }}</th></x-slot:cabecera>

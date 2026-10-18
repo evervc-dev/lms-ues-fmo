@@ -4,12 +4,15 @@ use App\Modules\Calificaciones\Livewire\RevisionesSeccion;
 use App\Modules\Calificaciones\Livewire\SolicitudRevision;
 use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Modules\Calificaciones\Services\RevisionService;
+use App\Modules\Evaluaciones\Jobs\AvisarRevisionesDisponibles;
 use App\Modules\Evaluaciones\Livewire\Entregas;
 use App\Modules\Evaluaciones\Livewire\Intento;
 use App\Modules\Evaluaciones\Livewire\NuevaTarea;
+use App\Modules\Evaluaciones\Livewire\Prorrogas;
 use App\Modules\Evaluaciones\Livewire\Tarea;
 use App\Modules\Evaluaciones\Services\ActividadService;
 use App\Modules\Evaluaciones\Services\CuestionarioService;
+use App\Modules\Evaluaciones\Services\ProrrogaService;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -60,8 +63,8 @@ function cuestionarioCalificado(array $e, bool $publicar = true): array
         $cuestionarios->guardarRespuesta($e['estudiante'], $intentoUlid, $respuestaId, (int) $verdadero, null);
     }
     $cuestionarios->terminar($e['estudiante'], $intentoUlid);
-    // La revisión de un cuestionario se pide y se publica con el cuestionario cerrado.
-    DbContext::system(fn () => DB::table('assessments')->where('ulid', $ulid)->update(['closes_at' => now()->subMinute()]));
+    // La corrección se ve, y se puede pedir revisión, 10 minutos después del cierre (ADR-040).
+    DbContext::system(fn () => DB::table('assessments')->where('ulid', $ulid)->update(['closes_at' => now()->subMinutes(CuestionarioService::demoraRevision() + 1)]));
 
     if ($publicar) {
         actingAs($e['docente']);
@@ -126,25 +129,27 @@ it('replaces the feedback when the teacher grades again instead of duplicating i
     expect(DB::table('submission_feedback')->where('submission_id', $t['entrega'])->pluck('comment')->all())->toBe(['Corregido: excelente.']);
 });
 
-it('CP-RF16-04 shows the quiz correction only after the teacher publishes the review', function () {
+it('CP-RF16-04 shows the quiz correction on its own 10 minutes after closing and notifies once', function () {
     $e = escenario();
     $c = cuestionarioCalificado($e);
+    DbContext::system(fn () => DB::table('assessments')->where('ulid', $c['ulid'])->update(['closes_at' => now()->subMinutes(5)]));
     $intento = (string) DB::table('quiz_attempts')->value('ulid');
 
     actingAs($e['estudiante']);
     Livewire::test(Intento::class, ['intento' => $intento])->assertDontSeeText(['Correcta', 'PHP se interpreta en tiempo de ejecución.']);
+    (new AvisarRevisionesDisponibles)->handle();
+    expect(DB::table('notifications')->where('event_code', 'feedback.available')->count())->toBe(0);
 
-    actingAs($e['docente']);
-    app(CuestionarioService::class)->publicarRevision($e['docente'], $e['seccion'], $c['ulid']);
-
+    $this->travel(6)->minutes();
     // Las preguntas salen en orden aleatorio: se navega a la posición real de cada una.
     $posicion = fn (string $enunciado) => (int) DB::table('attempt_answers as r')->join('questions as p', 'p.id', '=', 'r.question_id')->where('p.statement', $enunciado)->value('r.position');
-    actingAs($e['estudiante']);
     Livewire::test(Intento::class, ['intento' => $intento])
         ->call('ir', $posicion('PHP es interpretado'))->assertSeeText(['PHP es interpretado', 'Correcta', '1 de 1 punto', 'PHP se interpreta en tiempo de ejecución.'])
         ->call('ir', $posicion('Laravel es un lenguaje'))->assertSeeText(['Laravel es un lenguaje', '0 de 1 punto']);
-    $this->assertDatabaseHas('notifications', ['notifiable_id' => $e['estudiante']->id, 'event_code' => 'feedback.available']);
-    expect(fn () => app(CuestionarioService::class)->publicarRevision($e['estudiante'], $e['seccion'], $c['ulid']))->toThrow(HttpException::class);
+
+    (new AvisarRevisionesDisponibles)->handle();
+    (new AvisarRevisionesDisponibles)->handle();
+    expect(DB::table('notifications')->where('notifiable_id', $e['estudiante']->id)->where('event_code', 'feedback.available')->count())->toBe(1);
 });
 
 it('notifies the students once when their grades are published', function () {
@@ -177,7 +182,7 @@ it('CP-RF35-01 lets the student ask to review specific quiz questions and notifi
     $this->assertDatabaseHas('notifications', ['notifiable_id' => $e['docente']->id, 'event_code' => 'grade_review.requested']);
 });
 
-it('CP-RF35-02 refuses a request without explanation, before publishing, twice, out of time or after the grade sheet', function () {
+it('CP-RF35-02 refuses a request without explanation, before publishing, out of time, after the grade sheet or twice', function () {
     $e = escenario();
     $c = cuestionarioCalificado($e, publicar: false);
     $revisiones = app(RevisionService::class);
@@ -204,17 +209,17 @@ it('CP-RF35-02 refuses a request without explanation, before publishing, twice, 
         ->and($mensaje(fn () => $pedir([$clave => 'no'])))->toBe('Explique qué quiere que se revise (al menos 5 caracteres).')
         ->and($mensaje(fn () => $pedir(null, 'corto')))->toBe('Explique en al menos 10 caracteres por qué pide la revisión.');
 
-    $pedir();
-    expect($mensaje($pedir))->toBe('Ya solicitó revisión de esta actividad.');
-
-    $revisiones->retirar($e['estudiante'], $e['seccion'], (string) DB::table('grade_review_requests')->value('ulid'));
     $this->travel(RevisionService::plazoDias() + 1)->days();
     expect($mensaje($pedir))->toStartWith('El plazo para solicitar revisión venció');
-
     $this->travelBack();
+
     DbContext::system(fn () => DB::table('grade_sheets')->insert(['section_id' => $e['seccion'], 'status' => 'published', 'created_at' => now(), 'updated_at' => now()]));
-    expect($mensaje($pedir))->toBe('El acta de la sección ya se publicó.')
-        ->and(DB::table('grade_review_requests')->where('status', 'pending')->count())->toBe(0);
+    expect($mensaje($pedir))->toBe('El acta de la sección ya se publicó.');
+    DbContext::system(fn () => DB::table('grade_sheets')->delete());
+
+    $pedir();
+    expect($mensaje($pedir))->toBe('Ya solicitó revisión de esta actividad.')
+        ->and(DB::table('grade_review_requests')->count())->toBe(1);
 });
 
 it('CP-RF35-03 lets the teacher raise a quiz question and recalculates the grade', function () {
@@ -322,27 +327,26 @@ it('lists pending review requests in the teacher inbox', function () {
     actingAs($e['docente'])->get(route('pendientes-de-calificar'))->assertOk()->assertSeeText(['Solicitudes de revisión', 'PRN115']);
 });
 
-it('CP-RF35-07 enforces one active request per activity in the database', function () {
+it('CP-RF35-07 enforces one request per activity in the database', function () {
     $e = escenario();
     $c = cuestionarioCalificado($e);
     $fila = fn () => ['ulid' => (string) str()->ulid(), 'section_id' => $e['seccion'], 'enrollment_id' => $e['matricula'], 'assessment_id' => DB::table('assessments')->where('ulid', $c['ulid'])->value('id'),
-        'status' => 'pending', 'reason' => 'Motivo de prueba', 'score_before' => 5, 'requested_at' => now(), 'created_at' => now(), 'updated_at' => now()];
+        'status' => 'resolved_unchanged', 'reason' => 'Motivo de prueba', 'score_before' => 5, 'requested_at' => now(), 'created_at' => now(), 'updated_at' => now()];
 
     DbContext::system(fn () => DB::table('grade_review_requests')->insert($fila()));
     expect(fn () => DbContext::system(fn () => DB::table('grade_review_requests')->insert($fila())))->toThrow(UniqueConstraintViolationException::class);
 });
 
-it('CP-RF35-02 waits for the quiz to close and hides question points until the review is published', function () {
+it('CP-RF35-02 accepts a quiz request only 10 minutes after closing, with the question points then visible', function () {
     $e = escenario();
     $c = cuestionarioCalificado($e);
-    DbContext::system(fn () => DB::table('assessments')->where('ulid', $c['ulid'])->update(['closes_at' => now()->addHour()]));
+    DbContext::system(fn () => DB::table('assessments')->where('ulid', $c['ulid'])->update(['closes_at' => now()->subMinutes(5)]));
     actingAs($e['estudiante']);
 
-    Livewire::test(SolicitudRevision::class, ['seccion' => $e['ulid'], 'actividad' => $c['ulid']])->assertSeeText('Podrá solicitar revisión cuando cierre el cuestionario.');
-    expect(fn () => app(CuestionarioService::class)->publicarRevision($e['docente'], $e['seccion'], $c['ulid']))->toThrow(ValidationException::class);
+    Livewire::test(SolicitudRevision::class, ['seccion' => $e['ulid'], 'actividad' => $c['ulid']])->assertSeeText('Podrá solicitar revisión desde el');
 
-    DbContext::system(fn () => DB::table('assessments')->where('ulid', $c['ulid'])->update(['closes_at' => now()->subMinute()]));
-    Livewire::test(SolicitudRevision::class, ['seccion' => $e['ulid'], 'actividad' => $c['ulid']])->call('abrir')->assertSeeText('Pregunta 1')->assertDontSeeText('pts');
+    $this->travel(6)->minutes();
+    Livewire::test(SolicitudRevision::class, ['seccion' => $e['ulid'], 'actividad' => $c['ulid']])->call('abrir')->assertSeeText(['Pregunta 1', 'pts']);
 });
 
 it('CP-RF35-02 refuses a request when the period is closed', function () {
@@ -355,7 +359,7 @@ it('CP-RF35-02 refuses a request when the period is closed', function () {
         ->toThrow(ValidationException::class, 'El período está cerrado.');
 });
 
-it('CP-RF35-04 recalculates a rubric with the late penalty, and a set overall grade is final', function () {
+it('CP-RF35-04 recalculates a rubric with the late penalty', function () {
     $e = escenario();
     $t = tareaConRubricaCalificada($e);
     DbContext::system(fn () => DB::table('submissions')->where('id', $t['entrega'])->update(['is_late' => true, 'late_penalty_applied' => 10]));
@@ -367,14 +371,20 @@ it('CP-RF35-04 recalculates a rubric with the late penalty, and a set overall gr
 
     actingAs($e['docente']);
     $revisiones->resolver($e['docente'], $e['seccion'], $ulid, [$item => ['cambiar' => true, 'valor' => $excelente, 'respuesta' => 'Merece Excelente.']], null);
-    expect((float) DB::table('grades')->value('score'))->toEqual(7.92)->and((float) DB::table('grades')->value('score_before_penalty'))->toEqual(8.8);
 
-    // La primera ya está resuelta: para probar la nota general se simula que fue retirada.
-    DbContext::system(fn () => DB::table('grade_review_requests')->update(['status' => 'withdrawn']));
+    expect((float) DB::table('grades')->value('score'))->toEqual(7.92)->and((float) DB::table('grades')->value('score_before_penalty'))->toEqual(8.8);
+});
+
+it('CP-RF35-04 takes an overall grade set by the teacher as the final grade, without the late penalty', function () {
+    $e = escenario();
+    $t = tareaConRubricaCalificada($e);
+    DbContext::system(fn () => DB::table('submissions')->where('id', $t['entrega'])->update(['is_late' => true, 'late_penalty_applied' => 10]));
+    $revisiones = app(RevisionService::class);
     actingAs($e['estudiante']);
-    $general = $revisiones->solicitar($e['estudiante'], $e['seccion'], $t['ulid'], 'Pido revisar la nota final completa.', ['general' => 'La penalización no corresponde.']);
+    $ulid = $revisiones->solicitar($e['estudiante'], $e['seccion'], $t['ulid'], 'Pido revisar la nota final completa.', ['general' => 'La penalización no corresponde.']);
+
     actingAs($e['docente']);
-    $revisiones->resolver($e['docente'], $e['seccion'], $general, [(int) DB::table('grade_review_items')->max('id') => ['cambiar' => true, 'valor' => 9, 'respuesta' => 'Queda en 9.']], null);
+    $revisiones->resolver($e['docente'], $e['seccion'], $ulid, [(int) DB::table('grade_review_items')->value('id') => ['cambiar' => true, 'valor' => 9, 'respuesta' => 'Queda en 9.']], null);
 
     expect((float) DB::table('grades')->value('score'))->toEqual(9.0);
 });
@@ -393,23 +403,57 @@ it('CP-RF35-05 marks the request unchanged when the teacher keeps the same value
         ->and(DB::table('grade_review_items')->value('decision'))->toBe('kept');
 });
 
-it('CP-RF35-06 does not resolve a withdrawn request nor let a student withdraw another one', function () {
+it('CP-RF35-08 lets the teacher extend the review deadline for one student', function () {
     $e = escenario();
     $c = cuestionarioCalificado($e);
     $revisiones = app(RevisionService::class);
+    $pedir = fn () => $revisiones->solicitar($e['estudiante'], $e['seccion'], $c['ulid'], 'Estuve enfermo, revise mi nota.', ['general' => 'Adjunto constancia.']);
+    $this->travel(RevisionService::plazoDias() + 1)->days();
     actingAs($e['estudiante']);
-    $ulid = $revisiones->solicitar($e['estudiante'], $e['seccion'], $c['ulid'], 'Quiero que revise mi nota general.', ['general' => 'Estudié mucho.']);
-    $item = (int) DB::table('grade_review_items')->value('id');
+    expect($pedir)->toThrow(ValidationException::class);
 
-    $otro = usuarioCon('estudiante');
-    DbContext::system(fn () => DB::table('enrollments')->insert(['student_id' => $otro->id, 'section_id' => $e['seccion'], 'period_id' => $e['periodo'], 'subject_id' => $e['prn'],
-        'status' => 'active', 'enrolled_via' => 'admin', 'enrolled_by' => $e['administrador']->id, 'created_at' => now(), 'updated_at' => now()]));
-    actingAs($otro);
-    expect(fn () => $revisiones->retirar($otro, $e['seccion'], $ulid))->toThrow(HttpException::class);
-
-    actingAs($e['estudiante']);
-    $revisiones->retirar($e['estudiante'], $e['seccion'], $ulid);
     actingAs($e['docente']);
-    expect(fn () => $revisiones->resolver($e['docente'], $e['seccion'], $ulid, [$item => ['respuesta' => 'Tarde']], null))
-        ->toThrow(ValidationException::class, 'Esta solicitud ya fue resuelta o retirada.');
+    app(ProrrogaService::class)->conceder($e['docente'], $e['seccion'], $c['ulid'], $e['matricula'], 'review', now()->addDays(2)->toIso8601String(), 'Constancia médica');
+
+    actingAs($e['estudiante']);
+    $pedir();
+    expect(DB::table('grade_review_requests')->count())->toBe(1);
+    $this->assertDatabaseHas('notifications', ['notifiable_id' => $e['estudiante']->id, 'event_code' => 'extension.granted']);
+});
+
+it('CP-RF15-08 lets a student with an extension submit a closed task on time, without penalty', function () {
+    $e = escenario();
+    $t = tareaConRubricaCalificada($e, publicar: false);
+    $otro = usuarioCon('estudiante');
+    $otraMatricula = DbContext::system(fn () => DB::table('enrollments')->insertGetId(['student_id' => $otro->id, 'section_id' => $e['seccion'], 'period_id' => $e['periodo'], 'subject_id' => $e['prn'],
+        'status' => 'active', 'enrolled_via' => 'admin', 'enrolled_by' => $e['administrador']->id, 'created_at' => now(), 'updated_at' => now()]));
+    DbContext::system(fn () => DB::table('assessments')->where('ulid', $t['ulid'])->update(['closes_at' => now()->subHour()]));
+    $entregar = fn () => app(ActividadService::class)->entregar($otro, $e['seccion'], $t['ulid'], UploadedFile::fake()->create('tarde.pdf', 20));
+    actingAs($otro);
+    expect($entregar)->toThrow(ValidationException::class, 'La tarea ya cerró.');
+
+    actingAs($e['docente']);
+    Livewire::test(Prorrogas::class, ['seccion' => $e['ulid'], 'actividad' => $t['ulid']])
+        ->call('abrir')->set('matricula', $otraMatricula)->set('tipo', 'submission')
+        ->set('hasta', now()->timezone('America/El_Salvador')->addDay()->format('Y-m-d\TH:i'))->set('motivo', 'Problema de conexión')
+        ->call('conceder')->assertHasNoErrors()->assertSeeText('Problema de conexión');
+
+    actingAs($otro);
+    Livewire::test(Tarea::class, ['seccion' => $e['ulid'], 'tarea' => $t['ulid']])->assertSeeText('Tiene prórroga hasta el');
+    $entregar();
+    expect(DB::table('submissions')->where('enrollment_id', $otraMatricula)->first(['is_late', 'late_penalty_applied']))
+        ->is_late->toBeFalsy()->late_penalty_applied->toEqual(0);
+});
+
+it('CP-RF15-08 only lets the section teacher grant extensions, and no submission extension for quizzes', function () {
+    $e = escenario();
+    $c = cuestionarioCalificado($e);
+    $prorrogas = app(ProrrogaService::class);
+    $hasta = now()->addDay()->toIso8601String();
+
+    expect(fn () => $prorrogas->conceder(usuarioCon('docente'), $e['seccion'], $c['ulid'], $e['matricula'], 'review', $hasta, 'Motivo válido'))->toThrow(HttpException::class)
+        ->and(fn () => $prorrogas->conceder($e['estudiante'], $e['seccion'], $c['ulid'], $e['matricula'], 'review', $hasta, 'Motivo válido'))->toThrow(HttpException::class)
+        ->and(fn () => $prorrogas->conceder($e['docente'], $e['seccion'], $c['ulid'], $e['matricula'], 'submission', $hasta, 'Motivo válido'))->toThrow(HttpException::class)
+        ->and(fn () => $prorrogas->conceder($e['docente'], $e['seccion'], $c['ulid'], $e['matricula'], 'review', now()->subDay()->toIso8601String(), 'Motivo válido'))->toThrow(ValidationException::class)
+        ->and(DB::table('assessment_extensions')->count())->toBe(0);
 });

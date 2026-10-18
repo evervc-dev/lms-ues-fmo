@@ -2,7 +2,7 @@
 @php
     $terminado = $intento->status !== 'in_progress';
     $lineal = $cuestionario->navigation === 'linear' && ! $terminado;
-    $revision = $terminado && $cuestionario->review_published;
+    $revision = $terminado && $cuestionario->revision_visible;
     $sinResponder = $preguntas->filter(fn ($p) => empty($opciones[$p->respuesta_id]) && blank($textos[$p->respuesta_id] ?? null))->count();
 @endphp
 <div class="flex flex-col gap-5" @unless ($terminado) wire:poll.30s="guardar" @endunless>

@@ -7,6 +7,7 @@ use App\Modules\Calificaciones\Events\RevisionResuelta;
 use App\Modules\Calificaciones\Events\RevisionSolicitada;
 use App\Modules\Evaluaciones\Services\ActividadService;
 use App\Modules\Evaluaciones\Services\CuestionarioService;
+use App\Modules\Evaluaciones\Services\ProrrogaService;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -21,8 +22,8 @@ use Illuminate\Validation\ValidationException;
  *
  * El estudiante marca qué revisar (preguntas del intento que cuenta, criterios de la rúbrica o la nota general) y
  * explica por qué; el docente de la sección resuelve ítem por ítem y la nota se recalcula. Una solicitud por
- * actividad (se puede volver a pedir solo si se retiró), dentro del plazo desde la publicación de la nota y antes
- * de que se publique el acta. El Coordinador las ve en su carrera, sin resolverlas.
+ * actividad, sin retiro, dentro del plazo desde la publicación de la nota (o de la prórroga que dé el docente) y
+ * antes de que se publique el acta. El Coordinador las ve en su carrera, sin resolverlas.
  */
 class RevisionService
 {
@@ -30,10 +31,9 @@ class RevisionService
         'pending' => 'Pendiente',
         'resolved_changed' => 'Resuelta: nota modificada',
         'resolved_unchanged' => 'Resuelta: sin cambios',
-        'withdrawn' => 'Retirada',
     ];
 
-    public function __construct(private Alcance $alcance, private ActividadService $actividades, private CuestionarioService $cuestionarios) {}
+    public function __construct(private Alcance $alcance, private ActividadService $actividades, private CuestionarioService $cuestionarios, private ProrrogaService $prorrogas) {}
 
     /**
      * Días para solicitar revisión desde que se publica la nota (system_settings.grade_review_days).
@@ -64,7 +64,7 @@ class RevisionService
             'items' => $solicitud ? $this->items((int) $solicitud->id) : collect(),
             'noPuede' => $this->motivoNoPuede($actividad, $matricula),
             'candidatos' => $nota ? $this->candidatos($actividad, $matricula) : collect(),
-            'vence' => $nota?->published_at ? Carbon::parse($nota->published_at)->addDays(self::plazoDias()) : null,
+            'vence' => $nota ? $this->vence($actividad, $matricula, $nota) : null,
         ];
     }
 
@@ -132,25 +132,6 @@ class RevisionService
     }
 
     /**
-     * El estudiante retira su solicitud pendiente; puede volver a pedirla mientras siga en plazo.
-     */
-    public function retirar(User $estudiante, int $seccionId, string $ulid): void
-    {
-        $this->alcance->exigir($estudiante, 'calificaciones.revision.solicitar');
-        $matricula = $this->actividades->matricula($estudiante, $seccionId) ?? abort(403);
-        $solicitud = DB::table('grade_review_requests')->where('ulid', $ulid)->where('enrollment_id', $matricula)->first() ?? abort(404);
-        if ($solicitud->status !== 'pending') {
-            throw ValidationException::withMessages(['solicitud' => __('Solo se puede retirar una solicitud pendiente.')]);
-        }
-
-        $retirada = DbContext::run(fn () => DB::table('grade_review_requests')->where('id', $solicitud->id)->where('status', 'pending')
-            ->update(['status' => 'withdrawn', 'updated_at' => now()]), 'grade_review.withdrawn');
-        if ($retirada === 0) {
-            throw ValidationException::withMessages(['solicitud' => __('Solo se puede retirar una solicitud pendiente.')]);
-        }
-    }
-
-    /**
      * Solicitudes de la sección para el docente (S) o el Coordinador (C, solo lectura). `$estado` vacío = todas.
      *
      * @return Collection<int, object>
@@ -202,7 +183,7 @@ class RevisionService
         $detalle = $this->detalle($docente, $seccionId, $ulid);
         $solicitud = $detalle['solicitud'];
         if ($solicitud->status !== 'pending') {
-            throw ValidationException::withMessages(['solicitud' => __('Esta solicitud ya fue resuelta o retirada.')]);
+            throw ValidationException::withMessages(['solicitud' => __('Esta solicitud ya fue resuelta.')]);
         }
         if ($this->actaPublicada($seccionId)) {
             throw ValidationException::withMessages(['solicitud' => __('El acta de la sección ya se publicó: la nota solo la corrige el Coordinador.')]);
@@ -211,9 +192,9 @@ class RevisionService
         $cambios = $this->validarDecisiones($detalle['items'], $decisiones);
 
         DbContext::run(function () use ($solicitud, $detalle, $decisiones, $cambios, $respuesta, $docente) {
-            // La solicitud se bloquea: si otro docente la resolvió o el estudiante la retiró mientras tanto, no se aplica.
+            // La solicitud se bloquea: si otro docente la resolvió mientras tanto, no se aplica dos veces.
             if (DB::table('grade_review_requests')->where('id', $solicitud->id)->lockForUpdate()->value('status') !== 'pending') {
-                throw ValidationException::withMessages(['solicitud' => __('Esta solicitud ya fue resuelta o retirada.')]);
+                throw ValidationException::withMessages(['solicitud' => __('Esta solicitud ya fue resuelta.')]);
             }
             $entrega = $solicitud->assessment_type === 'assignment'
                 ? DB::table('submissions')->where('assessment_id', $solicitud->assessment_id)->where('enrollment_id', $solicitud->enrollment_id)
@@ -290,7 +271,7 @@ class RevisionService
         if ($nota === null) {
             return __('Podrá solicitar revisión cuando se publique la nota.');
         }
-        if (DB::table('grade_review_requests')->where('enrollment_id', $matricula)->where('assessment_id', $actividad->id)->where('status', '!=', 'withdrawn')->exists()) {
+        if (DB::table('grade_review_requests')->where('enrollment_id', $matricula)->where('assessment_id', $actividad->id)->exists()) {
             return __('Ya solicitó revisión de esta actividad.');
         }
         if (DB::table('academic_periods')->join('sections', 'sections.period_id', '=', 'academic_periods.id')->where('sections.id', $actividad->section_id)->value('academic_periods.status') === 'closed') {
@@ -299,11 +280,11 @@ class RevisionService
         if ($this->actaPublicada((int) $actividad->section_id)) {
             return __('El acta de la sección ya se publicó.');
         }
-        // Un cuestionario se revisa cerrado: con intentos disponibles, la revisión delataría las respuestas.
-        if ($actividad->assessment_type === 'quiz' && now()->lte(Carbon::parse($actividad->closes_at))) {
-            return __('Podrá solicitar revisión cuando cierre el cuestionario.');
+        // Un cuestionario se revisa cuando su corrección ya es visible: el cierre más la demora (ADR-040).
+        if ($actividad->assessment_type === 'quiz' && ! CuestionarioService::revisionVisible($actividad)) {
+            return __('Podrá solicitar revisión desde el :fecha.', ['fecha' => CuestionarioService::revisionDesde($actividad)->timezone('America/El_Salvador')->format('d/m/Y H:i')]);
         }
-        $vence = Carbon::parse($nota->published_at ?? now())->addDays(self::plazoDias());
+        $vence = $this->vence($actividad, $matricula, $nota);
         if (now()->gt($vence)) {
             return __('El plazo para solicitar revisión venció el :fecha.', ['fecha' => $vence->timezone('America/El_Salvador')->format('d/m/Y H:i')]);
         }
@@ -323,8 +304,8 @@ class RevisionService
         if ($actividad->assessment_type === 'quiz') {
             $intento = DB::table('quiz_attempts')->where('assessment_id', $actividad->id)->where('enrollment_id', $matricula)->where('status', '!=', 'in_progress')
                 ->orderByDesc('score')->orderByDesc('attempt_number')->first(['id']);
-            // Los puntos por pregunta delatan la corrección: solo se muestran con la revisión publicada (RF16).
-            $revisionPublicada = (bool) DB::table('quiz_settings')->where('assessment_id', $actividad->id)->value('review_published');
+            // Los puntos por pregunta delatan la corrección: solo se muestran cuando ya es visible (RF16, ADR-040).
+            $revisionPublicada = CuestionarioService::revisionVisible($actividad);
             if ($intento) {
                 $candidatos = DB::table('attempt_answers as r')->join('questions as p', 'p.id', '=', 'r.question_id')->where('r.attempt_id', $intento->id)->orderBy('r.position')
                     ->get(['r.id', 'r.position', 'r.score', 'p.statement'])
@@ -450,6 +431,17 @@ class RevisionService
         return DB::table('assessments as a')->join('grade_items as g', 'g.id', '=', 'a.grade_item_id')->where('a.section_id', $seccionId)->where('a.ulid', $ulid)
             ->whereIn('a.assessment_type', ['assignment', 'quiz'])
             ->first(['a.id', 'a.ulid', 'a.title', 'a.assessment_type', 'a.rubric_id', 'a.section_id', 'a.closes_at', 'g.id as item_id', 'g.is_published']) ?? abort(404);
+    }
+
+    /**
+     * Fin del plazo para pedir revisión: el mayor entre «publicación + grade_review_days» y la prórroga del docente.
+     */
+    private function vence(object $actividad, int $matricula, object $nota): Carbon
+    {
+        $plazo = Carbon::parse($nota->published_at ?? now())->addDays(self::plazoDias());
+        $prorroga = $this->prorrogas->hasta($matricula, (int) $actividad->id, 'review');
+
+        return $prorroga && $prorroga->gt($plazo) ? $prorroga : $plazo;
     }
 
     private function nota(object $actividad, int $matricula): ?object

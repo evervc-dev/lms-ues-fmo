@@ -1,6 +1,6 @@
 {{-- Notificaciones (RF23). --}}
 @php
-    $iconos = ['grade.published' => 'chart-bar', 'deadline.upcoming' => 'clock', 'resource.published' => 'book-open', 'academic_alert.opened' => 'exclamation-triangle', 'grade_review.requested' => 'clipboard-document-check', 'grade_review.resolved' => 'check-circle', 'feedback.available' => 'clipboard-document-check'];
+    $iconos = ['grade.published' => 'chart-bar', 'deadline.upcoming' => 'clock', 'resource.published' => 'book-open', 'academic_alert.opened' => 'exclamation-triangle', 'grade_review.requested' => 'clipboard-document-check', 'grade_review.resolved' => 'check-circle', 'feedback.available' => 'clipboard-document-check', 'extension.granted' => 'clock'];
 @endphp
 <div class="flex flex-col gap-5">
     <x-ui.encabezado :titulo="__('Notificaciones')" :subtitulo="trans_choice('{0} No tiene avisos sin leer.|{1} Tiene 1 aviso sin leer.|[2,*] Tiene :count avisos sin leer.', $pendientes)">

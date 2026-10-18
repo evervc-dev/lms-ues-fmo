@@ -7,7 +7,7 @@
     @if ($visible)
         <x-ui.card :titulo="__('Revisión de la nota')">
             <div class="flex flex-col gap-3 text-sm">
-                @if ($solicitud && $solicitud->status !== 'withdrawn')
+                @if ($solicitud)
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <x-ui.badge :color="match ($solicitud->status) { 'pending' => 'ambar', 'resolved_changed' => 'verde', default => 'gris' }">{{ __($estados[$solicitud->status]) }}</x-ui.badge>
                         <span class="text-xs text-texto-suave">{{ __('Solicitada el :f', ['f' => $fecha($solicitud->requested_at)]) }}</span>
@@ -29,8 +29,6 @@
                     </ul>
                     @if ($solicitud->status !== 'pending')
                         <p>{{ __('Nota: :a → :b', ['a' => $num($solicitud->score_before), 'b' => $num($solicitud->score_after)]) }}@if ($solicitud->response) · {{ $solicitud->response }}@endif</p>
-                    @else
-                        <div><x-ui.button tamano="sm" variante="secundario" wire:click="retirar('{{ $solicitud->ulid }}')" wire:confirm="{{ __('¿Retirar su solicitud de revisión?') }}">{{ __('Retirar solicitud') }}</x-ui.button></div>
                     @endif
                 @elseif ($noPuede)
                     <p class="text-texto-suave">{{ $noPuede }}</p>
@@ -67,7 +65,7 @@
                         @error('marcados')<p class="text-xs font-medium text-red-700">{{ $message }}</p>@enderror
                         @error('items')<p class="text-xs font-medium text-red-700">{{ $message }}</p>@enderror
                     </fieldset>
-                    <x-ui.field :etiqueta="__('Motivo general')" para="motivo" error="motivo" :ayuda="__('Solo puede pedir una revisión por actividad.')" requerido>
+                    <x-ui.field :etiqueta="__('Motivo general')" para="motivo" error="motivo" :ayuda="__('Solo puede pedir una revisión por actividad y no se puede retirar.')" requerido>
                         <x-ui.textarea id="motivo" wire:model="motivo" rows="3" />
                     </x-ui.field>
                 </form>

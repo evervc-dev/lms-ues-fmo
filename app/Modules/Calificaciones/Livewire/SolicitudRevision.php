@@ -10,7 +10,7 @@ use Livewire\Component;
 
 /**
  * Solicitud de revisión del estudiante (RF35), dentro de la tarea o del cuestionario: marca qué revisar
- * (preguntas, criterios o la nota general), explica por qué y ve la respuesta del docente.
+ * (preguntas, criterios o la nota general), explica por qué y ve la respuesta del docente. No se puede retirar.
  */
 class SolicitudRevision extends Component
 {
@@ -55,12 +55,6 @@ class SolicitudRevision extends Component
 
         $this->dispatch('cerrar-modal', 'solicitar-revision');
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Solicitud enviada. Le avisaremos cuando el docente la resuelva.'));
-    }
-
-    public function retirar(string $solicitud, RevisionService $revisiones): void
-    {
-        $revisiones->retirar(auth()->user(), $this->seccionId(), $solicitud);
-        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Solicitud retirada.'));
     }
 
     public function render(RevisionService $revisiones): View

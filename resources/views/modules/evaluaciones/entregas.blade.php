@@ -3,6 +3,7 @@
     <x-seccion.encabezado :resumen="$resumen" :pestanas="$pestanas" />
     <x-ui.card :titulo="__('Entregas · :t', ['t' => $tarea->title])" :descripcion="$anonima ? __('Calificación anónima: los nombres aparecen al publicar las notas.') : null">
         <x-slot:acciones>
+            <livewire:evaluaciones.prorrogas :seccion="$seccion" :actividad="$tarea->ulid" :key="'prorrogas-'.$tarea->ulid" />
             @unless ($tarea->is_published)<x-ui.button tamano="sm" wire:click="publicar" wire:confirm="{{ __('Los estudiantes verán sus notas. ¿Publicar?') }}">{{ __('Publicar notas') }}</x-ui.button>@else<x-ui.badge color="verde">{{ __('Notas publicadas') }}</x-ui.badge>@endunless
         </x-slot:acciones>
         <x-ui.table :vacio="__('Aún no hay entregas.')">

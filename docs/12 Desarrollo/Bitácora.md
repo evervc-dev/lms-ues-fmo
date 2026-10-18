@@ -34,7 +34,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
     - Pendientes en la bandeja del docente.
   - **Avisos en la bandeja** (`Aviso` + `CanalAvisos`, cola `notificaciones`): nota publicada, revisión publicada, solicitud nueva y resuelta.
 - **CP cubiertos:** CP-RF35-01 a 07, CP-RF15-06, CP-RF16-04.
-- **Decisiones:** [[ADR-040 Solicitud de revisión de calificaciones]] (pendiente): plazo de 5 días configurable, una solicitud por actividad, resuelve solo el docente, avisos solo en la bandeja.
+- **Decisiones:** [[ADR-040 Solicitud de revisión de calificaciones]] (pendiente): plazo de 5 días configurable, una solicitud por actividad sin retiro, resuelve solo el docente, avisos solo en la bandeja. La corrección del cuestionario se muestra sola 10 minutos después del cierre (job programado para el aviso). Prórrogas del docente por estudiante: de entrega (a tiempo, sin penalización) y del plazo de revisión.
 - **Pendiente:**
   - Aceptar ADR-040.
   - Envío de avisos por Reverb y correo (RF23).

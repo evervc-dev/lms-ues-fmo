@@ -2,7 +2,7 @@
 @php
     $fecha = fn ($f) => \Illuminate\Support\Carbon::parse($f)->timezone('America/El_Salvador')->format('d/m/Y H:i');
     $num = fn ($n) => $n === null ? '—' : rtrim(rtrim(number_format((float) $n, 2), '0'), '.');
-    $colores = ['pending' => 'ambar', 'resolved_changed' => 'verde', 'resolved_unchanged' => 'gris', 'withdrawn' => 'gris'];
+    $colores = ['pending' => 'ambar', 'resolved_changed' => 'verde', 'resolved_unchanged' => 'gris'];
 @endphp
 <div class="flex flex-col gap-5">
     <x-seccion.encabezado :resumen="$resumen" :pestanas="$pestanas" />

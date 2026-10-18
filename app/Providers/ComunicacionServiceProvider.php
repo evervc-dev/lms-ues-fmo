@@ -6,6 +6,7 @@ use App\Modules\Calificaciones\Events\NotasPublicadas;
 use App\Modules\Calificaciones\Events\RevisionResuelta;
 use App\Modules\Calificaciones\Events\RevisionSolicitada;
 use App\Modules\Comunicacion\Listeners\EnviarAvisos;
+use App\Modules\Evaluaciones\Events\ProrrogaConcedida;
 use App\Modules\Evaluaciones\Events\RevisionCuestionarioPublicada;
 use Illuminate\Support\Facades\Event;
 
@@ -28,5 +29,6 @@ class ComunicacionServiceProvider extends ModuloServiceProvider
         Event::listen(RevisionCuestionarioPublicada::class, [EnviarAvisos::class, 'revisionCuestionarioPublicada']);
         Event::listen(RevisionSolicitada::class, [EnviarAvisos::class, 'revisionSolicitada']);
         Event::listen(RevisionResuelta::class, [EnviarAvisos::class, 'revisionResuelta']);
+        Event::listen(ProrrogaConcedida::class, [EnviarAvisos::class, 'prorrogaConcedida']);
     }
 }

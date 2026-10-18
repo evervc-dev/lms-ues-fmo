@@ -22,8 +22,9 @@ El estudiante no tenía un canal en el sistema para pedir que el docente revisar
 
    Cada ítem lleva la explicación del estudiante.
 2. **Plazo:** `grade_review_days` (5 días calendario por defecto) desde la publicación de la nota, y antes de que se publique el acta. Con el período cerrado, no.
-   - **Cuestionario:** solo cerrado, porque con intentos disponibles la revisión delataría las respuestas. Los puntos de cada pregunta se ven solo con la revisión publicada, que también exige el cuestionario cerrado.
-3. **Una sola solicitud por actividad.** El estudiante puede retirarla mientras está pendiente y volver a pedirla dentro del plazo.
+   - **Cuestionario:** la corrección (respuesta correcta, puntos y justificación) se muestra **sola 10 minutos después del cierre** (`quiz_review_delay_minutes`), y desde ese momento se puede pedir revisión. No hay botón «Publicar revisión». Un job programado cada minuto (`AvisarRevisionesDisponibles`) avisa una sola vez a los estudiantes.
+   - **Prórroga del plazo:** el docente puede ampliar el plazo para pedir revisión a un estudiante; vale la fecha mayor entre «publicación + días» y la prórroga.
+3. **Una sola solicitud por actividad, sin retiro**: una vez enviada, el estudiante no la puede retirar (UNIQUE `enrollment_id, assessment_id`).
 4. **Quién la resuelve:**
    - **Docente de la sección:** la resuelve.
    - **Coordinador de la carrera:** solo consulta.
@@ -33,9 +34,14 @@ El estudiante no tenía un canal en el sistema para pedir que el docente revisar
    - la suma de la rúbrica con la penalización por tardía (tarea);
    - o fijan la nota general: es la **nota final** de la actividad, sin descuentos. En un cuestionario, un recálculo posterior del intento (p. ej. al calificar un ensayo) la reemplaza.
    - La solicitud queda «modificada» solo si la nota cambia; marcar «Ajustar» con el mismo valor la deja «sin cambios».
-   - Se resuelve con la solicitud bloqueada en la transacción: no se aplica si se retiró o se resolvió mientras tanto.
+   - Se resuelve con la solicitud bloqueada en la transacción: no se resuelve dos veces.
 6. **Avisos solo en la bandeja** (canal `database`, cola `notificaciones`). Calificaciones y Evaluaciones emiten eventos de dominio (`NotasPublicadas`, `RevisionCuestionarioPublicada`, `RevisionSolicitada`, `RevisionResuelta`) y Comunicación los escucha (`EnviarAvisos`). El envío por Reverb y por correo queda para [[RF23]].
 7. **Datos:** `grade_review_requests` y `grade_review_items` (ambas con `section_id`, para que el Jefe vea su auditoría por departamento), auditadas por trigger, con un índice único parcial que impide más de una solicitud no retirada por actividad y matrícula.
+
+8. **Prórrogas** (`assessment_extensions`, una por estudiante, actividad y tipo, auditada):
+   - **Entrega de la tarea** (`tareas.gestionar` S): el estudiante entrega hasta la fecha **a tiempo y sin penalización**, aunque la tarea haya cerrado. No aplica a cuestionarios.
+   - **Plazo para pedir revisión** (`calificaciones.revision.resolver` S).
+   - El estudiante recibe el aviso `extension.granted`.
 
 ## Permisos
 - `calificaciones.revision.solicitar`: Estudiante, alcance M.

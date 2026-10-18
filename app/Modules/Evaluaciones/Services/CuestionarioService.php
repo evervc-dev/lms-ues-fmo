@@ -3,7 +3,6 @@
 namespace App\Modules\Evaluaciones\Services;
 
 use App\Models\User;
-use App\Modules\Evaluaciones\Events\RevisionCuestionarioPublicada;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Support\Carbon;
@@ -154,6 +153,8 @@ class CuestionarioService
                 ->where('q.assessment_id', $c->id)->orderBy('u.last_name')->get(['q.id', 'q.ulid', 'q.status', 'q.score', 'q.submitted_at', 'u.first_name', 'u.last_name']) : collect(),
             'esEstudiante' => $matricula !== null,
             'gestiona' => $gestiona,
+            'revisionVisible' => self::revisionVisible($c),
+            'revisionDesde' => self::revisionDesde($c),
         ];
     }
 
@@ -227,7 +228,8 @@ class CuestionarioService
 
         $cuestionario = DB::table('assessments as a')->join('quiz_settings as s', 's.assessment_id', '=', 'a.id')->join('sections', 'sections.id', '=', 'a.section_id')
             ->join('subjects', 'subjects.id', '=', 'sections.subject_id')->where('a.id', $intento->assessment_id)
-            ->first(['a.id', 'a.ulid', 'a.title', 's.navigation', 's.review_published', 'subjects.code', 'sections.ulid as seccion']);
+            ->first(['a.id', 'a.ulid', 'a.title', 'a.closes_at', 's.navigation', 's.review_published', 'subjects.code', 'sections.ulid as seccion']);
+        $cuestionario->revision_visible = self::revisionVisible($cuestionario);
         $preguntas = DB::table('attempt_answers as r')->join('questions as p', 'p.id', '=', 'r.question_id')->where('r.attempt_id', $intento->id)->orderBy('r.position')
             ->get(['r.id as respuesta_id', 'r.position', 'r.selected_option_id', 'r.answer_text', 'r.score', 'p.id', 'p.question_type', 'p.statement', 'p.justification'])
             ->each(fn ($p) => $p->opciones = DB::table('question_options')->where('question_id', $p->id)->orderBy('position')->get(['id', 'text', 'is_correct']));
@@ -266,21 +268,24 @@ class CuestionarioService
     }
 
     /**
-     * Publica la revisión del cuestionario (RF16): cada estudiante ve en su intento la respuesta correcta, sus puntos
-     * y la justificación. Avisa a los estudiantes que lo intentaron.
+     * Minutos tras el cierre en que la corrección se muestra sola y se aceptan solicitudes de revisión (ADR-040).
      */
-    public function publicarRevision(User $docente, int $seccionId, string $ulid): void
+    public static function demoraRevision(): int
     {
-        abort_unless($this->alcance->puedeEnSeccion($docente, 'cuestionarios.gestionar', $seccionId), 403);
-        $datos = $this->cuestionario($docente, $seccionId, $ulid);
-        $c = $datos['cuestionario'];
-        if ($datos['estado'] !== 'cerrada') {
-            throw ValidationException::withMessages(['revision' => __('La revisión se publica cuando el cuestionario cierra.')]);
-        }
+        return (int) (json_decode((string) DB::table('system_settings')->where('key', 'quiz_review_delay_minutes')->value('value'), true) ?? 10);
+    }
 
-        DbContext::run(fn () => DB::table('quiz_settings')->where('assessment_id', $c->id)->update(['review_published' => true]), 'quiz_review.published');
+    /**
+     * Momento desde el que se ve la corrección del cuestionario: su cierre más la demora.
+     */
+    public static function revisionDesde(object $cuestionario): Carbon
+    {
+        return Carbon::parse($cuestionario->closes_at)->addMinutes(self::demoraRevision());
+    }
 
-        RevisionCuestionarioPublicada::dispatch((int) $c->id);
+    public static function revisionVisible(object $cuestionario): bool
+    {
+        return now()->gte(self::revisionDesde($cuestionario));
     }
 
     /**
