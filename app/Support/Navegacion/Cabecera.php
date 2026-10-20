@@ -4,7 +4,6 @@ namespace App\Support\Navegacion;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
  * Datos del Layout Aplicación: usuario, roles, menú, período activo, asistencia abierta y avisos sin leer
@@ -25,7 +24,7 @@ class Cabecera
 
         return [
             'usuario' => $usuario,
-            'iniciales' => Str::upper(Str::substr($usuario->first_name, 0, 1).Str::substr($usuario->last_name, 0, 1)),
+            'iniciales' => $usuario->iniciales(),
             'roles' => $usuario->getRoleNames()->map(fn (string $rol) => __('roles.'.$rol))->join(', ', ' y '),
             'menu' => $this->menu->para($usuario),
             'periodoActivo' => DB::table('academic_periods')->where('status', 'active')->value('name'),

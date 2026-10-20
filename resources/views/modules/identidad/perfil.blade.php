@@ -1,7 +1,7 @@
 {{-- Mi perfil (maqueta 16). --}}
 <div class="flex flex-col gap-5">
     <div class="flex flex-wrap items-center gap-4">
-        <x-ui.avatar :iniciales="\Illuminate\Support\Str::upper(\Illuminate\Support\Str::substr($usuario->first_name, 0, 1).\Illuminate\Support\Str::substr($usuario->last_name, 0, 1))" tamano="lg" />
+        <x-ui.avatar :iniciales="$usuario->iniciales()" :foto="$usuario->avatar_url" tamano="lg" />
         <x-ui.encabezado :titulo="$usuario->fullName()" :subtitulo="$usuario->institutional_email">
             <div class="mt-2 flex flex-wrap gap-1">
                 @foreach ($usuario->getRoleNames() as $rol)

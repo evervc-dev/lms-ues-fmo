@@ -86,7 +86,7 @@
                     <x-ui.dropdown alinear="derecha" ancho="w-64">
                         <x-slot:disparador>
                             <span class="flex items-center gap-2 rounded-lg p-1 hover:bg-zinc-100">
-                                <x-ui.avatar :iniciales="$iniciales" />
+                                <x-ui.avatar :iniciales="$iniciales" :foto="$usuario->avatar_url" />
                                 <span class="hidden text-left leading-tight lg:block">
                                     <span class="block text-sm font-semibold text-texto">{{ $usuario->fullName() }}</span>
                                     <span class="block text-xs text-texto-suave">{{ $roles }}</span>
@@ -147,7 +147,7 @@
         @endpersist
 
         <div @class(['transition-[padding]', 'pt-[6.25rem]' => $usuario->is_emergency, 'pt-16' => ! $usuario->is_emergency]) :class="$store.menu.contraido ? 'lg:pl-[4.5rem]' : 'lg:pl-72'">
-            <main id="contenido" class="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6 lg:px-8">
+            <main id="contenido" class="mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-3 py-5 sm:px-4 lg:px-5">
                 <x-ui.breadcrumbs :migas="$migas" />
                 @if ($encabezado && ($title || isset($acciones)))
                     <div class="flex flex-wrap items-end justify-between gap-3">

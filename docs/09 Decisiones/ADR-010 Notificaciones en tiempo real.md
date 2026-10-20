@@ -9,6 +9,8 @@ fuentes: [Requerimientos.pdf p.21]
 
 # ADR-010 · ¿Cómo llega una notificación en menos de 30 s?
 
+> **18/10/2026:** el contador y el autoguardado de los exámenes **no** usan Reverb: ver [[ADR-042 Flujo del examen sin depender de Reverb]]. Reverb queda para avisos y monitores.
+
 ## Contexto
 [[RNF12]] exige notificaciones en la plataforma en menos de 30 s, sin duplicados.
 

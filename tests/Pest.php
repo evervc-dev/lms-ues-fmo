@@ -5,6 +5,7 @@ use App\Support\DbContext;
 use Database\Seeders\BaseSystemSeeder;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
+use Tests\BrowserTestCase;
 use Tests\TestCase;
 
 /*
@@ -21,6 +22,9 @@ use Tests\TestCase;
 pest()->extend(TestCase::class)
  // ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
     ->in('Feature');
+
+// Las pruebas de navegador cargan el build real de Vite (tests/BrowserTestCase.php).
+pest()->extend(BrowserTestCase::class)->in('Browser');
 
 /*
 |--------------------------------------------------------------------------
@@ -109,4 +113,15 @@ function escenario(): array
 
         return compact('docente', 'coordinador', 'jefe', 'estudiante', 'administrador', 'soporte', 'dia', 'dcnm', 'isi', 'plan', 'periodo', 'prn', 'mat', 'aula', 'seccion', 'ulid', 'otra', 'otraUlid', 'matricula');
     });
+}
+
+/**
+ * Pruebas de navegador: acepta los wire:confirm de la página actual. Playwright rechaza los diálogos nativos por
+ * defecto; se vuelve a llamar después de cada navegación completa.
+ */
+function aceptarConfirmaciones(mixed $pagina): mixed
+{
+    $pagina->script('window.confirm = () => true');
+
+    return $pagina;
 }

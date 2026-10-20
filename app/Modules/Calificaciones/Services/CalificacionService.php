@@ -3,6 +3,7 @@
 namespace App\Modules\Calificaciones\Services;
 
 use App\Models\User;
+use App\Modules\Calificaciones\Events\NotasPublicadas;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Support\Collection;
@@ -142,11 +143,15 @@ class CalificacionService
         $item = DB::table('grade_items')->where('id', $itemId)->first() ?? abort(404);
         abort_unless($this->alcance->puedeEnSeccion($docente, 'calificaciones.gestionar', (int) $item->section_id), 403);
 
-        return DbContext::run(function () use ($itemId) {
+        $publicadas = DbContext::run(function () use ($itemId) {
             DB::table('grade_items')->where('id', $itemId)->update(['is_published' => true, 'updated_at' => now()]);
 
             return DB::table('grades')->where('grade_item_id', $itemId)->where('status', 'draft')->update(['status' => 'published', 'published_at' => now(), 'updated_at' => now()]);
         }, 'grades.published');
+
+        NotasPublicadas::dispatch($itemId);
+
+        return $publicadas;
     }
 
     /**

@@ -34,3 +34,6 @@ Thumbs.db
 
 # Variables de la pila Docker local
 /docker/.env
+
+# Capturas de las pruebas de navegador (Pest Browser)
+/tests/Browser/Screenshots

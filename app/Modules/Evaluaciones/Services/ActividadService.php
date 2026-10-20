@@ -21,7 +21,7 @@ class ActividadService
 {
     public const POLITICAS = ['strict' => 'Cierre estricto', 'grace' => 'Gracia sin penalización', 'grace_penalty' => 'Gracia con penalización'];
 
-    public function __construct(private Alcance $alcance) {}
+    public function __construct(private Alcance $alcance, private ProrrogaService $prorrogas) {}
 
     /**
      * Actividades de la sección por cómputo. Para el estudiante, el estado de su entrega o intento.
@@ -65,17 +65,28 @@ class ActividadService
             ->first(['a.*', 's.*', 'g.weight_percent', 'g.is_published', 'g.id as item_id']) ?? abort(404);
         $tarea->extensiones = json_decode((string) $tarea->allowed_extensions, true) ?: [];
         $matricula = $this->matricula($usuario, $seccionId);
+        $entrega = $matricula ? DB::table('submissions')->where('assessment_id', $tarea->id)->where('enrollment_id', $matricula)->where('status', 'submitted')->orderByDesc('attempt_number')->first() : null;
+        // La revisión (nota, retroalimentación y rúbrica) se ve solo con las notas publicadas (ADR-006).
+        $publicada = $matricula !== null && (bool) $tarea->is_published;
+        $estado = $this->estado($tarea);
+        // Con prórroga de entrega vigente, para este estudiante la tarea sigue abierta y sin penalización (ADR-040).
+        $prorroga = $matricula ? $this->prorrogas->vigente($matricula, (int) $tarea->id, 'submission') : null;
+        if ($prorroga && in_array($estado, ['gracia', 'cerrada'], true)) {
+            $estado = 'prorroga';
+        }
 
         return [
             'tarea' => $tarea,
-            'estado' => $this->estado($tarea),
-            'entrega' => $matricula ? DB::table('submissions')->where('assessment_id', $tarea->id)->where('enrollment_id', $matricula)->where('status', 'submitted')->orderByDesc('attempt_number')->first() : null,
+            'estado' => $estado,
+            'prorroga' => $prorroga,
+            'entrega' => $entrega,
             'archivos' => $matricula ? DB::table('submission_files')->join('submissions', 'submissions.id', '=', 'submission_files.submission_id')
                 ->where('submissions.assessment_id', $tarea->id)->where('submissions.enrollment_id', $matricula)->where('submissions.status', 'submitted')
                 ->get(['submission_files.original_name', 'submission_files.bytes']) : collect(),
-            'retroalimentacion' => $matricula ? DB::table('submission_feedback')->join('submissions', 'submissions.id', '=', 'submission_feedback.submission_id')
-                ->where('submissions.assessment_id', $tarea->id)->where('submissions.enrollment_id', $matricula)->pluck('submission_feedback.comment') : collect(),
-            'nota' => $matricula && $tarea->is_published ? DB::table('grades')->where('grade_item_id', $tarea->item_id)->where('enrollment_id', $matricula)->where('status', 'published')->first(['score', 'comment']) : null,
+            'retroalimentacion' => $publicada ? DB::table('submission_feedback')->join('submissions', 'submissions.id', '=', 'submission_feedback.submission_id')
+                ->where('submissions.assessment_id', $tarea->id)->where('submissions.enrollment_id', $matricula)->orderBy('submission_feedback.id')->pluck('submission_feedback.comment') : collect(),
+            'nota' => $publicada ? DB::table('grades')->where('grade_item_id', $tarea->item_id)->where('enrollment_id', $matricula)->where('status', 'published')->first(['score', 'score_before_penalty', 'comment']) : null,
+            'desglose' => $publicada && $entrega ? $this->desgloseRubrica((int) $entrega->id) : collect(),
             'esEstudiante' => $matricula !== null,
             'gestiona' => $this->alcance->puedeEnSeccion($usuario, 'tareas.gestionar', $seccionId),
         ];
@@ -92,7 +103,7 @@ class ActividadService
         $matricula = $this->matricula($estudiante, $seccionId) ?? abort(403);
         $estado = $datos['estado'];
 
-        if (! in_array($estado, ['abierta', 'gracia'], true)) {
+        if (! in_array($estado, ['abierta', 'gracia', 'prorroga'], true)) {
             throw ValidationException::withMessages(['archivo' => $estado === 'proxima' ? __('La tarea aún no abre.') : __('La tarea ya cerró.')]);
         }
         $extension = strtolower($archivo->getClientOriginalExtension());
@@ -213,8 +224,9 @@ class ActividadService
             foreach ($puntos as $p) {
                 DB::table('submission_rubric_scores')->insert(['submission_id' => $entrega->id, 'criterion_id' => $p->criterion_id, 'level_id' => $p->id, 'points' => $p->points]);
             }
+            // Una retroalimentación por docente y entrega: al recalificar se reemplaza, no se duplica.
             if ($comentario) {
-                DB::table('submission_feedback')->insert(['submission_id' => $entrega->id, 'comment' => $comentario, 'author_id' => $docente->id, 'created_at' => now(), 'updated_at' => now()]);
+                DB::table('submission_feedback')->updateOrInsert(['submission_id' => $entrega->id, 'author_id' => $docente->id], ['comment' => $comentario, 'updated_at' => now(), 'created_at' => now()]);
             }
             DB::table('grades')->updateOrInsert(['grade_item_id' => $tarea->item_id, 'enrollment_id' => $entrega->enrollment_id], [
                 'section_id' => $entrega->section_id, 'score' => $final, 'score_before_penalty' => $nota, 'comment' => $comentario, 'graded_by' => $docente->id,
@@ -246,6 +258,18 @@ class ActividadService
         return $this->alcance->secciones($entregas, $docente, 'calificaciones.gestionar')->get()
             ->concat($this->alcance->secciones($ensayos, $docente, 'calificaciones.gestionar', 'a.section_id')->get())
             ->sortBy('closes_at')->values();
+    }
+
+    /**
+     * Puntos de la rúbrica por criterio de una entrega: lo que el estudiante ve en su revisión (CP-RF15-06).
+     *
+     * @return Collection<int, object>
+     */
+    public function desgloseRubrica(int $entregaId): Collection
+    {
+        return DB::table('submission_rubric_scores as s')->join('rubric_criteria as c', 'c.id', '=', 's.criterion_id')->join('rubric_levels as l', 'l.id', '=', 's.level_id')
+            ->where('s.submission_id', $entregaId)->orderBy('c.position')
+            ->get(['c.id', 'c.name as criterio', 'l.name as nivel', 's.points', DB::raw('(select max(x.points) from rubric_levels x where x.criterion_id = c.id) as maximo')]);
     }
 
     public function estado(object $actividad): string

@@ -1,34 +1,37 @@
 {{-- Detalle de usuario (RF04). --}}
 <div class="flex flex-col gap-5">
-    <x-ui.encabezado :titulo="$usuario->fullName()" :subtitulo="$usuario->institutional_email">
-        <div class="mt-2 flex flex-wrap gap-1">
-            @foreach ($usuario->roles as $rol)
-                <x-ui.badge color="marca">{{ __('roles.'.$rol->name) }}</x-ui.badge>
-            @endforeach
-            <x-ui.badge :color="$usuario->is_active ? 'verde' : 'gris'">{{ $usuario->is_active ? __('Activo') : __('Inactivo') }}</x-ui.badge>
-            @if ($esEmergencia)
-                <x-ui.badge color="rojo">{{ __('Cuenta de emergencia') }}</x-ui.badge>
+    <div class="flex flex-wrap items-center gap-4">
+        <x-ui.avatar :iniciales="$usuario->iniciales()" :foto="$usuario->avatar_url" tamano="lg" />
+        <x-ui.encabezado :titulo="$usuario->fullName()" :subtitulo="$usuario->institutional_email" class="flex-1">
+            <div class="mt-2 flex flex-wrap gap-1">
+                @foreach ($usuario->roles as $rol)
+                    <x-ui.badge color="marca">{{ __('roles.'.$rol->name) }}</x-ui.badge>
+                @endforeach
+                <x-ui.badge :color="$usuario->is_active ? 'verde' : 'gris'">{{ $usuario->is_active ? __('Activo') : __('Inactivo') }}</x-ui.badge>
+                @if ($esEmergencia)
+                    <x-ui.badge color="rojo">{{ __('Cuenta de emergencia') }}</x-ui.badge>
+                @endif
+                @if ($creaDocentes)
+                    <x-ui.badge color="ambar">{{ __('Puede crear docentes') }}</x-ui.badge>
+                @endif
+            </div>
+            @if ($editaDatos || $cambiaRoles || $concedeCrearDocente)
+                <x-slot:acciones>
+                    @if ($concedeCrearDocente)
+                        <x-ui.button variante="secundario" icono="academic-cap" wire:click="permitirCrearDocentes({{ $creaDocentes ? 'false' : 'true' }})">
+                            {{ $creaDocentes ? __('Retirar «crear docentes»') : __('Permitir crear docentes') }}
+                        </x-ui.button>
+                    @endif
+                    @if ($editaDatos)
+                        <x-ui.button variante="secundario" icono="user-circle" wire:click="editarDatos">{{ __('Editar datos') }}</x-ui.button>
+                    @endif
+                    @if ($cambiaRoles && ! ($esEmergencia || $esPropio))
+                        <x-ui.button icono="shield-check" wire:click="editarRoles">{{ __('Roles y asignaciones') }}</x-ui.button>
+                    @endif
+                </x-slot:acciones>
             @endif
-            @if ($creaDocentes)
-                <x-ui.badge color="ambar">{{ __('Puede crear docentes') }}</x-ui.badge>
-            @endif
-        </div>
-        @if ($editaDatos || $cambiaRoles || $concedeCrearDocente)
-            <x-slot:acciones>
-                @if ($concedeCrearDocente)
-                    <x-ui.button variante="secundario" icono="academic-cap" wire:click="permitirCrearDocentes({{ $creaDocentes ? 'false' : 'true' }})">
-                        {{ $creaDocentes ? __('Retirar «crear docentes»') : __('Permitir crear docentes') }}
-                    </x-ui.button>
-                @endif
-                @if ($editaDatos)
-                    <x-ui.button variante="secundario" icono="user-circle" wire:click="editarDatos">{{ __('Editar datos') }}</x-ui.button>
-                @endif
-                @if ($cambiaRoles && ! ($esEmergencia || $esPropio))
-                    <x-ui.button icono="shield-check" wire:click="editarRoles">{{ __('Roles y asignaciones') }}</x-ui.button>
-                @endif
-            </x-slot:acciones>
-        @endif
-    </x-ui.encabezado>
+        </x-ui.encabezado>
+    </div>
 
     <div class="grid gap-5 lg:grid-cols-2">
         <x-ui.card :titulo="__('Asignaciones vigentes')">

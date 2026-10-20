@@ -97,6 +97,8 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Laravel envía las fechas sin desfase: la sesión de PostgreSQL usa la misma zona que la app (ADR-041).
+            'timezone' => env('APP_TIMEZONE', 'America/El_Salvador'),
         ],
 
         'sqlsrv' => [

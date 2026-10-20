@@ -1,7 +1,7 @@
 ---
 tipo: adr
 id: ADR-037
-estado: pendiente
+estado: aceptada
 fecha: 2026-10-17
 afecta: ["[[RF04]]", "[[RF08]]", "[[RF09]]", "[[Matriz RBAC]]", "[[ADR-030 Matrícula ampliada]]", "[[ADR-032 Ajustes por el documento de roles]]", "[[ADR-036 Auditoría de asignaciones académicas]]"]
 fuentes: ["Definición de la jerarquía de usuarios del equipo (17/10/2026)"]
@@ -17,7 +17,7 @@ Hasta ahora solo el Administrador creaba usuarios y asignaba roles. El Coordinad
 - **Coordinador:** sin creación de usuarios; asigna docentes e inscribe estudiantes en su ámbito.
 
 ## Decisión
-*Definida por el equipo el 17/10/2026; pendiente de aceptación.*
+*Definida y aceptada por el equipo el 17/10/2026.*
 
 1. **Roles que asigna cada rol** (`JerarquiaService::ROLES_QUE_ASIGNA`):
    - **Administrador:** todos los roles. Es el **único** que desactiva y reactiva cuentas.
@@ -43,6 +43,7 @@ Hasta ahora solo el Administrador creaba usuarios y asignaba roles. El Coordinad
 6. **Soporte matricula** en cualquier sección (`matricula.gestionar` G), con el mismo control de choque de horario y de cupo. Lo «extemporáneo» es de procedimiento: el período no tiene una ventana de matrícula. La matrícula queda con `enrolled_via = 'admin'` y el `enrolled_by` de Soporte.
 
 ## Consecuencias
+- Conceder o retirar `usuarios.crear-docente` queda en `audit_logs`: trigger `model_has_permissions_audit` (`database/sql/pgsql/07_audit_permissions.sql`, migración `2026_10_17_000000_audit_direct_permissions`).
 - Reemplaza el punto 2 de [[ADR-032 Ajustes por el documento de roles]] («Soporte no matricula») y la parte del punto 6 que decía «el Jefe no asigna docentes».
 - Permisos nuevos en la [[Matriz RBAC]]: `usuarios.crear-docente` (directo, sin rol), `usuarios.roles.asignar` (Jefe D) y `secciones.cupo` (Adm G, Jefe D).
 - Cambian los alcances de:
@@ -55,6 +56,5 @@ Hasta ahora solo el Administrador creaba usuarios y asignaba roles. El Coordinad
 - «Auxiliares» no es un rol del sistema; no se crea.
 
 ## Pendiente
-- `model_has_permissions` (el permiso directo `usuarios.crear-docente`) no tiene trigger de auditoría en `02_audit.sql`. Conceder o retirar el permiso no deja rastro en `audit_logs` hasta agregarlo (requiere una migración, como en ADR-036).
 - Si se quiere distinguir la matrícula de Soporte en `enrolled_via` (p. ej. `support`), hace falta cambiar el CHECK `enrollments_via`.
 - La importación de docentes no crea su perfil docente; esto ya pasaba antes. Se registra como defecto aparte.

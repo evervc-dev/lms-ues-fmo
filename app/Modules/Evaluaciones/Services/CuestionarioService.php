@@ -10,6 +10,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
  * Cuestionarios (RF16, ADR-009; Flujo Resolución de cuestionario) y bancos de preguntas.
@@ -149,10 +150,10 @@ class CuestionarioService
             'aciertos' => $gestiona && $estado === 'cerrada' ? $this->aciertos((int) $c->id) : collect(),
             'preguntas' => (int) DB::table('quiz_question_rules')->where('assessment_id', $c->id)->sum('quantity'),
             'misIntentos' => $matricula ? DB::table('quiz_attempts')->where('assessment_id', $c->id)->where('enrollment_id', $matricula)->orderBy('attempt_number')->get() : collect(),
-            'intentos' => $gestiona ? DB::table('quiz_attempts as q')->join('enrollments as e', 'e.id', '=', 'q.enrollment_id')->join('users as u', 'u.id', '=', 'e.student_id')
-                ->where('q.assessment_id', $c->id)->orderBy('u.last_name')->get(['q.id', 'q.ulid', 'q.status', 'q.score', 'q.submitted_at', 'u.first_name', 'u.last_name']) : collect(),
             'esEstudiante' => $matricula !== null,
             'gestiona' => $gestiona,
+            'revisionVisible' => self::revisionVisible($c),
+            'revisionDesde' => self::revisionDesde($c),
         ];
     }
 
@@ -226,10 +227,12 @@ class CuestionarioService
 
         $cuestionario = DB::table('assessments as a')->join('quiz_settings as s', 's.assessment_id', '=', 'a.id')->join('sections', 'sections.id', '=', 'a.section_id')
             ->join('subjects', 'subjects.id', '=', 'sections.subject_id')->where('a.id', $intento->assessment_id)
-            ->first(['a.id', 'a.ulid', 'a.title', 's.navigation', 's.review_published', 'subjects.code', 'sections.ulid as seccion']);
+            ->first(['a.id', 'a.ulid', 'a.title', 'a.closes_at', 's.navigation', 's.review_published', 'subjects.code', 'sections.ulid as seccion']);
+        $cuestionario->revision_visible = self::revisionVisible($cuestionario);
         $preguntas = DB::table('attempt_answers as r')->join('questions as p', 'p.id', '=', 'r.question_id')->where('r.attempt_id', $intento->id)->orderBy('r.position')
-            ->get(['r.id as respuesta_id', 'r.position', 'r.selected_option_id', 'r.answer_text', 'r.score', 'p.id', 'p.question_type', 'p.statement', 'p.justification'])
-            ->each(fn ($p) => $p->opciones = DB::table('question_options')->where('question_id', $p->id)->orderBy('position')->get(['id', 'text', 'is_correct']));
+            ->get(['r.id as respuesta_id', 'r.position', 'r.selected_option_id', 'r.answer_text', 'r.score', 'p.id', 'p.question_type', 'p.statement', 'p.justification']);
+        $opciones = DB::table('question_options')->whereIn('question_id', $preguntas->pluck('id'))->orderBy('position')->get(['id', 'question_id', 'text', 'is_correct'])->groupBy('question_id');
+        $preguntas->each(fn ($p) => $p->opciones = ($opciones[$p->id] ?? collect())->values());
 
         return [
             'intento' => DB::table('quiz_attempts')->where('id', $intento->id)->first(),
@@ -239,17 +242,29 @@ class CuestionarioService
         ];
     }
 
+    /**
+     * Guarda una respuesta del intento propio. Solo se escribe si el intento sigue en curso y dentro del límite, en
+     * la misma sentencia: una corrección simultánea (docente o job) no queda con una respuesta posterior (ADR-042).
+     */
     public function guardarRespuesta(User $estudiante, string $ulid, int $respuestaId, ?int $opcion, ?string $texto): void
     {
-        $datos = $this->intento($estudiante, $ulid);
-        if ($datos['intento']->status !== 'in_progress') {
-            throw ValidationException::withMessages(['intento' => __('El intento ya terminó.')]);
-        }
-        $pregunta = $datos['preguntas']->firstWhere('respuesta_id', $respuestaId) ?? abort(404);
-        if ($opcion !== null && ! $pregunta->opciones->contains('id', $opcion)) {
+        $respuesta = DB::table('attempt_answers as r')->join('quiz_attempts as q', 'q.id', '=', 'r.attempt_id')->join('enrollments as e', 'e.id', '=', 'q.enrollment_id')
+            ->where('r.id', $respuestaId)->where('q.ulid', $ulid)->first(['r.question_id', 'q.id as intento', 'q.status', 'q.deadline_at', 'e.student_id']) ?? abort(404);
+        abort_unless((int) $respuesta->student_id === $estudiante->id, 403);
+        if ($opcion !== null && ! DB::table('question_options')->where('id', $opcion)->where('question_id', $respuesta->question_id)->exists()) {
             abort(422);
         }
-        DB::table('attempt_answers')->where('id', $respuestaId)->update(['selected_option_id' => $opcion, 'answer_text' => $texto, 'saved_at' => now()]);
+
+        $guardada = DB::table('attempt_answers')->where('id', $respuestaId)
+            ->whereExists(fn ($q) => $q->selectRaw('1')->from('quiz_attempts')->whereColumn('quiz_attempts.id', 'attempt_answers.attempt_id')
+                ->where('quiz_attempts.status', 'in_progress')->where('quiz_attempts.deadline_at', '>=', now()))
+            ->update(['selected_option_id' => $opcion, 'answer_text' => $texto === null ? null : mb_substr($texto, 0, 10000), 'saved_at' => now()]);
+        if ($guardada === 0) {
+            if ($respuesta->status === 'in_progress') {
+                $this->corregir((int) $respuesta->intento, soloSiVencio: true, evento: 'quiz_attempt.expired');
+            }
+            throw ValidationException::withMessages(['intento' => __('El intento ya terminó.')]);
+        }
     }
 
     /**
@@ -262,6 +277,181 @@ class CuestionarioService
         if ($datos['intento']->status === 'in_progress') {
             $this->corregir((int) $datos['intento']->id);
         }
+    }
+
+    /**
+     * Minutos tras el cierre en que la corrección se muestra sola y se aceptan solicitudes de revisión (ADR-040).
+     */
+    public static function demoraRevision(): int
+    {
+        return (int) (json_decode((string) DB::table('system_settings')->where('key', 'quiz_review_delay_minutes')->value('value'), true) ?? 10);
+    }
+
+    /** Minutos máximos que el docente puede dar después del cierre del cuestionario (ADR-042). */
+    public const TIEMPO_EXTRA_MAXIMO = 30;
+
+    /**
+     * Fin efectivo del cuestionario: su cierre o el límite del último intento aún en curso con tiempo extra, el que
+     * sea mayor. Los intentos ya enviados no retrasan la corrección.
+     */
+    public static function finEfectivo(object $cuestionario): Carbon
+    {
+        $cierre = Carbon::parse($cuestionario->closes_at);
+        $ultimo = DB::table('quiz_attempts')->where('assessment_id', $cuestionario->id)->where('status', 'in_progress')->max('deadline_at');
+
+        return $ultimo !== null && Carbon::parse($ultimo)->gt($cierre) ? Carbon::parse($ultimo) : $cierre;
+    }
+
+    /**
+     * Momento desde el que se ve la corrección: el fin efectivo más la demora. Así nadie la ve mientras otro
+     * estudiante sigue respondiendo con tiempo extra (ADR-040, ADR-042).
+     */
+    public static function revisionDesde(object $cuestionario): Carbon
+    {
+        return self::finEfectivo($cuestionario)->addMinutes(self::demoraRevision());
+    }
+
+    public static function revisionVisible(object $cuestionario): bool
+    {
+        return now()->gte(self::revisionDesde($cuestionario));
+    }
+
+    /**
+     * Recalcula la nota del intento y la de la actividad tras cambiar los puntos de una respuesta (RF35).
+     * No abre transacción: se llama dentro del DbContext::run() de quien cambia los puntos.
+     */
+    public function recalcularIntento(int $intentoId): void
+    {
+        $this->registrarNota($intentoId);
+    }
+
+    /**
+     * Cierra y corrige los intentos cuyo tiempo venció sin que el estudiante los enviara (cerró el navegador, perdió
+     * la conexión). Lo corre el job CerrarIntentosVencidos cada minuto; idempotente.
+     */
+    public function cerrarVencidos(): int
+    {
+        $vencidos = DB::table('quiz_attempts')->where('status', 'in_progress')->where('deadline_at', '<', now())->pluck('id');
+        $cerrados = 0;
+        foreach ($vencidos as $id) {
+            // Un intento que falla (p. ej. período cerrado) no detiene a los demás.
+            try {
+                DbContext::system(fn () => $this->corregir((int) $id, soloSiVencio: true, evento: 'quiz_attempt.expired'));
+                $cerrados++;
+            } catch (Throwable $excepcion) {
+                report($excepcion);
+            }
+        }
+
+        return $cerrados;
+    }
+
+    /**
+     * Monitor del docente (RF16, ADR-042): cada estudiante de la sección con su intento más reciente.
+     *
+     * @return array{cuestionario: object, filas: Collection<int, object>, resumen: array{sin_empezar: int, en_curso: int, enviados: int}, finEfectivo: Carbon, topeExtra: Carbon, revisionDesde: Carbon, enVivo: bool}
+     */
+    public function monitor(User $docente, int $seccionId, string $ulid): array
+    {
+        abort_unless($this->alcance->puedeEnSeccion($docente, 'cuestionarios.gestionar', $seccionId), 403);
+        $c = $this->cuestionarioDeSeccion($seccionId, $ulid);
+
+        $intentos = DB::table('quiz_attempts')->where('assessment_id', $c->id)->orderBy('attempt_number')->get()->keyBy('enrollment_id');
+        $respondidas = DB::table('attempt_answers')->join('quiz_attempts', 'quiz_attempts.id', '=', 'attempt_answers.attempt_id')
+            ->where('quiz_attempts.assessment_id', $c->id)->where(fn ($q) => $q->whereNotNull('attempt_answers.selected_option_id')->orWhere('attempt_answers.answer_text', '!=', ''))
+            ->groupBy('attempt_answers.attempt_id')->selectRaw('attempt_answers.attempt_id, count(*) as total')->pluck('total', 'attempt_id');
+        $totales = DB::table('attempt_answers')->join('quiz_attempts', 'quiz_attempts.id', '=', 'attempt_answers.attempt_id')
+            ->where('quiz_attempts.assessment_id', $c->id)->groupBy('attempt_answers.attempt_id')->selectRaw('attempt_answers.attempt_id, count(*) as total')->pluck('total', 'attempt_id');
+
+        $filas = DB::table('enrollments as e')->join('users as u', 'u.id', '=', 'e.student_id')->where('e.section_id', $seccionId)->where('e.status', 'active')
+            ->orderBy('u.last_name')->orderBy('u.first_name')->get(['e.id as matricula', 'u.first_name', 'u.last_name'])
+            ->each(function (object $f) use ($intentos, $respondidas, $totales): void {
+                $i = $intentos[$f->matricula] ?? null;
+                $f->intento = $i;
+                $f->estado = $i === null ? 'sin_empezar' : ($i->status === 'in_progress' ? 'en_curso' : 'enviado');
+                $f->segundos = $i && $i->status === 'in_progress' ? max(0, (int) now()->diffInSeconds(Carbon::parse($i->deadline_at), false)) : null;
+                $f->respondidas = $i ? (int) ($respondidas[$i->id] ?? 0) : 0;
+                $f->preguntas = $i ? (int) ($totales[$i->id] ?? 0) : 0;
+            });
+
+        $resumen = ['sin_empezar' => $filas->where('estado', 'sin_empezar')->count(), 'en_curso' => $filas->where('estado', 'en_curso')->count(), 'enviados' => $filas->where('estado', 'enviado')->count()];
+        $fin = self::finEfectivo($c);
+
+        return [
+            'cuestionario' => $c,
+            'filas' => $filas,
+            'resumen' => $resumen,
+            'finEfectivo' => $fin,
+            'topeExtra' => Carbon::parse($c->closes_at)->addMinutes(self::TIEMPO_EXTRA_MAXIMO),
+            'revisionDesde' => $fin->copy()->addMinutes(self::demoraRevision()),
+            // Se actualiza solo mientras el cuestionario está abierto o queda alguien respondiendo.
+            'enVivo' => $resumen['en_curso'] > 0 || now()->between(Carbon::parse($c->opens_at), Carbon::parse($c->closes_at)),
+        ];
+    }
+
+    /**
+     * El docente cierra un intento en curso: se corrige y se envía con lo guardado.
+     */
+    public function cerrarIntento(User $docente, int $seccionId, string $cuestionarioUlid, string $intentoUlid): void
+    {
+        $intento = $this->intentoDelMonitor($docente, $seccionId, $cuestionarioUlid, $intentoUlid);
+        if ($intento->status !== 'in_progress') {
+            throw ValidationException::withMessages(['intento' => __('El intento ya terminó.')]);
+        }
+
+        $this->corregir((int) $intento->id, evento: 'quiz_attempt.closed_by_teacher');
+    }
+
+    /**
+     * Da minutos extra a intentos en curso: los indicados o, sin lista, todos los de la actividad. El límite nuevo
+     * nunca pasa de TIEMPO_EXTRA_MAXIMO minutos después del cierre (ADR-042). Devuelve cuántos se ampliaron.
+     *
+     * @param  array<int, string>|null  $intentos  ulids; null = todos los intentos en curso
+     */
+    public function darTiempo(User $docente, int $seccionId, string $cuestionarioUlid, ?array $intentos, int $minutos): int
+    {
+        abort_unless($this->alcance->puedeEnSeccion($docente, 'cuestionarios.gestionar', $seccionId), 403);
+        $c = $this->cuestionarioDeSeccion($seccionId, $cuestionarioUlid);
+        if ($minutos < 1 || $minutos > 60) {
+            throw ValidationException::withMessages(['minutos' => __('Dé entre 1 y 60 minutos.')]);
+        }
+        if ($intentos === []) {
+            throw ValidationException::withMessages(['minutos' => __('Elija al menos un estudiante con el intento en curso.')]);
+        }
+        $tope = Carbon::parse($c->closes_at)->addMinutes(self::TIEMPO_EXTRA_MAXIMO);
+
+        return DbContext::run(function () use ($c, $intentos, $minutos, $tope) {
+            $enCurso = DB::table('quiz_attempts')->where('assessment_id', $c->id)->where('status', 'in_progress')
+                ->when($intentos !== null, fn ($q) => $q->whereIn('ulid', $intentos))->lockForUpdate()->get(['id', 'deadline_at']);
+            $ampliados = 0;
+            foreach ($enCurso as $i) {
+                // Si el intento ya venció (el job aún no lo cerró), los minutos cuentan desde ahora.
+                $nuevo = Carbon::parse($i->deadline_at)->max(now())->addMinutes($minutos)->min($tope);
+                if ($nuevo->gt(Carbon::parse($i->deadline_at))) {
+                    DB::table('quiz_attempts')->where('id', $i->id)->update(['deadline_at' => $nuevo, 'updated_at' => now()]);
+                    $ampliados++;
+                }
+            }
+
+            return $ampliados;
+        }, 'quiz_attempt.extended');
+    }
+
+    /**
+     * Datos mínimos del cuestionario para el monitor y sus acciones (se consultan cada 15 s).
+     */
+    private function cuestionarioDeSeccion(int $seccionId, string $ulid): object
+    {
+        return DB::table('assessments')->where('section_id', $seccionId)->where('ulid', $ulid)->where('assessment_type', 'quiz')
+            ->first(['id', 'ulid', 'title', 'opens_at', 'closes_at']) ?? abort(404);
+    }
+
+    private function intentoDelMonitor(User $docente, int $seccionId, string $cuestionarioUlid, string $intentoUlid): object
+    {
+        abort_unless($this->alcance->puedeEnSeccion($docente, 'cuestionarios.gestionar', $seccionId), 403);
+        $c = $this->cuestionarioDeSeccion($seccionId, $cuestionarioUlid);
+
+        return DB::table('quiz_attempts')->where('assessment_id', $c->id)->where('ulid', $intentoUlid)->first() ?? abort(404);
     }
 
     public function calificarEnsayo(User $docente, int $respuestaId, float $puntos): void
@@ -281,13 +471,22 @@ class CuestionarioService
     private function vencerSiCorresponde(object $intento): void
     {
         if ($intento->status === 'in_progress' && now()->gt(Carbon::parse($intento->deadline_at))) {
-            $this->corregir((int) $intento->id);
+            $this->corregir((int) $intento->id, soloSiVencio: true, evento: 'quiz_attempt.expired');
         }
     }
 
-    private function corregir(int $intentoId): void
+    /**
+     * Corrige y envía el intento. Bajo bloqueo: el estudiante, el docente o el job pueden cerrarlo a la vez y se
+     * corrige una sola vez. Con `$soloSiVencio`, vuelve a comprobar el límite: si el docente dio minutos extra
+     * mientras tanto, no se cierra (ADR-042).
+     */
+    private function corregir(int $intentoId, bool $soloSiVencio = false, string $evento = 'quiz_attempt.submitted'): void
     {
-        DbContext::run(function () use ($intentoId) {
+        DbContext::run(function () use ($intentoId, $soloSiVencio) {
+            $actual = DB::table('quiz_attempts')->where('id', $intentoId)->lockForUpdate()->first(['status', 'deadline_at']);
+            if ($actual->status !== 'in_progress' || ($soloSiVencio && now()->lte(Carbon::parse($actual->deadline_at)))) {
+                return;
+            }
             $respuestas = DB::table('attempt_answers as r')->join('questions as p', 'p.id', '=', 'r.question_id')->where('r.attempt_id', $intentoId)
                 ->get(['r.id', 'r.selected_option_id', 'r.answer_text', 'p.question_type', 'p.accepted_answers']);
             foreach ($respuestas as $r) {
@@ -301,7 +500,7 @@ class CuestionarioService
             $hayEnsayos = $respuestas->contains('question_type', 'essay');
             DB::table('quiz_attempts')->where('id', $intentoId)->update(['status' => $hayEnsayos ? 'pending_grading' : 'graded', 'submitted_at' => now(), 'updated_at' => now()]);
             $this->registrarNota($intentoId);
-        }, 'quiz_attempt.submitted');
+        }, $evento);
     }
 
     /**
