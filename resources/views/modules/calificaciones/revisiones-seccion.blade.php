@@ -50,7 +50,7 @@
                         <p class="rounded-md bg-amber-50 p-2"><span class="text-texto-suave">{{ __('Estudiante:') }}</span> {{ $item->student_comment }}</p>
 
                         @if ($detalle['puedeResolver'])
-                            <label class="flex items-center gap-2"><input type="checkbox" wire:model.live="decisiones.{{ $item->id }}.cambiar" class="size-4 rounded border-borde text-marca-600 focus:ring-marca-600"> {{ __('Ajustar') }}</label>
+                            <label class="flex items-center gap-2"><input type="checkbox" id="ajustar-{{ $item->id }}" wire:model.live="decisiones.{{ $item->id }}.cambiar" class="size-4 rounded border-borde text-marca-600 focus:ring-marca-600"> {{ __('Ajustar') }}</label>
                             @if ($decisiones[$item->id]['cambiar'] ?? false)
                                 <x-ui.field :etiqueta="match ($item->tipo) { 'pregunta' => __('Puntos de la pregunta (0 a 1)'), 'criterio' => __('Nivel'), default => __('Nota (0 a 10)') }" :para="'valor-'.$item->id" :error="'decisiones.'.$item->id.'.valor'" requerido>
                                     @if ($item->tipo === 'criterio')

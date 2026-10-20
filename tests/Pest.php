@@ -114,3 +114,14 @@ function escenario(): array
         return compact('docente', 'coordinador', 'jefe', 'estudiante', 'administrador', 'soporte', 'dia', 'dcnm', 'isi', 'plan', 'periodo', 'prn', 'mat', 'aula', 'seccion', 'ulid', 'otra', 'otraUlid', 'matricula');
     });
 }
+
+/**
+ * Pruebas de navegador: acepta los wire:confirm de la página actual. Playwright rechaza los diálogos nativos por
+ * defecto; se vuelve a llamar después de cada navegación completa.
+ */
+function aceptarConfirmaciones(mixed $pagina): mixed
+{
+    $pagina->script('window.confirm = () => true');
+
+    return $pagina;
+}

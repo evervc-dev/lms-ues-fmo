@@ -10,10 +10,12 @@
     $idTitulo = 'modal-'.$nombre.'-titulo';
 @endphp
 
+{{-- El nombre llega como texto desde Alpine ($dispatch) y como arreglo desde Livewire ($this->dispatch con
+     parámetro posicional): se aceptan las dos formas. --}}
 <div
-    x-data="{ abierto: @js($abierto) }"
-    x-on:abrir-modal.window="if ($event.detail === @js($nombre)) abierto = true"
-    x-on:cerrar-modal.window="if ($event.detail === @js($nombre)) abierto = false"
+    x-data="{ abierto: @js($abierto), esMio(detalle) { return (Array.isArray(detalle) ? detalle[0] : detalle) === @js($nombre) } }"
+    x-on:abrir-modal.window="if (esMio($event.detail)) abierto = true"
+    x-on:cerrar-modal.window="if (esMio($event.detail)) abierto = false"
     x-on:keydown.escape.window="abierto = false"
     x-show="abierto"
     x-cloak

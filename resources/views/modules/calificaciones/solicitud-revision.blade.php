@@ -49,7 +49,7 @@
                         @foreach ($candidatos as $c)
                             <div class="rounded-lg p-3 ring-1 ring-borde" wire:key="cand-{{ $c->clave }}">
                                 <label class="flex items-start gap-2 text-sm">
-                                    <input type="checkbox" value="{{ $c->clave }}" wire:model.live="marcados" class="mt-0.5 size-4 rounded border-borde text-marca-600 focus:ring-marca-600">
+                                    <input type="checkbox" id="cand-{{ $c->clave }}" value="{{ $c->clave }}" wire:model.live="marcados" class="mt-0.5 size-4 rounded border-borde text-marca-600 focus:ring-marca-600">
                                     <span class="flex-1">{{ $c->etiqueta }}</span>
                                     @if ($c->mostrarPuntos)
                                         <span class="text-xs text-texto-suave">{{ $c->clave === 'general' ? $num($c->puntos) : __(':p pts', ['p' => $num($c->puntos)]) }}</span>

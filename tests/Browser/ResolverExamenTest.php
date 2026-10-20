@@ -34,17 +34,6 @@ function examenSubidoPorElDocente(array $e): array
     return ['ulid' => $ulid, 'seccion' => $e['ulid']];
 }
 
-/**
- * Acepta los wire:confirm de la página actual: Playwright rechaza los diálogos nativos por defecto.
- * Se vuelve a llamar después de cada navegación completa.
- */
-function aceptarConfirmaciones(mixed $pagina): mixed
-{
-    $pagina->script('window.confirm = () => true');
-
-    return $pagina;
-}
-
 it('lets the student solve the exam the teacher uploaded and grades it', function () {
     $e = escenario();
     $examen = examenSubidoPorElDocente($e);
