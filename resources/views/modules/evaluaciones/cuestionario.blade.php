@@ -22,7 +22,12 @@
                     <div class="flex items-center justify-between rounded-lg p-3 text-sm ring-1 ring-borde">
                         <span>{{ __('Intento :n', ['n' => $i->attempt_number]) }} · <x-ui.badge :color="$estadosIntento[$i->status][0]">{{ $estadosIntento[$i->status][1] }}</x-ui.badge></span>
                         @if ($i->status === 'in_progress')<x-ui.button tamano="sm" :href="route('intentos.show', $i->ulid)" :navegar="false">{{ __('Continuar') }}</x-ui.button>
-                        @elseif ($cuestionario->is_published && $i->score !== null)<span class="font-semibold">{{ number_format((float) $i->score, 1) }}</span>@endif
+                        @else
+                            <span class="flex items-center gap-3">
+                                @if ($revisionVisible)<a href="{{ route('intentos.show', $i->ulid) }}" class="text-sm font-medium text-marca-700 hover:underline">{{ __('Ver revisión') }}</a>@endif
+                                @if ($cuestionario->is_published && $i->score !== null)<span class="font-semibold">{{ number_format((float) $i->score, 1) }}</span>@endif
+                            </span>
+                        @endif
                     </div>
                 @endforeach
                 @if ($estado === 'abierta' && $misIntentos->where('status', 'in_progress')->isEmpty() && $misIntentos->count() < $cuestionario->max_attempts)
@@ -34,15 +39,18 @@
         @endif
     </x-ui.card>
 
+    @if ($esEstudiante && $misIntentos->where('status', '!=', 'in_progress')->isNotEmpty())
+        <livewire:calificaciones.solicitud-revision :seccion="$seccion" :actividad="$cuestionario->ulid" :key="'revision-'.$cuestionario->ulid" />
+    @endif
+
     @if ($gestiona)
         <x-ui.card :titulo="__('Intentos')">
-            <x-ui.table :vacio="__('Aún no hay intentos.')">
-                <x-slot:cabecera><th>{{ __('Estudiante') }}</th><th>{{ __('Estado') }}</th><th>{{ __('Enviado') }}</th><th class="text-right">{{ __('Nota') }}</th></x-slot:cabecera>
-                @foreach ($intentos as $i)
-                    <tr><td>{{ $i->first_name }} {{ $i->last_name }}</td><td><x-ui.badge :color="$estadosIntento[$i->status][0]">{{ $estadosIntento[$i->status][1] }}</x-ui.badge></td>
-                        <td>{{ $i->submitted_at ? $fecha($i->submitted_at) : '—' }}</td><td class="text-right">{{ $i->score !== null ? number_format((float) $i->score, 1) : '—' }}</td></tr>
-                @endforeach
-            </x-ui.table>
+            <x-slot:acciones>
+                @can('calificaciones.revision.resolver')
+                    <livewire:evaluaciones.prorrogas :seccion="$seccion" :actividad="$cuestionario->ulid" :key="'prorrogas-'.$cuestionario->ulid" />
+                @endcan
+            </x-slot:acciones>
+            <livewire:evaluaciones.monitor-cuestionario :seccion="$seccion" :cuestionario="$cuestionario->ulid" :key="'monitor-'.$cuestionario->ulid" />
         </x-ui.card>
 
         @if ($aciertos->isNotEmpty())

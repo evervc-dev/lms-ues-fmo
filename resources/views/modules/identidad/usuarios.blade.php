@@ -46,8 +46,13 @@
             @foreach ($this->usuarios as $usuario)
                 <tr wire:key="usuario-{{ $usuario->id }}">
                     <td>
-                        <a href="{{ route('usuarios.show', $usuario->id) }}" wire:navigate class="font-medium text-texto hover:text-marca-700 hover:underline">{{ $usuario->fullName() }}</a>
-                        <p class="text-xs text-texto-suave">{{ $usuario->institutional_email }}</p>
+                        <div class="flex items-center gap-3">
+                            <x-ui.avatar :iniciales="$usuario->iniciales()" :foto="$usuario->avatar_url" tamano="sm" />
+                            <div>
+                                <a href="{{ route('usuarios.show', $usuario->id) }}" wire:navigate class="font-medium text-texto hover:text-marca-700 hover:underline">{{ $usuario->fullName() }}</a>
+                                <p class="text-xs text-texto-suave">{{ $usuario->institutional_email }}</p>
+                            </div>
+                        </div>
                     </td>
                     <td>
                         <div class="flex flex-wrap gap-1">

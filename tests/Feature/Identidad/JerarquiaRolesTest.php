@@ -313,3 +313,16 @@ it('CP-RF04-15 lets technical support import students of any career but no other
     expect($previa['validas'])->toBe(1)
         ->and(collect($previa['errores'])->map(fn ($error) => [$error['fila'], $error['campo']])->all())->toBe([[3, 'rol'], [4, 'rol']]);
 });
+
+it('CP-RF04-16 audits granting and revoking teacher creation', function () {
+    $e = escenario();
+    $usuarios = app(UsuarioService::class);
+    actingAs($e['administrador']);
+
+    $usuarios->permitirCrearDocentes($e['administrador'], $e['soporte']->id, true);
+    $usuarios->permitirCrearDocentes($e['administrador'], $e['soporte']->id, false);
+    DbContext::auditScope(all: true);
+
+    expect(DB::table('audit_logs')->where('entity_type', 'model_has_permissions')->where('actor_user_id', $e['administrador']->id)->orderBy('id')->pluck('action')->all())
+        ->toBe(['insert', 'delete']);
+})->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'La auditoría por triggers solo existe en PostgreSQL.');

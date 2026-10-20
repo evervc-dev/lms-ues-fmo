@@ -181,3 +181,42 @@ it('links to Google with a full page load, not a Livewire navigation', function 
         ->assertSee('href="'.route('auth.google').'"', false)
         ->assertDontSee('href="'.route('auth.google').'" wire:navigate', false);
 });
+
+it('links the Google profile picture and keeps it up to date', function () {
+    $docente = usuarioCon('docente');
+    $foto = 'https://lh3.googleusercontent.com/a/foto-uno=s96-c';
+
+    Socialite::fake('google', perfilGoogle($docente->institutional_email, ['picture' => $foto]));
+    $this->get(route('auth.google.callback'));
+    expect($docente->fresh()->avatar_url)->toBe($foto);
+
+    auth()->logout();
+    Socialite::fake('google', perfilGoogle($docente->institutional_email, ['picture' => 'https://lh3.googleusercontent.com/a/foto-dos=s96-c']));
+    $this->get(route('auth.google.callback'));
+    expect($docente->fresh()->avatar_url)->toBe('https://lh3.googleusercontent.com/a/foto-dos=s96-c');
+});
+
+it('ignores a profile picture that is not served by Google over https', function (string $foto) {
+    $docente = usuarioCon('docente');
+    Socialite::fake('google', perfilGoogle($docente->institutional_email, ['picture' => $foto]));
+
+    $this->get(route('auth.google.callback'));
+
+    expect($docente->fresh()->avatar_url)->toBeNull();
+})->with([
+    'otro host' => ['https://ejemplo.com/foto.jpg'],
+    'host que imita a Google' => ['https://googleusercontent.com.ejemplo.com/foto.jpg'],
+    'sin https' => ['http://lh3.googleusercontent.com/a/foto'],
+]);
+
+it('shows the linked picture without referrer, and the initials when there is none', function () {
+    $conFoto = usuarioCon('administrador');
+    DbContext::system(fn () => $conFoto->forceFill(['avatar_url' => 'https://lh3.googleusercontent.com/a/foto=s96-c'])->save());
+    $sinFoto = usuarioCon('estudiante');
+
+    $this->actingAs($conFoto)->get(route('perfil'))
+        ->assertSee('src="https://lh3.googleusercontent.com/a/foto=s96-c" alt="" referrerpolicy="no-referrer"', false);
+    $this->actingAs($sinFoto)->get(route('perfil'))
+        ->assertDontSee('referrerpolicy', false)
+        ->assertSeeText($sinFoto->iniciales());
+});

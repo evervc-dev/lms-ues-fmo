@@ -20,6 +20,81 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-18 · Calidad · Pruebas de navegador con Pest 4
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#385 · **PR:** → test
+- **Hecho:**
+  - Pest 3.8 → 4.7 y PHPUnit 11 → 12; suite completa en verde tras la actualización.
+  - `pestphp/pest-plugin-browser` y Playwright con Chromium.
+  - Suite `Browser` con `Tests\BrowserTestCase`, que usa el build real de Vite.
+  - Primera prueba: el estudiante resuelve el examen que subió el docente.
+  - Terreno de prueba manual en la base local con tinker:
+    - docente `docente.examen@ues.edu.sv`;
+    - estudiantes `est.examen1` a `est.examen3@ues.edu.sv`;
+    - materia PRB101 con el «Examen de prueba».
+- **Decisiones:** los diálogos `wire:confirm` se aceptan en la prueba con `window.confirm`, porque el plugin no los maneja.
+- **Pendiente:**
+  - Pasos de CI (`bun run build`, `playwright install`).
+  - Corte de red del flujo 4.
+  - Flujos 1 y 3 en navegador.
+
+### 2026-10-18 · RF16 · Flujo del examen: cierre automático, autoguardado y monitor
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#385 · **PR:** → test
+- **Hecho:**
+  - Job `CerrarIntentosVencidos` cada minuto.
+  - Autoguardado de cada respuesta al cambiarla, aviso sin conexión y advertencia al salir.
+  - Contador que se resincroniza y pregunta al servidor antes de enviar.
+  - Monitor del docente con `wire:poll.15s`: cerrar intento y minutos extra a uno, varios o todos (hasta 30 min tras el cierre).
+  - Corrección a los 10 min del fin efectivo.
+  - Auditoría de `quiz_attempts`.
+- **CP cubiertos:** CP-RF16-03, CP-RF16-06, CP-RF16-07.
+- **Decisiones:** [[ADR-042 Flujo del examen sin depender de Reverb]] (pendiente); nota en ADR-010.
+- **Pendiente:** eventos por Reverb para el monitor cuando se implemente RF23.
+
+### 2026-10-18 · Transversal · Zona horaria de El Salvador
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#385 · **PR:** → test
+- **Hecho:**
+  - `config/app.php` usa `APP_TIMEZONE` (antes estaba fijo en UTC) y la conexión `pgsql` fija la misma zona en la sesión.
+  - Se quitó la conversión manual a UTC en Prórrogas y en el seeder demo.
+  - Prueba nueva: la hora que escribe el docente es la que ve el estudiante.
+- **Decisiones:** [[ADR-041 Zona horaria de El Salvador]] (pendiente).
+- **Pendiente:**
+  - `APP_TIMEZONE=America/El_Salvador` en Coolify y producción.
+  - `migrate:fresh --seed` en las bases SQLite locales creadas antes.
+
+### 2026-10-18 · RF35 RF15 RF16 · Revisión de actividades y solicitud de revisión
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#385 · **PR:** → test
+- **Hecho:**
+  - **Revisión visible:**
+    - La retroalimentación se ve solo con la nota publicada y ya no se duplica al recalificar.
+    - El estudiante ve el desglose de la rúbrica y la nota antes de la penalización.
+    - Botón «Publicar revisión» del cuestionario: corrección por pregunta y navegación libre en el intento terminado.
+  - **RF35 (nuevo):**
+    - El estudiante pide revisión de preguntas, criterios o la nota general.
+    - El docente resuelve ítem por ítem en la pestaña «Revisiones» y la nota se recalcula; el Coordinador consulta.
+    - Pendientes en la bandeja del docente.
+  - **Avisos en la bandeja** (`Aviso` + `CanalAvisos`, cola `notificaciones`): nota publicada, revisión publicada, solicitud nueva y resuelta.
+- **CP cubiertos:** CP-RF35-01 a 07, CP-RF15-06, CP-RF16-04.
+- **Decisiones:** [[ADR-040 Solicitud de revisión de calificaciones]] (pendiente): plazo de 5 días configurable, una solicitud por actividad sin retiro, resuelve solo el docente, avisos solo en la bandeja. La corrección del cuestionario se muestra sola 10 minutos después del cierre (job programado para el aviso). Prórrogas del docente por estudiante: de entrega (a tiempo, sin penalización) y del plazo de revisión.
+- **Pendiente:**
+  - Aceptar ADR-040.
+  - Envío de avisos por Reverb y correo (RF23).
+  - Entregas grupales (CP-RF15-05).
+  - En instalaciones existentes, correr `php artisan db:seed --class=BaseSystemSeeder` para crear los permisos y el parámetro nuevos.
+
+### 2026-10-17 · RF01 RF04 · Cierre de pendientes: ADR aceptadas, auditoría de permisos y foto de Google
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#377, OP#385 · **PR:** → test
+- **Hecho:**
+  - ADR-037 y ADR-038 aceptadas.
+  - Trigger de auditoría en `model_has_permissions` (`07_audit_permissions.sql`).
+  - Foto de perfil enlazada desde Google (`users.avatar_url`): menú, Mi perfil, Usuarios y ficha. Si no carga, se muestran las iniciales.
+- **Decisiones:** [[ADR-039 Foto de perfil enlazada desde Google]] (pendiente): la imagen no se descarga ni se aloja, para no servir contenido ajeno. Solo se aceptan enlaces https de `googleusercontent.com`.
+- **Pendiente:** aceptar ADR-039; registrar en OpenProject el defecto «importar docentes no crea su perfil».
+
 ### 2026-10-17 · RF01 · Autorregistro sin rol
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#377 · **PR:** → test
@@ -28,7 +103,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
   - Soporte da el primer rol. Filtro «Sin rol» en Usuarios.
   - El botón de Google ya no usa `wire:navigate`: el XHR de Livewire chocaba con el CORS de Google.
 - **CP cubiertos:** CP-RF01-03 (reescrito), CP-RF04-18.
-- **Decisiones:** [[ADR-038 Autorregistro sin rol]] (pendiente). Reemplaza «No hay autorregistro» de ADR-007 y ajusta el punto 2 de ADR-037.
+- **Decisiones:** [[ADR-038 Autorregistro sin rol]] (aceptada el 17/10/2026). Reemplaza «No hay autorregistro» de ADR-007 y ajusta el punto 2 de ADR-037.
 - **Pendiente:** aceptar ADR-038.
 
 ### 2026-10-17 · RF04 · Jerarquía de creación y asignación de roles
@@ -41,7 +116,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
   - Solo el Administrador desactiva y concede `usuarios.crear-docente`.
   - Permisos nuevos `usuarios.crear-docente`, `usuarios.roles.asignar` y `secciones.cupo`; cambiar el cupo de una sección (no existía).
 - **CP cubiertos:** CP-RF04-13 (actualizado), CP-RF04-15 a 17, CP-RF08-04 y 05, CP-RF09-11.
-- **Decisiones:** [[ADR-037 Jerarquía de creación y asignación de roles]] (pendiente). Reemplaza en parte a ADR-032.
+- **Decisiones:** [[ADR-037 Jerarquía de creación y asignación de roles]] (aceptada el 17/10/2026). Reemplaza en parte a ADR-032.
 - **Pendiente:** aceptar ADR-037; `enrolled_via` propio para Soporte (CHECK); la importación de docentes no crea su perfil (defecto previo).
 
 ### 2026-10-17 · RF01 · Inicio de sesión con Google @ues.edu.sv

@@ -36,7 +36,7 @@ La documentación vive en el vault de Obsidian en `docs/`. Antes de implementar 
   - El Service exige el permiso y filtra por alcance con `App\Support\Alcance`: G global, D departamento, C carrera, S sus secciones, M sus matrículas, P lo propio.
   - Sin permiso, el Service lanza `AuthorizationException` (403).
 - Base de datos (ADR-031, ADR-027):
-  - Tablas y columnas en **inglés snake_case**; modelos en inglés singular (`Enrollment`, `AttendanceRecord`). PK `bigint`, más `ulid` en las entidades expuestas en URL. Fechas `timestamptz` en UTC.
+  - Tablas y columnas en **inglés snake_case**; modelos en inglés singular (`Enrollment`, `AttendanceRecord`). PK `bigint`, más `ulid` en las entidades expuestas en URL. Fechas `timestamptz` (instante en UTC); la app y la sesión de PostgreSQL trabajan en `APP_TIMEZONE=America/El_Salvador`: no conviertas a mano con `->utc()` (ADR-041).
   - Soft delete **solo** en `units` y `resources`. Notas, asistencia, entregas y progreso se ligan a `enrollment_id`.
   - **Híbrido:** restricciones declarativas (UNIQUE, CHECK, FK compuestas, índices parciales, EXCLUDE) y **triggers solo de auditoría e inmutabilidad** en PostgreSQL. Las operaciones de varios pasos van en los Services, dentro de `App\Support\DbContext::run()`, que fija el actor (`app.user_id`); sin él, el trigger rechaza la escritura (`AC900`). Los errores SQL se traducen con `App\Support\DbError`.
   - **Migraciones adaptativas (ADR-033):** deben correr en SQLite (por defecto) y en PostgreSQL. Usa `App\Support\Database\Adaptive`: `partialUnique()` en ambos; `check()`, `citext()` y `pgsqlFile()` solo en PostgreSQL. El SQL propio de PostgreSQL va en `database/sql/pgsql/` (y su reversa en `99_drop.sql`). Prueba siempre `migrate:fresh` en SQLite.

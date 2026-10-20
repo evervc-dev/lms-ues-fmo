@@ -21,4 +21,21 @@
             </ul>
         @endif
     </x-ui.card>
+
+    @if ($revisiones->isNotEmpty())
+        <x-ui.card :titulo="__('Solicitudes de revisión')">
+            <ul class="divide-y divide-borde">
+                @foreach ($revisiones as $r)
+                    <li class="flex flex-wrap items-center justify-between gap-3 py-3" wire:key="rev-{{ $r->seccion }}">
+                        <span class="text-sm"><span class="font-medium">{{ $r->code }} · {{ $r->grupo }}</span>
+                            <span class="block text-xs text-texto-suave">{{ __('la más antigua del :f', ['f' => \Illuminate\Support\Carbon::parse($r->desde)->timezone('America/El_Salvador')->format('d/m/Y')]) }}</span></span>
+                        <span class="flex items-center gap-3">
+                            <x-ui.badge color="ambar">{{ $r->pendientes }}</x-ui.badge>
+                            <x-ui.button tamano="sm" :href="route('secciones.revisiones', ['seccion' => $r->seccion])">{{ __('Revisar') }}</x-ui.button>
+                        </span>
+                    </li>
+                @endforeach
+            </ul>
+        </x-ui.card>
+    @endif
 </div>

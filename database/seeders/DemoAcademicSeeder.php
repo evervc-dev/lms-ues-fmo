@@ -480,7 +480,7 @@ class DemoAcademicSeeder extends Seeder
                         continue;
                     }
                     $virtual = $n === 0 && $week % 5 === 4;
-                    $opened = Carbon::parse($date->toDateString().' '.$schedule->start_time, 'America/El_Salvador')->addMinutes(mt_rand(0, 12))->utc();
+                    $opened = Carbon::parse($date->toDateString().' '.$schedule->start_time)->addMinutes(mt_rand(0, 12));
                     $component = $components[$section->id]->first(fn ($c) => $date->toDateString() >= $c->starts_on && $date->toDateString() <= $c->ends_on);
                     $videoId = $virtual ? $this->videoSession($section, $opened) : null;
                     $sessionId = DB::table('attendance_sessions')->insertGetId(['ulid' => (string) Str::ulid(), 'section_id' => $section->id, 'grading_component_id' => $component?->id,

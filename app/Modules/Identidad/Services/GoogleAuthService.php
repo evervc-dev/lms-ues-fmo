@@ -61,7 +61,7 @@ class GoogleAuthService
         // Primero se guarda (el usuario es el actor de la auditoría, sin sesión todavía) y solo entonces se inicia la sesión.
         Auth::setUser($usuario);
         try {
-            DbContext::run(fn () => $usuario->forceFill(['google_sub' => $sub, 'last_login_at' => now()])->save(), 'login');
+            DbContext::run(fn () => $usuario->forceFill(['google_sub' => $sub, 'last_login_at' => now(), 'avatar_url' => $this->foto($raw)])->save(), 'login');
         } catch (QueryException $excepcion) {
             throw DbError::toDomain($excepcion);
         }
@@ -110,6 +110,22 @@ class GoogleAuthService
         }
 
         return [mb_substr($nombres, 0, 100), mb_substr($apellidos, 0, 100)];
+    }
+
+    /**
+     * Foto de perfil (ADR-039): solo se enlaza, nunca se descarga, y solo si viene de googleusercontent.com por https.
+     *
+     * @param  array<string, mixed>  $raw
+     */
+    private function foto(array $raw): ?string
+    {
+        $url = $raw['picture'] ?? null;
+        if (! is_string($url) || mb_strlen($url) > 500 || parse_url($url, PHP_URL_SCHEME) !== 'https') {
+            return null;
+        }
+        $host = (string) parse_url($url, PHP_URL_HOST);
+
+        return $host === 'googleusercontent.com' || str_ends_with($host, '.googleusercontent.com') ? $url : null;
     }
 
     /**
