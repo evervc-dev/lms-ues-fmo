@@ -16,7 +16,7 @@ Los archivos están en la raíz del repositorio `lms-ues` ([[Plantilla del repos
 ## Versiones estándar
 | Herramienta | Versión | Dónde |
 |---|---|---|
-| PHP | **8.4.x** | Nativo (`php.new`) |
+| PHP | **8.4.27** o superior de la rama 8.4 (versión de seguridad del 21/10/2026) | Nativo (`php.new`) |
 | Composer | **2.x** | Nativo (viene con `php.new`) |
 | Bun | **1.2.x** o superior | Nativo |
 | Base de datos | **SQLite** por defecto; **PostgreSQL 17** opcional, igual a producción | SQLite: archivo `database/database.sqlite`. PostgreSQL: Docker (`postgres:17-alpine`) |
