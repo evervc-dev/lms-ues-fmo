@@ -6,6 +6,7 @@ use Database\Seeders\BaseSystemSeeder;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
 use Tests\BrowserTestCase;
+use Tests\Support\PaginaLenta;
 use Tests\TestCase;
 
 /*
@@ -113,6 +114,18 @@ function escenario(): array
 
         return compact('docente', 'coordinador', 'jefe', 'estudiante', 'administrador', 'soporte', 'dia', 'dcnm', 'isi', 'plan', 'periodo', 'prn', 'mat', 'aula', 'seccion', 'ulid', 'otra', 'otraUlid', 'matricula');
     });
+}
+
+/**
+ * Pruebas de navegador: visita la URL. Con VELOCIDAD_NAVEGADOR (segundos; la fija `--speed` de
+ * scripts/navegador.php) espera ese tiempo antes de cada paso para verlo en pantalla.
+ */
+function navegar(string $url): mixed
+{
+    $pagina = visit($url);
+    $segundos = (float) getenv('VELOCIDAD_NAVEGADOR');
+
+    return $segundos > 0 ? new PaginaLenta($pagina, $segundos) : $pagina;
 }
 
 /**
