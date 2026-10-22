@@ -20,6 +20,17 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-22 · BUG · Los mensajes de validación salían sin traducir
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - En toda la aplicación los mensajes del validador se veían como su clave: «validation.required» en vez de «El campo correo es obligatorio.». Se detectó en una prueba de navegador y se confirmó en un formulario sin tocar (Nuevo período).
+  - **Causa:** `APP_LOCALE` y `APP_FALLBACK_LOCALE` son ambos `es`, y `lang/` solo tenía `es/roles.php`. Sin `lang/es/validation.php` y sin otro idioma de respaldo, Laravel devuelve la clave tal cual.
+  - Se agregó `lang/es/validation.php` con las **135 claves** traducidas, generado a partir del archivo del framework para no dejar ninguna fuera, y `lang/es/auth.php` para la cuenta de emergencia ([[ADR-007 Inicio de sesión con Google]]), que todavía no está implementada.
+- **Decisiones:** no se publican los archivos en inglés: la interfaz es solo en español y dos copias se desincronizan. El texto de la interfaz sigue escribiéndose en español dentro de `__()`, que devuelve la propia clave; aquí solo viven los mensajes del validador. `attributes` queda vacío a propósito, porque cada componente pasa el nombre de sus campos a `validate()`.
+- **Pendiente:** una prueba vigila que ninguna regla quede sin traducir; al subir de versión mayor de Laravel conviene volver a correr `lang:publish` y comparar si aparecieron reglas nuevas.
+
+---
+
 ### 2026-10-22 · Calidad · Comando `dev` y pruebas de navegador en lento
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**
