@@ -20,6 +20,20 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-22 · Transversal · Corte del Roadmap y PHP 8.4.27
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - Corte del [[Roadmap]] al 22/10 (commit `5e7beed`): funcional 72,0 %, 192 casos de prueba, 47 en `pasa`.
+  - PHP fijado en **8.4.27**, la versión de seguridad publicada el 21/10/2026 en php.net: `composer.json` (`config.platform.php`), `.tool-versions` y [[Setup del entorno]].
+  - `composer update` dentro de los rangos actuales (Laravel 12.70.1, Livewire 4.4.8, Horizon 5.50.1, spatie/laravel-permission 8.3.2, laravel/mcp 1.1.1, Symfony 8.1); cierra el aviso de `symfony/yaml` (CVE-2026-109413) y `composer audit` queda limpio. Suite sin Browser: 244 pasan, 8 saltadas.
+- **Decisiones:** se mantiene la rama 8.4 de [[ADR-015 Plataforma base]]; solo sube el parche.
+- **Pendiente:**
+  - La máquina de desarrollo corre PHP 8.5.11 (paquete de Fedora), fuera de la rama 8.4 de la ADR-015. Alinearla con 8.4.27 o decidir en una ADR nueva pasar a 8.5.
+  - La imagen Docker toma `php84` de Alpine 3.22; reconstruirla con `--pull --no-cache` y confirmar la versión de PHP que instala.
+  - Documentación del Roadmap no recalculada: ADR-036, 039, 040, 041 y 042 siguen `pendiente`.
+
+---
+
 ### 2026-10-18 · Calidad · Pruebas de navegador con Pest 4
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#385 · **PR:** → test
