@@ -39,7 +39,7 @@ it('lets the student solve the exam the teacher uploaded and grades it', functio
     $examen = examenSubidoPorElDocente($e);
     $this->actingAs($e['estudiante']);
 
-    $pagina = visit(route('secciones.cuestionarios.show', ['seccion' => $examen['seccion'], 'cuestionario' => $examen['ulid']]))
+    $pagina = navegar(route('secciones.cuestionarios.show', ['seccion' => $examen['seccion'], 'cuestionario' => $examen['ulid']]))
         ->assertSee('Examen de prueba')
         ->assertSee('Responda las 3 preguntas.');
     aceptarConfirmaciones($pagina)->click('Comenzar intento')->assertSee('Pregunta 1 de 3');

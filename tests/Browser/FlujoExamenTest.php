@@ -25,7 +25,7 @@ function docenteCreaExamen(array $e): string
     ]));
     test()->actingAs($e['docente']);
 
-    $banco = visit(route('bancos-de-preguntas'))
+    $banco = navegar(route('bancos-de-preguntas'))
         ->click('Nuevo banco')
         ->type('#nombreBanco', 'Banco del parcial')
         ->click('Crear banco')
@@ -45,7 +45,7 @@ function docenteCreaExamen(array $e): string
         ->click('Agregar')
         ->assertSee('¿Cómo se califica un trabajo sin errores?');
 
-    visit(route('secciones.cuestionarios.crear', ['seccion' => $e['ulid']]))
+    navegar(route('secciones.cuestionarios.crear', ['seccion' => $e['ulid']]))
         ->type('#tituloC', 'Parcial de prueba')
         ->type('#instruccionesC', 'Responda las dos preguntas.')
         ->select('#componenteC', (string) DB::table('grading_components')->value('id'))
@@ -81,7 +81,7 @@ function esperarHasta(mixed $pagina, callable $condicion): void
 function estudianteResuelve(array $e, string $cuestionario, string $respuestaCorta): void
 {
     test()->actingAs($e['estudiante']);
-    $pagina = visit(route('secciones.cuestionarios.show', ['seccion' => $e['ulid'], 'cuestionario' => $cuestionario]))->assertSee('Parcial de prueba');
+    $pagina = navegar(route('secciones.cuestionarios.show', ['seccion' => $e['ulid'], 'cuestionario' => $cuestionario]))->assertSee('Parcial de prueba');
     aceptarConfirmaciones($pagina)->click('Comenzar intento')->assertSee('Pregunta 1 de 2');
     aceptarConfirmaciones($pagina);
 
@@ -113,10 +113,10 @@ it('lets the teacher create and enable an exam, the student solve it and the tea
 
     // El docente ve en el monitor el intento enviado y la nota en el libro de calificaciones.
     $this->actingAs($e['docente']);
-    visit(route('secciones.cuestionarios.show', ['seccion' => $e['ulid'], 'cuestionario' => $cuestionario]))
+    navegar(route('secciones.cuestionarios.show', ['seccion' => $e['ulid'], 'cuestionario' => $cuestionario]))
         ->assertSee('Enviados: 1')
         ->assertSee($e['estudiante']->first_name.' '.$e['estudiante']->last_name);
-    visit(route('secciones.notas', ['seccion' => $e['ulid']]))
+    navegar(route('secciones.notas', ['seccion' => $e['ulid']]))
         ->assertSee('Parcial de prueba')
         ->assertSee($e['estudiante']->last_name.', '.$e['estudiante']->first_name)
         ->assertSee('10.0')
@@ -135,7 +135,7 @@ it('lets the student ask to review a typo, the teacher fix it and the student se
 
     // El docente publica la nota desde el libro de calificaciones.
     $this->actingAs($e['docente']);
-    visit(route('secciones.notas', ['seccion' => $e['ulid']]))->click('Publicar')->assertSee('✓');
+    navegar(route('secciones.notas', ['seccion' => $e['ulid']]))->click('Publicar')->assertSee('✓');
     expect(DB::table('grades')->value('status'))->toBe('published');
 
     // La corrección y la solicitud se habilitan 10 min después del cierre del cuestionario (ADR-040).
@@ -143,7 +143,7 @@ it('lets the student ask to review a typo, the teacher fix it and the student se
     $respuesta = (int) DB::table('attempt_answers as r')->join('questions as p', 'p.id', '=', 'r.question_id')->where('p.question_type', 'short_answer')->value('r.id');
 
     $this->actingAs($e['estudiante']);
-    visit(route('secciones.cuestionarios.show', ['seccion' => $e['ulid'], 'cuestionario' => $cuestionario]))
+    navegar(route('secciones.cuestionarios.show', ['seccion' => $e['ulid'], 'cuestionario' => $cuestionario]))
         ->assertSee('Revisión de la nota')
         ->click('Solicitar revisión')
         ->assertSee('¿Qué quiere que se revise?')
@@ -157,7 +157,7 @@ it('lets the student ask to review a typo, the teacher fix it and the student se
     // El docente la ve en la pestaña Revisiones, sube la pregunta a 1 punto y responde.
     $item = (int) DB::table('grade_review_items')->value('id');
     $this->actingAs($e['docente']);
-    visit(route('secciones.revisiones', ['seccion' => $e['ulid']]))
+    navegar(route('secciones.revisiones', ['seccion' => $e['ulid']]))
         ->assertSee('Solicitudes de revisión')
         ->click('Revisar')
         ->assertSee('Respondió: perfectoo')
@@ -173,7 +173,7 @@ it('lets the student ask to review a typo, the teacher fix it and the student se
 
     // El estudiante ve la nota corregida y la respuesta del docente.
     $this->actingAs($e['estudiante']);
-    visit(route('secciones.cuestionarios.show', ['seccion' => $e['ulid'], 'cuestionario' => $cuestionario]))
+    navegar(route('secciones.cuestionarios.show', ['seccion' => $e['ulid'], 'cuestionario' => $cuestionario]))
         ->assertSee('Resuelta: nota modificada')
         ->assertSee('Nota: 5 → 10')
         ->assertSee('De acuerdo: es un error de tipeo, se acepta la respuesta.')

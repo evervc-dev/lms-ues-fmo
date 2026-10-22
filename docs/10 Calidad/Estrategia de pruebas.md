@@ -42,6 +42,8 @@ flowchart TB
   - `vendor/bin/pest tests/Browser`: sin ventana;
   - `--headed`: se ve el navegador;
   - `--debug`: se detiene en el fallo.
+- **Verlas despacio:** `php scripts/navegador.php [ruta] --speed=1.5` (o `composer test:browser -- [ruta] --speed=1.5`) abre la ventana y espera N segundos antes de cada paso (0,1 a 5; p. ej. 1, 1.5 o 2). Pest no acepta `--speed` directo; el script lo traduce a `VELOCIDAD_NAVEGADOR`, que aplica `navegar()` de `tests/Pest.php`. Las pruebas deben usar `navegar()` y no `visit()`.
+  - **Límite conocido (22/10/2026):** con ventana, una corrida que pasa de ~1 min termina en «Target page, context or browser has been closed»; se reprodujo dos veces en `FlujoExamenTest` con `--speed=0.7` (a los 102 s y a los 152 s). Sin ventana, la misma prueba con `VELOCIDAD_NAVEGADOR=0.7` pasa en 54 s. Mientras no se resuelva: con ventana, use `--filter` y velocidades bajas en tramos cortos; para la prueba completa, `VELOCIDAD_NAVEGADOR=N vendor/bin/pest …` sin ventana.
 - Las capturas de los fallos quedan en `tests/Browser/Screenshots` (ignorado por git).
 - **Diálogos de `wire:confirm`:** Playwright los rechaza por defecto. La prueba los acepta con `$pagina->script('window.confirm = () => true')` después de cada navegación completa.
 - **Datos:** los arma la propia prueba (`escenario()` y los servicios), con `RefreshDatabase`, incluso en SQLite en memoria. No usan la base local.

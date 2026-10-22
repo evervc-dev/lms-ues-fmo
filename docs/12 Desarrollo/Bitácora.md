@@ -20,6 +20,18 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-22 · Calidad · Comando `dev` y pruebas de navegador en lento
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - `php artisan dev`: servidor, workers, scheduler y Vite en una terminal, con `--reverb` y `--dry-run`. Los workers son Horizon en Linux con Redis y `queue:listen` en los demás casos, como los scripts `dev` y `dev:win` de Composer. Si un proceso muere, se detienen todos.
+  - `php scripts/navegador.php … --speed=N` (y `composer test:browser`): pausa de N segundos antes de cada paso para ver las pruebas de navegador. Las pruebas pasan a usar `navegar()` en vez de `visit()`.
+- **Decisiones:** la pausa va del lado de PHP con `Amp\delay` y no con un temporizador del navegador, que Chrome frena si la ventana no tiene el foco (69 s frente a 9 s en la misma prueba). El plugin no expone `slowMo` de Playwright.
+- **Pendiente:**
+  - Con ventana, una corrida de más de ~1 min muere con «Target page, context or browser has been closed» (reproducido dos veces). Sin ventana no ocurre. Falta la causa.
+  - `FlujoExamenTest` sigue inestable aparte de esto: el autoguardado de la respuesta corta no siempre llega a la base en 10 s, y la lectura tras «Resolver» no espera a Livewire (línea 171).
+
+---
+
 ### 2026-10-22 · Transversal · Corte del Roadmap y PHP 8.4.27
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**
