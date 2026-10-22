@@ -4,17 +4,17 @@
     $num = fn ($n) => $n === null ? '—' : rtrim(rtrim(number_format((float) $n, 2), '0'), '.');
     $colores = ['pending' => 'ambar', 'resolved_changed' => 'verde', 'resolved_unchanged' => 'gris'];
 @endphp
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-seccion.encabezado :resumen="$resumen" :pestanas="$pestanas" />
 
-    <x-ui.card :titulo="__('Solicitudes de revisión')" :descripcion="__('Los estudiantes pueden pedir revisión durante :d días desde que se publica la nota y antes de publicar el acta.', ['d' => \App\Modules\Calificaciones\Services\RevisionService::plazoDias()])">
+    <x-ui.card ajustar :titulo="__('Solicitudes de revisión')" :descripcion="__('Los estudiantes pueden pedir revisión durante :d días desde que se publica la nota y antes de publicar el acta.', ['d' => \App\Modules\Calificaciones\Services\RevisionService::plazoDias()])">
         <x-slot:acciones>
             <x-ui.select wire:model.live="estado" :aria-label="__('Estado')">
                 @foreach ($estados as $valor => $etiqueta)<option value="{{ $valor }}">{{ __($etiqueta) }}</option>@endforeach
                 <option value="">{{ __('Todas') }}</option>
             </x-ui.select>
         </x-slot:acciones>
-        <x-ui.table :vacio="__('No hay solicitudes con ese estado.')">
+        <x-ui.table ajustar :vacio="__('No hay solicitudes con ese estado.')">
             <x-slot:cabecera><th>{{ __('Estudiante') }}</th><th>{{ __('Actividad') }}</th><th>{{ __('Ítems') }}</th><th>{{ __('Nota') }}</th><th>{{ __('Estado') }}</th><th class="text-right">{{ __('Acciones') }}</th></x-slot:cabecera>
             @foreach ($solicitudes as $s)
                 <tr wire:key="sol-{{ $s->ulid }}">

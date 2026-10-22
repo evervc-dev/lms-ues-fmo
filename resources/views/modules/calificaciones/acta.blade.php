@@ -3,7 +3,7 @@
     $estados = ['draft' => ['gris', __('Borrador')], 'published' => ['azul', __('Publicada, en validación')], 'returned' => ['ambar', __('Devuelta')], 'validated' => ['verde', __('Validada')]];
     $estado = $acta->status ?? 'draft';
 @endphp
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-seccion.encabezado :resumen="$resumen" :pestanas="$pestanas" />
 
     <div class="grid gap-3 sm:grid-cols-4">
@@ -13,7 +13,7 @@
         <x-ui.stat :etiqueta="__('Promedio')" :valor="$filas->isEmpty() ? '—' : number_format($filas->avg('final'), 1)" icono="chart-bar" />
     </div>
 
-    <x-ui.card :titulo="__('Acta de notas')">
+    <x-ui.card ajustar :titulo="__('Acta de notas')">
         <x-slot:acciones>
             <x-ui.badge :color="$estados[$estado][0]">{{ $estados[$estado][1] }}</x-ui.badge>
             @if (in_array($estado, ['draft', 'returned'], true))
@@ -23,7 +23,7 @@
         @if ($estado === 'returned' && $acta->return_reason)
             <x-ui.alert class="mb-4" tipo="aviso" :titulo="__('Observaciones del Coordinador')">{{ $acta->return_reason }}</x-ui.alert>
         @endif
-        <x-ui.table :vacio="__('No hay estudiantes activos.')">
+        <x-ui.table ajustar :vacio="__('No hay estudiantes activos.')">
             <x-slot:cabecera><th>{{ __('Estudiante') }}</th><th>{{ __('Carné') }}</th><th class="text-right">{{ __('Nota final') }}</th><th>{{ __('Resultado') }}</th></x-slot:cabecera>
             @foreach ($filas as $f)
                 <tr><td>{{ $f->last_name }}, {{ $f->first_name }}</td><td>{{ $f->student_code }}</td><td class="text-right font-semibold">{{ number_format($f->final, 1) }}</td>

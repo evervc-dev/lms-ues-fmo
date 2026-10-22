@@ -1,5 +1,5 @@
 {{-- Estadísticas de oferta académica (RF10, maqueta 50). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Estadísticas de oferta')" :subtitulo="__('Inscritos del período en curso y resultados del último período cerrado (:p).', ['p' => $cerrado ?? '—'])" />
 
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -13,7 +13,7 @@
         {{ __('Demanda = reprobados de la materia + aprobados de su prerrequisito en el último período cerrado; grupos = demanda ÷ :c, redondeado hacia arriba. RF10 tiene pendiente la fórmula oficial.', ['c' => $cupo]) }}
     </x-ui.alert>
 
-    <x-ui.table :vacio="__('No hay asignaturas en su alcance.')">
+    <x-ui.table ajustar :vacio="__('No hay asignaturas en su alcance.')">
         <x-slot:cabecera><th>{{ __('Asignatura') }}</th><th class="text-right">{{ __('Inscritos') }}</th><th class="text-right">{{ __('Aprobados') }}</th><th class="text-right">{{ __('Reprobados') }}</th><th class="text-right">{{ __('% aprobación') }}</th><th class="text-right">{{ __('Demanda') }}</th><th class="text-right">{{ __('Grupos') }}</th></x-slot:cabecera>
         @foreach ($filas as $f)
             @php($cursaron = $f->aprobados + $f->reprobados)

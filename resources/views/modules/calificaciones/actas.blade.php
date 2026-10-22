@@ -1,10 +1,10 @@
 {{-- Actas por validar (RF34, maqueta 25). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Actas de su carrera')" :subtitulo="__('Valide cada acta publicada o devuélvala con observaciones.')">
         <x-slot:acciones><x-ui.select wire:model.live="estado" :aria-label="__('Estado')">@foreach ($estados as $v => $e)<option value="{{ $v }}">{{ $e }}</option>@endforeach</x-ui.select></x-slot:acciones>
     </x-ui.encabezado>
-    <x-ui.card>
-        <x-ui.table :vacio="__('No hay actas en este estado.')">
+    <x-ui.card ajustar>
+        <x-ui.table ajustar :vacio="__('No hay actas en este estado.')">
             <x-slot:cabecera><th>{{ __('Sección') }}</th><th>{{ __('Docente') }}</th><th>{{ __('Publicada') }}</th><th class="text-right">{{ __('Aprobados') }}</th><th class="text-right">{{ __('Promedio') }}</th><th class="text-right">{{ __('Acciones') }}</th></x-slot:cabecera>
             @foreach ($actas as $a)
                 <tr wire:key="acta-{{ $a->section_id }}">

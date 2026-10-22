@@ -2,12 +2,12 @@
 @php
     $acciones = ['insert' => __('Creación'), 'update' => __('Cambio'), 'delete' => __('Eliminación')];
 @endphp
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Auditoría')" :subtitulo="$subtitulo.' '.__('Los registros no se pueden modificar.')">
         <x-slot:acciones><x-ui.button variante="secundario" icono="arrow-up-tray" wire:click="exportar">{{ __('Exportar CSV') }}</x-ui.button></x-slot:acciones>
     </x-ui.encabezado>
 
-    <x-ui.card>
+    <x-ui.card ajustar>
         <div class="mb-4 grid gap-3 md:grid-cols-5">
             <x-ui.search class="md:col-span-2" wire:model.live.debounce.300ms="buscar" :placeholder="__('Buscar por usuario o evento…')" />
             <x-ui.select wire:model.live="entidad" :aria-label="__('Entidad')">
@@ -28,7 +28,7 @@
             </div>
         </div>
 
-        <x-ui.table :vacio="__('No hay eventos con esos filtros.')">
+        <x-ui.table ajustar :vacio="__('No hay eventos con esos filtros.')">
             <x-slot:cabecera><th>{{ __('Fecha') }}</th><th>{{ __('Usuario') }}</th><th>{{ __('Evento') }}</th><th>{{ __('Entidad') }}</th><th>{{ __('Acción') }}</th><th></th></x-slot:cabecera>
             @foreach ($this->eventos as $e)
                 <tr wire:key="audit-{{ $e->id }}">

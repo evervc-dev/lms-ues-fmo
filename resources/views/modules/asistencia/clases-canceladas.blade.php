@@ -1,13 +1,13 @@
 {{-- Clases canceladas (RF32, maqueta 43). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Clases canceladas')" :subtitulo="__('Las clases canceladas no cuentan para la asistencia.')">
         <x-slot:acciones>
             <x-ui.select wire:model.live="estado" :aria-label="__('Estado')"><option value="requested">{{ __('Por aprobar') }}</option><option value="resueltas">{{ __('Resueltas') }}</option></x-ui.select>
             <x-ui.button icono="x-circle" x-on:click="$dispatch('abrir-modal', 'cancelar-directo')">{{ $alcanceFacultad ? __('Cancelar para la facultad') : __('Cancelar para la carrera') }}</x-ui.button>
         </x-slot:acciones>
     </x-ui.encabezado>
-    <x-ui.card>
-        <x-ui.table :vacio="__('No hay registros.')">
+    <x-ui.card ajustar>
+        <x-ui.table ajustar :vacio="__('No hay registros.')">
             <x-slot:cabecera><th>{{ __('Fecha') }}</th><th>{{ __('Alcance') }}</th><th>{{ __('Tipo') }}</th><th>{{ __('Motivo') }}</th><th>{{ __('Solicitó') }}</th><th class="text-right">{{ __('Acciones') }}</th></x-slot:cabecera>
             @foreach ($cancelaciones as $c)
                 <tr wire:key="canc-{{ $c->id }}">

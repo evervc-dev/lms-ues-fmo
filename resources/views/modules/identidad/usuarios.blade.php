@@ -1,5 +1,5 @@
 {{-- Usuarios (RF04, maqueta 29). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Usuarios')" :subtitulo="__('Cuentas institucionales @ues.edu.sv. Las cuentas se desactivan, nunca se eliminan.')">
         @if ($importa || $puedeCrear)
             <x-slot:acciones>
@@ -22,7 +22,7 @@
         <x-ui.stat :etiqueta="__('Docentes')" :valor="number_format($resumen['porRol']['docente'] ?? 0)" icono="book-open" />
     </div>
 
-    <x-ui.card>
+    <x-ui.card ajustar>
         <div class="mb-4 grid gap-3 md:grid-cols-[1fr_auto_auto]">
             <x-ui.search wire:model.live.debounce.300ms="buscar" :placeholder="__('Buscar por nombre o correo…')" />
             <x-ui.select wire:model.live="rol" :aria-label="__('Rol')">
@@ -39,7 +39,7 @@
             </x-ui.select>
         </div>
 
-        <x-ui.table :vacio="__('No hay usuarios con esos filtros.')">
+        <x-ui.table ajustar :vacio="__('No hay usuarios con esos filtros.')">
             <x-slot:cabecera>
                 <th>{{ __('Usuario') }}</th><th>{{ __('Roles') }}</th><th>{{ __('Estado') }}</th><th>{{ __('Último acceso') }}</th><th class="text-right">{{ __('Acciones') }}</th>
             </x-slot:cabecera>

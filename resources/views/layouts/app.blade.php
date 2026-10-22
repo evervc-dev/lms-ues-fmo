@@ -24,7 +24,8 @@
 <body class="h-full font-sans text-texto antialiased">
     <a href="#contenido" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:shadow">{{ __('Saltar al contenido') }}</a>
 
-    <div class="min-h-full" x-data x-on:livewire:navigated.window="$store.menu.abierto = false">
+    {{-- Al navegar se cierra el menú y <main> vuelve arriba: desde 1024 px el desplazamiento es suyo, no de la ventana. --}}
+    <div class="min-h-full" x-data x-on:livewire:navigated.window="$store.menu.abierto = false; document.getElementById('contenido')?.scrollTo({ top: 0 })">
         <header class="fixed inset-x-0 top-0 z-30 flex flex-col">
             @if ($usuario->is_emergency)
                 <div role="alert" class="bg-red-700 px-4 py-1.5 text-center text-sm font-semibold text-white">{{ __('Está usando la cuenta de emergencia') }}</div>
@@ -146,8 +147,11 @@
             </aside>
         @endpersist
 
-        <div @class(['transition-[padding]', 'pt-[6.25rem]' => $usuario->is_emergency, 'pt-16' => ! $usuario->is_emergency]) :class="$store.menu.contraido ? 'lg:pl-[4.5rem]' : 'lg:pl-72'">
-            <main id="contenido" class="mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-3 py-5 sm:px-4 lg:px-5">
+        {{-- Desde 1024 px el alto lo fija la ventana y el desplazamiento vive en <main>, para que los listados
+             con tabla ajustada mantengan a la vista el título y los indicadores. El relleno superior deja
+             libre la cabecera fija y, al ser border-box, ya se descuenta del alto. --}}
+        <div @class(['transition-[padding] lg:h-dvh lg:overflow-hidden', 'pt-[6.25rem]' => $usuario->is_emergency, 'pt-16' => ! $usuario->is_emergency]) :class="$store.menu.contraido ? 'lg:pl-[4.5rem]' : 'lg:pl-72'">
+            <main id="contenido" class="mx-auto flex w-full max-w-[1600px] flex-col gap-5 px-3 py-5 sm:px-4 lg:h-full lg:overflow-y-auto lg:px-5">
                 <x-ui.breadcrumbs :migas="$migas" />
                 @if ($encabezado && ($title || isset($acciones)))
                     <div class="flex flex-wrap items-end justify-between gap-3">

@@ -1,14 +1,14 @@
 {{-- Matrícula · Estudiantes (RF09, maqueta 35). --}}
 @php($vias = ['key' => __('Clave'), 'teacher' => __('Docente'), 'coordinator' => __('Coordinación'), 'head' => __('Jefatura'), 'admin' => __('Administración'), 'import' => __('Importación'), 'group_change' => __('Cambio de grupo')])
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Matrícula')" :subtitulo="__('Se validan cupo, duplicado y choque de horario. Los prerrequisitos no se exigen.')">
         <x-slot:acciones><x-ui.button icono="user-plus" x-on:click="$dispatch('abrir-modal', 'inscribir')">{{ __('Inscribir estudiante') }}</x-ui.button></x-slot:acciones>
     </x-ui.encabezado>
     <x-ui.tabs :pestanas="$pestanas" />
 
-    <x-ui.card>
+    <x-ui.card ajustar>
         <x-ui.search class="mb-4" wire:model.live.debounce.300ms="buscar" :placeholder="__('Buscar por estudiante, correo o asignatura…')" />
-        <x-ui.table :vacio="__('No hay matrículas con esos filtros.')">
+        <x-ui.table ajustar :vacio="__('No hay matrículas con esos filtros.')">
             <x-slot:cabecera><th>{{ __('Estudiante') }}</th><th>{{ __('Sección') }}</th><th>{{ __('Vía') }}</th><th>{{ __('Estado') }}</th><th class="text-right">{{ __('Acciones') }}</th></x-slot:cabecera>
             @foreach ($matriculas as $m)
                 <tr wire:key="mat-{{ $m->id }}">

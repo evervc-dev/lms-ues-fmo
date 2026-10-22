@@ -20,6 +20,17 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-22 · UI · Listados con la tabla de alto fijo y desplazamiento interno
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - Desde 1024 px el alto lo fija la ventana y el desplazamiento vive en `<main>`; en los listados la tabla ocupa el alto que queda y se desplaza por dentro, con los nombres de columna fijos. El título, los indicadores, los filtros y la paginación quedan siempre a la vista.
+  - Propiedad `ajustar` en `<x-ui.card>` y `<x-ui.table>`, apagada por omisión: ninguna pantalla cambia si no la pide.
+  - Aplicado a **24 listados** de una sola tabla. La convención queda en [[Layout base]].
+- **Decisiones:** por debajo de 1024 px no cambia nada, porque anidar desplazamientos en 360 px estorba y el vault exige esa resolución ([[RNF05]]). Quedan fuera 8 pantallas cuyo bloque principal no es una sola tabla: `periodo-detalle`, `sesion`, `tarea` y `usuario-detalle` llevan la tabla dentro de una rejilla de dos columnas; `mis-notas`, `rubricas`, `solicitudes-dispositivo` y `prorrogas` tienen otra estructura.
+- **Pendiente:** sigue sin cumplirse que en móvil las tablas se vuelvan tarjetas ([[Layout base]]); hoy se desplazan en horizontal. Es un hueco anterior a este cambio.
+
+---
+
 ### 2026-10-22 · Calidad · Comando `dev` y pruebas de navegador en lento
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**

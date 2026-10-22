@@ -1,5 +1,5 @@
 {{-- Diagnóstico de asistencia (RF20, maqueta 31). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Diagnóstico de asistencia')" :subtitulo="__('Cada intento de marcación con su motivo exacto y la distancia al área. Solo lectura: no se puede cambiar la asistencia desde aquí.')" />
 
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -9,11 +9,11 @@
         <x-ui.stat :etiqueta="__('Dispositivo inválido')" :valor="$hoy['invalid_device'] ?? 0" icono="device-phone-mobile" tono="error" />
     </div>
 
-    <x-ui.card>
+    <x-ui.card ajustar>
         <x-ui.search class="mb-4" wire:model.live.debounce.300ms="buscar" :placeholder="__('Buscar estudiante por correo, carné o nombre…')" />
         <p class="mb-3 text-sm text-texto-suave">{{ $buscar === '' ? __('Mostrando los intentos rechazados de hoy.') : __('Intentos del estudiante buscado (últimos 100).') }}</p>
 
-        <x-ui.table :vacio="$buscar === '' ? __('No hay rechazos hoy.') : __('No hay intentos para esa búsqueda.')">
+        <x-ui.table ajustar :vacio="$buscar === '' ? __('No hay rechazos hoy.') : __('No hay intentos para esa búsqueda.')">
             <x-slot:cabecera><th>{{ __('Fecha y hora') }}</th><th>{{ __('Estudiante') }}</th><th>{{ __('Sesión') }}</th><th>{{ __('Resultado') }}</th><th class="text-right">{{ __('Distancia') }}</th></x-slot:cabecera>
             @foreach ($intentos as $i)
                 <tr wire:key="intento-{{ $i->id }}">
