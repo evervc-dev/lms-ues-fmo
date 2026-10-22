@@ -20,6 +20,16 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-22 · UI · Los formularios en página se recorren por pasos
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - `<x-ui.formulario>` lleva el formulario **por pasos**, con indicador, «Atrás», «Siguiente» y un último paso de **resumen para revisar y confirmar**. El estado y la validación por paso los pone el trait `App\Support\Navegacion\FormularioPorPasos`.
+  - Aplicado a las 5 pantallas: nuevo usuario (datos · rol y asignación · revisar), roles y asignaciones (roles · asignaciones · revisar), nueva pregunta (enunciado · respuesta · revisar), agregar recurso (qué es · contenido · revisar) y solicitud de revisión (la solicitud · su decisión · revisar).
+- **Decisiones:** un paso no deja avanzar hasta que valida, pero **al enviar se valida todo otra vez** y se lleva al paso del primer error, porque el formulario puede enviarse sin pasar por «Siguiente». Hasta el último paso, Intro avanza en vez de enviar. Desde el indicador se vuelve atrás, nunca se salta adelante. La solicitud de revisión **en solo lectura no usa pasos** (`:paso="0"`): no hay nada que recorrer.
+- **Pendiente:** ninguno de los formularios por pasos guarda borrador: si se abandona la página, se pierde lo escrito.
+
+---
+
 ### 2026-10-22 · UI · Cinco formularios pasan de modal a página
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**

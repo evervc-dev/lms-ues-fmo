@@ -3,6 +3,7 @@
 namespace App\Modules\Evaluaciones\Livewire;
 
 use App\Modules\Evaluaciones\Services\CuestionarioService;
+use App\Support\Navegacion\FormularioPorPasos;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -18,6 +19,7 @@ use Livewire\Component;
 #[Layout('layouts::app')]
 class NuevaPregunta extends Component
 {
+    use FormularioPorPasos;
     use PaginaLivewire;
 
     #[Locked]
@@ -47,13 +49,34 @@ class NuevaPregunta extends Component
         $cuestionarios->banco(auth()->user(), $banco);
     }
 
+    /**
+     * El enunciado con su clasificación, la respuesta correcta según el tipo y el resumen para confirmar.
+     *
+     * @return array<int, array{titulo: string, descripcion?: string, reglas?: array<string, mixed>, atributos?: array<string, string>}>
+     */
+    public function pasos(): array
+    {
+        return [
+            [
+                'titulo' => __('Enunciado'),
+                'descripcion' => __('Tipo, tema y pregunta.'),
+                'reglas' => ['tipo' => 'required|in:multiple_choice,true_false,short_answer,essay', 'enunciado' => 'required|string|max:2000'],
+                'atributos' => ['enunciado' => __('enunciado'), 'tipo' => __('tipo')],
+            ],
+            [
+                'titulo' => __('Respuesta'),
+                'descripcion' => __('Lo que se tomará por correcto.'),
+            ],
+            [
+                'titulo' => __('Revisar y agregar'),
+                'descripcion' => __('Confirme antes de guardarla en el banco.'),
+            ],
+        ];
+    }
+
     public function agregar(CuestionarioService $cuestionarios): void
     {
-        $this->validate(
-            ['enunciado' => 'required|string|max:2000', 'tipo' => 'required|in:multiple_choice,true_false,short_answer,essay'],
-            [],
-            ['enunciado' => 'enunciado'],
-        );
+        $this->validarTodosLosPasos();
 
         $cuestionarios->agregarPregunta(auth()->user(), $this->bancoId, [
             'tipo' => $this->tipo, 'enunciado' => $this->enunciado, 'tema' => $this->tema ?: null, 'dificultad' => $this->dificultad,

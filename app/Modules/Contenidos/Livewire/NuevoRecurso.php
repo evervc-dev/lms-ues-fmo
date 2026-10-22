@@ -3,6 +3,7 @@
 namespace App\Modules\Contenidos\Livewire;
 
 use App\Modules\Contenidos\Services\ContenidoService;
+use App\Support\Navegacion\FormularioPorPasos;
 use App\Support\Navegacion\PaginaDeSeccion;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -18,6 +19,7 @@ use Livewire\WithFileUploads;
 #[Layout('layouts::app')]
 class NuevoRecurso extends Component
 {
+    use FormularioPorPasos;
     use PaginaDeSeccion;
     use WithFileUploads;
 
@@ -46,15 +48,36 @@ class NuevoRecurso extends Component
         $this->unidad($contenidos);
     }
 
+    /**
+     * Qué recurso es, su contenido según el tipo y el resumen para confirmar.
+     *
+     * @return array<int, array{titulo: string, descripcion?: string, reglas?: array<string, mixed>, atributos?: array<string, string>}>
+     */
+    public function pasos(): array
+    {
+        return [
+            [
+                'titulo' => __('Qué es'),
+                'descripcion' => __('Tipo, título y descripción.'),
+                'reglas' => ['tipo' => 'required|in:file,page,link,video', 'tituloRecurso' => 'required|string|max:200', 'descripcion' => 'nullable|string|max:500'],
+                'atributos' => ['tituloRecurso' => __('título'), 'tipo' => __('tipo')],
+            ],
+            [
+                'titulo' => __('Contenido'),
+                'descripcion' => __('El archivo, el texto o el enlace.'),
+                'reglas' => ['archivo' => 'nullable|file|max:51200', 'texto' => 'nullable|string|max:20000', 'url' => 'nullable|url|max:2000'],
+                'atributos' => ['archivo' => __('archivo'), 'texto' => __('contenido'), 'url' => __('enlace')],
+            ],
+            [
+                'titulo' => __('Revisar y publicar'),
+                'descripcion' => __('Confirme antes de publicarlo en la unidad.'),
+            ],
+        ];
+    }
+
     public function agregar(ContenidoService $contenidos): void
     {
-        $this->validate([
-            'tipo' => 'required|in:file,page,link,video',
-            'tituloRecurso' => 'required|string|max:200',
-            'descripcion' => 'nullable|string|max:500',
-            'archivo' => 'nullable|file|max:51200',
-            'texto' => 'nullable|string|max:20000',
-        ], [], ['tituloRecurso' => 'título', 'archivo' => 'archivo']);
+        $this->validarTodosLosPasos();
 
         $contenidos->agregarRecurso(auth()->user(), $this->unidadId, [
             'tipo' => $this->tipo, 'titulo' => $this->tituloRecurso, 'descripcion' => $this->descripcion ?: null,

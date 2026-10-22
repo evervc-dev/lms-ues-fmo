@@ -5,12 +5,12 @@ namespace App\Modules\Identidad\Livewire;
 use App\Modules\Identidad\Livewire\Concerns\ConAsignacion;
 use App\Modules\Identidad\Services\JerarquiaService;
 use App\Modules\Identidad\Services\UsuarioService;
+use App\Support\Navegacion\FormularioPorPasos;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
-use Livewire\Attributes\Validate;
 use Livewire\Component;
 
 /**
@@ -24,18 +24,43 @@ use Livewire\Component;
 class CrearUsuario extends Component
 {
     use ConAsignacion;
+    use FormularioPorPasos;
     use PaginaLivewire;
 
-    #[Validate('required|email|max:120', as: 'correo')]
     public string $correo = '';
 
-    #[Validate('required|string|max:80', as: 'nombres')]
     public string $nombres = '';
 
-    #[Validate('required|string|max:80', as: 'apellidos')]
     public string $apellidos = '';
 
     public string $rolNuevo = '';
+
+    /**
+     * Los tres pasos del alta: los datos de la cuenta, el rol con su ámbito y el resumen para confirmar.
+     *
+     * @return array<int, array{titulo: string, descripcion?: string, reglas?: array<string, mixed>, atributos?: array<string, string>}>
+     */
+    public function pasos(): array
+    {
+        return [
+            [
+                'titulo' => __('Datos de la cuenta'),
+                'descripcion' => __('Correo institucional y nombre.'),
+                'reglas' => ['correo' => 'required|email|max:120', 'nombres' => 'required|string|max:80', 'apellidos' => 'required|string|max:80'],
+                'atributos' => ['correo' => __('correo'), 'nombres' => __('nombres'), 'apellidos' => __('apellidos')],
+            ],
+            [
+                'titulo' => __('Rol y asignación'),
+                'descripcion' => __('Cada rol pide los datos de su ámbito.'),
+                'reglas' => ['rolNuevo' => ['required', Rule::in($this->rolesCreables())]] + $this->reglasAsignacion(),
+                'atributos' => ['rolNuevo' => __('rol')] + $this->atributosAsignacion(),
+            ],
+            [
+                'titulo' => __('Revisar y crear'),
+                'descripcion' => __('Confirme antes de crear la cuenta.'),
+            ],
+        ];
+    }
 
     public function mount(JerarquiaService $jerarquia): void
     {
@@ -60,9 +85,7 @@ class CrearUsuario extends Component
 
     public function crear(UsuarioService $usuarios): void
     {
-        $this->validate(['rolNuevo' => ['required', Rule::in($this->rolesCreables())]], [], ['rolNuevo' => __('rol')]);
-        $this->validate();
-        $this->validate($this->reglasAsignacion(), [], $this->atributosAsignacion());
+        $this->validarTodosLosPasos();
 
         $usuario = $usuarios->crear(auth()->user(), [
             'correo' => $this->correo, 'nombres' => $this->nombres, 'apellidos' => $this->apellidos,

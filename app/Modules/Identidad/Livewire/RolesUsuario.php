@@ -6,6 +6,7 @@ use App\Modules\Identidad\Livewire\Concerns\ConAsignacion;
 use App\Modules\Identidad\Services\JerarquiaService;
 use App\Modules\Identidad\Services\RolService;
 use App\Modules\Identidad\Services\UsuarioService;
+use App\Support\Navegacion\FormularioPorPasos;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
@@ -24,6 +25,7 @@ use Livewire\Component;
 class RolesUsuario extends Component
 {
     use ConAsignacion;
+    use FormularioPorPasos;
     use PaginaLivewire;
 
     #[Locked]
@@ -42,13 +44,36 @@ class RolesUsuario extends Component
         $this->precargarAsignacion($ficha['asignacion']);
     }
 
+    /**
+     * Qué roles tiene la cuenta, los datos de ámbito de cada uno y el resumen para confirmar.
+     *
+     * @return array<int, array{titulo: string, descripcion?: string, reglas?: array<string, mixed>, atributos?: array<string, string>}>
+     */
+    public function pasos(): array
+    {
+        return [
+            [
+                'titulo' => __('Roles'),
+                'descripcion' => __('Marque los que tendrá la cuenta.'),
+                'reglas' => ['roles' => 'required|array|min:1', 'roles.*' => ['string', Rule::in(RolService::ROLES)]],
+                'atributos' => ['roles' => __('roles')],
+            ],
+            [
+                'titulo' => __('Asignaciones'),
+                'descripcion' => __('El ámbito de cada rol marcado.'),
+                'reglas' => $this->reglasAsignacion(),
+                'atributos' => $this->atributosAsignacion(),
+            ],
+            [
+                'titulo' => __('Revisar y guardar'),
+                'descripcion' => __('Confirme antes de aplicar los cambios.'),
+            ],
+        ];
+    }
+
     public function guardar(UsuarioService $usuarios): void
     {
-        $this->validate(
-            ['roles' => 'required|array|min:1', 'roles.*' => ['string', Rule::in(RolService::ROLES)]] + $this->reglasAsignacion(),
-            [],
-            ['roles' => __('roles')] + $this->atributosAsignacion(),
-        );
+        $this->validarTodosLosPasos();
 
         $usuarios->cambiarRoles(auth()->user(), $this->usuarioId, $this->roles, $this->asignacionesDe($this->roles));
 

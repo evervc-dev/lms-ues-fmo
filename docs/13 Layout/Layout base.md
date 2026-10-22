@@ -160,7 +160,7 @@ Todas las vistas se arman con los componentes de `resources/views/components/ui/
 |---|---|---|
 | **Listado** | Usuarios, secciones, solicitudes | Tabla con búsqueda, filtros, orden, paginación y exportar cuando hay permiso de reportes; en móvil, tarjetas |
 | **Detalle con pestañas** | Sección, período, usuario | Cabecera con datos clave y acciones; pestañas con URL propia, para enlazarlas y volver con el botón atrás |
-| **Formulario** | Crear o editar | En **modal** si tiene hasta 6 campos; en **página** si es largo o si sus campos crecen con los datos. En página: tarea, cuestionario, nuevo usuario, roles y asignaciones, nueva pregunta, solicitud de revisión y agregar recurso. Valida al salir de cada campo. El pie con Cancelar y guardar lo pone `<x-ui.formulario>` |
+| **Formulario** | Crear o editar | En **modal** si tiene hasta 6 campos; en **página** si es largo o si sus campos crecen con los datos. En página: tarea, cuestionario, nuevo usuario, roles y asignaciones, nueva pregunta, solicitud de revisión y agregar recurso. Valida al salir de cada campo. Lo arma `<x-ui.formulario>`, que además lo lleva **por pasos** (ver [[#Formularios por pasos]]) |
 | **Bandeja** | Pendientes de calificar, actas, solicitudes | Lista con contador en el menú; al resolver un elemento pasa al siguiente |
 | **Confirmación** | Retirar, revocar, cerrar período | Modal con lo que va a pasar; si la acción lo exige, pide el **motivo** (queda en la auditoría) |
 | **Vista previa** | Importar Excel, reporte de Meet | Muestra el resultado antes de confirmar: válidos, duplicados y errores |

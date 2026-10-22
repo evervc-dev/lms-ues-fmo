@@ -247,8 +247,12 @@ it('CP-RF35-03 lets the teacher raise a quiz question and recalculates the grade
     Livewire::test(RevisionesSeccion::class, ['seccion' => $e['ulid']])
         ->assertSeeText(['Solicitudes de revisión', 'Parcial 1']);
     Livewire::test(Revision::class, ['seccion' => $e['ulid'], 'revision' => $ulid])
+        ->assertSet('paso', 1)
+        ->assertSeeText('La pregunta 2 es ambigua')
+        ->call('siguiente')->assertSet('paso', 2)
         ->assertSeeText(['Laravel es un lenguaje', 'Laravel está escrito en PHP.'])
         ->set("decisiones.{$item}.cambiar", true)->set("decisiones.{$item}.valor", 1)->set("decisiones.{$item}.respuesta", 'Tiene razón: la redacción era confusa.')
+        ->call('siguiente')->assertSet('paso', 3)
         ->call('resolver')->assertHasNoErrors();
 
     $solicitud = DB::table('grade_review_requests')->first();
