@@ -4,6 +4,7 @@ use App\Modules\Academica\Services\SeccionService;
 use App\Modules\Contenidos\Livewire\Analitica;
 use App\Modules\Contenidos\Livewire\ContenidosSeccion;
 use App\Modules\Contenidos\Livewire\Importar;
+use App\Modules\Contenidos\Livewire\NuevoRecurso;
 use App\Modules\Contenidos\Livewire\Papelera;
 use App\Modules\Contenidos\Livewire\Recurso;
 use App\Modules\Contenidos\Services\ContenidoService;
@@ -14,6 +15,7 @@ use Illuminate\Support\Facades\Storage;
 Route::middleware('auth')->group(function (): void {
     Route::livewire('/secciones/{seccion}', ContenidosSeccion::class)->middleware('permission:contenidos.ver')->name('secciones.contenidos');
     Route::livewire('/secciones/{seccion}/recursos/{recurso}', Recurso::class)->middleware('permission:contenidos.ver')->name('secciones.recurso');
+    Route::livewire('/secciones/{seccion}/unidades/{unidad}/recursos/crear', NuevoRecurso::class)->middleware('permission:contenidos.gestionar')->whereNumber('unidad')->name('secciones.recursos.crear');
     Route::livewire('/secciones/{seccion}/papelera', Papelera::class)->middleware('permission:contenidos.gestionar')->name('secciones.papelera');
     Route::livewire('/secciones/{seccion}/importar', Importar::class)->middleware('permission:contenidos.reutilizar')->name('secciones.importar');
     Route::livewire('/secciones/{seccion}/analitica', Analitica::class)->middleware('permission:contenidos.analitica.ver')->name('secciones.analitica');

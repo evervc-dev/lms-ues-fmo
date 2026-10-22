@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Modules\Identidad\Livewire\CrearUsuario;
 use App\Modules\Identidad\Livewire\EntrarComo;
 use App\Modules\Identidad\Livewire\Usuarios;
 use App\Modules\Identidad\Services\UsuarioService;
@@ -51,12 +52,12 @@ it('creates an institutional account with its role', function () {
     $e = escenario();
     actingAs($e['administrador']);
 
-    Livewire::test(Usuarios::class)
+    Livewire::test(CrearUsuario::class)
         ->set('correo', 'ab12345@ues.edu.sv')->set('nombres', 'Ana')->set('apellidos', 'Ruiz')->set('rolNuevo', 'docente')
         ->set('departamentoDocente', $e['dia'])
         ->call('crear')
         ->assertHasNoErrors()
-        ->assertDispatched('aviso');
+        ->assertRedirect();
 
     $usuario = User::query()->where('institutional_email', 'ab12345@ues.edu.sv')->first();
     expect($usuario->hasRole('docente'))->toBeTrue()
@@ -67,7 +68,7 @@ it('CP-RF04-03 rechaza correos fuera del dominio institucional', function () {
     $e = escenario();
     actingAs($e['administrador']);
 
-    Livewire::test(Usuarios::class)
+    Livewire::test(CrearUsuario::class)
         ->set('correo', 'ana@gmail.com')->set('nombres', 'Ana')->set('apellidos', 'Ruiz')->set('rolNuevo', 'soporte_tecnico')
         ->call('crear')
         ->assertHasErrors(['correo']);
@@ -80,7 +81,7 @@ it('CP-RF04-04 no crea un duplicado de un correo existente', function () {
     $correo = $e['docente']->institutional_email;
     actingAs($e['administrador']);
 
-    Livewire::test(Usuarios::class)
+    Livewire::test(CrearUsuario::class)
         ->set('correo', mb_strtoupper($correo))->set('nombres', 'Ana')->set('apellidos', 'Ruiz')->set('rolNuevo', 'soporte_tecnico')
         ->call('crear')
         ->assertHasErrors(['correo']);

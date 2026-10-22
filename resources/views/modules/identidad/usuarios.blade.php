@@ -7,7 +7,7 @@
                     <x-ui.button variante="secundario" icono="arrow-up-tray" :href="route('usuarios.importar')">{{ __('Importar Excel') }}</x-ui.button>
                 @endif
                 @if ($puedeCrear)
-                    <x-ui.button icono="plus" x-on:click="$dispatch('abrir-modal', 'nuevo-usuario')">{{ __('Nuevo usuario') }}</x-ui.button>
+                    <x-ui.button icono="plus" :href="route('usuarios.crear')">{{ __('Nuevo usuario') }}</x-ui.button>
                 @endif
             </x-slot:acciones>
         @endif
@@ -79,32 +79,6 @@
         </x-ui.table>
         {{ $this->usuarios->links() }}
     </x-ui.card>
-
-    @if ($puedeCrear)
-        <x-ui.modal nombre="nuevo-usuario" :titulo="__('Nuevo usuario')">
-            <form wire:submit="crear" id="form-nuevo-usuario" class="flex flex-col gap-4">
-                <x-ui.field :etiqueta="__('Correo institucional')" para="correo" error="correo" :ayuda="__('Debe terminar en @ues.edu.sv.')" requerido>
-                    <x-ui.input id="correo" type="email" wire:model="correo" placeholder="gs21004@ues.edu.sv" />
-                </x-ui.field>
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <x-ui.field :etiqueta="__('Nombres')" para="nombres" error="nombres" requerido><x-ui.input id="nombres" wire:model="nombres" /></x-ui.field>
-                    <x-ui.field :etiqueta="__('Apellidos')" para="apellidos" error="apellidos" requerido><x-ui.input id="apellidos" wire:model="apellidos" /></x-ui.field>
-                </div>
-                <x-ui.field :etiqueta="__('Rol')" para="rolNuevo" error="rolNuevo" requerido>
-                    <x-ui.select id="rolNuevo" wire:model.live="rolNuevo">
-                        @foreach (array_values(array_intersect(['estudiante', 'docente', 'coordinador', 'jefe_departamento', 'soporte_tecnico', 'administrador'], $rolesCreables)) as $opcion)
-                            <option value="{{ $opcion }}">{{ __('roles.'.$opcion) }}</option>
-                        @endforeach
-                    </x-ui.select>
-                </x-ui.field>
-                @include('modules.identidad.partials.asignacion', ['rolAsignacion' => $rolNuevo, 'carneFijo' => false, 'opciones' => $this->opciones, 'prefijoError' => 'asignacion'])
-            </form>
-            <x-slot:pie>
-                <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'nuevo-usuario')">{{ __('Cancelar') }}</x-ui.button>
-                <x-ui.button type="submit" form="form-nuevo-usuario">{{ __('Crear cuenta') }}</x-ui.button>
-            </x-slot:pie>
-        </x-ui.modal>
-    @endif
 
     @if ($controlTotal)
         <x-ui.modal nombre="desactivar-usuario" :titulo="__('Desactivar cuenta')">

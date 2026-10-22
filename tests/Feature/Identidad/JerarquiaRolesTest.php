@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Modules\Identidad\Livewire\ImportarUsuarios;
+use App\Modules\Identidad\Livewire\RolesUsuario;
 use App\Modules\Identidad\Livewire\UsuarioDetalle;
 use App\Modules\Identidad\Services\AsignacionService;
 use App\Modules\Identidad\Services\RolService;
@@ -172,9 +173,9 @@ it('CP-RF04-17 denies the head the page of a user outside their scope', function
 it('CP-RF04-17 rejects tampered roles sent by the head through the page', function () {
     $e = escenario();
 
-    Livewire::actingAs($e['jefe'])->test(UsuarioDetalle::class, ['usuario' => $e['docente']->id])
+    Livewire::actingAs($e['jefe'])->test(RolesUsuario::class, ['usuario' => $e['docente']->id])
         ->set('roles', ['docente', 'administrador'])
-        ->call('guardarRoles')
+        ->call('guardar')
         ->assertForbidden();
     expect($e['docente']->fresh()->getRoleNames()->all())->toBe(['docente']);
 });

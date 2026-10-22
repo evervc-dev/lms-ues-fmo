@@ -50,7 +50,7 @@
                         @endforelse
                     </ul>
                     @if ($gestiona)
-                        <x-ui.button tamano="sm" variante="fantasma" icono="plus" class="mt-2" wire:click="nuevoRecurso({{ $u->id }})">{{ __('Agregar recurso') }}</x-ui.button>
+                        <x-ui.button tamano="sm" variante="fantasma" icono="plus" class="mt-2" :href="route('secciones.recursos.crear', ['seccion' => $seccion, 'unidad' => $u->id])">{{ __('Agregar recurso') }}</x-ui.button>
                     @endif
                 </x-ui.accordion.item>
             @endforeach
@@ -66,26 +66,5 @@
             </x-slot:pie>
         </x-ui.modal>
 
-        <x-ui.modal nombre="nuevo-recurso" :titulo="__('Agregar recurso')" ancho="lg">
-            <form wire:submit="agregarRecurso" id="form-recurso" class="flex flex-col gap-4">
-                <x-ui.field :etiqueta="__('Tipo')" para="tipo" error="tipo">
-                    <x-ui.select id="tipo" wire:model.live="tipo">@foreach (['file', 'page', 'link', 'video'] as $t)<option value="{{ $t }}">{{ __($tipos[$t]) }}</option>@endforeach</x-ui.select>
-                </x-ui.field>
-                <x-ui.field :etiqueta="__('Título')" para="tituloRecurso" error="tituloRecurso" requerido><x-ui.input id="tituloRecurso" wire:model="tituloRecurso" /></x-ui.field>
-                <x-ui.field :etiqueta="__('Descripción')" para="descripcion" error="descripcion"><x-ui.textarea id="descripcion" wire:model="descripcion" rows="2" /></x-ui.field>
-                @if ($tipo === 'file')
-                    <x-ui.field :etiqueta="__('Archivo')" para="archivo" error="archivo" :ayuda="__('Máximo 50 MB.')" requerido><input id="archivo" type="file" wire:model="archivo" class="text-sm"></x-ui.field>
-                    <x-ui.field :etiqueta="__('Si es PDF')" para="pdf"><x-ui.select id="pdf" wire:model="pdf"><option value="viewer">{{ __('Ver en la plataforma') }}</option><option value="download">{{ __('Solo descargar') }}</option></x-ui.select></x-ui.field>
-                @elseif ($tipo === 'page')
-                    <x-ui.field :etiqueta="__('Contenido')" para="texto" error="texto" :ayuda="__('Texto de la lectura. Se marca como completada al abrirla.')"><x-ui.textarea id="texto" wire:model="texto" rows="8" /></x-ui.field>
-                @else
-                    <x-ui.field :etiqueta="$tipo === 'video' ? __('Enlace del video (YouTube o Drive)') : __('Enlace')" para="url" error="url" requerido><x-ui.input id="url" type="url" wire:model="url" placeholder="https://" /></x-ui.field>
-                @endif
-            </form>
-            <x-slot:pie>
-                <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'nuevo-recurso')">{{ __('Cancelar') }}</x-ui.button>
-                <x-ui.button type="submit" form="form-recurso">{{ __('Publicar') }}</x-ui.button>
-            </x-slot:pie>
-        </x-ui.modal>
     @endif
 </div>
