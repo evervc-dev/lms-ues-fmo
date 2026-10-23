@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Academica\Services\PeriodoService;
 use App\Modules\Asistencia\Services\AsistenciaService;
 use App\Support\Alcance;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -25,6 +26,7 @@ class PanelService
         $periodo = PeriodoService::activoId();
         $matriculas = DB::table('enrollments')->where('student_id', $u->id)->where('period_id', $periodo)->where('status', 'active');
         $secciones = (clone $matriculas)->pluck('section_id');
+        $asistencia = app(AsistenciaService::class)->miAsistencia($u);
 
         return [
             'pendientes' => DB::table('assessments as a')->join('sections', 'sections.id', '=', 'a.section_id')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
@@ -34,7 +36,10 @@ class PanelService
                 ->whereNotExists(fn ($q) => $q->from('quiz_attempts as q')->join('enrollments as e', 'e.id', '=', 'q.enrollment_id')->whereColumn('q.assessment_id', 'a.id')
                     ->where('e.student_id', $u->id)->where('q.status', '!=', 'in_progress'))
                 ->orderBy('a.closes_at')->limit(6)->get(['a.ulid', 'a.title', 'a.assessment_type', 'a.closes_at', 'sections.ulid as seccion', 'subjects.code']),
-            'asistencia' => app(AsistenciaService::class)->miAsistencia($u),
+            'asistencia' => $asistencia,
+            'materias' => $this->materiasDelEstudiante($asistencia),
+            'agenda' => $this->agendaDelEstudiante($secciones, (clone $matriculas)->pluck('id')),
+            'sesionAbierta' => $this->sesionAbierta($u),
             'notas' => DB::table('grades as g')->join('grade_items as i', 'i.id', '=', 'g.grade_item_id')->join('sections', 'sections.id', '=', 'g.section_id')
                 ->join('subjects', 'subjects.id', '=', 'sections.subject_id')->whereIn('g.enrollment_id', (clone $matriculas)->pluck('id'))
                 ->where('g.status', 'published')->orderByDesc('g.published_at')->limit(5)->get(['i.title', 'g.score', 'subjects.code', 'g.published_at']),
@@ -42,6 +47,147 @@ class PanelService
                 ->whereIn('v.section_id', $secciones)->where('v.starts_at', '>=', now())->orderBy('v.starts_at')->limit(3)
                 ->get(['v.topic', 'v.starts_at', 'v.meet_url', 'subjects.code']),
         ];
+    }
+
+    /**
+     * Recuadros de «Mis materias activas» (RF24, maqueta 02): a lo que ya trae miAsistencia se le suman el
+     * docente responsable, el horario y el avance del curso.
+     *
+     * El avance es el **porcentaje de recursos completados** (RF13, tabla `resource_progress`): es el único
+     * dato de avance que existe hoy. Todo se resuelve en 3 consultas agrupadas, no una por materia (RNF03).
+     *
+     * @param  Collection<int, object>  $asistencia
+     * @return Collection<int, object>
+     */
+    private function materiasDelEstudiante(Collection $asistencia): Collection
+    {
+        $secciones = $asistencia->pluck('seccion_id');
+        if ($secciones->isEmpty()) {
+            return collect();
+        }
+
+        $docentes = DB::table('teaching_assignments as t')->join('users as u', 'u.id', '=', 't.teacher_id')
+            ->whereIn('t.section_id', $secciones)->whereNull('t.ended_at')->where('t.is_responsible', true)
+            ->get(['t.section_id', 'u.first_name', 'u.last_name'])
+            ->mapWithKeys(fn (object $d) => [$d->section_id => trim($d->first_name.' '.$d->last_name)]);
+
+        $horarios = DB::table('section_schedules as h')->leftJoin('classrooms as a', 'a.id', '=', 'h.classroom_id')
+            ->whereIn('h.section_id', $secciones)->orderBy('h.weekday')->orderBy('h.start_time')
+            ->get(['h.section_id', 'h.weekday', 'h.start_time', 'h.end_time', 'a.code as aula'])
+            ->groupBy('section_id');
+
+        // Recursos publicados y completados por matrícula, en una sola pasada.
+        $publicados = DB::table('resources as r')->join('units as un', 'un.id', '=', 'r.unit_id')
+            ->whereIn('un.section_id', $secciones)->whereNull('r.deleted_at')->whereNull('un.deleted_at')
+            ->selectRaw('un.section_id, count(*) as total')->groupBy('un.section_id')->pluck('total', 'un.section_id');
+
+        $completados = DB::table('resource_progress as p')->join('resources as r', 'r.id', '=', 'p.resource_id')
+            ->join('units as un', 'un.id', '=', 'r.unit_id')->whereIn('p.enrollment_id', $asistencia->pluck('id'))
+            ->whereNull('r.deleted_at')->selectRaw('p.enrollment_id, count(*) as total')
+            ->groupBy('p.enrollment_id')->pluck('total', 'p.enrollment_id');
+
+        return $asistencia->map(function (object $m) use ($docentes, $horarios, $publicados, $completados): object {
+            $total = (int) ($publicados[$m->seccion_id] ?? 0);
+            $hechos = (int) ($completados[$m->id] ?? 0);
+
+            $m->docente = $docentes[$m->seccion_id] ?? null;
+            $m->horario = $horarios[$m->seccion_id] ?? collect();
+            $m->avance = $total > 0 ? (int) round(100 * $hechos / $total) : null;
+            $m->recursos = ['hechos' => $hechos, 'total' => $total];
+
+            return $m;
+        })->values();
+    }
+
+    /**
+     * Agenda de los próximos 7 días (RF24, CA1 «la lista de pendientes ordenada por fecha y el calendario»):
+     * una sola línea de tiempo con las clases del horario, las entregas que vencen y las videoconferencias.
+     *
+     * Las clases de un día con cancelación aprobada no se muestran (RF32). Las videoconferencias solo
+     * aparecen cuando existan: hoy únicamente las siembra la demo, porque RF21 sigue pendiente.
+     *
+     * @param  Collection<int, int>  $secciones
+     * @param  Collection<int, int>  $matriculas
+     * @return Collection<string, Collection<int, object>> día (Y-m-d) => entradas ordenadas por hora
+     */
+    private function agendaDelEstudiante(Collection $secciones, Collection $matriculas): Collection
+    {
+        $desde = now()->startOfDay();
+        $hasta = (clone $desde)->addDays(7)->endOfDay();
+        $entradas = collect();
+
+        if ($secciones->isEmpty()) {
+            return collect();
+        }
+
+        $canceladas = DB::table('class_cancellations')->where('status', 'approved')->where('kind', 'cancellation')
+            ->whereBetween('date', [$desde->toDateString(), $hasta->toDateString()])
+            ->where(fn ($q) => $q->whereIn('section_id', $secciones)->orWhereIn('scope', ['career', 'faculty']))
+            ->get(['section_id', 'date', 'scope'])
+            ->map(fn (object $c) => ($c->scope === 'section' ? $c->section_id : 'todas').'|'.Carbon::parse($c->date)->toDateString())->flip();
+
+        // Clases del horario, expandidas día a día sobre la semana que viene.
+        $horario = DB::table('section_schedules as h')->join('sections as s', 's.id', '=', 'h.section_id')
+            ->join('subjects as m', 'm.id', '=', 's.subject_id')->leftJoin('classrooms as a', 'a.id', '=', 'h.classroom_id')
+            ->whereIn('h.section_id', $secciones)
+            ->get(['h.section_id', 'h.weekday', 'h.start_time', 'h.end_time', 'a.code as aula', 'm.code', 'm.name', 's.ulid as seccion']);
+
+        foreach (range(0, 7) as $dia) {
+            $fecha = (clone $desde)->addDays($dia);
+            foreach ($horario as $clase) {
+                // weekday 1 = lunes, como en el ER; Carbon usa 0 = domingo.
+                if ((int) $clase->weekday !== ($fecha->dayOfWeek === 0 ? 7 : $fecha->dayOfWeek)) {
+                    continue;
+                }
+                if ($canceladas->has($clase->section_id.'|'.$fecha->toDateString()) || $canceladas->has('todas|'.$fecha->toDateString())) {
+                    continue;
+                }
+                $entradas->push((object) [
+                    'tipo' => 'clase', 'cuando' => $fecha->copy()->setTimeFromTimeString($clase->start_time),
+                    'titulo' => $clase->name, 'code' => $clase->code, 'seccion' => $clase->seccion,
+                    'detalle' => $clase->aula ? __('Aula :a', ['a' => $clase->aula]) : null,
+                    'hasta' => $clase->end_time, 'url' => null,
+                ]);
+            }
+        }
+
+        foreach (DB::table('assessments as a')->join('sections as s', 's.id', '=', 'a.section_id')
+            ->join('subjects as m', 'm.id', '=', 's.subject_id')->whereIn('a.section_id', $secciones)
+            ->whereBetween('a.closes_at', [$desde, $hasta])
+            ->get(['a.ulid', 'a.title', 'a.assessment_type', 'a.closes_at', 'm.code', 's.ulid as seccion']) as $e) {
+            $entradas->push((object) [
+                'tipo' => 'entrega', 'cuando' => Carbon::parse($e->closes_at),
+                'titulo' => $e->title, 'code' => $e->code, 'seccion' => $e->seccion,
+                'detalle' => __('Cierra'), 'hasta' => null,
+                'url' => route($e->assessment_type === 'quiz' ? 'secciones.cuestionarios.show' : 'secciones.tareas.show',
+                    ['seccion' => $e->seccion, $e->assessment_type === 'quiz' ? 'cuestionario' : 'tarea' => $e->ulid]),
+            ]);
+        }
+
+        foreach (DB::table('video_sessions as v')->join('sections as s', 's.id', '=', 'v.section_id')
+            ->join('subjects as m', 'm.id', '=', 's.subject_id')->whereIn('v.section_id', $secciones)
+            ->whereBetween('v.starts_at', [$desde, $hasta])
+            ->get(['v.topic', 'v.starts_at', 'v.meet_url', 'm.code', 's.ulid as seccion']) as $v) {
+            $entradas->push((object) [
+                'tipo' => 'videoconferencia', 'cuando' => Carbon::parse($v->starts_at),
+                'titulo' => $v->topic, 'code' => $v->code, 'seccion' => $v->seccion,
+                'detalle' => __('En línea'), 'hasta' => null, 'url' => $v->meet_url,
+            ]);
+        }
+
+        return $entradas->sortBy('cuando')->groupBy(fn (object $e) => $e->cuando->toDateString());
+    }
+
+    /**
+     * Sesión de asistencia abierta de una de sus materias (RF24: tarjeta «Marcar asistencia» al inicio).
+     */
+    private function sesionAbierta(User $u): ?object
+    {
+        return DB::table('attendance_sessions as a')->join('enrollments as e', 'e.section_id', '=', 'a.section_id')
+            ->join('sections as s', 's.id', '=', 'a.section_id')->join('subjects as m', 'm.id', '=', 's.subject_id')
+            ->where('e.student_id', $u->id)->where('e.status', 'active')->where('a.status', 'open')
+            ->orderByDesc('a.opened_at')
+            ->first(['m.code', 'm.name', 's.ulid as seccion']);
     }
 
     /**

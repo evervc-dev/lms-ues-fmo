@@ -14,7 +14,7 @@ Casos derivados de los criterios de aceptación de [[RF24]]. Nivel: **feature**.
 
 | ID | Caso (Dado / Cuando / Entonces) | Estado |
 |---|---|---|
-| CP-RF24-01 | **Dado** un estudiante, **entonces** su panel muestra primero la lista de pendientes ordenada por fecha y el calendario. | pendiente |
+| CP-RF24-01 | **Dado** un estudiante, **entonces** su panel muestra primero la lista de pendientes ordenada por fecha y el calendario. | pasa |
 | CP-RF24-02 | **Dado** cualquier panel, **entonces** carga en menos de 3 s ([[RNF03]]). | pendiente |
 | CP-RF24-03 | **Dado** el docente, **entonces** ve una bandeja de pendientes de calificar: tareas y preguntas de ensayo. | pendiente |
 
