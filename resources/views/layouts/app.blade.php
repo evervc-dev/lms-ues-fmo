@@ -71,16 +71,7 @@
                         </a>
                     @endif
 
-                    <a
-                        @if (Route::has('notificaciones')) href="{{ route('notificaciones') }}" wire:navigate @else aria-disabled="true" @endif
-                        class="relative rounded-lg p-2 text-texto-suave hover:bg-zinc-100"
-                        aria-label="{{ trans_choice('{0} Notificaciones|{1} Notificaciones: 1 sin leer|[2,*] Notificaciones: :count sin leer', $avisosSinLeer) }}"
-                    >
-                        <x-ui.icon name="bell" class="size-6" />
-                        @if ($avisosSinLeer > 0)
-                            <span class="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-marca-600 px-1 text-[10px] font-bold leading-4 text-white">{{ $avisosSinLeer > 99 ? '99+' : $avisosSinLeer }}</span>
-                        @endif
-                    </a>
+                    <livewire:comunicacion.campana-avisos :sin-leer="$avisosSinLeer" />
 
                     <span class="mx-1 hidden h-8 w-px bg-borde sm:block" aria-hidden="true"></span>
 

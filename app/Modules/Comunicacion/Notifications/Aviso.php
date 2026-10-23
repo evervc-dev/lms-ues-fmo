@@ -4,11 +4,12 @@ namespace App\Modules\Comunicacion\Notifications;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\BroadcastMessage;
 use Illuminate\Notifications\Notification;
 
 /**
- * Aviso en la bandeja de la plataforma (RF23), en la cola `notificaciones`. Por ahora solo el canal `database`:
- * el envío por Reverb y por correo queda para RF23.
+ * Aviso en la bandeja de la plataforma (RF23), en la cola `notificaciones`. Va por `database` (la bandeja) y por
+ * `broadcast` (Reverb, canal privado del usuario, ADR-010). El envío por correo queda para RF23.
  */
 class Aviso extends Notification implements ShouldQueue
 {
@@ -29,7 +30,7 @@ class Aviso extends Notification implements ShouldQueue
      */
     public function via(object $notifiable): array
     {
-        return [CanalAvisos::class];
+        return [CanalAvisos::class, 'broadcast'];
     }
 
     /**
@@ -38,5 +39,10 @@ class Aviso extends Notification implements ShouldQueue
     public function toDatabase(object $notifiable): array
     {
         return ['title' => $this->titulo, 'body' => $this->cuerpo, 'url' => $this->url];
+    }
+
+    public function toBroadcast(object $notifiable): BroadcastMessage
+    {
+        return (new BroadcastMessage($this->toDatabase($notifiable) + ['event_code' => $this->evento]))->onQueue('notificaciones');
     }
 }

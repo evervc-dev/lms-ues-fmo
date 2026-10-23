@@ -30,11 +30,13 @@ class Notificaciones extends Component
     public function marcarLeida(string $id, NotificacionService $notificaciones): void
     {
         $notificaciones->marcarLeida(auth()->user(), $id);
+        $this->dispatch('avisos-actualizados');
     }
 
     public function marcarTodas(NotificacionService $notificaciones): void
     {
         $n = $notificaciones->marcarTodas(auth()->user());
+        $this->dispatch('avisos-actualizados');
         $this->dispatch('aviso', tipo: 'exito', mensaje: trans_choice('{0} No había avisos sin leer.|{1} Se marcó 1 aviso como leído.|[2,*] Se marcaron :count avisos como leídos.', $n));
     }
 
