@@ -20,6 +20,33 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-22 · RF24 · Panel del estudiante rehecho
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - **Mis materias** en recuadros grandes: código y grupo, docente responsable, horario, asistencia y **avance del curso**.
+  - **Agenda de la semana**: una sola línea de tiempo con las clases del horario, las entregas que vencen y las videoconferencias de los próximos 7 días, agrupada por día y con Hoy y Mañana destacados. Cierra **CP-RF24-01**, que exigía «la lista de pendientes ordenada por fecha y el calendario».
+  - Tarjeta de **sesión de asistencia abierta** al inicio del panel, que RF24 pedía y solo estaba en la cabecera.
+  - El **acordeón por rol aparece solo con más de un rol**; con uno, el bloque va directo.
+- **Decisiones:**
+  - El **avance del curso** mide el porcentaje de recursos completados (`resource_progress`, RF13): es el único dato de avance que existe hoy.
+  - «El calendario» de RF24 se resuelve como **agenda de 7 días**, no como rejilla mensual: cubre el criterio, no añade dependencias y se lee en 360 px ([[RNF05]]).
+  - El **escáner QR solo se ofrece en dispositivos táctiles** (`pointer-coarse`); en un equipo de escritorio no hay cámara que apuntar al código, así que se indica abrir la pantalla en el teléfono.
+  - El bloque de cada rol vive en `partials/bloque-rol.blade.php`: **un componente Blade no se puede partir entre dos `@if`**, porque las etiquetas se emparejan al compilar y el contenido se pierde sin avisar.
+- **Pendiente:** las videoconferencias solo las siembra la demo hasta que se implemente RF21; el CUM de la maqueta 02 no tiene columna en el modelo y queda fuera.
+
+---
+
+### 2026-10-22 · BUG · Los mensajes de validación salían sin traducir
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - En toda la aplicación los mensajes del validador se veían como su clave: «validation.required» en vez de «El campo correo es obligatorio.». Se detectó en una prueba de navegador y se confirmó en un formulario sin tocar (Nuevo período).
+  - **Causa:** `APP_LOCALE` y `APP_FALLBACK_LOCALE` son ambos `es`, y `lang/` solo tenía `es/roles.php`. Sin `lang/es/validation.php` y sin otro idioma de respaldo, Laravel devuelve la clave tal cual.
+  - Se agregó `lang/es/validation.php` con las **135 claves** traducidas, generado a partir del archivo del framework para no dejar ninguna fuera, y `lang/es/auth.php` para la cuenta de emergencia ([[ADR-007 Inicio de sesión con Google]]), que todavía no está implementada.
+- **Decisiones:** no se publican los archivos en inglés: la interfaz es solo en español y dos copias se desincronizan. El texto de la interfaz sigue escribiéndose en español dentro de `__()`, que devuelve la propia clave; aquí solo viven los mensajes del validador. `attributes` queda vacío a propósito, porque cada componente pasa el nombre de sus campos a `validate()`.
+- **Pendiente:** una prueba vigila que ninguna regla quede sin traducir; al subir de versión mayor de Laravel conviene volver a correr `lang:publish` y comparar si aparecieron reglas nuevas.
+
+---
+
 ### 2026-10-22 · UI · Listados con la tabla de alto fijo y desplazamiento interno
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**
