@@ -20,6 +20,25 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-22 · RF23 · Notificaciones: push, correo, preferencias y agrupación
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#461 (sin registrar: `OP_URL`, `OP_TOKEN` y `OP_PROYECTO` no están en el entorno)
+- **Hecho:**
+  - **Push por Reverb** al canal privado del usuario y **correo** al correo institucional, ambos en la cola `notificaciones`. Antes los avisos solo llegaban a la bandeja.
+  - **Preferencias respetadas:** si el usuario apagó el correo para un tipo de aviso, solo lo recibe en la plataforma. Sin fila de preferencia se asume que sí.
+  - **Agrupación:** los avisos del mismo tipo, sin leer, de menos de 10 minutos se suman en uno con contador y un solo correo.
+  - **Entregas registradas** en `notification_deliveries` por canal con su `sent_at`: la medición de [[RNF12]].
+  - **Campana en tiempo real** (componente Livewire `Campana`): contador, panel con los últimos 10 y respaldo de 15 s solo mientras el WebSocket no esté conectado.
+  - `User::routeNotificationForMail()`: el modelo no tenía `email` y el correo habría ido a `null`.
+- **CP cubiertos:** CP-RF23-02 y CP-RF23-03 en `pasa`; CP-RF23-01 en `automatizado` (ver la nota del CP).
+- **Decisiones:** [[ADR-043 Agrupación y correo de las notificaciones]] (pendiente). **Se desvió un punto del plan aprobado:** la fila de la bandeja ya no la crea el canal `database` dentro de la cola, sino `NotificacionService::enviar()` en el momento. Con la cola real, el correo y la bandeja corrían en trabajos separados y `notification_deliveries` tiene FK a `notifications`, así que una entrega podía intentar registrarse antes de que existiera su fila. `CanalAvisos` se elimina por innecesario.
+- **Pendiente:**
+  - Medir en staging los 30 s y los 5 min con la tabla de entregas.
+  - Los 13 eventos del catálogo que aún no tienen quién los emita (`assessment.created`, `resource.published`, `class.cancelled`, `enrollment.changed`, `forum.reply`…): cada uno se conecta cuando se implemente su RF.
+  - Los avisos agrupados no tienen entrega propia en `notification_deliveries`.
+
+---
+
 ### 2026-10-22 · RF24 · Panel del estudiante rehecho
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**
