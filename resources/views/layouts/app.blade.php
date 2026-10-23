@@ -2,7 +2,7 @@
     Layout Aplicación (docs/13 Layout/Layout base.md, maqueta 17): cabecera, menú lateral, migas y contenido.
     Navegación con wire:navigate (ADR-035): el menú lateral persiste entre páginas y la opción activa la marca
     wire:current. Desde 1024 px el menú queda fijo y se contrae; por debajo, ☰ lo abre sobre el contenido.
-    Las variables $usuario, $iniciales, $roles, $menu, $periodoActivo, $asistenciaAbierta y $avisosSinLeer
+    Las variables $usuario, $iniciales, $roles, $menu, $periodoActivo y $asistenciaAbierta
     vienen de App\Support\Navegacion\Cabecera.
 
     <x-layouts::app title="Mis materias" subtitulo="…" :migas="[…]" ayuda="estudiante#3-…">
@@ -71,7 +71,7 @@
                         </a>
                     @endif
 
-                    <livewire:comunicacion.campana-avisos :sin-leer="$avisosSinLeer" />
+                    <livewire:comunicacion.campana />
 
                     <span class="mx-1 hidden h-8 w-px bg-borde sm:block" aria-hidden="true"></span>
 

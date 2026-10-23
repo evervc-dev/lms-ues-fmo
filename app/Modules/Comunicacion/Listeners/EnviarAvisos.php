@@ -2,23 +2,24 @@
 
 namespace App\Modules\Comunicacion\Listeners;
 
-use App\Models\User;
 use App\Modules\Calificaciones\Events\NotasPublicadas;
 use App\Modules\Calificaciones\Events\RevisionResuelta;
 use App\Modules\Calificaciones\Events\RevisionSolicitada;
 use App\Modules\Comunicacion\Notifications\Aviso;
+use App\Modules\Comunicacion\Services\NotificacionService;
 use App\Modules\Evaluaciones\Events\ProrrogaConcedida;
 use App\Modules\Evaluaciones\Events\RevisionCuestionarioPublicada;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 
 /**
- * Convierte los eventos de Calificaciones y Evaluaciones en avisos de la bandeja (RF23). Cada aviso lleva su
- * dedup_key, así que un evento repetido no duplica el aviso.
+ * Convierte los eventos de Calificaciones y Evaluaciones en avisos (RF23). Cada aviso lleva su dedup_key, así
+ * que un evento repetido no duplica el aviso; NotificacionService decide además si se agrupa o si va por correo.
  */
 class EnviarAvisos
 {
+    public function __construct(private NotificacionService $notificaciones) {}
+
     public function notasPublicadas(NotasPublicadas $evento): void
     {
         $item = DB::table('grade_items')->where('id', $evento->itemId)->first(['id', 'title']);
@@ -90,6 +91,6 @@ class EnviarAvisos
      */
     private function enviar(array $usuarios, Aviso $aviso): void
     {
-        Notification::send(User::query()->whereKey($usuarios)->get(), $aviso);
+        $this->notificaciones->enviar($usuarios, $aviso);
     }
 }

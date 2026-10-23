@@ -29,6 +29,41 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-22 · RF31 · Mensajería condicional a estudiantes
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#501 (sin registrar: `OP_URL`, `OP_TOKEN` y `OP_PROYECTO` no están en el entorno)
+- **Hecho:**
+  - Desde **Notas**, «Mensajear a estudiantes que…»: un asistente de 3 pasos (condición · destinatarios · mensaje y revisión) que filtra a quienes **no entregaron** una actividad o sacaron **menos de X** (solo nota publicada), deja **quitar a alguien** y envía.
+  - Cada estudiante recibe un **correo individual** (sin copia a nadie, con `Reply-To` al docente) y un aviso en su campana. El envío va en cola (`EnviarMensajeMasivo`, idempotente).
+  - **Notas › Mensajes enviados:** el historial con cada mensaje, a quién y si ya se entregó.
+  - El ER recoge `mass_messages.section_id`, que la tabla real ya tenía.
+- **CP cubiertos:** CP-RF31-01 a CP-RF31-04, en `pasa`.
+- **Decisiones:** [[ADR-044 Mensajes del docente, correo obligatorio y sin agrupar]] (pendiente): el correo **no se puede silenciar**, los mensajes **no se agrupan** y solo hay dos condiciones. `FormularioPorPasos` gana un gancho `validarPaso()` para comprobaciones que no son de formato («debe quedar al menos un destinatario»).
+- **Pendiente:**
+  - La condición «no han abierto el recurso» de la descripción del RF: depende de `resource_access_logs`, solo existente en PostgreSQL.
+  - No hay tope de destinatarios por mensaje: el vault no lo define.
+
+---
+
+### 2026-10-22 · RF23 · Notificaciones: push, correo, preferencias y agrupación
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#461 (sin registrar: `OP_URL`, `OP_TOKEN` y `OP_PROYECTO` no están en el entorno)
+- **Hecho:**
+  - **Push por Reverb** al canal privado del usuario y **correo** al correo institucional, ambos en la cola `notificaciones`. Antes los avisos solo llegaban a la bandeja.
+  - **Preferencias respetadas:** si el usuario apagó el correo para un tipo de aviso, solo lo recibe en la plataforma. Sin fila de preferencia se asume que sí.
+  - **Agrupación:** los avisos del mismo tipo, sin leer, de menos de 10 minutos se suman en uno con contador y un solo correo.
+  - **Entregas registradas** en `notification_deliveries` por canal con su `sent_at`: la medición de [[RNF12]].
+  - **Campana en tiempo real** (componente Livewire `Campana`): contador, panel con los últimos 10 y respaldo de 15 s solo mientras el WebSocket no esté conectado.
+  - `User::routeNotificationForMail()`: el modelo no tenía `email` y el correo habría ido a `null`.
+- **CP cubiertos:** CP-RF23-02 y CP-RF23-03 en `pasa`; CP-RF23-01 en `automatizado` (ver la nota del CP).
+- **Decisiones:** [[ADR-043 Agrupación y correo de las notificaciones]] (pendiente). **Se desvió un punto del plan aprobado:** la fila de la bandeja ya no la crea el canal `database` dentro de la cola, sino `NotificacionService::enviar()` en el momento. Con la cola real, el correo y la bandeja corrían en trabajos separados y `notification_deliveries` tiene FK a `notifications`, así que una entrega podía intentar registrarse antes de que existiera su fila. `CanalAvisos` se elimina por innecesario.
+- **Pendiente:**
+  - Medir en staging los 30 s y los 5 min con la tabla de entregas.
+  - Los 13 eventos del catálogo que aún no tienen quién los emita (`assessment.created`, `resource.published`, `class.cancelled`, `enrollment.changed`, `forum.reply`…): cada uno se conecta cuando se implemente su RF.
+  - Los avisos agrupados no tienen entrega propia en `notification_deliveries`.
+
+---
+
 ### 2026-10-22 · RF24 · Panel del estudiante rehecho
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**

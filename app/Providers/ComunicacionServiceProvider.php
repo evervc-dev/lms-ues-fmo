@@ -6,8 +6,11 @@ use App\Modules\Calificaciones\Events\NotasPublicadas;
 use App\Modules\Calificaciones\Events\RevisionResuelta;
 use App\Modules\Calificaciones\Events\RevisionSolicitada;
 use App\Modules\Comunicacion\Listeners\EnviarAvisos;
+use App\Modules\Comunicacion\Listeners\RegistrarEntregas;
 use App\Modules\Evaluaciones\Events\ProrrogaConcedida;
 use App\Modules\Evaluaciones\Events\RevisionCuestionarioPublicada;
+use Illuminate\Notifications\Events\NotificationFailed;
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Event;
 
 /**
@@ -30,5 +33,9 @@ class ComunicacionServiceProvider extends ModuloServiceProvider
         Event::listen(RevisionSolicitada::class, [EnviarAvisos::class, 'revisionSolicitada']);
         Event::listen(RevisionResuelta::class, [EnviarAvisos::class, 'revisionResuelta']);
         Event::listen(ProrrogaConcedida::class, [EnviarAvisos::class, 'prorrogaConcedida']);
+
+        // Cuándo salió cada aviso por cada canal: la medición de RNF12.
+        Event::listen(NotificationSent::class, [RegistrarEntregas::class, 'enviada']);
+        Event::listen(NotificationFailed::class, [RegistrarEntregas::class, 'fallida']);
     }
 }

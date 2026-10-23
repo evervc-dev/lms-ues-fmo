@@ -36,6 +36,10 @@
     @else
         <x-ui.card :titulo="__('Libro de calificaciones')" :descripcion="$libro['cerrado'] ? __('Período cerrado: solo el Coordinador corrige, con motivo.') : __('Nota final = suma de los cómputos según su peso. Sin nota cuenta 0.')">
             <x-slot:acciones>
+                @if ($puedeMensajear)
+                    <x-ui.button tamano="sm" variante="secundario" :href="route('secciones.mensajes', ['seccion' => $seccion])">{{ __('Mensajes enviados') }}</x-ui.button>
+                    <x-ui.button tamano="sm" variante="secundario" icono="inbox-stack" :href="route('secciones.mensajes.crear', ['seccion' => $seccion])">{{ __('Mensajear a estudiantes que…') }}</x-ui.button>
+                @endif
                 @if ($gestiona)<x-ui.button tamano="sm" variante="secundario" :href="route('secciones.acta', ['seccion' => $seccion])">{{ __('Acta') }}</x-ui.button>@endif
             </x-slot:acciones>
             <div class="overflow-x-auto">

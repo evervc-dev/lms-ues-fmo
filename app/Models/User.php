@@ -61,6 +61,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Los correos de las notificaciones (RF23) van al correo institucional: la columna `email` no existe.
+     */
+    public function routeNotificationForMail(): string
+    {
+        return $this->institutional_email;
+    }
+
+    /**
      * Iniciales para el avatar cuando no hay foto (o la de Google no carga).
      */
     public function iniciales(): string

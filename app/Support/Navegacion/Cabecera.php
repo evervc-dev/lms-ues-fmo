@@ -15,7 +15,7 @@ class Cabecera
     public function __construct(private Menu $menu) {}
 
     /**
-     * @return array{usuario: User, iniciales: string, roles: string, menu: array{grupos: array<int, array{titulo: ?string, opciones: array<int, Opcion>}>, conTitulos: bool}, periodoActivo: ?string, asistenciaAbierta: ?string, avisosSinLeer: int}
+     * @return array{usuario: User, iniciales: string, roles: string, menu: array{grupos: array<int, array{titulo: ?string, opciones: array<int, Opcion>}>, conTitulos: bool}, periodoActivo: ?string, asistenciaAbierta: ?string}
      */
     public function datos(): array
     {
@@ -29,7 +29,6 @@ class Cabecera
             'menu' => $this->menu->para($usuario),
             'periodoActivo' => DB::table('academic_periods')->where('status', 'active')->value('name'),
             'asistenciaAbierta' => $this->asistenciaAbierta($usuario),
-            'avisosSinLeer' => $usuario->unreadNotifications()->count(),
         ];
     }
 
