@@ -1,5 +1,5 @@
 {{-- Catálogo de asignaturas (RF07). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Catálogo de asignaturas')" :subtitulo="__('Los prerrequisitos se registran, pero no se exigen al matricular.')">
         <x-slot:acciones>
             <x-ui.button variante="secundario" icono="building-library" :href="route('catalogo.estructura')">{{ __('Departamentos, carreras y aulas') }}</x-ui.button>
@@ -7,7 +7,7 @@
         </x-slot:acciones>
     </x-ui.encabezado>
 
-    <x-ui.card>
+    <x-ui.card ajustar>
         <div class="mb-4 grid gap-3 md:grid-cols-[1fr_auto]">
             <x-ui.search wire:model.live.debounce.300ms="buscar" :placeholder="__('Buscar por código o nombre…')" />
             <x-ui.select wire:model.live="departamento" :aria-label="__('Departamento')">
@@ -15,7 +15,7 @@
                 @foreach ($departamentos as $d)<option value="{{ $d->id }}">{{ $d->code }} · {{ $d->name }}</option>@endforeach
             </x-ui.select>
         </div>
-        <x-ui.table :vacio="__('No hay asignaturas con esos filtros.')">
+        <x-ui.table ajustar :vacio="__('No hay asignaturas con esos filtros.')">
             <x-slot:cabecera><th>{{ __('Código') }}</th><th>{{ __('Asignatura') }}</th><th>{{ __('Depto.') }}</th><th class="text-right">{{ __('Créditos') }}</th><th>{{ __('Prerrequisitos') }}</th><th class="text-right">{{ __('Secciones') }}</th><th></th></x-slot:cabecera>
             @foreach ($asignaturas as $a)
                 <tr wire:key="asig-{{ $a->id }}">

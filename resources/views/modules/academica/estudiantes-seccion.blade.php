@@ -1,14 +1,14 @@
 {{-- Vista de sección › Estudiantes (RF09, maqueta 38). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-seccion.encabezado :resumen="$resumen" :pestanas="$pestanas" />
 
-    <x-ui.card :titulo="__('Estudiantes')" :descripcion="trans_choice('{1} 1 matrícula activa|[0,*] :count matrículas activas', $estudiantes->where('status', 'active')->count())">
+    <x-ui.card ajustar :titulo="__('Estudiantes')" :descripcion="trans_choice('{1} 1 matrícula activa|[0,*] :count matrículas activas', $estudiantes->where('status', 'active')->count())">
         <form wire:submit="inscribir" class="mb-4 flex flex-wrap items-end gap-2">
             <x-ui.field class="min-w-64 flex-1" :etiqueta="__('Inscribir por carné o correo')" para="carne" error="carne"><x-ui.input id="carne" wire:model="carne" placeholder="gs21004" /></x-ui.field>
             <x-ui.button type="submit" icono="user-plus">{{ __('Inscribir') }}</x-ui.button>
         </form>
 
-        <x-ui.table :vacio="__('Aún no hay estudiantes en la sección.')">
+        <x-ui.table ajustar :vacio="__('Aún no hay estudiantes en la sección.')">
             <x-slot:cabecera><th>{{ __('Estudiante') }}</th><th>{{ __('Estado') }}</th><th class="text-right">{{ __('Asistencia') }}</th><th class="text-right">{{ __('Promedio') }}</th><th>{{ __('Alertas') }}</th><th></th></x-slot:cabecera>
             @foreach ($estudiantes as $e)
                 <tr wire:key="est-{{ $e->id }}" @class(['opacity-60' => $e->status !== 'active'])>

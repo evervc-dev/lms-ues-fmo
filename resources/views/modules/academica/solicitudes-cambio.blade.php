@@ -1,5 +1,5 @@
 {{-- Solicitudes de cambio de grupo (RF09, maqueta 37). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Matrícula')" :subtitulo="__('Al aprobar, se valida el cupo y el horario del grupo destino.')">
         <x-slot:acciones>
             <x-ui.select wire:model.live="estado" :aria-label="__('Estado')"><option value="pending">{{ __('Pendientes') }}</option><option value="resueltas">{{ __('Resueltas') }}</option></x-ui.select>
@@ -7,8 +7,8 @@
     </x-ui.encabezado>
     <x-ui.tabs :pestanas="$pestanas" />
 
-    <x-ui.card>
-        <x-ui.table :vacio="$estado === 'pending' ? __('No hay solicitudes pendientes.') : __('No hay solicitudes resueltas.')">
+    <x-ui.card ajustar>
+        <x-ui.table ajustar :vacio="$estado === 'pending' ? __('No hay solicitudes pendientes.') : __('No hay solicitudes resueltas.')">
             <x-slot:cabecera><th>{{ __('Estudiante') }}</th><th>{{ __('Asignatura') }}</th><th>{{ __('Cambio') }}</th><th>{{ __('Justificación') }}</th><th>{{ __('Fecha') }}</th><th class="text-right">{{ __('Acciones') }}</th></x-slot:cabecera>
             @foreach ($solicitudes as $s)
                 <tr wire:key="cambio-{{ $s->id }}">

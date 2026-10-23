@@ -1,9 +1,9 @@
 {{-- Bancos de preguntas (RF16). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Bancos de preguntas')" :subtitulo="__('Las preguntas se sortean desde aquí al crear cuestionarios.')">
         <x-slot:acciones><x-ui.button icono="plus" x-on:click="$dispatch('abrir-modal', 'nuevo-banco')">{{ __('Nuevo banco') }}</x-ui.button></x-slot:acciones>
     </x-ui.encabezado>
-    <x-ui.table :vacio="__('Aún no tiene bancos.')">
+    <x-ui.table ajustar :vacio="__('Aún no tiene bancos.')">
         <x-slot:cabecera><th>{{ __('Banco') }}</th><th>{{ __('Asignatura') }}</th><th>{{ __('Dueño') }}</th><th class="text-right">{{ __('Preguntas') }}</th></x-slot:cabecera>
         @foreach ($bancos as $b)
             <tr wire:key="banco-{{ $b->id }}">

@@ -1,5 +1,5 @@
 {{-- Roles y permisos (RF03). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Roles y permisos')" :subtitulo="__('Marque o desmarque un permiso para concederlo o quitarlo. Cada cambio queda en la auditoría. Los permisos no se crean desde aquí.')" />
 
     <div class="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -10,7 +10,7 @@
 
     <x-ui.alert tipo="aviso">{{ __('El alcance de cada permiso (global, departamento, carrera, secciones o propio) lo define la Matriz RBAC y lo aplica el sistema; aquí solo se concede o se quita.') }}</x-ui.alert>
 
-    <x-ui.table>
+    <x-ui.table ajustar>
         <x-slot:cabecera>
             <th>{{ __('Permiso') }}</th>
             @foreach (array_keys($roles) as $nombre)

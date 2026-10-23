@@ -1,12 +1,12 @@
 {{-- Entregas de una tarea (RF15). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-seccion.encabezado :resumen="$resumen" :pestanas="$pestanas" />
-    <x-ui.card :titulo="__('Entregas · :t', ['t' => $tarea->title])" :descripcion="$anonima ? __('Calificación anónima: los nombres aparecen al publicar las notas.') : null">
+    <x-ui.card ajustar :titulo="__('Entregas · :t', ['t' => $tarea->title])" :descripcion="$anonima ? __('Calificación anónima: los nombres aparecen al publicar las notas.') : null">
         <x-slot:acciones>
             <livewire:evaluaciones.prorrogas :seccion="$seccion" :actividad="$tarea->ulid" :key="'prorrogas-'.$tarea->ulid" />
             @unless ($tarea->is_published)<x-ui.button tamano="sm" wire:click="publicar" wire:confirm="{{ __('Los estudiantes verán sus notas. ¿Publicar?') }}">{{ __('Publicar notas') }}</x-ui.button>@else<x-ui.badge color="verde">{{ __('Notas publicadas') }}</x-ui.badge>@endunless
         </x-slot:acciones>
-        <x-ui.table :vacio="__('Aún no hay entregas.')">
+        <x-ui.table ajustar :vacio="__('Aún no hay entregas.')">
             <x-slot:cabecera><th>{{ __('Estudiante') }}</th><th>{{ __('Entregada') }}</th><th>{{ __('Archivo') }}</th><th class="text-right">{{ __('Nota') }}</th><th></th></x-slot:cabecera>
             @foreach ($entregas as $e)
                 <tr wire:key="entrega-{{ $e->id }}">

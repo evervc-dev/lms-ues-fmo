@@ -1,12 +1,12 @@
 {{-- Períodos (RF06). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Períodos')" :subtitulo="__('Solo puede haber un período en curso. Los cerrados quedan como histórico.')">
         <x-slot:acciones>
             <x-ui.button icono="plus" x-on:click="$dispatch('abrir-modal', 'nuevo-periodo')">{{ __('Nuevo período') }}</x-ui.button>
         </x-slot:acciones>
     </x-ui.encabezado>
 
-    <x-ui.table :vacio="__('Aún no hay períodos.')">
+    <x-ui.table ajustar :vacio="__('Aún no hay períodos.')">
         <x-slot:cabecera><th>{{ __('Período') }}</th><th>{{ __('Fechas') }}</th><th>{{ __('Estado') }}</th><th>{{ __('Etapa') }}</th><th class="text-right">{{ __('Secciones') }}</th><th class="text-right">{{ __('Matrículas') }}</th></x-slot:cabecera>
         @foreach ($periodos as $p)
             <tr wire:key="periodo-{{ $p->id }}">

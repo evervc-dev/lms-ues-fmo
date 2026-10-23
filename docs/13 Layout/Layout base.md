@@ -74,6 +74,16 @@ Define los **layouts** de la aplicación, el **menú unificado** y las **vistas 
 - **Título** de la vista con su acción principal a la derecha (p. ej. «Nueva tarea»).
 - **Avisos** (toasts) de éxito o error abajo a la derecha. Los mensajes de error usan los textos de `DbError`.
 
+### Listados de alto fijo
+Desde **1024 px** el alto de la aplicación lo fija la ventana: el desplazamiento vive en `<main>`, no en la página. Un listado se adapta con tres marcas, sin tocar su clase Livewire:
+1. `lg:h-full` en el div raíz de la pantalla;
+2. `ajustar` en la tarjeta que contiene la tabla, que la vuelve columna (cabecera y filtros arriba, tabla al medio, paginación abajo);
+3. `ajustar` en `<x-ui.table>`, que le da el desplazamiento interno y fija los nombres de columna.
+
+Si la tabla no está dentro de una tarjeta, basta con los puntos 1 y 3. **Por debajo de 1024 px no cambia nada**: la página se desplaza como siempre, porque anidar desplazamientos en un teléfono estorba ([[RNF05]]).
+
+Solo se aplica a las pantallas cuyo bloque principal es **una sola tabla**. Las de detalle que la llevan dentro de una rejilla de dos columnas (sección, período, tarea, usuario) se quedan con el desplazamiento de siempre.
+
 ### Ancho mínimo y accesibilidad
 - Usable desde **360 px** ([[RNF05]]). Las tablas se convierten en tarjetas en móvil.
 - WCAG 2.1 AA: foco visible, `aria-current` en el menú, modales con foco atrapado, contraste AA.
@@ -158,7 +168,7 @@ Todas las vistas se arman con los componentes de `resources/views/components/ui/
 
 | Patrón | Uso | Comportamiento |
 |---|---|---|
-| **Listado** | Usuarios, secciones, solicitudes | Tabla con búsqueda, filtros, orden, paginación y exportar cuando hay permiso de reportes; en móvil, tarjetas |
+| **Listado** | Usuarios, secciones, solicitudes | Tabla con búsqueda, filtros, orden, paginación y exportar cuando hay permiso de reportes; en móvil, tarjetas. **Desde 1024 px la tabla ocupa el alto que queda y se desplaza por dentro**, con los nombres de columna fijos: el título, los indicadores, los filtros y la paginación quedan siempre a la vista (ver [[#Listados de alto fijo]]) |
 | **Detalle con pestañas** | Sección, período, usuario | Cabecera con datos clave y acciones; pestañas con URL propia, para enlazarlas y volver con el botón atrás |
 | **Formulario** | Crear o editar | En **modal** si tiene hasta 6 campos; en **página** si es largo o si sus campos crecen con los datos. En página: tarea, cuestionario, nuevo usuario, roles y asignaciones, nueva pregunta, solicitud de revisión y agregar recurso. Valida al salir de cada campo. Lo arma `<x-ui.formulario>`, que además lo lleva **por pasos** (ver [[#Formularios por pasos]]) |
 | **Bandeja** | Pendientes de calificar, actas, solicitudes | Lista con contador en el menú; al resolver un elemento pasa al siguiente |

@@ -3,7 +3,7 @@
     $hora = fn ($f) => \Illuminate\Support\Carbon::parse($f)->format('d/m/Y H:i');
     $estados = ['sin_empezar' => ['gris', __('Sin empezar')], 'en_curso' => ['ambar', __('En curso')], 'enviado' => ['verde', __('Enviado')]];
 @endphp
-<div class="flex flex-col gap-4" @if ($enVivo) wire:poll.15s.keep-alive @endif>
+<div class="flex flex-col gap-4 lg:h-full" @if ($enVivo) wire:poll.15s.keep-alive @endif>
     <div class="flex flex-wrap items-center gap-2 text-sm">
         <x-ui.badge>{{ __('Sin empezar: :n', ['n' => $resumen['sin_empezar']]) }}</x-ui.badge>
         <x-ui.badge color="ambar">{{ __('En curso: :n', ['n' => $resumen['en_curso']]) }}</x-ui.badge>
@@ -27,7 +27,7 @@
         </div>
     @endif
 
-    <x-ui.table :vacio="__('No hay estudiantes matriculados.')">
+    <x-ui.table ajustar :vacio="__('No hay estudiantes matriculados.')">
         <x-slot:cabecera><th class="w-8"></th><th>{{ __('Estudiante') }}</th><th>{{ __('Estado') }}</th><th>{{ __('Respondidas') }}</th><th>{{ __('Tiempo restante') }}</th><th class="text-right">{{ __('Nota') }}</th><th></th></x-slot:cabecera>
         @foreach ($filas as $f)
             <tr wire:key="mon-{{ $f->matricula }}">
