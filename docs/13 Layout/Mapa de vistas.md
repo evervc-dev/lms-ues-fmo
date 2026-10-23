@@ -47,6 +47,7 @@ Referencia para desarrollo: cada vista con su **ruta**, **layout**, **componente
 |---|---|---|---|---|---|---|
 | Listado de secciones | `/secciones?ambito=propias\|carrera\|departamento` | App | `academica.secciones` | `contenidos.ver` o `matricula.gestionar` | Doc (S) · Coord (C) · Jefe (D) | [[RF08]] |
 | Contenidos | `/secciones/{seccion}` | App | `contenidos.unidades` | `contenidos.ver` (editar: `contenidos.gestionar`) | Est (M) · Doc (S) · Coord (C, lectura) | [[RF11]] |
+| Agregar recurso | `/secciones/{seccion}/unidades/{unidad}/recursos/crear` | App | `contenidos.nuevo-recurso` | `contenidos.gestionar` | Doc (S) | [[RF11]], [[RF12]] |
 | Ver recurso | `/secciones/{seccion}/recursos/{recurso}` | App | `contenidos.recurso` | `contenidos.ver` | Est (M) · Doc (S) · Coord (C) | [[RF11]], [[RF12]] |
 | Papelera | `/secciones/{seccion}/papelera` | App | `contenidos.papelera` | `contenidos.gestionar` | Doc (S) | [[RF11]] |
 | Importar de un período anterior | `/secciones/{seccion}/importar` | App | `contenidos.importar` | `contenidos.reutilizar` | Doc (S) | [[RF14]] |
@@ -57,6 +58,8 @@ Referencia para desarrollo: cada vista con su **ruta**, **layout**, **componente
 | Cuestionario | `/secciones/{seccion}/cuestionarios/{cuestionario}` | App | `evaluaciones.cuestionario` | `cuestionarios.resolver` o `cuestionarios.gestionar` | Est (M) · Doc (S) | [[RF16]] |
 | Crear o editar cuestionario | `/secciones/{seccion}/cuestionarios/crear` | App | `evaluaciones.cuestionario-formulario` | `cuestionarios.gestionar` | Doc (S) | [[RF16]] |
 | Notas (boleta o libro) | `/secciones/{seccion}/notas` | App | `calificaciones.libro` | `calificaciones.ver` (editar: `calificaciones.gestionar`; corregir: `calificaciones.corregir`) | Est (P) · Doc (S) · Coord (C) | [[RF17]], [[RF18]], [[RF31]] |
+| Revisiones | `/secciones/{seccion}/revisiones` | App | `calificaciones.revisiones` | `calificaciones.revision.ver` | Doc (S) · Coord (C, lectura) | [[RF35]] |
+| Solicitud de revisión | `/secciones/{seccion}/revisiones/{revision}` | App | `calificaciones.revision` | `calificaciones.revision.ver` (resuelve: `calificaciones.revision.resolver`) | Doc (S) · Coord (C, lectura) | [[RF35]] |
 | Acta | `/secciones/{seccion}/acta` | App | `calificaciones.acta` | `actas.publicar` | Doc (S) | [[RF34]] |
 | Asistencia de la sección | `/secciones/{seccion}/asistencia` | App | `asistencia.sesiones` | `asistencia.ver` | Est (P) · Doc (S) · Coord (C) | [[RF19]], [[RF22]] |
 | Sesión de asistencia | `/secciones/{seccion}/asistencia/{sesion}` | App | `asistencia.sesion` | `asistencia.sesion.abrir` | Doc (S) | [[RF19]], [[RF21]], [[RF28]], [[RF32]] |
@@ -72,6 +75,7 @@ Referencia para desarrollo: cada vista con su **ruta**, **layout**, **componente
 | Pendientes de calificar | `/pendientes-de-calificar` | App | `evaluaciones.pendientes` | `calificaciones.gestionar` | Doc (S) | [[RF15]], [[RF16]], [[RF24]] |
 | Bancos de preguntas | `/bancos-de-preguntas` | App | `evaluaciones.bancos` | `banco-preguntas.gestionar` | Doc (S) | [[RF16]] |
 | Banco (preguntas) | `/bancos-de-preguntas/{banco}` | App | `evaluaciones.banco` | `banco-preguntas.gestionar` | Doc (dueño o compartido) | [[RF16]] |
+| Nueva pregunta | `/bancos-de-preguntas/{banco}/preguntas/crear` | App | `evaluaciones.nueva-pregunta` | `banco-preguntas.gestionar` | Doc (dueño o compartido) | [[RF16]] |
 | Rúbricas | `/rubricas` | App | `evaluaciones.rubricas` | `rubricas.gestionar` | Doc (P) | [[RF15]] |
 
 ## Coordinación y administración académica
@@ -92,7 +96,9 @@ Referencia para desarrollo: cada vista con su **ruta**, **layout**, **componente
 | Vista | Ruta | Layout | Componente | Permiso | Roles | RF |
 |---|---|---|---|---|---|---|
 | Usuarios | `/usuarios` | App | `identidad.usuarios` | `usuarios.ver` (editar: `usuarios.gestionar`) | Adm (G) · Sop (G, lectura) | [[RF04]] |
+| Nuevo usuario | `/usuarios/crear` | App | `identidad.crear-usuario` | `usuarios.gestionar` | Adm (G) · Sop (G) | [[RF04]] |
 | Usuario | `/usuarios/{usuario}` | App | `identidad.usuario` | `usuarios.ver` | Adm (G) · Sop (G, lectura) | [[RF04]] |
+| Roles y asignaciones | `/usuarios/{usuario}/roles` | App | `identidad.roles-usuario` | `usuarios.ver` (lo que puede cambiar lo decide la jerarquía, [[ADR-037 Jerarquía de creación y asignación de roles]]) | Adm (G) · Jefe (D) | [[RF04]] |
 | Roles y permisos | `/roles` | App | `identidad.roles` | `roles.gestionar` | Adm (G) | [[RF03]] |
 | Períodos | `/periodos` | App | `academica.periodos` | `periodos.gestionar` | Adm (G) | [[RF06]] |
 | Período | `/periodos/{periodo}` | App | `academica.periodo` | `periodos.gestionar` | Adm (G) | [[RF06]], [[RF34]] |

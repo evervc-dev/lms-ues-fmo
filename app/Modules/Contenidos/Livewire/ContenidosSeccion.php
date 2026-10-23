@@ -8,7 +8,6 @@ use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /**
@@ -25,23 +24,6 @@ class ContenidosSeccion extends Component
 
     public string $tituloUnidad = '';
 
-    public ?int $unidadId = null;
-
-    public string $tipo = 'file';
-
-    public string $tituloRecurso = '';
-
-    public string $descripcion = '';
-
-    public string $url = '';
-
-    public string $texto = '';
-
-    public string $pdf = 'viewer';
-
-    /** @var TemporaryUploadedFile|null */
-    public $archivo = null;
-
     public function crearUnidad(ContenidoService $contenidos): void
     {
         $this->validate(['tituloUnidad' => 'required|string|max:150'], [], ['tituloUnidad' => 'título']);
@@ -49,31 +31,6 @@ class ContenidosSeccion extends Component
         $this->reset('tituloUnidad');
         $this->dispatch('cerrar-modal', 'nueva-unidad');
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Unidad creada.'));
-    }
-
-    public function nuevoRecurso(int $unidad): void
-    {
-        $this->reset('tipo', 'tituloRecurso', 'descripcion', 'url', 'texto', 'pdf', 'archivo');
-        $this->unidadId = $unidad;
-        $this->resetValidation();
-        $this->dispatch('abrir-modal', 'nuevo-recurso');
-    }
-
-    public function agregarRecurso(ContenidoService $contenidos): void
-    {
-        $this->validate([
-            'tipo' => 'required|in:file,page,link,video',
-            'tituloRecurso' => 'required|string|max:200',
-            'descripcion' => 'nullable|string|max:500',
-            'archivo' => 'nullable|file|max:51200',
-            'texto' => 'nullable|string|max:20000',
-        ], [], ['tituloRecurso' => 'título', 'archivo' => 'archivo']);
-        $contenidos->agregarRecurso(auth()->user(), (int) $this->unidadId, [
-            'tipo' => $this->tipo, 'titulo' => $this->tituloRecurso, 'descripcion' => $this->descripcion ?: null, 'url' => $this->url ?: null,
-            'texto' => $this->texto, 'pdf' => $this->pdf, 'archivo' => $this->archivo,
-        ]);
-        $this->dispatch('cerrar-modal', 'nuevo-recurso');
-        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Recurso publicado.'));
     }
 
     public function marcarLeido(int $recurso, ContenidoService $contenidos): void

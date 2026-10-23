@@ -5,10 +5,10 @@ use App\Modules\Calificaciones\Livewire\ActasPorValidar;
 use App\Modules\Calificaciones\Livewire\Cierre;
 use App\Modules\Calificaciones\Livewire\NotasSeccion;
 use App\Modules\Calificaciones\Services\CalificacionService;
-use App\Modules\Evaluaciones\Livewire\Banco;
 use App\Modules\Evaluaciones\Livewire\Cuestionario;
 use App\Modules\Evaluaciones\Livewire\Entregas;
 use App\Modules\Evaluaciones\Livewire\Intento;
+use App\Modules\Evaluaciones\Livewire\NuevaPregunta;
 use App\Modules\Evaluaciones\Livewire\NuevaTarea;
 use App\Modules\Evaluaciones\Livewire\NuevoCuestionario;
 use App\Modules\Evaluaciones\Livewire\Tarea;
@@ -97,7 +97,7 @@ it('runs a quiz attempt in the exam layout and grades it automatically', functio
     $c = computos($e);
     actingAs($e['docente']);
     $banco = app(CuestionarioService::class)->crearBanco($e['docente'], 'Banco PRN', $e['prn']);
-    Livewire::test(Banco::class, ['banco' => $banco])->set('tipo', 'true_false')->set('enunciado', 'PHP es interpretado')->set('correcta', 0)->call('agregar')->assertHasNoErrors();
+    Livewire::test(NuevaPregunta::class, ['banco' => $banco])->set('tipo', 'true_false')->set('enunciado', 'PHP es interpretado')->set('correcta', 0)->call('agregar')->assertHasNoErrors();
     Livewire::test(NuevoCuestionario::class, ['seccion' => $e['ulid']])->set('titulo', 'Parcial 1')->set('componente', $c[1])->set('banco', $banco)->set('cantidad', 1)
         ->set('abre', now()->subHour()->format('Y-m-d\TH:i'))->set('cierra', now()->addHour()->format('Y-m-d\TH:i'))->call('guardar')->assertHasNoErrors();
     $ulid = (string) DB::table('assessments')->where('title', 'Parcial 1')->value('ulid');
@@ -121,7 +121,7 @@ it('CP-RF16-05 muestra al docente el porcentaje de aciertos por pregunta al cerr
     $c = computos($e);
     actingAs($e['docente']);
     $banco = app(CuestionarioService::class)->crearBanco($e['docente'], 'Banco PRN', $e['prn']);
-    Livewire::test(Banco::class, ['banco' => $banco])->set('tipo', 'true_false')->set('enunciado', 'PHP es interpretado')->set('correcta', 0)->call('agregar')->assertHasNoErrors();
+    Livewire::test(NuevaPregunta::class, ['banco' => $banco])->set('tipo', 'true_false')->set('enunciado', 'PHP es interpretado')->set('correcta', 0)->call('agregar')->assertHasNoErrors();
     Livewire::test(NuevoCuestionario::class, ['seccion' => $e['ulid']])->set('titulo', 'Parcial 1')->set('componente', $c[1])->set('banco', $banco)->set('cantidad', 1)
         ->set('abre', now()->subHour()->format('Y-m-d\TH:i'))->set('cierra', now()->addHour()->format('Y-m-d\TH:i'))->call('guardar')->assertHasNoErrors();
     $ulid = (string) DB::table('assessments')->where('title', 'Parcial 1')->value('ulid');

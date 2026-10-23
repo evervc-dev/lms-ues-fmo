@@ -21,40 +21,11 @@ class Banco extends Component
     #[Locked]
     public int $bancoId;
 
-    public string $tipo = 'multiple_choice';
-
-    public string $enunciado = '';
-
-    public string $tema = '';
-
-    public string $dificultad = 'medium';
-
-    /** @var array<int, string> */
-    public array $opciones = ['', '', '', ''];
-
-    public int $correcta = 0;
-
-    public string $aceptadas = '';
-
-    public string $justificacion = '';
-
     public ?int $colega = null;
 
     public function mount(int $banco): void
     {
         $this->bancoId = $banco;
-    }
-
-    public function agregar(CuestionarioService $cuestionarios): void
-    {
-        $this->validate(['enunciado' => 'required|string|max:2000', 'tipo' => 'required|in:multiple_choice,true_false,short_answer,essay'], [], ['enunciado' => 'enunciado']);
-        $cuestionarios->agregarPregunta(auth()->user(), $this->bancoId, [
-            'tipo' => $this->tipo, 'enunciado' => $this->enunciado, 'tema' => $this->tema ?: null, 'dificultad' => $this->dificultad,
-            'opciones' => $this->opciones, 'correcta' => $this->correcta, 'aceptadas' => $this->aceptadas, 'justificacion' => $this->justificacion ?: null,
-        ]);
-        $this->reset('enunciado', 'opciones', 'correcta', 'aceptadas', 'justificacion');
-        $this->dispatch('cerrar-modal', 'nueva-pregunta');
-        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Pregunta agregada.'));
     }
 
     public function compartir(CuestionarioService $cuestionarios): void

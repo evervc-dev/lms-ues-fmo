@@ -38,6 +38,7 @@ return [
     'secciones' => ['uri' => '/secciones', 'permiso' => 'contenidos.gestionar|contenidos.analitica.ver|cierre.autorizar', 'titulo' => 'Secciones', 'modulo' => 'Academica', 'rf' => ['RF08'], 'op' => 403],
     'secciones.contenidos' => ['uri' => '/secciones/{seccion}', 'permiso' => 'contenidos.ver', 'titulo' => 'Contenidos', 'modulo' => 'Contenidos', 'rf' => ['RF11'], 'op' => 415, 'maqueta' => '06 Vista de sección · Contenidos', 'seccion' => true],
     'secciones.recurso' => ['uri' => '/secciones/{seccion}/recursos/{recurso}', 'permiso' => 'contenidos.ver', 'titulo' => 'Recurso', 'modulo' => 'Contenidos', 'rf' => ['RF11', 'RF12'], 'op' => 419, 'seccion' => true, 'pestana' => 'secciones.contenidos'],
+    'secciones.recursos.crear' => ['uri' => '/secciones/{seccion}/unidades/{unidad}/recursos/crear', 'permiso' => 'contenidos.gestionar', 'titulo' => 'Agregar recurso', 'modulo' => 'Contenidos', 'rf' => ['RF11', 'RF12'], 'op' => 419, 'seccion' => true, 'pestana' => 'secciones.contenidos', 'donde' => ['unidad' => '[0-9]+']],
     'secciones.papelera' => ['uri' => '/secciones/{seccion}/papelera', 'permiso' => 'contenidos.gestionar', 'titulo' => 'Papelera', 'modulo' => 'Contenidos', 'rf' => ['RF11'], 'op' => 415, 'seccion' => true, 'pestana' => 'secciones.contenidos'],
     'secciones.importar' => ['uri' => '/secciones/{seccion}/importar', 'permiso' => 'contenidos.reutilizar', 'titulo' => 'Importar de un período anterior', 'modulo' => 'Contenidos', 'rf' => ['RF14'], 'op' => 427, 'seccion' => true, 'pestana' => 'secciones.contenidos', 'maqueta' => '39 Importar de un período anterior'],
     'secciones.actividades' => ['uri' => '/secciones/{seccion}/actividades', 'permiso' => 'contenidos.ver', 'titulo' => 'Actividades', 'modulo' => 'Evaluaciones', 'rf' => ['RF15', 'RF16'], 'op' => 431, 'seccion' => true],
@@ -48,6 +49,7 @@ return [
     'secciones.cuestionarios.show' => ['uri' => '/secciones/{seccion}/cuestionarios/{cuestionario}', 'permiso' => 'cuestionarios.resolver|cuestionarios.gestionar', 'titulo' => 'Cuestionario', 'modulo' => 'Evaluaciones', 'rf' => ['RF16'], 'op' => 435, 'seccion' => true, 'pestana' => 'secciones.actividades', 'maqueta' => '33 Cuestionario · detalle'],
     'secciones.notas' => ['uri' => '/secciones/{seccion}/notas', 'permiso' => 'calificaciones.ver', 'titulo' => 'Notas', 'modulo' => 'Calificaciones', 'rf' => ['RF17', 'RF18', 'RF31'], 'op' => 439, 'maqueta' => '20 Libro de calificaciones', 'seccion' => true],
     'secciones.revisiones' => ['uri' => '/secciones/{seccion}/revisiones', 'permiso' => 'calificaciones.revision.ver', 'titulo' => 'Revisiones', 'modulo' => 'Calificaciones', 'rf' => ['RF35'], 'op' => 385, 'seccion' => true],
+    'secciones.revisiones.show' => ['uri' => '/secciones/{seccion}/revisiones/{revision}', 'permiso' => 'calificaciones.revision.ver', 'titulo' => 'Solicitud de revisión', 'modulo' => 'Calificaciones', 'rf' => ['RF35'], 'op' => 385, 'seccion' => true, 'pestana' => 'secciones.revisiones'],
     'secciones.acta' => ['uri' => '/secciones/{seccion}/acta', 'permiso' => 'actas.publicar', 'titulo' => 'Acta', 'modulo' => 'Calificaciones', 'rf' => ['RF34'], 'op' => 515, 'seccion' => true, 'pestana' => 'secciones.notas', 'maqueta' => '48 Acta de la sección'],
     'secciones.asistencia' => ['uri' => '/secciones/{seccion}/asistencia', 'permiso' => 'asistencia.ver', 'titulo' => 'Asistencia', 'modulo' => 'Asistencia', 'rf' => ['RF19', 'RF22'], 'op' => 447, 'seccion' => true],
     'secciones.asistencia.sesion' => ['uri' => '/secciones/{seccion}/asistencia/{sesion}', 'permiso' => 'asistencia.sesion.abrir', 'titulo' => 'Sesión de asistencia', 'modulo' => 'Asistencia', 'rf' => ['RF19', 'RF21', 'RF28', 'RF32'], 'op' => 447, 'maqueta' => '21 Sesión de asistencia', 'seccion' => true, 'pestana' => 'secciones.asistencia'],
@@ -60,6 +62,7 @@ return [
     // Docencia
     'pendientes-de-calificar' => ['uri' => '/pendientes-de-calificar', 'permiso' => 'calificaciones.gestionar', 'titulo' => 'Pendientes de calificar', 'modulo' => 'Evaluaciones', 'rf' => ['RF15', 'RF16', 'RF24'], 'op' => 431, 'maqueta' => '18 Pendientes de calificar'],
     'bancos-de-preguntas' => ['uri' => '/bancos-de-preguntas', 'permiso' => 'banco-preguntas.gestionar', 'titulo' => 'Bancos de preguntas', 'modulo' => 'Evaluaciones', 'rf' => ['RF16'], 'op' => 435],
+    'bancos-de-preguntas.pregunta' => ['uri' => '/bancos-de-preguntas/{banco}/preguntas/crear', 'permiso' => 'banco-preguntas.gestionar', 'titulo' => 'Nueva pregunta', 'modulo' => 'Evaluaciones', 'rf' => ['RF16'], 'op' => 435, 'migas' => ['bancos-de-preguntas'], 'donde' => ['banco' => '[0-9]+'], 'maqueta' => '32 Banco de preguntas'],
     'bancos-de-preguntas.show' => ['uri' => '/bancos-de-preguntas/{banco}', 'permiso' => 'banco-preguntas.gestionar', 'titulo' => 'Banco de preguntas', 'modulo' => 'Evaluaciones', 'rf' => ['RF16'], 'op' => 435, 'migas' => ['bancos-de-preguntas'], 'maqueta' => '32 Banco de preguntas'],
     'rubricas' => ['uri' => '/rubricas', 'permiso' => 'rubricas.gestionar', 'titulo' => 'Rúbricas', 'modulo' => 'Evaluaciones', 'rf' => ['RF15'], 'op' => 431],
 
@@ -77,6 +80,8 @@ return [
 
     // Administración y soporte
     'usuarios' => ['uri' => '/usuarios', 'permiso' => 'usuarios.ver', 'titulo' => 'Usuarios', 'modulo' => 'Identidad', 'rf' => ['RF04'], 'op' => 387, 'maqueta' => '29 Usuarios'],
+    'usuarios.crear' => ['uri' => '/usuarios/crear', 'permiso' => 'usuarios.gestionar', 'titulo' => 'Nuevo usuario', 'modulo' => 'Identidad', 'rf' => ['RF04'], 'op' => 387, 'migas' => ['usuarios'], 'maqueta' => '29 Usuarios'],
+    'usuarios.roles' => ['uri' => '/usuarios/{usuario}/roles', 'permiso' => 'usuarios.ver', 'titulo' => 'Roles y asignaciones', 'modulo' => 'Identidad', 'rf' => ['RF04'], 'op' => 387, 'migas' => ['usuarios'], 'donde' => ['usuario' => '[0-9]+']],
     'usuarios.show' => ['uri' => '/usuarios/{usuario}', 'permiso' => 'usuarios.ver', 'titulo' => 'Usuario', 'modulo' => 'Identidad', 'rf' => ['RF04'], 'op' => 387, 'migas' => ['usuarios'], 'donde' => ['usuario' => '[0-9]+']],
     'roles' => ['uri' => '/roles', 'permiso' => 'roles.gestionar', 'titulo' => 'Roles y permisos', 'modulo' => 'Identidad', 'rf' => ['RF03'], 'op' => 383],
     'periodos' => ['uri' => '/periodos', 'permiso' => 'periodos.gestionar', 'titulo' => 'Períodos', 'modulo' => 'Academica', 'rf' => ['RF06'], 'op' => 395],

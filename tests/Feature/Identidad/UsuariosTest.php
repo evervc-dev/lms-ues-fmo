@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Modules\Identidad\Livewire\CrearUsuario;
 use App\Modules\Identidad\Livewire\EntrarComo;
 use App\Modules\Identidad\Livewire\Usuarios;
 use App\Modules\Identidad\Services\UsuarioService;
@@ -51,12 +52,12 @@ it('creates an institutional account with its role', function () {
     $e = escenario();
     actingAs($e['administrador']);
 
-    Livewire::test(Usuarios::class)
+    Livewire::test(CrearUsuario::class)
         ->set('correo', 'ab12345@ues.edu.sv')->set('nombres', 'Ana')->set('apellidos', 'Ruiz')->set('rolNuevo', 'docente')
         ->set('departamentoDocente', $e['dia'])
         ->call('crear')
         ->assertHasNoErrors()
-        ->assertDispatched('aviso');
+        ->assertRedirect();
 
     $usuario = User::query()->where('institutional_email', 'ab12345@ues.edu.sv')->first();
     expect($usuario->hasRole('docente'))->toBeTrue()
@@ -67,7 +68,7 @@ it('CP-RF04-03 rechaza correos fuera del dominio institucional', function () {
     $e = escenario();
     actingAs($e['administrador']);
 
-    Livewire::test(Usuarios::class)
+    Livewire::test(CrearUsuario::class)
         ->set('correo', 'ana@gmail.com')->set('nombres', 'Ana')->set('apellidos', 'Ruiz')->set('rolNuevo', 'soporte_tecnico')
         ->call('crear')
         ->assertHasErrors(['correo']);
@@ -80,7 +81,7 @@ it('CP-RF04-04 no crea un duplicado de un correo existente', function () {
     $correo = $e['docente']->institutional_email;
     actingAs($e['administrador']);
 
-    Livewire::test(Usuarios::class)
+    Livewire::test(CrearUsuario::class)
         ->set('correo', mb_strtoupper($correo))->set('nombres', 'Ana')->set('apellidos', 'Ruiz')->set('rolNuevo', 'soporte_tecnico')
         ->call('crear')
         ->assertHasErrors(['correo']);
@@ -149,4 +150,28 @@ it('CP-RF03-03 no deja desactivar al último Administrador activo', function () 
     expect(fn () => app(UsuarioService::class)->desactivar($actor->fresh(), $administrador->id, 'Prueba'))
         ->toThrow(ValidationException::class, 'último Administrador activo')
         ->and($administrador->fresh()->is_active)->toBeTrue();
+});
+
+it('CP-RF04-02 lleva el alta por pasos y no deja avanzar con el paso incompleto', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    $alta = Livewire::test(CrearUsuario::class)->assertSet('paso', 1);
+
+    // El paso 1 vacío no avanza.
+    $alta->call('siguiente')->assertHasErrors(['correo', 'nombres', 'apellidos'])->assertSet('paso', 1);
+
+    $alta->set('correo', 'ab12345@ues.edu.sv')->set('nombres', 'Ana')->set('apellidos', 'Ruiz')
+        ->call('siguiente')->assertHasNoErrors()->assertSet('paso', 2);
+
+    $alta->set('rolNuevo', 'docente')->set('departamentoDocente', $e['dia'])
+        ->call('siguiente')->assertHasNoErrors()->assertSet('paso', 3);
+
+    // Se puede volver atrás, pero no saltar adelante desde el indicador.
+    $alta->call('anterior')->assertSet('paso', 2);
+    $alta->call('irAlPaso', 1)->assertSet('paso', 1);
+    $alta->call('irAlPaso', 3)->assertSet('paso', 1);
+
+    // Al enviar se valida todo de nuevo, aunque el formulario llegue sin pasar por los pasos.
+    Livewire::test(CrearUsuario::class)->call('crear')->assertHasErrors(['correo'])->assertSet('paso', 1);
 });

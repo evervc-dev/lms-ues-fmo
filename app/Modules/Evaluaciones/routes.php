@@ -6,6 +6,7 @@ use App\Modules\Evaluaciones\Livewire\Bancos;
 use App\Modules\Evaluaciones\Livewire\Cuestionario;
 use App\Modules\Evaluaciones\Livewire\Entregas;
 use App\Modules\Evaluaciones\Livewire\Intento;
+use App\Modules\Evaluaciones\Livewire\NuevaPregunta;
 use App\Modules\Evaluaciones\Livewire\NuevaTarea;
 use App\Modules\Evaluaciones\Livewire\NuevoCuestionario;
 use App\Modules\Evaluaciones\Livewire\Pendientes;
@@ -24,6 +25,7 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/intentos/{intento}', Intento::class)->middleware('permission:cuestionarios.resolver')->name('intentos.show');
     Route::livewire('/pendientes-de-calificar', Pendientes::class)->middleware('permission:calificaciones.gestionar')->name('pendientes-de-calificar');
     Route::livewire('/bancos-de-preguntas', Bancos::class)->middleware('permission:banco-preguntas.gestionar')->name('bancos-de-preguntas');
+    Route::livewire('/bancos-de-preguntas/{banco}/preguntas/crear', NuevaPregunta::class)->middleware('permission:banco-preguntas.gestionar')->whereNumber('banco')->name('bancos-de-preguntas.pregunta');
     Route::livewire('/bancos-de-preguntas/{banco}', Banco::class)->middleware('permission:banco-preguntas.gestionar')->whereNumber('banco')->name('bancos-de-preguntas.show');
     Route::livewire('/rubricas', Rubricas::class)->middleware('permission:rubricas.gestionar')->name('rubricas');
 });

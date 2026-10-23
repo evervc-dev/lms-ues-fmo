@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Modules\Academica\Services\CargaAcademicaService;
+use App\Modules\Identidad\Livewire\RolesUsuario;
 use App\Modules\Identidad\Livewire\UsuarioDetalle;
 use App\Modules\Identidad\Services\AsignacionService;
 use App\Modules\Identidad\Services\RolService;
@@ -102,9 +103,9 @@ it('CP-RF04-08 conserva todos los roles que el Administrador asigna a un usuario
     $otra = carreraAdicionalDeAsignacion($e);
     actingAs($e['administrador']);
 
-    Livewire::test(UsuarioDetalle::class, ['usuario' => $e['docente']->id])
+    Livewire::test(RolesUsuario::class, ['usuario' => $e['docente']->id])
         ->set('roles', ['docente', 'coordinador'])->set('carreraCoordina', $otra['carrera'])
-        ->call('guardarRoles')
+        ->call('guardar')
         ->assertHasNoErrors();
 
     expect($e['docente']->fresh()->getRoleNames()->sort()->values()->all())->toBe(['coordinador', 'docente']);
@@ -364,7 +365,8 @@ it('CP-RF04-13 deja a Soporte consultar la ficha sin editarla y la niega al Coor
         ->assertOk()
         ->assertSeeText($e['docente']->institutional_email)
         ->assertDontSee('guardarDatos', false)
-        ->assertDontSee('guardarRoles', false);
+        ->assertDontSee(route('usuarios.roles', ['usuario' => $e['docente']->id]), false);
+    actingAs($e['soporte'])->get(route('usuarios.roles', ['usuario' => $e['docente']->id]))->assertForbidden();
     Livewire::test(UsuarioDetalle::class, ['usuario' => $e['docente']->id])
         ->set('nombres', 'Intruso')
         ->call('guardarDatos')

@@ -1,11 +1,13 @@
 <?php
 
+use App\Modules\Identidad\Livewire\CrearUsuario;
 use App\Modules\Identidad\Livewire\EntrarComo;
 use App\Modules\Identidad\Livewire\ImportarUsuarios;
 use App\Modules\Identidad\Livewire\Integraciones;
 use App\Modules\Identidad\Livewire\LoteImportacion;
 use App\Modules\Identidad\Livewire\Perfil;
 use App\Modules\Identidad\Livewire\RolesPermisos;
+use App\Modules\Identidad\Livewire\RolesUsuario;
 use App\Modules\Identidad\Livewire\SolicitudesDispositivo;
 use App\Modules\Identidad\Livewire\UsuarioDetalle;
 use App\Modules\Identidad\Livewire\Usuarios;
@@ -62,7 +64,9 @@ Route::post('/logout', function (Request $request) {
 Route::middleware('auth')->group(function (): void {
     Route::livewire('/usuarios/importar', ImportarUsuarios::class)->middleware('permission:usuarios.importar')->name('usuarios.importar');
     Route::livewire('/usuarios/lotes/{lote}', LoteImportacion::class)->middleware('permission:usuarios.importar')->whereNumber('lote')->name('usuarios.lote');
+    Route::livewire('/usuarios/crear', CrearUsuario::class)->middleware('permission:usuarios.gestionar')->name('usuarios.crear');
     Route::livewire('/usuarios', Usuarios::class)->middleware('permission:usuarios.ver')->name('usuarios');
+    Route::livewire('/usuarios/{usuario}/roles', RolesUsuario::class)->middleware('permission:usuarios.ver')->whereNumber('usuario')->name('usuarios.roles');
     Route::livewire('/usuarios/{usuario}', UsuarioDetalle::class)->middleware('permission:usuarios.ver')->whereNumber('usuario')->name('usuarios.show');
     Route::livewire('/perfil', Perfil::class)->defaults('pestana', 'datos')->name('perfil');
     Route::livewire('/perfil/dispositivo', Perfil::class)->defaults('pestana', 'dispositivo')->middleware('permission:dispositivo.registrar')->name('perfil.dispositivo');

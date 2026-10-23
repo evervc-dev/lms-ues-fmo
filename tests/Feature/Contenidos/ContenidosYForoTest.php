@@ -4,6 +4,7 @@ use App\Modules\Comunicacion\Livewire\Foro;
 use App\Modules\Comunicacion\Livewire\HiloForo;
 use App\Modules\Contenidos\Livewire\ContenidosSeccion;
 use App\Modules\Contenidos\Livewire\Importar;
+use App\Modules\Contenidos\Livewire\NuevoRecurso;
 use App\Support\DbContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -60,10 +61,11 @@ it('lets the teacher publish a file and move it to the trash and back', function
     $c = unidadConRecurso($e);
     actingAs($e['docente']);
 
-    Livewire::test(ContenidosSeccion::class, ['seccion' => $e['ulid']])
-        ->call('nuevoRecurso', $c['unidad'])->set('tipo', 'file')->set('tituloRecurso', 'Guía 1')
-        ->set('archivo', UploadedFile::fake()->create('guia.pdf', 100, 'application/pdf'))->call('agregarRecurso')->assertHasNoErrors()
-        ->call('eliminar', $c['recurso']);
+    Livewire::test(NuevoRecurso::class, ['seccion' => $e['ulid'], 'unidad' => $c['unidad']])
+        ->set('tipo', 'file')->set('tituloRecurso', 'Guía 1')
+        ->set('archivo', UploadedFile::fake()->create('guia.pdf', 100, 'application/pdf'))
+        ->call('agregar')->assertHasNoErrors();
+    Livewire::test(ContenidosSeccion::class, ['seccion' => $e['ulid']])->call('eliminar', $c['recurso']);
 
     expect(DB::table('resources')->where('title', 'Guía 1')->value('file_path'))->not->toBeNull()
         ->and(DB::table('resources')->where('id', $c['recurso'])->value('deleted_at'))->not->toBeNull();

@@ -58,6 +58,32 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-22 · UI · Los formularios en página se recorren por pasos
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - `<x-ui.formulario>` lleva el formulario **por pasos**, con indicador, «Atrás», «Siguiente» y un último paso de **resumen para revisar y confirmar**. El estado y la validación por paso los pone el trait `App\Support\Navegacion\FormularioPorPasos`.
+  - Aplicado a las 5 pantallas: nuevo usuario (datos · rol y asignación · revisar), roles y asignaciones (roles · asignaciones · revisar), nueva pregunta (enunciado · respuesta · revisar), agregar recurso (qué es · contenido · revisar) y solicitud de revisión (la solicitud · su decisión · revisar).
+- **Decisiones:** un paso no deja avanzar hasta que valida, pero **al enviar se valida todo otra vez** y se lleva al paso del primer error, porque el formulario puede enviarse sin pasar por «Siguiente». Hasta el último paso, Intro avanza en vez de enviar. Desde el indicador se vuelve atrás, nunca se salta adelante. La solicitud de revisión **en solo lectura no usa pasos** (`:paso="0"`): no hay nada que recorrer.
+- **Pendiente:** ninguno de los formularios por pasos guarda borrador: si se abandona la página, se pierde lo escrito.
+
+---
+
+### 2026-10-22 · UI · Cinco formularios pasan de modal a página
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:**
+  - Se midieron los **38 modales** contra la regla de [[Layout base]] (modal hasta 6 campos). Pasan a página los 5 que la rompen o cuyos campos crecen con los datos:
+    - `usuarios.crear` · Nuevo usuario (4 campos propios más el partial de asignación, de 14).
+    - `usuarios.roles` · Roles y asignaciones (un bloque de campos por rol marcado).
+    - `bancos-de-preguntas.pregunta` · Nueva pregunta (formulario distinto por cada uno de los 4 tipos, [[ADR-009 Tipos de pregunta]]).
+    - `secciones.revisiones.show` · Solicitud de revisión (3 campos por ítem revisado, sin tope).
+    - `secciones.recursos.crear` · Agregar recurso (7 campos más subida de archivo).
+  - **Componentes base para no repetir:** `<x-ui.formulario>` pone el pie con Cancelar y guardar, y con `:enviar="false"` queda de solo lectura; el trait `ConAsignacion` reúne los campos de asignación que estaban duplicados en dos pantallas.
+  - Las 5 rutas quedan en `config/vistas.php` y en [[Mapa de vistas]], que además recupera las dos filas de Revisiones que le faltaban.
+- **Decisiones:** al guardar se vuelve a la pantalla de origen con el aviso por `session()->flash`, como ya hacían `NuevaTarea` y `NuevoCuestionario`. Los **28 modales de confirmación o de 1 a 3 campos se quedan como están**: convertirlos sería empeorarlos.
+- **Pendiente:** quedan en el borde `asignatura` (catálogo: 5 campos más prerrequisitos en bucle) y `prorrogas`, que en realidad es una pantalla de gestión dentro de un modal. No se tocaron.
+
+---
+
 ### 2026-10-22 · Calidad · Comando `dev` y pruebas de navegador en lento
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**
