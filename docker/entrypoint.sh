@@ -1,9 +1,10 @@
 #!/bin/sh
 # Arranque del contenedor según su rol: web | horizon | scheduler | reverb | <comando>.
+# El rol sale de LMS_ROL si existe (Railway, donde cada servicio fija su variable) y, si no, del primer argumento.
 # Solo el rol web migra y siembra; los demás esperan a que web esté sano (docker/compose.yml).
 set -e
 
-ROL="${1:-web}"
+ROL="${LMS_ROL:-${1:-web}}"
 cd /var/www/html
 
 artisan() {
@@ -30,6 +31,11 @@ chown -R www-data:www-data storage bootstrap/cache
 
 case "$ROL" in
     web)
+        sed -i \
+            -e "s|__PORT__|${PORT:-80}|" \
+            -e "s|__RESOLVER__|${NGINX_RESOLVER:-127.0.0.11 valid=30s ipv6=off}|" \
+            -e "s|__REVERB_UPSTREAM__|${REVERB_UPSTREAM:-http://reverb:8080}|" \
+            /etc/nginx/http.d/default.conf
         esperar_base
         artisan migrate --force
         if [ "${LMS_DEMO_SEED:-false}" = "true" ] && ! hay_usuarios; then

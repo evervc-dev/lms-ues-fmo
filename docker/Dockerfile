@@ -25,7 +25,6 @@ ENV VITE_APP_NAME="LMS UES" \
 RUN bun run build
 
 # 3. Imagen final con paquetes de PHP 8.4 de Alpine.
-#    SE AGREGA php84-pgsql ADEMÁS DE php84-pdo_pgsql
 FROM alpine:3.22
 RUN apk add --no-cache \
         php84 php84-fpm php84-opcache php84-pdo_pgsql php84-pgsql php84-intl php84-zip php84-pcntl php84-posix \
@@ -46,4 +45,12 @@ RUN chmod +x /usr/local/bin/lms-entrypoint
 
 WORKDIR /var/www/html
 COPY --from=vendor /app/vendor ./vendor
-COPY .
+COPY . .
+COPY --from=assets /app/public/build ./public/build
+RUN composer dump-autoload --optimize --no-interaction \
+    && rm -f .env bootstrap/cache/*.php \
+    && chown -R www-data:www-data storage bootstrap/cache
+
+EXPOSE 80 8080
+ENTRYPOINT ["lms-entrypoint"]
+CMD ["web"]
