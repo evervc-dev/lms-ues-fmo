@@ -11,18 +11,30 @@ artisan() {
     su-exec www-data php artisan "$@"
 }
 
+# Conexión PDO a PostgreSQL. Con DB_HOST se usan las variables DB_*; sin él, DB_URL (Railway la entrega así).
+# Laravel acepta las dos formas, pero estas comprobaciones corren antes de que arranque la aplicación.
+CONEXION_PHP='
+    if (getenv("DB_HOST")) {
+        [$host, $puerto, $base, $usuario, $clave] = [getenv("DB_HOST"), getenv("DB_PORT") ?: 5432, getenv("DB_DATABASE"), getenv("DB_USERNAME"), getenv("DB_PASSWORD")];
+    } else {
+        $url = parse_url((string) getenv("DB_URL"));
+        [$host, $puerto, $base, $usuario, $clave] = [$url["host"] ?? "", $url["port"] ?? 5432, ltrim($url["path"] ?? "", "/"), urldecode($url["user"] ?? ""), urldecode($url["pass"] ?? "")];
+    }
+    $pdo = new PDO(sprintf("pgsql:host=%s;port=%s;dbname=%s", $host, $puerto, $base), $usuario, $clave);
+'
+
 esperar_base() {
     intentos=0
-    until php -r 'try { new PDO(sprintf("pgsql:host=%s;port=%s;dbname=%s", getenv("DB_HOST"), getenv("DB_PORT") ?: 5432, getenv("DB_DATABASE")), getenv("DB_USERNAME"), getenv("DB_PASSWORD")); } catch (Throwable $e) { exit(1); }'; do
+    until php -r "try { $CONEXION_PHP } catch (Throwable \$e) { exit(1); }"; do
         intentos=$((intentos + 1))
-        [ "$intentos" -ge 60 ] && echo "PostgreSQL no responde en ${DB_HOST}." && exit 1
+        [ "$intentos" -ge 60 ] && echo "PostgreSQL no responde (${DB_HOST:-DB_URL})." && exit 1
         echo "Esperando a PostgreSQL (${intentos})..."
         sleep 2
     done
 }
 
 hay_usuarios() {
-    php -r '$pdo = new PDO(sprintf("pgsql:host=%s;port=%s;dbname=%s", getenv("DB_HOST"), getenv("DB_PORT") ?: 5432, getenv("DB_DATABASE")), getenv("DB_USERNAME"), getenv("DB_PASSWORD")); exit((int) $pdo->query("select count(*) from users")->fetchColumn() > 0 ? 0 : 1);'
+    php -r "$CONEXION_PHP exit((int) \$pdo->query('select count(*) from users')->fetchColumn() > 0 ? 0 : 1);"
 }
 
 # Los volúmenes llegan vacíos la primera vez.
