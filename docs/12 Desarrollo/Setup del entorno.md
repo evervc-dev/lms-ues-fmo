@@ -120,6 +120,7 @@ php artisan reverb:start --debug      # ya incluido en composer dev / dev:win
 ```
 - Escucha en `ws://localhost:8080`. Las claves `REVERB_*` y `VITE_REVERB_*` vienen en `.env.example`.
 - Si cambia la configuración de Reverb: detenga y vuelva a lanzar `composer dev`.
+- **Si el 8080 ya está en uso** (`EADDRINUSE`): en una máquina con **Coolify**, su proxy (Traefik) publica el 8080 para el Reverb de staging, y chocará siempre. `php artisan dev --reverb` lo detecta antes de levantar nada y lo dice. Para ver quién lo ocupa: `ss -lntp | grep :8080`. Para usar otro puerto, cambie **los dos valores juntos** en `.env`, por ejemplo `REVERB_SERVER_PORT=8081` y `REVERB_PORT=8081`: el primero es donde escucha el servidor y el segundo adonde se conecta el navegador, y si no coinciden la campana nunca conecta.
 - Para probarlo: abra dos sesiones, publique una nota y verifique que la notificación llegue en menos de 30 s ([[RNF12]]).
 
 ## Programador

@@ -20,6 +20,15 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-22 · BASE · `php artisan dev --reverb` comprueba el puerto antes de levantar nada
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **Hecho:** el comando abre el puerto de Reverb antes de arrancar ningún proceso y, si está ocupado, **no levanta nada** y explica cómo ver quién lo usa y cómo cambiarlo. Antes arrancaba todo, dejaba que Reverb muriera con un stack trace de 16 líneas y solo entonces lo apagaba.
+- **Causa del caso real:** en una máquina con **Coolify**, el proxy Traefik publica el 8080 para el Reverb de staging, así que `REVERB_SERVER_PORT=8080` choca siempre. Se verificó que el Redis del staging **no** se comparte con el de desarrollo: no hay dos Horizon consumiendo los mismos trabajos.
+- **Decisiones:** no se cambia el puerto solo: el servidor (`REVERB_SERVER_PORT`) y el navegador (`REVERB_PORT`) tienen que coincidir, y cambiar uno a escondidas dejaría la campana sin conectar sin avisar. Se documenta en [[Setup del entorno]].
+- **Pendiente:** ninguno.
+
+---
+
 ### 2026-10-22 · RF24 · Panel del estudiante rehecho
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:**

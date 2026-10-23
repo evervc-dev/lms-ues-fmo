@@ -39,6 +39,18 @@ class Dev extends Command
             return self::SUCCESS;
         }
 
+        // Reverb no arranca si su puerto está ocupado y, como si un proceso termina se detiene todo, lo mejor es
+        // comprobarlo antes de levantar nada y decir por qué, en vez de dejar un stack trace de 16 líneas.
+        $puertoReverb = (int) config('reverb.servers.reverb.port');
+        if ($this->option('reverb') && ! $this->puertoLibre($puertoReverb)) {
+            $this->error("El puerto {$puertoReverb} de Reverb ya está en uso, así que no se levantó nada.");
+            $this->line('Puede ser otro `php artisan dev`, el proxy de Coolify o un contenedor de Docker en esta máquina.');
+            $this->line('Para ver quién lo ocupa: ss -lntp | grep :'.$puertoReverb);
+            $this->line('Para usar otro puerto, en .env cambie los dos valores juntos, por ejemplo a '.($puertoReverb + 1).': REVERB_SERVER_PORT y REVERB_PORT.');
+
+            return self::FAILURE;
+        }
+
         if (extension_loaded('pcntl')) {
             $this->trap([SIGINT, SIGTERM], fn () => $this->detener = true);
         }
@@ -92,6 +104,20 @@ class Dev extends Command
         }
 
         return array_map(fn (array $comando) => (new Process($comando, base_path()))->setTimeout(null), $procesos);
+    }
+
+    /**
+     * Si el puerto se puede abrir en todas las interfaces, que es como lo abre Reverb.
+     */
+    private function puertoLibre(int $puerto): bool
+    {
+        $socket = @stream_socket_server("tcp://0.0.0.0:{$puerto}");
+        if ($socket === false) {
+            return false;
+        }
+        fclose($socket);
+
+        return true;
     }
 
     private function usaHorizon(): bool
