@@ -37,6 +37,29 @@ hay_usuarios() {
     php -r "$CONEXION_PHP exit((int) \$pdo->query('select count(*) from users')->fetchColumn() > 0 ? 0 : 1);"
 }
 
+# Falla al arrancar, con un mensaje claro, si falta una variable obligatoria (si no, Laravel cae con un stacktrace
+# de Pusher o de PDO). Cada alternativa se escribe «A|B»: basta con que una exista.
+verificar_entorno() {
+    faltan=""
+    for requisito in APP_KEY REVERB_APP_ID REVERB_APP_KEY REVERB_APP_SECRET "DB_HOST|DB_URL" "REDIS_HOST|REDIS_URL"; do
+        presente=0
+        for variable in $(echo "$requisito" | tr '|' ' '); do
+            [ -n "$(printenv "$variable")" ] && presente=1
+        done
+        [ "$presente" -eq 1 ] || faltan="${faltan}  - $(echo "$requisito" | sed 's/|/ o /')
+"
+    done
+    if [ -n "$faltan" ]; then
+        printf 'Faltan variables de entorno en el rol %s:\n%s' "$ROL" "$faltan" >&2
+        echo "En Railway: enlace las variables compartidas a este servicio (Variables > Shared Variables)." >&2
+        exit 1
+    fi
+}
+
+case "$ROL" in
+    web|horizon|scheduler|reverb) verificar_entorno ;;
+esac
+
 # Los volúmenes llegan vacíos la primera vez.
 mkdir -p storage/app/private storage/app/public storage/framework/cache storage/framework/sessions storage/framework/views storage/logs
 chown -R www-data:www-data storage bootstrap/cache
