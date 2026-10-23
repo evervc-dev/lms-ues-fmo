@@ -1,12 +1,19 @@
 {{--
     Tarjeta con título, descripción y acciones opcionales.
     <x-ui.card titulo="…" descripcion="…"><x-slot:acciones>…</x-slot:acciones>contenido</x-ui.card>
---}}
-@props(['titulo' => null, 'descripcion' => null])
 
-<section {{ $attributes->class(['rounded-xl bg-white shadow-sm ring-1 ring-zinc-200']) }}>
+    Con `ajustar`, y desde 1024 px, la tarjeta ocupa el alto que queda en la pantalla y ordena su contenido en
+    columna: la cabecera y los filtros quedan arriba, la tabla con `ajustar` se estira y la paginación queda
+    abajo, sin moverse. Pensada para los listados (docs/13 Layout/Layout base.md).
+--}}
+@props(['titulo' => null, 'descripcion' => null, 'ajustar' => false])
+
+<section {{ $attributes->class([
+    'rounded-xl bg-white shadow-sm ring-1 ring-zinc-200',
+    'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col' => $ajustar,
+]) }}>
     @if ($titulo || isset($acciones))
-        <header class="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-100 px-4 py-3 sm:px-5">
+        <header @class(['flex flex-wrap items-start justify-between gap-3 border-b border-zinc-100 px-4 py-3 sm:px-5', 'lg:shrink-0' => $ajustar])>
             <div class="min-w-0">
                 @if ($titulo)
                     <h2 class="text-base font-semibold text-zinc-900">{{ $titulo }}</h2>
@@ -20,5 +27,5 @@
             @endisset
         </header>
     @endif
-    <div class="px-4 py-4 sm:px-5">{{ $slot }}</div>
+    <div @class(['px-4 py-4 sm:px-5', 'lg:flex lg:min-h-0 lg:flex-1 lg:flex-col' => $ajustar])>{{ $slot }}</div>
 </section>

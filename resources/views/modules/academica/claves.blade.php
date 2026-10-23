@@ -1,11 +1,11 @@
 {{-- Claves por asignatura (RF29, maqueta 36). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Matrícula')" :subtitulo="__('Con la clave, el estudiante elige una sección con cupo y sin choque de horario. La clave se muestra una sola vez.')" />
     <x-ui.tabs :pestanas="$pestanas" />
 
-    <x-ui.card :titulo="__('Claves de las asignaturas de su carrera')">
+    <x-ui.card ajustar :titulo="__('Claves de las asignaturas de su carrera')">
         <div class="mb-4 max-w-xs"><x-ui.field :etiqueta="__('Vencimiento para las claves nuevas (opcional)')" para="vence" error="vence"><x-ui.input id="vence" type="date" wire:model="vence" /></x-ui.field></div>
-        <x-ui.table :vacio="__('No hay asignaturas en su carrera.')">
+        <x-ui.table ajustar :vacio="__('No hay asignaturas en su carrera.')">
             <x-slot:cabecera><th>{{ __('Asignatura') }}</th><th class="text-right">{{ __('Secciones') }}</th><th>{{ __('Clave') }}</th><th class="text-right">{{ __('Inscritos con clave') }}</th><th class="text-right">{{ __('Acciones') }}</th></x-slot:cabecera>
             @foreach ($claves as $c)
                 <tr wire:key="clave-{{ $c->id }}">

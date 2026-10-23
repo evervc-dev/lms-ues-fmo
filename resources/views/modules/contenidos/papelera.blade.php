@@ -1,8 +1,8 @@
 {{-- Papelera de la sección (RF11). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-seccion.encabezado :resumen="$resumen" :pestanas="$pestanas" />
-    <x-ui.card :titulo="__('Papelera')" :descripcion="__('Lo que elimine se puede restaurar durante 30 días.')">
-        <x-ui.table :vacio="__('La papelera está vacía.')">
+    <x-ui.card ajustar :titulo="__('Papelera')" :descripcion="__('Lo que elimine se puede restaurar durante 30 días.')">
+        <x-ui.table ajustar :vacio="__('La papelera está vacía.')">
             <x-slot:cabecera><th>{{ __('Recurso') }}</th><th>{{ __('Unidad') }}</th><th>{{ __('Eliminado') }}</th><th class="text-right">{{ __('Quedan') }}</th><th></th></x-slot:cabecera>
             @foreach ($eliminados as $r)
                 @php($eliminado = \Illuminate\Support\Carbon::parse($r->deleted_at))

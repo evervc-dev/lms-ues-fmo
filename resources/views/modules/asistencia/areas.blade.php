@@ -1,10 +1,10 @@
 {{-- Áreas de asistencia (RF26, maqueta 34). --}}
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Áreas de asistencia')" :subtitulo="__('El estudiante debe estar dentro de un área activa para marcar con QR. Incluya un margen por la imprecisión del GPS.')">
         <x-slot:acciones><x-ui.button icono="plus" wire:click="nueva">{{ __('Nueva área') }}</x-ui.button></x-slot:acciones>
     </x-ui.encabezado>
     <x-ui.alert tipo="info">{{ __('El mapa interactivo y las áreas por polígono se habilitan cuando se apruebe la librería de mapas (Leaflet).') }}</x-ui.alert>
-    <x-ui.table :vacio="__('No hay áreas configuradas.')">
+    <x-ui.table ajustar :vacio="__('No hay áreas configuradas.')">
         <x-slot:cabecera><th>{{ __('Área') }}</th><th>{{ __('Centro') }}</th><th class="text-right">{{ __('Radio') }}</th><th>{{ __('Estado') }}</th><th class="text-right">{{ __('Acciones') }}</th></x-slot:cabecera>
         @foreach ($areas as $a)
             <tr wire:key="area-{{ $a->id }}">

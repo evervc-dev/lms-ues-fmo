@@ -3,7 +3,7 @@
     $estados = ['ok' => ['verde', __('Completa')], 'llena' => ['azul', __('Llena')], 'sin_docente' => ['ambar', __('Sin docente')], 'choque' => ['rojo', __('Choque de aula')]];
     $dias = [1 => __('Lunes'), 2 => __('Martes'), 3 => __('Miércoles'), 4 => __('Jueves'), 5 => __('Viernes'), 6 => __('Sábado')];
 @endphp
-<div class="flex flex-col gap-5">
+<div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Carga académica · Período :p', ['p' => $periodo ?? '—'])" :subtitulo="__('Secciones, horarios, aulas y docentes. El sistema rechaza los choques de aula y de docente.')">
         @if ($gestiona)
             <x-slot:acciones><x-ui.button icono="plus" wire:click="abrir('nueva-seccion')">{{ __('Nueva sección') }}</x-ui.button></x-slot:acciones>
@@ -17,7 +17,7 @@
         <x-ui.stat :etiqueta="__('Choques de aula')" :valor="$kpi['choques']" icono="exclamation-triangle" :tono="$kpi['choques'] ? 'error' : 'exito'" />
     </div>
 
-    <x-ui.card>
+    <x-ui.card ajustar>
         <div class="mb-4 grid gap-3 md:grid-cols-[1fr_auto]">
             <x-ui.search wire:model.live.debounce.300ms="buscar" :placeholder="__('Buscar por código o asignatura…')" />
             <x-ui.select wire:model.live="estado" :aria-label="__('Estado')">
@@ -26,7 +26,7 @@
             </x-ui.select>
         </div>
 
-        <x-ui.table :vacio="__('No hay secciones con esos filtros.')">
+        <x-ui.table ajustar :vacio="__('No hay secciones con esos filtros.')">
             <x-slot:cabecera><th>{{ __('Asignatura / sección') }}</th><th>{{ __('Docentes') }}</th><th>{{ __('Horario y aula') }}</th><th class="text-right">{{ __('Cupo') }}</th><th>{{ __('Estado') }}</th><th class="text-right">{{ __('Acciones') }}</th></x-slot:cabecera>
             @foreach ($this->secciones as $s)
                 <tr wire:key="carga-{{ $s->id }}" @class(['bg-red-50/40' => $s->estado === 'choque'])>
