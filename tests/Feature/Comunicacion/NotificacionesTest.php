@@ -235,3 +235,20 @@ it('escucha en vivo su canal privado y, si el WebSocket no conecta, consulta cad
         'echo-private:App.Models.User.'.$e['estudiante']->id.',.avisos.actualizados',
     ]);
 });
+
+it('CP-RF23-01 la campana suena y avisa cuando sube el número, y baja al marcar leídos', function () {
+    $estudiante = usuarioCon('estudiante');
+    $campana = Livewire::actingAs($estudiante)->test(Campana::class)->assertSet('sinLeer', 0);
+
+    Notification::fake();
+    enviarAviso($estudiante, aviso(dedup: 'campana-1'));
+    $campana->call('refrescar', ['title' => 'Nota publicada: Parcial 1'])
+        ->assertSet('sinLeer', 1)
+        ->assertDispatched('campana-nueva')
+        ->assertDispatched('aviso', tipo: 'info', mensaje: 'Nota publicada: Parcial 1');
+
+    $campana->call('refrescar')->assertNotDispatched('campana-nueva');
+
+    $estudiante->unreadNotifications()->update(['read_at' => now()]);
+    $campana->dispatch('avisos-actualizados')->assertSet('sinLeer', 0)->assertNotDispatched('campana-nueva');
+});

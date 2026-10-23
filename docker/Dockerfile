@@ -19,17 +19,16 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY . .
 COPY --from=vendor /app/vendor ./vendor
-# La clave pública de Reverb queda en el JS. El host y el puerto se toman del navegador (resources/js/echo.js).
 ARG VITE_REVERB_APP_KEY=lms-staging-key
 ENV VITE_APP_NAME="LMS UES" \
     VITE_REVERB_APP_KEY=${VITE_REVERB_APP_KEY}
 RUN bun run build
 
-# 3. Imagen final con los paquetes precompilados de PHP 8.4 de Alpine: sin compilar extensiones
-#    (install-php-extensions descarga clang/LLVM, cientos de MB).
+# 3. Imagen final con paquetes de PHP 8.4 de Alpine.
+#    SE AGREGA php84-pgsql ADEMÁS DE php84-pdo_pgsql
 FROM alpine:3.22
 RUN apk add --no-cache \
-        php84 php84-fpm php84-opcache php84-pdo_pgsql php84-intl php84-zip php84-pcntl php84-posix \
+        php84 php84-fpm php84-opcache php84-pdo_pgsql php84-pgsql php84-intl php84-zip php84-pcntl php84-posix \
         php84-bcmath php84-mbstring php84-xml php84-dom php84-xmlwriter php84-xmlreader php84-simplexml \
         php84-tokenizer php84-session php84-fileinfo php84-ctype php84-curl php84-openssl php84-phar \
         php84-iconv php84-sodium php84-sockets \
@@ -47,12 +46,4 @@ RUN chmod +x /usr/local/bin/lms-entrypoint
 
 WORKDIR /var/www/html
 COPY --from=vendor /app/vendor ./vendor
-COPY . .
-COPY --from=assets /app/public/build ./public/build
-RUN composer dump-autoload --optimize --no-interaction \
-    && rm -f .env bootstrap/cache/*.php \
-    && chown -R www-data:www-data storage bootstrap/cache
-
-EXPOSE 80 8080
-ENTRYPOINT ["lms-entrypoint"]
-CMD ["web"]
+COPY .

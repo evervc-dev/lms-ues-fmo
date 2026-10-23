@@ -6,6 +6,7 @@
 <div
     x-data="{
         conectado: false,
+        sonar: false,
         init() {
             const conexion = window.Echo?.connector?.pusher?.connection;
             if (! conexion) return;
@@ -13,8 +14,9 @@
             conexion.bind('state_change', (cambio) => this.conectado = cambio.current === 'connected');
         },
     }"
+    x-on:campana-nueva.window="sonar = false; $nextTick(() => sonar = true)"
 >
-    <template x-if="! conectado"><span wire:poll.15s class="hidden" aria-hidden="true"></span></template>
+    <template x-if="! conectado"><span wire:poll.15s="refrescar" class="hidden" aria-hidden="true"></span></template>
 
     <x-ui.dropdown alinear="derecha" ancho="w-96 max-w-[calc(100vw-1.5rem)]">
         <x-slot:disparador>
@@ -22,9 +24,11 @@
                 class="relative block rounded-lg p-2 text-texto-suave hover:bg-zinc-100"
                 aria-label="{{ trans_choice('{0} Notificaciones|{1} Notificaciones: 1 sin leer|[2,*] Notificaciones: :count sin leer', $sinLeer) }}"
             >
-                <x-ui.icon name="bell" class="size-6" />
+                <span class="block origin-top" :class="sonar && 'motion-safe:animate-campana'" x-on:animationend="sonar = false">
+                    <x-ui.icon name="bell" class="size-6" />
+                </span>
                 @if ($sinLeer > 0)
-                    <span class="absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-marca-600 px-1 text-[10px] font-bold leading-4 text-white">{{ $sinLeer > 99 ? '99+' : $sinLeer }}</span>
+                    <span wire:key="contador-{{ $sinLeer }}" class="motion-safe:animate-numero absolute right-1 top-1 grid min-w-4 place-items-center rounded-full bg-marca-600 px-1 text-[10px] font-bold leading-4 text-white">{{ $sinLeer > 99 ? '99+' : $sinLeer }}</span>
                 @endif
             </span>
         </x-slot:disparador>

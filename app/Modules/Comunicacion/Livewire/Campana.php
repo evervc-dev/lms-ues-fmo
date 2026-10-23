@@ -4,6 +4,7 @@ namespace App\Modules\Comunicacion\Livewire;
 
 use App\Modules\Comunicacion\Services\NotificacionService;
 use Illuminate\Contracts\View\View;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -14,6 +15,13 @@ use Livewire\Component;
  */
 class Campana extends Component
 {
+    public int $sinLeer = 0;
+
+    public function mount(NotificacionService $notificaciones): void
+    {
+        $this->sinLeer = $notificaciones->contarSinLeer(auth()->user());
+    }
+
     /**
      * Un aviso nuevo llega por el evento de Laravel (`BroadcastNotificationCreated`); uno que se sumó a otro
      * reciente, por `avisos.actualizados`. Los dos solo piden volver a leer. El prefijo «.» le dice a Echo
@@ -31,9 +39,30 @@ class Campana extends Component
         ];
     }
 
-    public function refrescar(): void
+    /**
+     * Relee el conteo de la base (no suma en el cliente). Si subió, la campana se mece y sale el toast con el
+     * título del aviso; un aviso repetido que la bandeja ignoró no hace ruido.
+     *
+     * @param  array<string, mixed>  $aviso  carga del broadcast: title, body, url, event_code
+     */
+    public function refrescar(NotificacionService $notificaciones, array $aviso = []): void
     {
-        // Volver a pintar basta: render() lee de la base.
+        $anterior = $this->sinLeer;
+        $this->sinLeer = $notificaciones->contarSinLeer(auth()->user());
+
+        if ($this->sinLeer > $anterior) {
+            $this->dispatch('campana-nueva');
+            $this->dispatch('aviso', tipo: 'info', mensaje: $aviso['title'] ?? __('Tiene un aviso nuevo.'));
+        }
+    }
+
+    /**
+     * La página de notificaciones marcó avisos como leídos: la campana baja su número al instante.
+     */
+    #[On('avisos-actualizados')]
+    public function alMarcarLeidos(NotificacionService $notificaciones): void
+    {
+        $this->refrescar($notificaciones);
     }
 
     public function abrir(string $id, NotificacionService $notificaciones): void
@@ -55,7 +84,7 @@ class Campana extends Component
     public function render(NotificacionService $notificaciones): View
     {
         return view('modules.comunicacion.campana', [
-            'sinLeer' => $notificaciones->contarSinLeer(auth()->user()),
+            'sinLeer' => $this->sinLeer = $notificaciones->contarSinLeer(auth()->user()),
             'recientes' => $notificaciones->recientes(auth()->user()),
         ]);
     }
