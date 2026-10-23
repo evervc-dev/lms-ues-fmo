@@ -873,7 +873,8 @@ erDiagram
   mass_messages {
     bigint id PK
     bigint grade_item_id FK
-    jsonb condition "not_submitted, score_below"
+    bigint section_id FK
+    jsonb condition "type: not_submitted, score_below; threshold"
     varchar subject
     text body
     bigint sent_by FK

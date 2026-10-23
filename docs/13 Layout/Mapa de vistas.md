@@ -58,6 +58,8 @@ Referencia para desarrollo: cada vista con su **ruta**, **layout**, **componente
 | Cuestionario | `/secciones/{seccion}/cuestionarios/{cuestionario}` | App | `evaluaciones.cuestionario` | `cuestionarios.resolver` o `cuestionarios.gestionar` | Est (M) · Doc (S) | [[RF16]] |
 | Crear o editar cuestionario | `/secciones/{seccion}/cuestionarios/crear` | App | `evaluaciones.cuestionario-formulario` | `cuestionarios.gestionar` | Doc (S) | [[RF16]] |
 | Notas (boleta o libro) | `/secciones/{seccion}/notas` | App | `calificaciones.libro` | `calificaciones.ver` (editar: `calificaciones.gestionar`; corregir: `calificaciones.corregir`) | Est (P) · Doc (S) · Coord (C) | [[RF17]], [[RF18]], [[RF31]] |
+| Mensajes enviados | `/secciones/{seccion}/notas/mensajes` | App | `comunicacion.mensajes-enviados` | `mensajes.condicionales.enviar` | Doc (S) | [[RF31]] |
+| Mensajear a estudiantes que… | `/secciones/{seccion}/notas/mensajes/crear` | App | `comunicacion.mensaje-condicional` | `mensajes.condicionales.enviar` | Doc (S) | [[RF31]] |
 | Revisiones | `/secciones/{seccion}/revisiones` | App | `calificaciones.revisiones` | `calificaciones.revision.ver` | Doc (S) · Coord (C, lectura) | [[RF35]] |
 | Solicitud de revisión | `/secciones/{seccion}/revisiones/{revision}` | App | `calificaciones.revision` | `calificaciones.revision.ver` (resuelve: `calificaciones.revision.resolver`) | Doc (S) · Coord (C, lectura) | [[RF35]] |
 | Acta | `/secciones/{seccion}/acta` | App | `calificaciones.acta` | `actas.publicar` | Doc (S) | [[RF34]] |

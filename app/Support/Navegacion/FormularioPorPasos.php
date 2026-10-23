@@ -29,9 +29,16 @@ trait FormularioPorPasos
         if (($definicion['reglas'] ?? []) !== []) {
             $this->validate($definicion['reglas'], [], $definicion['atributos'] ?? []);
         }
+        $this->validarPaso($this->paso);
 
         $this->paso = max(1, min($this->paso + 1, count($this->pasos())));
     }
+
+    /**
+     * Comprobación propia de un paso que no cabe en una regla de formato (por ejemplo, «debe quedar al menos un
+     * destinatario»). Lanza ValidationException para impedir el avance; por omisión no hace nada.
+     */
+    protected function validarPaso(int $paso): void {}
 
     public function anterior(): void
     {

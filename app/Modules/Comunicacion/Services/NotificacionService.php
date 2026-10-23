@@ -25,6 +25,17 @@ class NotificacionService
     /** Avisos del mismo tipo que llegan dentro de esta ventana se agrupan en uno (CA3). */
     public const VENTANA_MINUTOS = 10;
 
+    /**
+     * Avisos cuyo correo no se puede silenciar: el mensaje del docente a quienes no entregaron o van mal (RF31,
+     * ADR-044) es justo el que no debe dejar de llegar.
+     */
+    public const CORREO_OBLIGATORIO = ['mass_message.sent'];
+
+    /**
+     * Avisos que nunca se agrupan: cada mensaje del docente dice algo distinto y «3 avisos nuevos» lo perdería.
+     */
+    public const SIN_AGRUPAR = ['mass_message.sent'];
+
     /** Cuántas claves de idempotencia recuerda un aviso agrupado, para no contar dos veces el mismo evento. */
     private const MAX_AGRUPADOS = 50;
 
@@ -75,7 +86,9 @@ class NotificacionService
      */
     public function canales(User $usuario, string $evento): array
     {
-        return $this->correoActivo($usuario, $evento) ? ['broadcast', 'mail'] : ['broadcast'];
+        $correo = in_array($evento, self::CORREO_OBLIGATORIO, true) || $this->correoActivo($usuario, $evento);
+
+        return $correo ? ['broadcast', 'mail'] : ['broadcast'];
     }
 
     /**
@@ -99,7 +112,8 @@ class NotificacionService
         $tipo = (new User)->getMorphClass();
 
         $yaEnviado = $this->yaEnviado($tipo, $ids, $aviso);
-        $recientes = DB::table('notifications')->where('notifiable_type', $tipo)->whereIn('notifiable_id', $ids)
+        $recientes = in_array($aviso->evento, self::SIN_AGRUPAR, true) ? collect() : DB::table('notifications')
+            ->where('notifiable_type', $tipo)->whereIn('notifiable_id', $ids)
             ->where('event_code', $aviso->evento)->whereNull('read_at')
             ->where('created_at', '>=', now()->subMinutes(self::VENTANA_MINUTOS))
             ->orderByDesc('created_at')->get()->unique('notifiable_id')->keyBy('notifiable_id');

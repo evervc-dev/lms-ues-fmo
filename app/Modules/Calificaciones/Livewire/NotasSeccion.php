@@ -64,6 +64,7 @@ class NotasSeccion extends Component
             'libro' => $esEstudiante ? null : $calificaciones->libro($usuario, $seccion),
             'gestiona' => ! $esEstudiante && $alcance->puedeEnSeccion($usuario, 'calificaciones.gestionar', $seccion),
             'corrige' => ! $esEstudiante && $usuario->hasRole('coordinador') && $alcance->puedeEnSeccion($usuario, 'calificaciones.corregir', $seccion),
+            'puedeMensajear' => ! $esEstudiante && $alcance->puedeEnSeccion($usuario, 'mensajes.condicionales.enviar', $seccion),
             'servicio' => $calificaciones,
             'minima' => CalificacionService::notaMinima(),
         ]);

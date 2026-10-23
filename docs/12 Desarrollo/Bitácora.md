@@ -20,6 +20,22 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-22 · RF31 · Mensajería condicional a estudiantes
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#501 (sin registrar: `OP_URL`, `OP_TOKEN` y `OP_PROYECTO` no están en el entorno)
+- **Hecho:**
+  - Desde **Notas**, «Mensajear a estudiantes que…»: un asistente de 3 pasos (condición · destinatarios · mensaje y revisión) que filtra a quienes **no entregaron** una actividad o sacaron **menos de X** (solo nota publicada), deja **quitar a alguien** y envía.
+  - Cada estudiante recibe un **correo individual** (sin copia a nadie, con `Reply-To` al docente) y un aviso en su campana. El envío va en cola (`EnviarMensajeMasivo`, idempotente).
+  - **Notas › Mensajes enviados:** el historial con cada mensaje, a quién y si ya se entregó.
+  - El ER recoge `mass_messages.section_id`, que la tabla real ya tenía.
+- **CP cubiertos:** CP-RF31-01 a CP-RF31-04, en `pasa`.
+- **Decisiones:** [[ADR-044 Mensajes del docente, correo obligatorio y sin agrupar]] (pendiente): el correo **no se puede silenciar**, los mensajes **no se agrupan** y solo hay dos condiciones. `FormularioPorPasos` gana un gancho `validarPaso()` para comprobaciones que no son de formato («debe quedar al menos un destinatario»).
+- **Pendiente:**
+  - La condición «no han abierto el recurso» de la descripción del RF: depende de `resource_access_logs`, solo existente en PostgreSQL.
+  - No hay tope de destinatarios por mensaje: el vault no lo define.
+
+---
+
 ### 2026-10-22 · RF23 · Notificaciones: push, correo, preferencias y agrupación
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#461 (sin registrar: `OP_URL`, `OP_TOKEN` y `OP_PROYECTO` no están en el entorno)
