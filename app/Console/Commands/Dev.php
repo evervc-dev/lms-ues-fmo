@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\Procesos;
 use Illuminate\Console\Command;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Process\ExecutableFinder;
@@ -78,7 +79,7 @@ class Dev extends Command
         }
 
         foreach ($procesos as $nombre => $proceso) {
-            $proceso->stop(5);
+            Procesos::detener($proceso);
             $this->imprimir($nombre, $colores[$nombre], "\n");
         }
 
