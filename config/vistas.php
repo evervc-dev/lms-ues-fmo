@@ -69,6 +69,8 @@ return [
     'rubricas' => ['uri' => '/rubricas', 'permiso' => 'rubricas.gestionar', 'titulo' => 'Rúbricas', 'modulo' => 'Evaluaciones', 'rf' => ['RF15'], 'op' => 431],
 
     // Coordinación y jefatura
+    'carreras' => ['uri' => '/carreras', 'permiso' => 'carreras.ver', 'titulo' => 'Carreras', 'modulo' => 'Academica', 'rf' => ['RF07', 'RF08'], 'op' => null],
+    'carreras.show' => ['uri' => '/carreras/{carrera}', 'permiso' => 'carreras.ver', 'titulo' => 'Carrera', 'modulo' => 'Academica', 'rf' => ['RF07', 'RF08'], 'op' => null, 'migas' => ['carreras'], 'donde' => ['carrera' => '[0-9]+']],
     'carga-academica' => ['uri' => '/carga-academica', 'permiso' => 'secciones.gestionar|secciones.asignar-docente|secciones.cupo', 'titulo' => 'Carga académica', 'modulo' => 'Academica', 'rf' => ['RF08'], 'op' => 403, 'maqueta' => '23 Carga académica'],
     'matricula' => ['uri' => '/matricula', 'permiso' => 'matricula.gestionar', 'titulo' => 'Matrícula', 'modulo' => 'Academica', 'rf' => ['RF09'], 'op' => 407, 'maqueta' => '35 Matrícula'],
     'matricula.claves' => ['uri' => '/matricula/claves', 'permiso' => 'matricula.claves.gestionar', 'titulo' => 'Claves por asignatura', 'modulo' => 'Academica', 'rf' => ['RF29'], 'op' => 495, 'migas' => ['matricula'], 'maqueta' => '36 Claves por asignatura'],

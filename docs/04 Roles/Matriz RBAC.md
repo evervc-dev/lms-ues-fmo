@@ -19,7 +19,7 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 | `usuarios.gestionar` | G | | | | | G* | [[RF04]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `usuarios.crear-docente` | | | | | | (directo) | [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `usuarios.roles.asignar` | | D | | | | | [[ADR-037 Jerarquía de creación y asignación de roles]] |
-| `usuarios.importar` | G | | C | | | G* | [[RF04]], [[ADR-030 Matrícula ampliada]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
+| `usuarios.importar` | G | | | | | G* | [[RF04]], [[ADR-030 Matrícula ampliada]], [[ADR-037 Jerarquía de creación y asignación de roles]], [[ADR-047 Carreras visibles y carga masiva sin el Coordinador]] |
 | `roles.gestionar` | G | | | | | | [[RF03]] |
 | `integraciones.gestionar` | G | | | | | | [[RNF09]] |
 | `horizon.ver` | G | | | | | | Panel de colas `/horizon`, vía el Gate `viewHorizon`, la única excepción de [[ADR-026 Autorización sin Policies]] |
@@ -33,6 +33,7 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 |---|---|---|---|---|---|---|---|
 | `periodos.gestionar` | G | | | | | | [[RF06]] |
 | `asignaturas.gestionar` | G | | | | | | [[RF07]] |
+| `carreras.ver` | | D | C | | | | [[RF07]], [[RF08]], [[ADR-047 Carreras visibles y carga masiva sin el Coordinador]] (el Administrador no lo necesita: ya tiene el catálogo) |
 | `secciones.gestionar` | G | | C | | | | [[RF08]] |
 | `secciones.asignar-docente` | G | D | C | | | | [[RF08]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `secciones.cupo` | G | D | | | | | [[RF08]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
@@ -104,7 +105,7 @@ Todos los roles tienen además `notificaciones.preferencias` y `perfil.sesiones.
   - **Administrador:** crea y asigna todos los roles; es el único que desactiva y reactiva cuentas.
   - **Soporte (G\*):** crea y corrige cuentas de estudiantes; de docentes solo con `usuarios.crear-docente`, que el Administrador le concede a esa persona. Nunca a administradores, jefes ni coordinadores. Matricula en cualquier sección.
   - **Jefe:** no crea cuentas; da o quita Docente y Coordinador en su departamento, asigna docentes a sus secciones y cambia su cupo.
-  - **Coordinador:** no asigna roles; conserva la importación de estudiantes de su carrera.
+  - **Coordinador:** no asigna roles ni importa estudiantes; la carga masiva es del Administrador y de Soporte ([[ADR-047 Carreras visibles y carga masiva sin el Coordinador]]).
 - Soporte ve el diagnóstico de asistencia en solo lectura.
 - **Roles seguros:** el Administrador asigna permisos a roles, pero no crea permisos nuevos; no se puede quitar `roles.gestionar` al último Administrador ([[RF03]]).
 - **Actas:** el docente publica, el Coordinador valida, el Jefe autoriza el cierre de su departamento y el Administrador cierra el período ([[RF34]]).
@@ -115,7 +116,7 @@ Cada permiso de *Roles y permisos.pdf* y su nombre técnico. Sirve para revisar 
 | Rol | Permiso en el documento | Permisos técnicos | Nota |
 |---|---|---|---|
 | Administrador | Administrar catálogo de materias | `asignaturas.gestionar`, `periodos.gestionar` | |
-| Administrador | Crear, modificar, desactivar e importar usuarios | `usuarios.ver`, `usuarios.gestionar`, `usuarios.importar` | La importación también la hace el Coordinador |
+| Administrador | Crear, modificar, desactivar e importar usuarios | `usuarios.ver`, `usuarios.gestionar`, `usuarios.importar` | La importación también la hace Soporte ([[ADR-047 Carreras visibles y carga masiva sin el Coordinador]]) |
 | Administrador | Asignar, crear, modificar o revocar permisos y roles | `roles.gestionar` | No crea permisos nuevos (roles seguros) |
 | Administrador | Consultar auditoría global | `auditoria.ver` (G) | |
 | Administrador | Gestionar llaves de API e integraciones | `integraciones.gestionar` | También `horizon.ver` |

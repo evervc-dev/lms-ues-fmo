@@ -154,7 +154,7 @@ it('computes the weighted final grade with missing grades as zero', function () 
     expect(app(CalificacionService::class)->libro($e['docente'], $e['seccion'])['filas']->first()->final)->toEqual(4.5);
 });
 
-it('publishes, validates and authorizes the closing of the grade sheet', function () {
+it('CP-RF34-03 publishes the grade sheet and lets the coordinator validate it', function () {
     $e = escenario();
     computos($e);
 
@@ -168,10 +168,23 @@ it('publishes, validates and authorizes the closing of the grade sheet', functio
     actingAs($e['coordinador']);
     Livewire::test(ActasPorValidar::class)->assertSee('PRN115')->call('validar', $e['seccion']);
     expect(DB::table('grade_sheets')->value('status'))->toBe('validated');
+});
+
+it('CP-RF34-06 lets the head authorize the closing with date and author once the grade sheets are validated', function () {
+    $e = escenario();
+    computos($e);
+    DbContext::system(fn () => DB::table('grade_sheets')->insert([
+        'section_id' => $e['seccion'], 'status' => 'validated', 'published_by' => $e['docente']->id, 'published_at' => now(),
+        'validated_by' => $e['coordinador']->id, 'validated_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+    ]));
 
     actingAs($e['jefe']);
     Livewire::test(Cierre::class)->call('autorizar')->assertDispatched('aviso', tipo: 'exito');
-    expect(DB::table('department_closures')->where('department_id', $e['dia'])->exists())->toBeTrue();
+
+    $cierre = DB::table('department_closures')->where('department_id', $e['dia'])->first();
+    expect($cierre)->not->toBeNull()
+        ->and((int) $cierre->authorized_by)->toBe($e['jefe']->id)
+        ->and($cierre->authorized_at)->not->toBeNull();
 });
 
 it('lets the coordinator correct a grade of a closed period with a reason', function () {

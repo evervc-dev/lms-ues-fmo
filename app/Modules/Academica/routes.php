@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\Academica\Livewire\CargaAcademica;
+use App\Modules\Academica\Livewire\CarreraDetalle;
+use App\Modules\Academica\Livewire\Carreras;
 use App\Modules\Academica\Livewire\Catalogo;
 use App\Modules\Academica\Livewire\ClavesMatricula;
 use App\Modules\Academica\Livewire\Estructura;
@@ -20,6 +22,9 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/periodos/{periodo}', PeriodoDetalle::class)->middleware('permission:periodos.gestionar')->whereNumber('periodo')->name('periodos.show');
     Route::livewire('/catalogo', Catalogo::class)->middleware('permission:asignaturas.gestionar')->name('catalogo');
     Route::livewire('/catalogo/estructura', Estructura::class)->middleware('permission:asignaturas.gestionar')->name('catalogo.estructura');
+    // Jefe (D) y Coordinador (C): las carreras de su ámbito, con sus docentes, materias, grupos y horarios.
+    Route::livewire('/carreras', Carreras::class)->middleware('permission:carreras.ver')->name('carreras');
+    Route::livewire('/carreras/{carrera}', CarreraDetalle::class)->middleware('permission:carreras.ver')->whereNumber('carrera')->name('carreras.show');
     // Docente (contenidos.gestionar), Coordinador (contenidos.analitica.ver) y Jefe (cierre.autorizar): los roles con un ámbito de secciones.
     Route::livewire('/secciones', Secciones::class)->middleware('permission:contenidos.gestionar|contenidos.analitica.ver|cierre.autorizar')->name('secciones');
     Route::livewire('/carga-academica', CargaAcademica::class)->middleware('permission:secciones.gestionar|secciones.asignar-docente|secciones.cupo')->name('carga-academica');

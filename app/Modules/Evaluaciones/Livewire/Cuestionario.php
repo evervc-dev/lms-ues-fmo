@@ -45,8 +45,12 @@ class Cuestionario extends Component
 
     public function calificarEnsayo(int $respuesta, CuestionarioService $cuestionarios): void
     {
-        $cuestionarios->calificarEnsayo(auth()->user(), $respuesta, (float) ($this->ensayos[$respuesta] ?? -1));
-        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Ensayo calificado.'));
+        try {
+            $cuestionarios->calificarEnsayo(auth()->user(), $respuesta, (float) ($this->ensayos[$respuesta] ?? -1));
+            $this->dispatch('aviso', tipo: 'exito', mensaje: __('Ensayo calificado.'));
+        } catch (ValidationException $e) {
+            $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
+        }
     }
 
     public function render(CuestionarioService $cuestionarios): View

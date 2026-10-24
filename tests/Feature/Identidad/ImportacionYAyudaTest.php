@@ -4,8 +4,10 @@ use App\Models\User;
 use App\Modules\Comunicacion\Livewire\Ayuda;
 use App\Modules\Identidad\Livewire\ImportarUsuarios;
 use App\Modules\Identidad\Livewire\Integraciones;
+use App\Modules\Identidad\Services\ImportacionService;
 use App\Modules\Reportes\Livewire\Reportes;
 use App\Support\DbContext;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
@@ -23,7 +25,7 @@ function csvDeImportacion(array $filas): UploadedFile
     return UploadedFile::fake()->createWithContent('nuevo_ingreso.csv', $contenido);
 }
 
-it('CP-RF04-01 limita al Coordinador a estudiantes de su carrera y deja al Administrador importar de cualquiera', function () {
+it('CP-RF04-01 rechaza al Coordinador y deja al Administrador y a Soporte importar de cualquier carrera', function () {
     $e = escenario();
     DbContext::system(function () use ($e) {
         $carrera = DB::table('careers')->insertGetId(['department_id' => $e['dcnm'], 'code' => 'LMA', 'name' => 'Licenciatura en Matemática', 'created_at' => now(), 'updated_at' => now()]);
@@ -35,19 +37,23 @@ it('CP-RF04-01 limita al Coordinador a estudiantes de su carrera y deja al Admin
     ];
 
     actingAs($e['coordinador']);
-    $delCoordinador = Livewire::test(ImportarUsuarios::class)->set('archivo', csvDeImportacion($filas))->get('previa');
+    expect(fn () => app(ImportacionService::class)->lotes($e['coordinador']))->toThrow(AuthorizationException::class);
+    actingAs($e['coordinador'])->get(route('usuarios.importar'))->assertForbidden();
+
     actingAs($e['administrador']);
     $delAdministrador = Livewire::test(ImportarUsuarios::class)->set('archivo', csvDeImportacion($filas))->get('previa');
+    actingAs($e['soporte']);
+    $deSoporte = Livewire::test(ImportarUsuarios::class)->set('archivo', csvDeImportacion($filas))->get('previa');
 
-    expect($delCoordinador['validas'])->toBe(1)
-        ->and(collect($delCoordinador['errores'])->map(fn ($error) => [$error['fila'], $error['campo']])->all())->toBe([[3, 'carrera']])
-        ->and($delAdministrador['validas'])->toBe(2)
-        ->and($delAdministrador['errores'])->toBe([]);
+    expect($delAdministrador['validas'])->toBe(2)
+        ->and($delAdministrador['errores'])->toBe([])
+        ->and($deSoporte['validas'])->toBe(2)
+        ->and($deSoporte['errores'])->toBe([]);
 });
 
 it('CP-RF04-02 importa las filas válidas y resume creados, duplicados y rechazados por fila', function () {
     $e = escenario();
-    actingAs($e['coordinador']);
+    actingAs($e['soporte']);
     $archivo = csvDeImportacion([
         ['AB26001', 'Ana', 'Ruiz', 'ab26001@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1'],
         ['', 'Mario', 'Pérez', 'mario@gmail.com', 'estudiante', 'ISI', 'Plan 25', '1'],

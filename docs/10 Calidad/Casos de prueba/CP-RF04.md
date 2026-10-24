@@ -14,7 +14,7 @@ Casos derivados de los criterios de aceptación de [[RF04]]. Nivel: **feature**.
 
 | ID | Caso (Dado / Cuando / Entonces) | Estado |
 |---|---|---|
-| CP-RF04-01 | **Dado** el Coordinador, **cuando** importa un Excel, **entonces** solo puede dar de alta estudiantes de su carrera; el Administrador, de cualquiera. | pasa |
+| CP-RF04-01 | **Dado** el Coordinador, **cuando** intenta importar un Excel, **entonces** se le rechaza: la carga masiva la hacen el Administrador y Soporte Técnico, de cualquier carrera. | pasa |
 | CP-RF04-02 | **Dado** un archivo Excel (o CSV) válido, **cuando** se importa, **entonces** se crean los usuarios y se muestra un resumen: creados, omitidos por duplicado y rechazados con el motivo por fila. | pasa |
 | CP-RF04-03 | **Dado** un correo que no termina en `@ues.edu.sv`, **entonces** la fila o el formulario se rechaza. | pasa |
 | CP-RF04-04 | **Dado** un correo que ya existe, **entonces** no se crea un duplicado. | pasa |

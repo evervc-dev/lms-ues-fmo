@@ -33,7 +33,7 @@ class RevisionService
         'resolved_unchanged' => 'Resuelta: sin cambios',
     ];
 
-    public function __construct(private Alcance $alcance, private ActividadService $actividades, private CuestionarioService $cuestionarios, private ProrrogaService $prorrogas) {}
+    public function __construct(private Alcance $alcance, private ActividadService $actividades, private CuestionarioService $cuestionarios, private ProrrogaService $prorrogas, private CalificacionService $calificaciones) {}
 
     /**
      * Días para solicitar revisión desde que se publica la nota (system_settings.grade_review_days).
@@ -451,6 +451,6 @@ class RevisionService
 
     private function actaPublicada(int $seccionId): bool
     {
-        return DB::table('grade_sheets')->where('section_id', $seccionId)->whereIn('status', ['published', 'validated'])->exists();
+        return $this->calificaciones->actaBloqueada($seccionId);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Modules\Evaluaciones\Services;
 
 use App\Models\User;
+use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Http\UploadedFile;
@@ -21,7 +22,7 @@ class ActividadService
 {
     public const POLITICAS = ['strict' => 'Cierre estricto', 'grace' => 'Gracia sin penalización', 'grace_penalty' => 'Gracia con penalización'];
 
-    public function __construct(private Alcance $alcance, private ProrrogaService $prorrogas) {}
+    public function __construct(private Alcance $alcance, private ProrrogaService $prorrogas, private CalificacionService $calificaciones) {}
 
     /**
      * Actividades de la sección por cómputo. Para el estudiante, el estado de su entrega o intento.
@@ -203,6 +204,7 @@ class ActividadService
     public function calificarEntrega(User $docente, int $seccionId, int $entregaId, ?float $nota, array $niveles, ?string $comentario): float
     {
         abort_unless($this->alcance->puedeEnSeccion($docente, 'calificaciones.gestionar', $seccionId), 403);
+        $this->calificaciones->exigirActaAbierta($seccionId);
         $entrega = DB::table('submissions')->where('id', $entregaId)->where('section_id', $seccionId)->first() ?? abort(404);
         $tarea = DB::table('assessments')->join('grade_items', 'grade_items.id', '=', 'assessments.grade_item_id')->where('assessments.id', $entrega->assessment_id)
             ->first(['assessments.rubric_id', 'grade_items.id as item_id', 'grade_items.is_published']);

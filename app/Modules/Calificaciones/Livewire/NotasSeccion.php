@@ -27,8 +27,12 @@ class NotasSeccion extends Component
 
     public function publicar(int $item, CalificacionService $calificaciones): void
     {
-        $n = $calificaciones->publicar(auth()->user(), $item);
-        $this->dispatch('aviso', tipo: 'exito', mensaje: trans_choice('{0} Actividad publicada.|{1} Se publicó 1 nota.|[2,*] Se publicaron :count notas.', $n));
+        try {
+            $n = $calificaciones->publicar(auth()->user(), $item);
+            $this->dispatch('aviso', tipo: 'exito', mensaje: trans_choice('{0} Actividad publicada.|{1} Se publicó 1 nota.|[2,*] Se publicaron :count notas.', $n));
+        } catch (ValidationException $e) {
+            $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
+        }
     }
 
     public function abrirCorreccion(int $nota): void
