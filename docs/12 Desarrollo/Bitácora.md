@@ -20,6 +20,18 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-24 · RF34 · Cierre del período por el Administrador
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#513 (sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno)
+- **Hecho:** `PeriodoService::cerrar()` (período bloqueado dentro de la transacción, pendientes por nombre y cierre en una sola `DbContext::run`), `CalificacionService::congelarResultados()` (una fila por matrícula activa en `enrollment_results`, idempotente) y el botón «Cerrar período» en el detalle del período.
+- **CP cubiertos:** CP-RF34-07, CP-RF34-08 y CP-RF17-04 (`tests/Feature/Calificaciones/CierrePeriodoTest.php`). Las de triggers y auditoría se saltan fuera de PostgreSQL.
+- **Decisiones:** permiso `periodos.gestionar` (sin permiso nuevo en la Matriz RBAC). Solo los departamentos con secciones en el período deben haber autorizado; un departamento sin secciones no bloquea el cierre. El `policy_snapshot` usa el formato de `system_settings` (`passing_score`, `grade_rounding`, `missing_grade_policy`) más `components` y `confirmed`. Las notas no publicadas cuentan, igual que en el libro y el acta.
+- **Pendiente:**
+  - Período sin secciones o sección sin cómputos: hoy se cierra, y la sección sin cómputos congela a sus estudiantes como `failed` con 0.0. Falta decidir si se bloquea o se avisa.
+  - Reabrir el período, el histórico exportable y el aviso de acta publicada o devuelta.
+  - Probar el cierre en PostgreSQL (trigger `AC203`, auditoría) y la concurrencia de dos cierres.
+  - RF34-01, 02, 04 y 09 siguen abiertos; por eso RF34 sigue `en-desarrollo`.
+
 ### 2026-10-23 · RF20 · QR rotativo con lector en la página
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#449 (sin registrar: no se usa OpenProject en esta tarea)

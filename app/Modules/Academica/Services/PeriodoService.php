@@ -3,6 +3,7 @@
 namespace App\Modules\Academica\Services;
 
 use App\Models\User;
+use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Support\Carbon;
@@ -21,7 +22,7 @@ class PeriodoService
 
     public const ESTADOS = ['planned' => 'Planificado', 'active' => 'En curso', 'closed' => 'Cerrado'];
 
-    public function __construct(private Alcance $alcance) {}
+    public function __construct(private Alcance $alcance, private CalificacionService $calificaciones) {}
 
     public static function activoId(): ?int
     {
@@ -55,13 +56,18 @@ class PeriodoService
             ->leftJoin('department_closures as c', fn ($j) => $j->on('c.department_id', '=', 'd.id')->where('c.period_id', $periodoId))
             ->leftJoin('users as u', 'u.id', '=', 'c.authorized_by')
             ->orderBy('d.code')
-            ->get(['d.code', 'd.name', 'c.authorized_at', DB::raw("u.first_name || ' ' || u.last_name as autorizo")]);
+            ->get(['d.id', 'd.code', 'd.name', 'c.authorized_at', DB::raw("u.first_name || ' ' || u.last_name as autorizo")]);
+
+        $seccionesPorDepartamento = DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
+            ->where('sections.period_id', $periodoId)->groupBy('subjects.department_id')
+            ->selectRaw('subjects.department_id as department_id, count(*) as total')->pluck('total', 'department_id');
+        $cierres->each(fn ($c) => $c->secciones = (int) ($seccionesPorDepartamento[$c->id] ?? 0));
 
         return [
             'periodo' => $periodo,
             'computos' => DB::table('grading_component_templates')->where('period_id', $periodoId)->orderBy('number')->get(),
             'cierres' => $cierres,
-            'todosAutorizados' => $cierres->every(fn ($c) => $c->authorized_at !== null),
+            'todosAutorizados' => $cierres->where('secciones', '>', 0)->every(fn ($c) => $c->authorized_at !== null),
             'secciones' => DB::table('sections')->where('period_id', $periodoId)->count(),
             'matriculas' => DB::table('enrollments')->where('period_id', $periodoId)->where('status', 'active')->count(),
         ];
@@ -124,5 +130,38 @@ class PeriodoService
             throw ValidationException::withMessages(['estado' => __('Ya hay un período en curso: solo puede haber uno activo.')]);
         }
         DbContext::run(fn () => DB::table('academic_periods')->where('id', $periodoId)->update(['status' => 'active', 'updated_at' => now()]), 'period.activated');
+    }
+
+    /**
+     * Cierra el período en curso (RF34, RF17): exige que todos los departamentos con secciones hayan autorizado,
+     * congela las notas finales en `enrollment_results` y lo pasa a cerrado, todo en una sola transacción.
+     *
+     * @return int Cantidad de resultados congelados.
+     */
+    public function cerrar(User $actor, int $periodoId): int
+    {
+        $this->alcance->exigir($actor, 'periodos.gestionar');
+
+        // La lectura y las validaciones van dentro de la transacción, con el período bloqueado: dos cierres a la vez
+        // esperan en fila y el segundo ya lo encuentra cerrado.
+        return DbContext::run(function () use ($periodoId) {
+            $periodo = DB::table('academic_periods')->where('id', $periodoId)->lockForUpdate()->first() ?? abort(404);
+            if ($periodo->status !== 'active') {
+                throw ValidationException::withMessages(['estado' => __('Solo se cierra un período en curso.')]);
+            }
+
+            $pendientes = DB::table('departments as d')
+                ->whereIn('d.id', DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')->where('sections.period_id', $periodoId)->select('subjects.department_id'))
+                ->whereNotIn('d.id', DB::table('department_closures')->where('period_id', $periodoId)->select('department_id'))
+                ->orderBy('d.code')->pluck('d.name');
+            if ($pendientes->isNotEmpty()) {
+                throw ValidationException::withMessages(['cierre' => __('Faltan departamentos por autorizar: :lista.', ['lista' => $pendientes->implode(', ')])]);
+            }
+
+            $congelados = $this->calificaciones->congelarResultados($periodoId);
+            DB::table('academic_periods')->where('id', $periodoId)->update(['status' => 'closed', 'updated_at' => now()]);
+
+            return $congelados;
+        }, 'period.closed');
     }
 }
