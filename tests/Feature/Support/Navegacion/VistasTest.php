@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Asistencia\Services\AsistenciaService;
 use App\Support\DbContext;
 use App\Support\Navegacion\Vistas;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -103,10 +104,11 @@ it('returns 404 for a section that does not exist', function () {
 });
 
 it('renders the projection view without the application menu', function () {
-    $seccion = seccionDePrueba();
+    $e = escenario();
+    $sesion = app(AsistenciaService::class)->abrir($e['docente'], $e['seccion'], 10);
 
-    $this->actingAs(usuarioCon('docente'))->get(route('secciones.asistencia.proyectar', ['seccion' => $seccion, 'sesion' => 'x']))
-        ->assertOk()->assertSeeText('Proyectar QR')->assertDontSee('Menú principal');
+    $this->actingAs($e['docente'])->get(route('secciones.asistencia.proyectar', ['seccion' => $e['ulid'], 'sesion' => $sesion]))
+        ->assertOk()->assertSeeText('PRN115')->assertDontSee('Menú principal');
 });
 
 it('serves registered mockups outside production and nothing else', function () {
