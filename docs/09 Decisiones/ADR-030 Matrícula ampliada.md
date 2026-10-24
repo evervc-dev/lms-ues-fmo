@@ -12,6 +12,9 @@ fuentes: ["Diseño de BD de @Alex, secciones 3, 9.5 y 17"]
 > [!note] Actualizada por [[ADR-032 Ajustes por el documento de roles]]
 > **Soporte Técnico ya no matricula** (sin privilegios académicos) y la **clave de matrícula es por asignatura**, no por sección.
 
+> [!note] Modificada por [[ADR-047 Carreras visibles y carga masiva sin el Coordinador]] (pendiente)
+> La **carga masiva deja de ser del Coordinador**: queda en el Administrador y en Soporte Técnico.
+
 *Decidido por el equipo el 10/10/2026, a partir del diseño de @Alex:*
 
 ## Quién inscribe
@@ -32,7 +35,7 @@ El **cambio de grupo** no cambia: lo solicita el estudiante y lo aprueba el Coor
 - Una sola matrícula activa por estudiante, materia y período (índice único parcial).
 
 ## Carga masiva
-- La hace el **Coordinador de Carrera**, para su carrera; el Administrador la conserva para todas.
+- La hace el **Administrador** (todas) y **Soporte Técnico**; el Coordinador ya no ([[ADR-047 Carreras visibles y carga masiva sin el Coordinador]], pendiente).
 - Formato **Excel** (también se acepta CSV), con validación por fila. Cada lote queda en `import_batches` y cada error en `import_batch_errors`.
 
 ## Parámetros provisionales (`system_settings`, sin confirmar)

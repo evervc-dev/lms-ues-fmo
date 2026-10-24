@@ -2,6 +2,8 @@
 
 namespace App\Modules\Comunicacion\Listeners;
 
+use App\Modules\Calificaciones\Events\ActaDevuelta;
+use App\Modules\Calificaciones\Events\ActaPublicada;
 use App\Modules\Calificaciones\Events\NotasPublicadas;
 use App\Modules\Calificaciones\Events\RevisionResuelta;
 use App\Modules\Calificaciones\Events\RevisionSolicitada;
@@ -28,6 +30,36 @@ class EnviarAvisos
 
         $this->enviar($estudiantes->all(), new Aviso('grade.published', __('Nota publicada: :t', ['t' => $item->title]),
             __('Ya puede ver su nota y la retroalimentación; si no está de acuerdo, puede solicitar revisión.'), route('mis-notas'), 'grade.published:item:'.$item->id));
+    }
+
+    /**
+     * Avisa a los coordinadores vigentes de las carreras de la asignatura que el acta espera su validación (RF34).
+     * La clave lleva la fecha de publicación: si el acta vuelve a publicarse tras una devolución, el aviso se repite.
+     */
+    public function actaPublicada(ActaPublicada $evento): void
+    {
+        $s = $this->seccionConActa($evento->seccionId);
+        $coordinadores = DB::table('career_coordinators')->whereNull('valid_to')
+            ->whereIn('career_id', DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
+                ->where('career_subjects.subject_id', $s->subject_id)->select('study_plans.career_id'))
+            ->pluck('user_id');
+
+        $this->enviar($coordinadores->unique()->all(), new Aviso('grade_sheet.published', __('Acta por validar: :c', ['c' => $s->code.'-'.$s->grupo]),
+            __('El docente publicó el acta de :a. Revísela y valídela o devuélvala con observaciones.', ['a' => $s->name]),
+            route('actas'), 'grade_sheet.published:section:'.$s->id.':'.Carbon::parse($s->published_at)->timestamp));
+    }
+
+    /**
+     * Avisa a los docentes vigentes de la sección que el Coordinador devolvió el acta, con el motivo (RF34).
+     */
+    public function actaDevuelta(ActaDevuelta $evento): void
+    {
+        $s = $this->seccionConActa($evento->seccionId);
+        $docentes = DB::table('teaching_assignments')->where('section_id', $s->id)->whereNull('ended_at')->pluck('teacher_id');
+
+        $this->enviar($docentes->unique()->all(), new Aviso('grade_sheet.returned', __('Acta devuelta: :c', ['c' => $s->code.'-'.$s->grupo]),
+            __('El Coordinador devolvió el acta de :a. Observaciones: :m', ['a' => $s->name, 'm' => $evento->motivo]),
+            route('secciones.acta', ['seccion' => $s->ulid]), 'grade_sheet.returned:section:'.$s->id.':'.Carbon::parse($s->updated_at)->timestamp));
     }
 
     public function revisionCuestionarioPublicada(RevisionCuestionarioPublicada $evento): void
@@ -76,6 +108,13 @@ class EnviarAvisos
             $p->kind === 'submission' ? __('Puede entregar hasta el :f sin penalización.', ['f' => $hasta]) : __('Puede pedir revisión de su nota hasta el :f.', ['f' => $hasta]),
             route($quiz ? 'secciones.cuestionarios.show' : 'secciones.tareas.show', ['seccion' => $p->seccion, $quiz ? 'cuestionario' : 'tarea' => $p->ulid]),
             'extension.granted:'.$evento->prorrogaId.':'.Carbon::parse($p->updated_at)->timestamp));
+    }
+
+    private function seccionConActa(int $seccionId): object
+    {
+        return DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')->join('grade_sheets as g', 'g.section_id', '=', 'sections.id')
+            ->where('sections.id', $seccionId)
+            ->first(['sections.id', 'sections.ulid', 'sections.code as grupo', 'sections.subject_id', 'subjects.code', 'subjects.name', 'g.published_at', 'g.updated_at']);
     }
 
     private function solicitud(string $ulid): object

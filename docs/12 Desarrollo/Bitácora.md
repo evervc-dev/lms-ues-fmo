@@ -20,6 +20,33 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-24 · RF04, RF07, RF08 · Carreras visibles, carga masiva sin el Coordinador y fuga de notas
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** sin tarea (funcionalidad pedida en sesión; `OP_URL` y `OP_TOKEN` tampoco están en el entorno)
+- **Hecho:**
+  1. **Defecto de seguridad corregido:** `CalificacionService::libro()` dejaba a un estudiante matriculado leer las notas de toda su sección, porque `calificaciones.ver` es de alcance P y `Alcance::secciones()` lo trata como M. Ahora el libro exige alcance G, D, C o S; el estudiante sigue con `boleta()` y `misNotas()`. Arrastraba también a `acta()`.
+  2. **Carreras para el Jefe y el Coordinador:** permiso nuevo `carreras.ver` (D para el Jefe, C para el Coordinador), `CarreraService` con `listar()` y `detalle()`, y las pantallas `/carreras` y `/carreras/{carrera}`: Coordinador vigente, docentes, y las materias con sus grupos y horarios del período en curso.
+  3. **La carga masiva deja de ser del Coordinador:** `usuarios.importar` queda en el Administrador y en Soporte. La opción «Importar estudiantes» pasó del menú de Coordinación a los de Administración y Soporte, donde antes no existía.
+- **CP cubiertos:** CP-RF04-01 reescrito (el Coordinador recibe 403 en el Service y en la ruta; el Administrador y Soporte importan de cualquier carrera) y CP-RF04-02 pasa a Soporte. La fuga de notas se cubre con dos pruebas en `ActasTest.php`. La vista de carreras se prueba en `tests/Feature/Academica/CarrerasTest.php`, sin ID porque todavía no tiene criterios en el vault.
+- **Decisiones:** [[ADR-047 Carreras visibles y carga masiva sin el Coordinador]] (**pendiente de aceptar**): registra el permiso nuevo y modifica [[ADR-030 Matrícula ampliada]], que estaba aceptada y daba la carga masiva al Coordinador. Se reescribieron el criterio correspondiente de [[RF04]] y CP-RF04-01, que ya no describen el comportamiento acordado.
+- **Pendiente:**
+  - **ADR-047 necesita que el equipo la acepte**: modifica una decisión aceptada.
+  - `carreras.ver` no pertenece a ningún RF: conviene reflejarlo en [[RF07]] o [[RF08]], o abrir un RF propio, con sus criterios y casos de prueba.
+  - [[Flujo Carga masiva de usuarios]] todavía nombra al Coordinador.
+  - El detalle de carrera usa el período en curso; sin período activo muestra las materias del plan y cero grupos.
+
+### 2026-10-24 · RF34 · Actas: bloqueo de notas, aviso de faltantes y devoluciones
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#513 (sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno)
+- **Hecho:** `actaBloqueada()` / `exigirActaAbierta()` cierran todas las vías del docente para cambiar notas con el acta `published` o `validated` (`calificar`, `publicar`, `ActividadService::calificarEntrega`, `CuestionarioService::calificarEnsayo`), y las cuatro pantallas afectadas muestran el aviso en vez de fallar en silencio. `acta()` devuelve `faltantes` y la pantalla **solo advierte**. `devolverActa()` acepta actas `validated` (salvo período cerrado) y limpia validador y fecha. Eventos `ActaPublicada` y `ActaDevuelta` con avisos a los Coordinadores con alcance y a los docentes de la sección. El Jefe ve las secciones pendientes por «CÓDIGO-grupo».
+- **CP cubiertos:** CP-RF34-01, 02, 03, 04, 05, 06 y 09 (`tests/Feature/Calificaciones/ActasTest.php`, 80 pruebas; CP-RF34-03 y 06 también en `EvaluacionesYNotasTest`). Con 07 y 08 del cierre, RF34 queda con sus 9 criterios automatizados.
+- **Decisiones:** las notas faltantes **solo se advierten**, nunca bloquean (decisión del 24/10/2026). No se bloquean las escrituras automáticas del sistema (autocalificación, `CerrarIntentosVencidos`, `cerrarIntento`) ni la corrección del Coordinador. `grade_sheet.returned` se agrega a `NotificacionService::SIN_AGRUPAR` para que la agrupación de [[ADR-043 Agrupación y correo de las notificaciones]] no pierda las observaciones. RF35 reutiliza `actaBloqueada()` en vez de duplicar la lista de estados.
+- **Pendiente:**
+  - **Defecto previo, ajeno a este cambio:** `libro()` y `acta()` dejan a un estudiante matriculado leer las notas de toda la sección (`calificaciones.ver` es P y `Alcance::secciones()` lo trata como M). Documentado con `->skip()` en `ActasTest.php`. Sin corregir, a la espera de decisión.
+  - `publicarActa()` no comprueba el período cerrado; `resolverActa` solo lo comprueba para actas `validated`.
+  - La auditoría de la validación y de la devolución (CP-RF34-03 y 04) nunca se ejecutó: requiere PostgreSQL.
+  - `composer check` no pasa en el entorno: Pint falla en `bootstrap/providers.php` (ya rojo en `test`), larastan no está en `require-dev` y no hay driver de cobertura ni workflow de CI.
+
 ### 2026-10-24 · RF34 · Cierre del período por el Administrador
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#513 (sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno)

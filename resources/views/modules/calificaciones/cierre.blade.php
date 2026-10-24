@@ -20,8 +20,8 @@
         <x-ui.card ajustar :titulo="__('Carrera :c', ['c' => $carrera])" :descripcion="__(':v de :t validadas', ['v' => $secciones->where('estado', 'validated')->count(), 't' => $secciones->count()])">
             <x-ui.table ajustar>
                 <x-slot:cabecera><th>{{ __('Sección') }}</th><th>{{ __('Asignatura') }}</th><th>{{ __('Acta') }}</th></x-slot:cabecera>
-                @foreach ($secciones as $s)
-                    <tr><td class="font-semibold">{{ $s->code }} · {{ $s->grupo }}</td><td>{{ $s->name }}</td><td><x-ui.badge :color="$estados[$s->estado][0]">{{ $estados[$s->estado][1] }}</x-ui.badge></td></tr>
+                @foreach ($secciones->sortBy(fn ($s) => $s->estado === 'validated' ? 1 : 0)->values() as $s)
+                    <tr @class(['bg-amber-50' => $s->estado !== 'validated'])><td class="font-semibold">{{ $s->code }} · {{ $s->grupo }}</td><td>{{ $s->name }}</td><td><x-ui.badge :color="$estados[$s->estado][0]">{{ $estados[$s->estado][1] }}</x-ui.badge></td></tr>
                 @endforeach
             </x-ui.table>
         </x-ui.card>

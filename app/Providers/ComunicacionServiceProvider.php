@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Modules\Calificaciones\Events\ActaDevuelta;
+use App\Modules\Calificaciones\Events\ActaPublicada;
 use App\Modules\Calificaciones\Events\NotasPublicadas;
 use App\Modules\Calificaciones\Events\RevisionResuelta;
 use App\Modules\Calificaciones\Events\RevisionSolicitada;
@@ -29,6 +31,8 @@ class ComunicacionServiceProvider extends ModuloServiceProvider
         parent::boot();
 
         Event::listen(NotasPublicadas::class, [EnviarAvisos::class, 'notasPublicadas']);
+        Event::listen(ActaPublicada::class, [EnviarAvisos::class, 'actaPublicada']);
+        Event::listen(ActaDevuelta::class, [EnviarAvisos::class, 'actaDevuelta']);
         Event::listen(RevisionCuestionarioPublicada::class, [EnviarAvisos::class, 'revisionCuestionarioPublicada']);
         Event::listen(RevisionSolicitada::class, [EnviarAvisos::class, 'revisionSolicitada']);
         Event::listen(RevisionResuelta::class, [EnviarAvisos::class, 'revisionResuelta']);
