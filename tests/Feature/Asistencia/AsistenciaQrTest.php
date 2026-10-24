@@ -287,6 +287,32 @@ it('CP-RF20-07 rechaza una ubicación fuera del área con «Fuera del área de a
         ->and(DB::table('attendance_records')->count())->toBe(0);
 });
 
+it('CP-RF20-07 acepta una ubicación dentro de cualquier área activa, no solo la de la sesión', function () {
+    $e = escenarioQr();
+    DbContext::system(fn () => DB::table('attendance_areas')->insert([
+        'name' => 'Prueba', 'area_type' => 'circle', 'center_lat' => 13.82197, 'center_lng' => -87.95553,
+        'radius_m' => 5000, 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+    ]));
+
+    $respuesta = escanear($e, qrProyectado($e), 13.82079, -87.9575);
+
+    expect($respuesta['resultado'])->toBe('ok')
+        ->and((int) DB::table('attendance_records')->sole()->distance_m)->toBeLessThan(300);
+});
+
+it('CP-RF20-07 rechaza una ubicación que no cae en ninguna área activa y guarda la distancia a la más cercana', function () {
+    $e = escenarioQr();
+    DbContext::system(fn () => DB::table('attendance_areas')->insert([
+        'name' => 'Lejana', 'area_type' => 'circle', 'center_lat' => 13.82197, 'center_lng' => -87.95553,
+        'radius_m' => 100, 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+    ]));
+
+    $respuesta = escanear($e, qrProyectado($e), QR_LAT + 0.01, QR_LNG);
+
+    expect($respuesta['resultado'])->toBe('out_of_range')
+        ->and((int) DB::table('attendance_scan_attempts')->sole()->distance_m)->toBeLessThan(1125);
+});
+
 it('CP-RF20-07 acepta una ubicación dentro del radio y guarda la distancia', function () {
     $e = escenarioQr();
 

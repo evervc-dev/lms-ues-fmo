@@ -81,14 +81,12 @@ class AsistenciaQrService
         $sesion = DB::table('attendance_sessions')->where('ulid', $ulid)->first()
             ?? throw ValidationException::withMessages(['qr' => __('Este QR no es de una sesión de asistencia.')]);
         $maximo = $this->parametro('max_scans_per_student', 3);
-        $area = $sesion->area_id ? DB::table('attendance_areas')->where('id', $sesion->area_id)->first() : null;
-        $distancia = $area && $lat !== null && $lng !== null && $area->area_type === 'circle'
-            ? (int) round($this->distanciaMetros($lat, $lng, (float) $area->center_lat, (float) $area->center_lng)) : null;
+        [$distancia, $dentro] = $this->evaluarAreas($sesion, $lat, $lng);
         $dispositivo = $this->dispositivos->validar($estudiante, $tokenCookie, $tokenLocal);
 
         // Una sola transacción, serializada por estudiante: los intentos se cuentan bajo el bloqueo, así que
         // varios envíos a la vez no pasan del límite (ADR-028).
-        [$resultado, $usados] = DbContext::run(function () use ($sesion, $estudiante, $token, $maximo, $area, $distancia, $precision, $lat, $lng, $dispositivo) {
+        [$resultado, $usados] = DbContext::run(function () use ($sesion, $estudiante, $token, $maximo, $dentro, $distancia, $precision, $lat, $lng, $dispositivo) {
             DB::table('users')->where('id', $estudiante->id)->lockForUpdate()->first(['id']);
             // Los intentos aceptados no gastan cupo: tras un «ok», el siguiente escaneo dice «ya registró».
             $usados = DB::table('attendance_scan_attempts')->where('session_id', $sesion->id)->where('student_id', $estudiante->id)->where('result', '!=', 'ok')->count();
@@ -101,7 +99,7 @@ class AsistenciaQrService
                 $usados >= $maximo => 'scan_limit',
                 $matricula === null => 'not_enrolled',
                 DB::table('attendance_records')->where('session_id', $sesion->id)->where('enrollment_id', $matricula)->exists() => 'already_recorded',
-                $distancia === null || $distancia > (int) $area->radius_m => 'out_of_range',
+                ! $dentro => 'out_of_range',
                 $dispositivo === null => 'invalid_device',
                 default => 'ok',
             };
@@ -239,6 +237,34 @@ class AsistenciaQrService
     private function svg(string $contenido): string
     {
         return (new QRCode(new QROptions(['outputBase64' => false, 'svgAddXmlHeader' => false, 'eccLevel' => 'M'])))->render($contenido);
+    }
+
+    /**
+     * Distancia a la mejor área y si cae dentro de alguna: vale cualquier área activa (RF26) y la de la sesión, aunque
+     * se haya desactivado después. Sin área en la sesión (virtual) o sin ubicación no hay distancia y queda fuera.
+     * La mejor área es la que deja más margen dentro de su radio, o la más cercana si ninguna contiene el punto.
+     *
+     * @return array{0: int|null, 1: bool}
+     */
+    private function evaluarAreas(object $sesion, ?float $lat, ?float $lng): array
+    {
+        if ($lat === null || $lng === null || ! $sesion->area_id) {
+            return [null, false];
+        }
+
+        $mejor = null;
+        $areas = DB::table('attendance_areas')->where('area_type', 'circle')
+            ->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $sesion->area_id))
+            ->get(['center_lat', 'center_lng', 'radius_m']);
+        foreach ($areas as $area) {
+            $distancia = (int) round($this->distanciaMetros($lat, $lng, (float) $area->center_lat, (float) $area->center_lng));
+            $margen = $distancia - (int) $area->radius_m;
+            if ($mejor === null || $margen < $mejor['margen']) {
+                $mejor = ['distancia' => $distancia, 'margen' => $margen];
+            }
+        }
+
+        return $mejor === null ? [null, false] : [$mejor['distancia'], $mejor['margen'] <= 0];
     }
 
     /**
