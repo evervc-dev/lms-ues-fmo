@@ -127,7 +127,8 @@ class DemoPeopleSeeder extends Seeder
         $this->insertRows('student_careers', $careerRows);
         $this->insertRows('model_has_roles', $assign);
 
-        $this->seedDevicesAndLogins(collect($profiles)->pluck('user_id')->all(), $support);
+        // estudiante.dev queda sin teléfono: así registra el suyo para probar la asistencia con QR (RF20, RF27).
+        $this->seedDevicesAndLogins(collect($profiles)->pluck('user_id')->reject(fn (int $id) => $id === $dev['estudiante'])->values()->all(), $support);
     }
 
     /**
