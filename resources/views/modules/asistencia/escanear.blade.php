@@ -5,7 +5,7 @@
     <x-ui.encabezado :titulo="__('Registro de asistencia')" :subtitulo="__('Escanee el QR que proyecta su docente o ingrese el código temporal que le dictó.')" />
 
     <div class="relative flex aspect-square flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl bg-marca-950 p-6 text-center text-white">
-        <video x-ref="video" x-show="estado === 'leyendo'" x-cloak muted playsinline class="absolute inset-0 size-full object-cover"></video>
+        <video id="lector-qr-video" x-ref="video" x-show="estado === 'leyendo'" x-cloak muted playsinline class="absolute inset-0 size-full object-cover"></video>
 
         <template x-if="estado === 'inicio'">
             <div class="flex flex-col items-center gap-3">

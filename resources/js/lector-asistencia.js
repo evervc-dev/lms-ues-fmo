@@ -51,7 +51,12 @@ export default (qrInicial, textos) => ({
         this.estado = 'leyendo';
         try {
             const { leerQr } = await import('./lector-qr');
-            const detener = await leerQr(this.$refs.video, (texto) => this.enviar(texto), () => (this.tocar = true));
+            // Por id y no solo por $refs: en el teléfono $refs.video llegó undefined («Cannot set properties of undefined»).
+            const video = this.$refs.video ?? document.getElementById('lector-qr-video');
+            if (!video) {
+                throw new Error('No se encontró el visor de la cámara.');
+            }
+            const detener = await leerQr(video, (texto) => this.enviar(texto), () => (this.tocar = true));
             this.tocar = false;
             // Si canceló mientras la cámara arrancaba, se apaga ahora.
             this.estado === 'leyendo' ? (this.detener = detener) : detener();
