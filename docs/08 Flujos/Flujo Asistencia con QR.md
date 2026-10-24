@@ -18,16 +18,16 @@ sequenceDiagram
   participant L as LMS
   participant DB as PostgreSQL
   D->>L: Abrir asistencia (sección, clase de hoy, vigencia 5-15 min)
-  L->>DB: INSERT attendance_sessions (status open, qr_validity_minutes, qr_rotation_seconds = 10)
-  loop Cada 10 s mientras la sesión está abierta
-    L->>DB: INSERT qr_tokens (token_hash, expires_at = now + 10 s)
-    L-->>D: El QR proyectado se actualiza (Reverb)
+  L->>DB: INSERT attendance_sessions (status open, qr_validity_minutes, qr_rotation_seconds del parámetro)
+  loop Cada 2 s mientras la sesión está abierta (wire:poll)
+    L->>DB: INSERT qr_tokens una vez por rotación (token_hash, expires_at = fin de la ventana)
+    L-->>D: El QR proyectado se actualiza
   end
   Note over D,L: El docente puede cerrar antes de que venza la sesión
 ```
 
 ## Escaneo y validaciones
-El Service `AttendanceQrService` corre dentro de `DbContext` (una transacción). **Siempre confirma**, porque los intentos rechazados también deben quedar guardados.
+El Service `AsistenciaQrService` corre dentro de `DbContext` (una transacción). **Siempre confirma**, porque los intentos rechazados también deben quedar guardados.
 
 ```mermaid
 flowchart TD
@@ -47,14 +47,15 @@ flowchart TD
   A -- No --> X6[out_of_range]
   A -- Sí --> W{¿Token de dispositivo válido del dispositivo activo?}
   W -- No --> X7[invalid_device]
-  W -- Sí --> OK[attendance_records: present o late<br/>method=qr, hora del servidor, distancia, precisión]
+  W -- Sí --> OK[attendance_records: present<br/>method=qr, hora del servidor, distancia, precisión]
   X0 & X1 & X2 & X3 & X4 & X5 & X6 & X7 & OK --> LOG[attendance_scan_attempts<br/>resultado exacto, inmutable]
 ```
 
 ## Reglas
 - `UNIQUE (session_id, enrollment_id)` impide duplicados, incluso con doble clic o reintentos.
 - La hora que vale es la del **servidor**. El token de dispositivo lo verifica Laravel (compara su SHA-256 con el del dispositivo activo, [[ADR-045 Token de dispositivo]]); PostgreSQL no puede hacerlo.
-- **Tardanza:** si la marcación ocurre después de `late_after_minutes`, queda como `late`. Para el porcentaje vale 0,5 ([[ADR-030 Matrícula ampliada]]).
+- **Tardanza:** con QR no hay tardanza: toda marca aceptada queda `present` ([[ADR-046 Lector QR en la página y rotación por polling]]). La tardanza (0,5 en el porcentaje, [[ADR-030 Matrícula ampliada]]) queda para el registro manual y el código temporal.
+- **Token del QR:** vale el vigente y el inmediatamente anterior; se deriva con HMAC de la sesión y la ventana de rotación, y solo se guarda su hash ([[ADR-046 Lector QR en la página y rotación por polling]]).
 - No se guardan coordenadas: solo la distancia, la precisión y si estaba dentro del área.
 - Quien no puede escanear: [[Flujo Código temporal]] o marcado manual (auditado).
 - Al cerrar la sesión, los matriculados sin registro quedan `absent`.

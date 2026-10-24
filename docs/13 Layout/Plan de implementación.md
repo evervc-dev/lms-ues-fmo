@@ -150,8 +150,8 @@ Algunas pantallas necesitan una librería. Cada una requiere aprobación antes d
 
 | Necesidad | Pantallas | Opción sugerida |
 |---|---|---|
-| Generar el QR | Proyectar QR (H2) | `bacon/bacon-qr-code` (PHP, SVG en el servidor) |
-| Leer el QR con la cámara | Escanear QR (H2) | API `BarcodeDetector` del navegador, con `html5-qrcode` de respaldo |
+| Generar el QR | Proyectar QR (H2) | **Aprobada:** `chillerlan/php-qrcode` (PHP, SVG en el servidor), [[ADR-046 Lector QR en la página y rotación por polling]] |
+| Leer el QR con la cámara | Escanear QR (H2) | **Aprobada:** API `BarcodeDetector` del navegador, con `barcode-detector` de respaldo, [[ADR-046 Lector QR en la página y rotación por polling]] |
 | Gráficos | Paneles, Desempeño docente, Estadísticas (H2–H3) | Chart.js |
 | Mapa | Áreas de asistencia (H1) | Leaflet + OpenStreetMap |
 | Excel | Importar estudiantes, Reportes (H1–H3) | `openspout/openspout` |

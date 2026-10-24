@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Asistencia (RF19, RF22, RF26, RF28, RF32; ADR-028; Flujo Código temporal).
  * Porcentaje: presente o justificada = 1, tardanza = 0,5, ausente = 0 (parámetros provisionales).
- * La marcación por QR (cámara, GPS y token de dispositivo, ADR-045) llega con RF20; el registro del dispositivo es de RF27.
+ * La marcación por QR (cámara, GPS y token de dispositivo) está en AsistenciaQrService (RF20); el registro del dispositivo es de RF27.
  */
 class AsistenciaService
 {
@@ -103,15 +103,18 @@ class AsistenciaService
             throw ValidationException::withMessages(['minutos' => __('Ya hay una sesión de asistencia abierta en esta sección.')]);
         }
         $hoy = now()->toDateString();
+        // Acotada al CHECK de la tabla (5 a 30 s, ADR-028), que en SQLite no existe.
+        $rotacion = min(30, max(5, (int) (json_decode((string) DB::table('system_settings')->where('key', 'qr_rotation_seconds_default')->value('value'), true) ?? 10)));
 
-        return DbContext::run(function () use ($docente, $seccionId, $minutos, $modalidad, $hoy) {
+        return DbContext::run(function () use ($docente, $seccionId, $minutos, $modalidad, $hoy, $rotacion) {
             $ulid = (string) Str::ulid();
             DB::table('attendance_sessions')->insert([
                 'ulid' => $ulid, 'section_id' => $seccionId,
                 'grading_component_id' => DB::table('grading_components')->where('section_id', $seccionId)->where('starts_on', '<=', $hoy)->where('ends_on', '>=', $hoy)->value('id'),
                 'area_id' => $modalidad === 'in_person' ? DB::table('attendance_areas')->where('is_active', true)->value('id') : null,
                 'session_date' => $hoy, 'modality' => $modalidad, 'status' => 'open', 'opened_at' => now(), 'qr_validity_minutes' => $minutos,
-                'qr_rotation_seconds' => 10, 'late_after_minutes' => $minutos, 'opened_by' => $docente->id, 'created_at' => now(), 'updated_at' => now(),
+                // Sin tardanza con QR (ADR-046): «tarde» empieza cuando la sesión ya cerró.
+                'qr_rotation_seconds' => $rotacion, 'late_after_minutes' => $minutos, 'opened_by' => $docente->id, 'created_at' => now(), 'updated_at' => now(),
             ]);
 
             return $ulid;

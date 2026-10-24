@@ -32,8 +32,8 @@ adr: ["[[ADR-015 Plataforma base]]", "[[ADR-016 Paquetes]]"]
 | PDF | `barryvdh/laravel-dompdf` | [[RF17]], [[RF25]] |
 | Respaldos | `spatie/laravel-backup` | [[RNF04]] |
 | Sanitizar HTML | `mews/purifier` (HTMLPurifier) | [[RF11]], [[RF30]] |
-| QR | `chillerlan/php-qrcode` (genera el SVG en el servidor; la pantalla del docente pide un token nuevo cada 10 s) | [[RF20]], [[ADR-028 QR rotativo]] |
-| Escaneo del QR | Cámara nativa del teléfono: el QR es una URL firmada, no hace falta un lector en JS | [[RF20]] |
+| QR | `chillerlan/php-qrcode` (genera el SVG en el servidor; la pantalla del docente pide el QR cada 2 s y el token rota cada 10 s) | [[RF20]], [[ADR-028 QR rotativo]], [[ADR-046 Lector QR en la página y rotación por polling]] |
+| Escaneo del QR | Lector en la página: `BarcodeDetector` nativo y, si falta, `barcode-detector` (ZXing en WebAssembly, servido desde la app) | [[RF20]], [[ADR-046 Lector QR en la página y rotación por polling]] |
 | Zip de carpetas | `ZipStream-PHP` (streaming, sin archivo temporal) | [[RF11]] |
 | Calidad | `pestphp/pest`, `pest-plugin-browser`, `larastan/larastan`, `laravel/pint` | [[ADR-013 Pruebas con Pest]] |
 
