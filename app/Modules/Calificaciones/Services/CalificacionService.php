@@ -276,6 +276,49 @@ class CalificacionService
     }
 
     /**
+     * Congela la nota final de cada matrícula activa del período en `enrollment_results` (RF17, RF34).
+     * Cuenta como 0 la nota faltante y guarda en `policy_snapshot` los parámetros aplicados. No abre su propio
+     * contexto: corre bajo el `DbContext::run()` de quien la llama. Es idempotente (una fila por matrícula).
+     *
+     * @return int Cantidad de resultados guardados.
+     */
+    public function congelarResultados(int $periodoId): int
+    {
+        $minima = self::notaMinima();
+        $redondeo = json_decode((string) DB::table('system_settings')->where('key', 'grade_rounding')->value('value'), true) ?? ['decimals' => 1, 'mode' => 'half_up'];
+        $faltante = json_decode((string) DB::table('system_settings')->where('key', 'missing_grade_policy')->value('value'), true) ?? 'zero';
+        $confirmada = (bool) DB::table('system_settings')->where('key', 'passing_score')->value('is_confirmed');
+        $matriculas = DB::table('enrollments')->where('period_id', $periodoId)->where('status', 'active')->orderBy('id')->get(['id', 'section_id'])->groupBy('section_id');
+        $guardados = 0;
+
+        foreach ($matriculas as $seccionId => $deLaSeccion) {
+            $computos = $this->estructura((int) $seccionId);
+            $politica = json_encode([
+                'passing_score' => $minima,
+                'grade_rounding' => $redondeo,
+                'missing_grade_policy' => $faltante,
+                'confirmed' => $confirmada,
+                'components' => $computos->map(fn ($c) => ['number' => (int) $c->number, 'name' => $c->name, 'weight_percent' => (float) $c->weight_percent])->values()->all(),
+            ], JSON_UNESCAPED_UNICODE);
+            $notas = DB::table('grades')->whereIn('enrollment_id', $deLaSeccion->pluck('id'))->get(['enrollment_id', 'grade_item_id', 'score'])->groupBy('enrollment_id');
+
+            foreach ($deLaSeccion as $matricula) {
+                $final = $this->notaFinal($computos, ($notas[$matricula->id] ?? collect())->keyBy('grade_item_id'), soloPublicadas: false);
+
+                DB::table('enrollment_results')->updateOrInsert(['enrollment_id' => $matricula->id], [
+                    'final_score' => $final,
+                    'result' => $final >= $minima ? 'passed' : 'failed',
+                    'policy_snapshot' => $politica,
+                    'frozen_at' => now(),
+                ]);
+                $guardados++;
+            }
+        }
+
+        return $guardados;
+    }
+
+    /**
      * @param  Collection<int, object>  $computos
      * @param  Collection<int|string, object>  $notas  por grade_item_id
      */
