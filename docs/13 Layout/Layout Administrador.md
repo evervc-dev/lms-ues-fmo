@@ -84,7 +84,7 @@ Layout Aplicación · Administrador
 ├── Clases canceladas ..................... /clases-canceladas ............... RF32
 │   └── Cancelar para toda la facultad (asuetos) o una carrera
 ├── Integraciones ......................... /integraciones ................... RNF09
-│   └── Google OAuth y Calendar · correo (SMTP) · WebAuthn
+│   └── Google OAuth y Calendar · correo (SMTP)
 ├── Colas ................................. /horizon (panel de Horizon) ...... horizon.ver
 ├── Reportes .............................. /reportes ......................... RF25
 ├── Estadísticas de oferta ................ /oferta ........................... RF10

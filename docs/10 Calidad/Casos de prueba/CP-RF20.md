@@ -21,7 +21,7 @@ Casos derivados de los criterios de aceptación de [[RF20]]. Nivel: **browser + 
 | CP-RF20-05 | **Dado** un estudiante que ya registró asistencia en la sesión, **cuando** escanea de nuevo, **entonces** se rechaza. | pendiente |
 | CP-RF20-06 | **Dado** que el navegador no entrega la ubicación (permiso negado), **entonces** se rechaza e indica activar el GPS o pedir un código temporal ([[RF28]]). | pendiente |
 | CP-RF20-07 | **Dado** una ubicación fuera del área autorizada, **entonces** se rechaza con «Fuera del área de asistencia». | pendiente |
-| CP-RF20-08 | **Dado** un dispositivo que no es el autorizado o una firma WebAuthn inválida, **entonces** se rechaza. | pendiente |
+| CP-RF20-08 | **Dado** un dispositivo que no es el autorizado o un token de dispositivo inválido, **entonces** se rechaza. | pendiente |
 | CP-RF20-09 | **Dado** un estudiante no matriculado en la sección, **entonces** se rechaza. | pendiente |
 | CP-RF20-10 | **Dado** cada intento, exitoso o no, **entonces** se guarda con su motivo exacto (`attendance_scan_attempts`) y el docente ve los rechazos en la sesión. | pendiente |
 | CP-RF20-11 | **Dado** Soporte Técnico, **cuando** abre el diagnóstico de asistencia, **entonces** ve en solo lectura los intentos y su motivo exacto (sin notas ni contenidos) ([[ADR-032 Ajustes por el documento de roles]]). | pendiente |

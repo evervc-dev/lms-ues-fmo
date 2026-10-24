@@ -36,17 +36,22 @@
         </x-ui.card>
     @elseif ($pestana === 'dispositivo')
         <x-ui.card :titulo="__('Dispositivo de asistencia')" :descripcion="__('Puede tener un solo teléfono registrado para marcar asistencia con QR.')">
-            <div class="flex flex-col gap-4 text-sm">
+            <div class="flex flex-col gap-4 text-sm" x-data x-on:dispositivo-registrado.window="localStorage.setItem('device_token', $event.detail.token)">
                 @if ($dispositivo['activo'])
                     <x-ui.alert tipo="exito" :titulo="__('Teléfono registrado')">
                         {{ __('Registrado el :fecha · último uso :uso', ['fecha' => \Illuminate\Support\Carbon::parse($dispositivo['activo']->created_at)->format('d/m/Y'), 'uso' => $dispositivo['activo']->last_used_at ? \Illuminate\Support\Carbon::parse($dispositivo['activo']->last_used_at)->format('d/m/Y') : '—']) }}
                     </x-ui.alert>
                 @else
                     <x-ui.alert tipo="aviso" :titulo="__('No tiene teléfono registrado')">
-                        {{ __('Desde su teléfono, entre a esta pantalla y registre el dispositivo con su huella, rostro o PIN (Passkey).') }}
+                        {{ __('Desde el teléfono con el que marcará asistencia, entre a esta pantalla y pulse «Registrar este teléfono». Use siempre el mismo navegador y no borre sus datos de navegación.') }}
                     </x-ui.alert>
-                    <div><x-ui.button disabled icono="device-phone-mobile">{{ __('Registrar este teléfono') }}</x-ui.button>
-                        <p class="mt-1 text-xs text-texto-suave">{{ __('El registro con Passkey se habilita con RF27 (requiere la librería WebAuthn).') }}</p></div>
+                    @error('dispositivo')
+                        <x-ui.alert tipo="error">{{ $message }}</x-ui.alert>
+                    @enderror
+                    <div>
+                        <x-ui.button icono="device-phone-mobile" wire:click="registrarDispositivo">{{ __('Registrar este teléfono') }}</x-ui.button>
+                        <p class="mt-1 text-xs text-texto-suave">{{ __('Solo puede tener un teléfono registrado. Para cambiarlo, solicítelo a Soporte.') }}</p>
+                    </div>
                 @endif
 
                 @if ($dispositivo['solicitud'])

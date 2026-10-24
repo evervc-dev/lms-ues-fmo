@@ -45,6 +45,19 @@ class Perfil extends Component
         $this->dispatch('aviso', tipo: 'exito', mensaje: trans_choice('{0} No había otras sesiones abiertas.|{1} Se cerró 1 sesión.|[2,*] Se cerraron :count sesiones.', $n));
     }
 
+    /**
+     * Registra este teléfono (ADR-045): el token va a una cookie HttpOnly y Secure de 1 año y, por el evento del
+     * navegador, a una copia en localStorage. El token no se guarda en el estado del componente.
+     */
+    public function registrarDispositivo(DispositivoService $dispositivos): void
+    {
+        $token = $dispositivos->registrar(auth()->user());
+
+        cookie()->queue(cookie('device_token', $token, 525600, '/', null, true, true, false, 'lax'));
+        $this->dispatch('dispositivo-registrado', token: $token);
+        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Teléfono registrado. Ya puede marcar asistencia con QR desde este teléfono.'));
+    }
+
     public function solicitarCambio(DispositivoService $dispositivos): void
     {
         $this->validate([

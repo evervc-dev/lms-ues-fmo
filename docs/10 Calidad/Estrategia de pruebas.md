@@ -64,7 +64,7 @@ flowchart TB
 | Correo | `Mail::fake()` / `Notification::fake()` |
 | Colas y eventos | `Queue::fake()` / `Event::fake()` |
 | Reverb | `Event::fake()` sobre los eventos broadcast |
-| WebAuthn | Credenciales de prueba generadas por el paquete; en navegador, el autenticador virtual de Playwright |
+| Token de dispositivo | Cookie `device_token` y `localStorage` inyectados en la petición; en navegador, Playwright fija la cookie y el `localStorage` |
 | Almacenamiento | `Storage::fake()` |
 | Reloj (rotación de 10 s, vigencia de la sesión, código de 30 s, cierres) | `$this->travel()` / `Carbon::setTestNow()` |
 | GPS | Coordenadas inyectadas en la petición |

@@ -9,7 +9,7 @@ estado: borrador
 > El problema número uno de la investigación: registrar la asistencia presencial y virtual de forma confiable y con poco trabajo para el docente.
 
 ## Qué hace
-- **Sesión QR de 5 a 15 min con token que rota cada 10 s**, validada con **GPS dentro del área**, **dispositivo registrado** (WebAuthn) y 3 intentos; un registro por estudiante.
+- **Sesión QR de 5 a 15 min con token que rota cada 10 s**, validada con **GPS dentro del área**, **dispositivo registrado** (token de dispositivo, [[ADR-045 Token de dispositivo]]) y 3 intentos; un registro por estudiante.
 - **Código temporal de 30 s** para un estudiante que no puede escanear.
 - **Marcado manual** e **importación de Excel/CSV**, con correcciones auditadas.
 - **Asistencia virtual con el reporte de Meet** que sube el docente: Presente si es al menos 70 % de la duración programada.

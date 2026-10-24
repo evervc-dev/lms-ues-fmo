@@ -3,19 +3,75 @@
 namespace App\Modules\Identidad\Services;
 
 use App\Models\User;
+use App\Modules\Comunicacion\Services\NotificacionService;
+use App\Modules\Identidad\Models\DeviceEvent;
+use App\Modules\Identidad\Models\StudentDevice;
+use App\Modules\Identidad\Notifications\DispositivoCambioAprobado;
+use App\Modules\Identidad\Notifications\DispositivoCambioRechazado;
 use App\Support\Alcance;
 use App\Support\DbContext;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Teléfono de asistencia (RF27, Flujo Registro y cambio de dispositivo).
- * El estudiante solicita el cambio; Soporte aprueba (revoca el anterior) o rechaza con motivo.
+ * Teléfono de asistencia (RF27, Flujo Registro y cambio de dispositivo, ADR-045).
+ * El estudiante registra su teléfono (token de dispositivo) y solicita el cambio; Soporte aprueba (revoca el
+ * anterior) o rechaza con motivo, y en ambos casos se avisa al estudiante.
  */
 class DispositivoService
 {
-    public function __construct(private Alcance $alcance) {}
+    public function __construct(private Alcance $alcance, private NotificacionService $notificaciones) {}
+
+    /**
+     * El estudiante registra su teléfono. Devuelve el token en claro, una única vez: el servidor solo guarda su
+     * SHA-256 en `student_devices.credential_id` y quien llama debe entregarlo al navegador (cookie y localStorage).
+     *
+     * @throws ValidationException si ya tiene un dispositivo activo (debe solicitar el cambio a Soporte)
+     */
+    public function registrar(User $actor): string
+    {
+        $this->alcance->exigir($actor, 'dispositivo.registrar');
+
+        $yaTiene = fn () => StudentDevice::query()->where('student_id', $actor->id)->where('status', 'active')->exists();
+        $mensaje = ['dispositivo' => __('Ya tiene un teléfono registrado. Para cambiarlo, solicite el cambio a Soporte.')];
+
+        if ($yaTiene()) {
+            throw ValidationException::withMessages($mensaje);
+        }
+
+        $token = bin2hex(random_bytes(32));
+
+        try {
+            DbContext::run(function () use ($actor, $token) {
+                $dispositivo = StudentDevice::create(['student_id' => $actor->id, 'credential_id' => StudentDevice::hashDe($token), 'status' => 'active']);
+                DeviceEvent::create(['device_id' => $dispositivo->id, 'event_type' => 'registered', 'occurred_at' => now()]);
+            }, 'device.registered');
+        } catch (UniqueConstraintViolationException) {
+            // Dos registros a la vez: gana el primero (índice único parcial de un solo activo).
+            throw ValidationException::withMessages($mensaje);
+        }
+
+        return $token;
+    }
+
+    /**
+     * Dispositivo activo del estudiante si alguno de los dos tokens (cookie o localStorage) coincide con su hash,
+     * o null (ADR-045). Lo usa RF20 desde su Service: no exige permiso y no actualiza `last_used_at`.
+     */
+    public function validar(User $estudiante, ?string $tokenCookie, ?string $tokenLocal): ?StudentDevice
+    {
+        $hashes = collect([$tokenCookie, $tokenLocal])->filter(fn (?string $t) => filled($t))
+            ->map(fn (string $t) => StudentDevice::hashDe($t))->unique()->values()->all();
+
+        if ($hashes === []) {
+            return null;
+        }
+
+        return StudentDevice::query()->where('student_id', $estudiante->id)->where('status', 'active')
+            ->whereIn('credential_id', $hashes)->first();
+    }
 
     /**
      * @return Collection<int, object>
@@ -61,6 +117,8 @@ class DispositivoService
             }
             DB::table('device_change_requests')->where('id', $solicitud->id)->update(['status' => 'approved', 'resolved_by' => $actor->id, 'resolved_at' => now(), 'updated_at' => now()]);
         }, 'device.change_approved');
+
+        $this->notificaciones->enviar([$solicitud->student_id], new DispositivoCambioAprobado($solicitud->id, route('perfil.dispositivo')));
     }
 
     public function rechazar(User $actor, int $solicitudId, string $motivo): void
@@ -70,6 +128,8 @@ class DispositivoService
 
         DbContext::run(fn () => DB::table('device_change_requests')->where('id', $solicitud->id)
             ->update(['status' => 'rejected', 'resolved_by' => $actor->id, 'resolved_at' => now(), 'updated_at' => now()]), 'device.change_rejected', $motivo);
+
+        $this->notificaciones->enviar([$solicitud->student_id], new DispositivoCambioRechazado($solicitud->id, $motivo, route('perfil.dispositivo')));
     }
 
     /**

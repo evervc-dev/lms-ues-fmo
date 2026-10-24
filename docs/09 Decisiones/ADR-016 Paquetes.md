@@ -12,6 +12,9 @@ fuentes: []
 > [!note] Actualizada por [[ADR-027 Base de datos híbrida]]
 > La auditoría la hacen **triggers de PostgreSQL**; `owen-it/laravel-auditing` ya no se usa.
 
+> [!note] WebAuthn reemplazado parcialmente por [[ADR-045 Token de dispositivo]]
+> El dispositivo del estudiante usa un token propio; `laragear/webauthn` ya no se usa.
+
 ## Decisión
 *Decidido por el equipo el 10/10/2026:*
 

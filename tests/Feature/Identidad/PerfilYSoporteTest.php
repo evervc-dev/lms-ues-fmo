@@ -38,7 +38,7 @@ it('turns an email notice off and on again', function () {
     expect(DB::table('notification_preferences')->where('user_id', $e['estudiante']->id)->value('mail_enabled'))->toBeTruthy();
 });
 
-it('lets a student request a phone change once', function () {
+it('CP-RF27-03 lets a student request a phone change once', function () {
     $e = escenario();
     actingAs($e['estudiante']);
 
@@ -48,7 +48,7 @@ it('lets a student request a phone change once', function () {
     expect(DB::table('device_change_requests')->where('student_id', $e['estudiante']->id)->count())->toBe(1);
 });
 
-it('lets support approve a phone change and revokes the old phone', function () {
+it('CP-RF27-05 lets support approve a phone change and revokes the old phone', function () {
     $e = escenario();
     DbContext::system(function () use ($e) {
         DB::table('student_devices')->insert(['student_id' => $e['estudiante']->id, 'credential_id' => 'abc', 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
@@ -62,7 +62,7 @@ it('lets support approve a phone change and revokes the old phone', function () 
         ->and(DB::table('device_change_requests')->value('status'))->toBe('approved');
 });
 
-it('requires a reason to reject a phone change', function () {
+it('CP-RF27-05 requires a reason to reject a phone change', function () {
     $e = escenario();
     DbContext::system(fn () => DB::table('device_change_requests')->insert(['student_id' => $e['estudiante']->id, 'reason' => 'Teléfono nuevo', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]));
     actingAs($e['soporte']);

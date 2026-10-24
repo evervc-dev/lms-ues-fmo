@@ -11,6 +11,9 @@ fuentes: ["Diseño de BD de @Alex, sección 17.1 #1", "Roles y permisos.pdf p.3"
 
 **Reemplaza a [[ADR-002 Vigencia del QR]]** (QR fijo de 15 min).
 
+> [!note] Parte WebAuthn reemplazada por [[ADR-045 Token de dispositivo]]
+> El dispositivo se valida con un token de dispositivo propio; el resto de esta ADR sigue vigente.
+
 ## Decisión
 *Decidido por el equipo el 10/10/2026:*
 - La **sesión de asistencia dura de 5 a 15 minutos**, configurable por el docente (`attendance_sessions.qr_validity_minutes`, con `CHECK` entre 5 y 15).
@@ -20,5 +23,5 @@ fuentes: ["Diseño de BD de @Alex, sección 17.1 #1", "Roles y permisos.pdf p.3"
 
 ## Consecuencias
 - El docente debe **proyectar el QR en pantalla** durante la sesión: una foto enviada por WhatsApp caduca en 10 s.
-- Se suman al GPS y al dispositivo WebAuthn. El riesgo de compartir el QR baja mucho, aunque no desaparece.
+- Se suman al GPS y al token de dispositivo ([[ADR-045 Token de dispositivo]]). El riesgo de compartir el QR baja mucho, aunque no desaparece.
 - Los tokens vencidos se purgan (7 días); los intentos se conservan.

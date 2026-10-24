@@ -147,7 +147,7 @@ erDiagram
   student_devices {
     bigint id PK
     bigint student_id FK
-    varchar credential_id UK "webauthn_credentials"
+    varchar credential_id UK "hash SHA-256 del token de dispositivo (ADR-045)"
     varchar status "active, revoked"
     timestamptz last_used_at
     timestamptz revoked_at
@@ -166,6 +166,7 @@ erDiagram
     varchar justification_path
     varchar status "pending, approved, rejected"
     bigint resolved_by FK
+    timestamptz resolved_at
   }
   users ||--o| student_profiles : "is student"
   users ||--o| teacher_profiles : "is teacher"

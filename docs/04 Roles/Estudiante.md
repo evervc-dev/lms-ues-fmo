@@ -28,7 +28,7 @@ fuente: Roles y permisos.pdf p.2–3
 - Asistencia virtual: Presente si el reporte de Meet que sube el docente muestra al menos 70 % de la clase ([[RF21]]).
 - Historial de asistencia con alerta cerca del límite de faltas ([[RF22]]).
 - Auto-matricularse con la clave de la sección ([[RF29]]).
-- Registrar su Passkey o dispositivo de confianza y solicitar el cambio si pierde el teléfono ([[RF27]]).
+- Registrar su teléfono (token de dispositivo) y solicitar el cambio si pierde el teléfono ([[RF27]]).
 - Solicitar un cambio de grupo dentro de las 3 primeras semanas ([[RF09]]).
 ### Notas
 - Ver su boleta o kardex por cómputo, unidad y peso ([[RF17]]).
