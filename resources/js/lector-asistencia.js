@@ -82,7 +82,7 @@ export default (qrInicial, textos, debug = false) => {
             this.ubicacion = u.error ? null : u;
             this.cerrarPaso('ubicacion', u.error ? 'aviso' : 'ok', u.error
                 ? textos.ubicacionFallo + (this.debug ? ` (${u.error})` : '')
-                : textos.precision.replace(':n', Math.round(u.precision)) + (this.debug ? ` · ${Math.round(performance.now() - inicio)} ms` : ''));
+                : `${textos.coordenadas.replace(':lat', u.lat.toFixed(5)).replace(':lng', u.lng.toFixed(5))} · ${textos.precision.replace(':n', Math.round(u.precision))}` + (this.debug ? ` · ${Math.round(performance.now() - inicio)} ms` : ''));
 
             if (qrInicial) {
                 const qr = qrInicial;

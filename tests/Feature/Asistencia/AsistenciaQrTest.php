@@ -623,6 +623,12 @@ it('rechaza en la pantalla coordenadas imposibles y un QR que no es de asistenci
     expect(resultadosGuardados($e))->toBe([]);
 });
 
+it('entrega al lector el texto para mostrar las coordenadas de la ubicación', function () {
+    $e = escenario();
+
+    Livewire::actingAs($e['estudiante'])->test(EscanearQr::class)->assertSee('Lat :lat, Lng :lng', false);
+});
+
 it('toma el QR de la URL cuando la cámara nativa abre la página', function () {
     $e = escenarioQr();
     $qr = qrProyectado($e);
