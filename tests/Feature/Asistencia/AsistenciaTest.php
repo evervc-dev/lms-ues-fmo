@@ -117,6 +117,13 @@ it('validates the attendance area radius', function () {
     Livewire::test(AreasAsistencia::class)->call('nueva')->set('nombre', 'Campus')->set('latitud', '13.4393')->set('longitud', '-88.1597')->set('radio', 450)->call('guardar')->assertHasNoErrors();
 });
 
+it('offers to fill the area center with the device location', function () {
+    $e = escenario();
+
+    actingAs($e['administrador'])->get(route('areas-asistencia'))->assertOk()
+        ->assertSeeText('Usar mi ubicación')->assertSee('getCurrentPosition', false);
+});
+
 it('renders my attendance for the student', function () {
     $e = escenario();
 
