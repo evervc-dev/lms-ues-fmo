@@ -44,7 +44,12 @@ class EscanearQr extends Component
         $this->qrInicial = mb_substr((string) request()->query('qr', ''), 0, 300);
     }
 
-    public function marcar(string $qr, ?float $latitud, ?float $longitud, ?float $precision, ?string $tokenLocal, AsistenciaQrService $asistencia): void
+    /**
+     * Devuelve el resultado también a JavaScript, que lo muestra en los pasos del lector.
+     *
+     * @return array{resultado: string, mensaje: string, intentosRestantes: int, hora: string}
+     */
+    public function marcar(string $qr, ?float $latitud, ?float $longitud, ?float $precision, ?string $tokenLocal, AsistenciaQrService $asistencia): array
     {
         [$this->qr, $this->latitud, $this->longitud, $this->precision, $this->tokenLocal] = [$qr, $latitud, $longitud, $precision, $tokenLocal];
         $this->validate([
@@ -67,7 +72,10 @@ class EscanearQr extends Component
         }
 
         $this->resultado = ['resultado' => $respuesta['resultado'], 'mensaje' => $respuesta['mensaje'], 'intentosRestantes' => $respuesta['intentosRestantes'], 'hora' => now()->format('H:i')];
-        $this->reset('qr', 'latitud', 'longitud', 'precision', 'tokenLocal', 'qrInicial');
+        // qrInicial no se resetea: va en el x-data de la raíz y, si cambia, Alpine reinicia el lector y borra sus pasos.
+        $this->reset('qr', 'latitud', 'longitud', 'precision', 'tokenLocal');
+
+        return $this->resultado;
     }
 
     public function usarCodigo(AsistenciaService $asistencia): void
