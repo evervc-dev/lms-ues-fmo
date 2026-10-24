@@ -15,7 +15,8 @@ class DiagnosticoService
 {
     public const MOTIVOS = [
         'ok' => 'Registrado', 'token_expired' => 'Código vencido', 'out_of_range' => 'Fuera del área',
-        'invalid_device' => 'Dispositivo inválido', 'no_location' => 'Sin ubicación', 'no_attempts' => 'Sin intentos',
+        'invalid_device' => 'Dispositivo inválido', 'no_location' => 'Sin ubicación', 'scan_limit' => 'Sin intentos',
+        'session_closed' => 'Sesión cerrada', 'not_enrolled' => 'No matriculado', 'already_recorded' => 'Ya registrado',
     ];
 
     public function __construct(private Alcance $alcance) {}

@@ -20,6 +20,21 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-23 · RF20 · QR rotativo con lector en la página
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#449 (sin registrar: no se usa OpenProject en esta tarea)
+- **Hecho:** `AsistenciaQrService` (proyección del QR, marcación con las 9 validaciones del flujo y purga de tokens), las pantallas «Proyectar QR» y «Marcar asistencia», y el job diario `PurgarTokensQr`. `abrir()` lee la rotación de `system_settings`. El diagnóstico usa `scan_limit` (antes `no_attempts`, que no existía en el CHECK).
+- **CP cubiertos:** CP-RF20-01 a CP-RF20-12 (`tests/Feature/Asistencia/AsistenciaQrTest.php`).
+- **Decisiones:** [[ADR-046 Lector QR en la página y rotación por polling]] (aceptada el 24/10/2026): lector en la página con `BarcodeDetector` y `barcode-detector`, QR en SVG con `chillerlan/php-qrcode`, proyección por polling cada 2 s aceptando el token vigente y el anterior, sin tardanza con QR y ubicación por distancia ≤ radio.
+- **Pendiente:**
+  - Áreas de polígono ([[RF26]]): hoy se rechazan como `out_of_range`.
+  - La sesión toma la primera área activa, sin orden ([[RF26]]).
+  - `usarCodigo()` de [[RF28]] no registra intentos en `attendance_scan_attempts`.
+  - **Prueba de navegador del flujo crítico 2** (DoD, [[Estrategia de pruebas]]): mientras falte, RF20 queda `en-desarrollo` y sus CP en `automatizado`.
+  - Probar la cámara en teléfonos reales (Android e iOS), de preferencia en un despliegue con https y PostgreSQL.
+
+---
+
 ### 2026-10-23 · RF27 · Token de dispositivo en lugar de WebAuthn
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#485 (sin registrar: `OP_URL`, `OP_TOKEN` y `OP_PROYECTO` no están en el entorno)
