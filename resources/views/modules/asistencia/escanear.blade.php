@@ -3,6 +3,7 @@
     x-data="lectorAsistencia(@js($qrInicial), @js([
         'ubicacion' => __('Ubicación'),
         'precision' => __('Precisión ±:n m'),
+        'coordenadas' => __('Lat :lat, Lng :lng'),
         'ubicacionFallo' => __('Sin ubicación: el intento se registrará como «sin ubicación».'),
         'camara' => __('Cámara'),
         'camaraFallo' => __('No se pudo abrir la cámara. Permita el acceso a la cámara en su navegador o pida un código temporal a su docente.'),
