@@ -168,6 +168,9 @@ class DemoAcademicSeeder extends Seeder
             foreach ($group->values() as $k => $student) {
                 $this->attendanceRate[$student->student_id] = min(0.99, max(0.55, $this->gauss(0.91, 0.06)));
                 $this->skill[$student->student_id] = min(0.98, max(0.35, $this->gauss(0.72, 0.15)));
+                if ((int) $student->student_id === $this->dev['estudiante']) {
+                    continue;
+                }
                 $section = (string) ($k % 2 === 0 ? '01' : '02');
                 foreach ($sections->where('cycle', (int) $cycle)->where('section', $section) as $s) {
                     $rows[] = ['student_id' => $student->student_id, 'section_id' => $s->id, 'period_id' => $this->period, 'subject_id' => $s->subject_id,
@@ -175,6 +178,12 @@ class DemoAcademicSeeder extends Seeder
                         'enrolled_by' => $k % 10 === 0 ? $this->dev['coordinador'] : $student->student_id] + $this->stamps(now()->parse('2026-07-27'));
                 }
             }
+        }
+        // estudiante.dev solo en las secciones de docente.dev (no chocan: el mismo docente no da dos a la vez), para
+        // probar con las dos cuentas de desarrollo la asistencia con QR y el resto del curso.
+        foreach ($sections->where('teacher', $this->dev['docente']) as $s) {
+            $rows[] = ['student_id' => $this->dev['estudiante'], 'section_id' => $s->id, 'period_id' => $this->period, 'subject_id' => $s->subject_id,
+                'status' => 'active', 'enrolled_via' => 'key', 'enrolled_by' => $this->dev['estudiante']] + $this->stamps(now()->parse('2026-07-27'));
         }
         $this->insertRows('enrollments', $rows);
 

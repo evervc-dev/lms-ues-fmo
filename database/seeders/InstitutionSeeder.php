@@ -107,12 +107,14 @@ class InstitutionSeeder extends Seeder
         }
         $this->insertRows('classrooms', $classrooms);
 
+        // Por defecto el campus; LMS_AREA_* (config/lms.php) la mueve para probar el QR desde otro lugar.
+        $area = config('lms.area_asistencia');
         DB::table('attendance_areas')->insert([
-            'name' => 'Campus UES FMO (San Miguel)',
+            'name' => $area['nombre'],
             'area_type' => 'circle',
-            'center_lat' => 13.4393000,
-            'center_lng' => -88.1597000,
-            'radius_m' => 450,
+            'center_lat' => $area['lat'],
+            'center_lng' => $area['lng'],
+            'radius_m' => $area['radio'],
             'is_active' => true,
         ] + $this->stamps());
 
