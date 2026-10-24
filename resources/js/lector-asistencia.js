@@ -36,149 +36,160 @@ const ocultar = (texto) => String(texto ?? '').replace(/[0-9a-f]{64}/gi, (t) => 
 
 const conLimite = (promesa, ms) => Promise.race([promesa, new Promise((_, rechazar) => setTimeout(() => rechazar(new Error('TIMEOUT')), ms))]);
 
-export default (qrInicial, textos, debug = false) => ({
-    estado: 'inicio',
-    error: null,
-    tocar: false,
-    ubicacion: null,
-    detener: null,
-    pasos: [],
-    contorno: '',
-    debug,
+export default (qrInicial, textos, debug = false) => {
+    // $wire y el video se toman en init(), desde la raíz: el botón que llama a empezar() está en un x-if y deja
+    // de existir apenas cambia el estado; desde él, $wire y $refs ya no encuentran el componente (fetch(null)).
+    let wire = null;
+    let visor = null;
 
-    paso(id, texto) {
-        this.pasos.push({ id, texto, estado: 'curso', detalle: '' });
-    },
+    return {
+        estado: 'inicio',
+        error: null,
+        tocar: false,
+        ubicacion: null,
+        detener: null,
+        pasos: [],
+        contorno: '',
+        debug,
 
-    cerrarPaso(id, estado, detalle = '') {
-        const paso = this.pasos.findLast((p) => p.id === id);
-        if (paso) {
-            paso.estado = estado;
-            paso.detalle = detalle;
-        }
-    },
+        init() {
+            wire = this.$wire;
+            visor = this.$refs.video ?? this.$root.querySelector('#lector-qr-video');
+        },
 
-    async empezar() {
-        this.error = null;
-        this.tocar = false;
-        this.contorno = '';
-        this.pasos = [];
-        this.estado = 'ubicando';
+        paso(id, texto) {
+            this.pasos.push({ id, texto, estado: 'curso', detalle: '' });
+        },
 
-        this.paso('ubicacion', textos.ubicacion);
-        const inicio = performance.now();
-        const u = await ubicacion();
-        this.ubicacion = u.error ? null : u;
-        this.cerrarPaso('ubicacion', u.error ? 'aviso' : 'ok', u.error
-            ? textos.ubicacionFallo + (this.debug ? ` (${u.error})` : '')
-            : textos.precision.replace(':n', Math.round(u.precision)) + (this.debug ? ` · ${Math.round(performance.now() - inicio)} ms` : ''));
-
-        if (qrInicial) {
-            const qr = qrInicial;
-            qrInicial = null;
-
-            return this.enviar(qr);
-        }
-
-        this.estado = 'leyendo';
-        this.paso('camara', textos.camara);
-        try {
-            const { leerQr } = await import('./lector-qr');
-            const video = this.$refs.video ?? document.getElementById('lector-qr-video');
-            if (!video) {
-                throw new Error('No se encontró el visor de la cámara.');
+        cerrarPaso(id, estado, detalle = '') {
+            const paso = this.pasos.findLast((p) => p.id === id);
+            if (paso) {
+                paso.estado = estado;
+                paso.detalle = detalle;
             }
-            const lector = await leerQr(video, {
-                alPedirToque: () => {
-                    this.tocar = true;
-                    this.cerrarPaso('camara', 'aviso', textos.tocar);
-                },
-                alDetectar: (esquinas, ancho, alto) => this.dibujarContorno(video, esquinas, ancho, alto),
-                alLeer: (texto) => {
-                    this.cerrarPaso('lectura', 'ok', this.debug ? ocultar(texto) : '');
-                    this.enviar(texto);
-                },
-            });
-            this.tocar = false;
-            this.cerrarPaso('camara', 'ok', this.debug ? `${lector.motor} · ${lector.resolucion}` : '');
-            // Si canceló mientras la cámara arrancaba, se apaga ahora.
-            if (this.estado !== 'leyendo') {
-                lector.detener();
+        },
 
+        async empezar() {
+            this.error = null;
+            this.tocar = false;
+            this.contorno = '';
+            this.pasos = [];
+            this.estado = 'ubicando';
+
+            this.paso('ubicacion', textos.ubicacion);
+            const inicio = performance.now();
+            const u = await ubicacion();
+            this.ubicacion = u.error ? null : u;
+            this.cerrarPaso('ubicacion', u.error ? 'aviso' : 'ok', u.error
+                ? textos.ubicacionFallo + (this.debug ? ` (${u.error})` : '')
+                : textos.precision.replace(':n', Math.round(u.precision)) + (this.debug ? ` · ${Math.round(performance.now() - inicio)} ms` : ''));
+
+            if (qrInicial) {
+                const qr = qrInicial;
+                qrInicial = null;
+
+                return this.enviar(qr);
+            }
+
+            this.estado = 'leyendo';
+            this.paso('camara', textos.camara);
+            try {
+                const { leerQr } = await import('./lector-qr');
+                const video = visor ?? document.getElementById('lector-qr-video');
+                if (!video) {
+                    throw new Error('No se encontró el visor de la cámara.');
+                }
+                const lector = await leerQr(video, {
+                    alPedirToque: () => {
+                        this.tocar = true;
+                        this.cerrarPaso('camara', 'aviso', textos.tocar);
+                    },
+                    alDetectar: (esquinas, ancho, alto) => this.dibujarContorno(video, esquinas, ancho, alto),
+                    alLeer: (texto) => {
+                        this.cerrarPaso('lectura', 'ok', this.debug ? ocultar(texto) : '');
+                        this.enviar(texto);
+                    },
+                });
+                this.tocar = false;
+                this.cerrarPaso('camara', 'ok', this.debug ? `${lector.motor} · ${lector.resolucion}` : '');
+                // Si canceló mientras la cámara arrancaba, se apaga ahora.
+                if (this.estado !== 'leyendo') {
+                    lector.detener();
+
+                    return;
+                }
+                this.detener = lector.detener;
+                this.paso('lectura', textos.lectura);
+            } catch (error) {
+                this.estado = 'inicio';
+                this.tocar = false;
+                const tecnico = `${error?.name ?? 'Error'}${error?.message ? `: ${error.message}` : ''}`;
+                this.cerrarPaso('camara', 'error', tecnico);
+                this.error = `${textos.camaraFallo} (${tecnico})`;
+            }
+        },
+
+        /**
+         * Contorno del QR detectado sobre el video, que se muestra con object-cover: hay que escalar y centrar.
+         */
+        dibujarContorno(video, esquinas, ancho, alto) {
+            if (!esquinas.length || !ancho || !alto) {
                 return;
             }
-            this.detener = lector.detener;
-            this.paso('lectura', textos.lectura);
-        } catch (error) {
-            this.estado = 'inicio';
-            this.tocar = false;
-            const tecnico = `${error?.name ?? 'Error'}${error?.message ? `: ${error.message}` : ''}`;
-            this.cerrarPaso('camara', 'error', tecnico);
-            this.error = `${textos.camaraFallo} (${tecnico})`;
-        }
-    },
+            const w = video.clientWidth;
+            const h = video.clientHeight;
+            const escala = Math.max(w / ancho, h / alto);
+            const dx = (w - ancho * escala) / 2;
+            const dy = (h - alto * escala) / 2;
+            this.contorno = esquinas.map((p) => `${Math.round(p.x * escala + dx)},${Math.round(p.y * escala + dy)}`).join(' ');
+        },
 
-    /**
-     * Contorno del QR detectado sobre el video, que se muestra con object-cover: hay que escalar y centrar.
-     */
-    dibujarContorno(video, esquinas, ancho, alto) {
-        if (!esquinas.length || !ancho || !alto) {
-            return;
-        }
-        const w = video.clientWidth;
-        const h = video.clientHeight;
-        const escala = Math.max(w / ancho, h / alto);
-        const dx = (w - ancho * escala) / 2;
-        const dy = (h - alto * escala) / 2;
-        this.contorno = esquinas.map((p) => `${Math.round(p.x * escala + dx)},${Math.round(p.y * escala + dy)}`).join(' ');
-    },
-
-    async enviar(qr) {
-        this.detener = null;
-        this.estado = 'enviando';
-        this.paso('envio', textos.envio);
-        const inicio = performance.now();
-        const u = this.ubicacion;
-        try {
-            await conLimite(this.$wire.marcar(qr, u?.lat ?? null, u?.lng ?? null, u?.precision ?? null, tokenLocal()), 20000);
-            const resultado = this.$wire.resultado;
-            const ms = this.debug ? ` · ${Math.round(performance.now() - inicio)} ms` : '';
-            if (resultado) {
-                this.cerrarPaso('envio', resultado.resultado === 'ok' ? 'ok' : 'error',
-                    resultado.mensaje + (this.debug ? ` (${resultado.resultado})` : '') + ms);
-            } else {
-                this.cerrarPaso('envio', 'error', textos.sinResultado + ms);
+        async enviar(qr) {
+            this.detener = null;
+            this.estado = 'enviando';
+            this.paso('envio', textos.envio);
+            const inicio = performance.now();
+            const u = this.ubicacion;
+            try {
+                const resultado = await conLimite(wire.marcar(qr, u?.lat ?? null, u?.lng ?? null, u?.precision ?? null, tokenLocal()), 20000);
+                const ms = this.debug ? ` · ${Math.round(performance.now() - inicio)} ms` : '';
+                if (resultado?.mensaje) {
+                    this.cerrarPaso('envio', resultado.resultado === 'ok' ? 'ok' : 'error',
+                        resultado.mensaje + (this.debug ? ` (${resultado.resultado})` : '') + ms);
+                } else {
+                    this.cerrarPaso('envio', 'error', textos.sinResultado + ms);
+                }
+            } catch (error) {
+                this.cerrarPaso('envio', 'error', error?.message === 'TIMEOUT' ? textos.sinRespuesta : `${textos.envioFallo} (${error?.message ?? error})`);
             }
-        } catch (error) {
-            this.cerrarPaso('envio', 'error', error?.message === 'TIMEOUT' ? textos.sinRespuesta : `${textos.envioFallo} (${error?.message ?? error})`);
-        }
-        this.estado = 'inicio';
-        this.contorno = '';
-        this.$nextTick(() => document.getElementById('resultado-asistencia')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-    },
+            this.estado = 'inicio';
+            this.contorno = '';
+            this.$nextTick(() => document.getElementById('resultado-asistencia')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+        },
 
-    /**
-     * Vuelve a escribir la copia del token de dispositivo que faltaba (ADR-045). Va en un método porque Alpine
-     * no acepta un `try` suelto en x-on («Unexpected token 'try'»).
-     */
-    guardarToken(token) {
-        try {
-            localStorage.setItem('device_token', token);
-        } catch {
-            // Navegador sin localStorage (modo privado estricto): queda la cookie.
-        }
-    },
+        /**
+         * Vuelve a escribir la copia del token de dispositivo que faltaba (ADR-045). Va en un método porque Alpine
+         * no acepta un `try` suelto en x-on («Unexpected token 'try'»).
+         */
+        guardarToken(token) {
+            try {
+                localStorage.setItem('device_token', token);
+            } catch {
+                // Navegador sin localStorage (modo privado estricto): queda la cookie.
+            }
+        },
 
-    cancelar() {
-        this.detener?.();
-        this.detener = null;
-        this.tocar = false;
-        this.contorno = '';
-        this.cerrarPaso('lectura', 'aviso', textos.cancelado);
-        this.estado = 'inicio';
-    },
+        cancelar() {
+            this.detener?.();
+            this.detener = null;
+            this.tocar = false;
+            this.contorno = '';
+            this.cerrarPaso('lectura', 'aviso', textos.cancelado);
+            this.estado = 'inicio';
+        },
 
-    destroy() {
-        this.detener?.();
-    },
-});
+        destroy() {
+            this.detener?.();
+        },
+    };
+};
