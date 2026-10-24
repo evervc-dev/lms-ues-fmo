@@ -22,7 +22,7 @@
         </template>
         <template x-if="estado === 'leyendo'">
             <div class="absolute inset-x-0 bottom-0 flex flex-col items-center gap-2 bg-black/50 p-3">
-                <p class="text-sm">{{ __('Apunte la cámara al QR proyectado.') }}</p>
+                <p class="text-sm" x-text="tocar ? @js(__('Toque la imagen para iniciar la cámara.')) : @js(__('Apunte la cámara al QR proyectado.'))"></p>
                 <x-ui.button variante="secundario" tamano="sm" x-on:click="cancelar()">{{ __('Cancelar') }}</x-ui.button>
             </div>
         </template>
