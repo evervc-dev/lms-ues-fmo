@@ -72,8 +72,12 @@ it('CP-RF27-01 registra el teléfono desde el perfil del estudiante', function (
 
     $componente = Livewire::test(Perfil::class, ['pestana' => 'dispositivo'])->call('registrarDispositivo')->assertHasNoErrors();
 
-    $token = Cookie::queued('device_token')?->getValue();
+    $cookie = Cookie::queued('device_token');
+    $token = $cookie?->getValue();
     expect($token)->not->toBeEmpty()
+        ->and($cookie->isSecure())->toBeTrue()
+        ->and($cookie->isHttpOnly())->toBeTrue()
+        ->and($cookie->getSameSite())->toBe('lax')
         ->and(DB::table('student_devices')->where('student_id', $e['estudiante']->id)->where('status', 'active')->value('credential_id'))->toBe(hash('sha256', $token));
     $componente->assertDispatched('dispositivo-registrado', token: $token);
 });
@@ -235,20 +239,16 @@ it('CP-RF27-05 impide al Estudiante y al Docente aprobar o rechazar solicitudes 
     Notification::assertNothingSent();
 })->with(['estudiante', 'docente']);
 
-it('CP-RF27-05 registra la aprobación y el rechazo en la auditoría', function () {
+it('CP-RF27-05 registra la aprobación en la auditoría', function () {
     Notification::fake();
     $e = escenario();
     dispositivoActivo($e['estudiante'], 'token-original');
-    $aprobada = solicitudDeCambio($e['estudiante']);
-    $rechazada = solicitudDeCambio($e['estudiante']);
 
-    dispositivos()->aprobar($e['soporte'], $aprobada);
-    dispositivos()->rechazar($e['soporte'], $rechazada, 'No coincide la identidad');
+    dispositivos()->aprobar($e['soporte'], solicitudDeCambio($e['estudiante']));
 
     DbContext::auditScope(all: true);
     $auditoria = DB::table('audit_logs')->where('actor_user_id', $e['soporte']->id)->get(['entity_type', 'action', 'event_type']);
-    expect($auditoria->where('entity_type', 'student_devices')->where('action', 'update')->where('event_type', 'device.change_approved'))->not->toBeEmpty()
-        ->and($auditoria->where('event_type', 'device.change_rejected'))->not->toBeEmpty();
+    expect($auditoria->where('entity_type', 'student_devices')->where('action', 'update')->where('event_type', 'device.change_approved'))->not->toBeEmpty();
 })->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'La auditoría por triggers solo existe en PostgreSQL.');
 
 it('valida el dispositivo con el token de la cookie', function () {

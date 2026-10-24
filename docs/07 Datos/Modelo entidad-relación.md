@@ -166,6 +166,7 @@ erDiagram
     varchar justification_path
     varchar status "pending, approved, rejected"
     bigint resolved_by FK
+    timestamptz resolved_at
   }
   users ||--o| student_profiles : "is student"
   users ||--o| teacher_profiles : "is teacher"

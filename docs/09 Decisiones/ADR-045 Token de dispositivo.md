@@ -1,7 +1,7 @@
 ---
 tipo: adr
 id: ADR-045
-estado: pendiente
+estado: aceptada
 fecha: 2026-10-23
 afecta: ["[[RF27]]", "[[RF20]]", "[[ADR-016 Paquetes]]", "[[ADR-028 QR rotativo]]", "[[ADR-011 Prioridad de RF26 a RF28]]"]
 fuentes: ["Decisión del equipo (23/10/2026)"]
@@ -15,7 +15,7 @@ fuentes: ["Decisión del equipo (23/10/2026)"]
 [[RF27]] pide que cada estudiante tenga **un solo teléfono autorizado** para marcar asistencia con QR ([[RF20]]). Las decisiones anteriores lo resolvían con una Passkey (WebAuthn, paquete `laragear/webauthn`). El equipo la considera **costosa de implementar y de dar soporte**: el comportamiento de WebAuthn varía entre navegadores y teléfonos del alumnado (versión del sistema, gestor de contraseñas, biometría disponible), cada fallo exige ayuda de Soporte y las pruebas de navegador necesitan un autenticador virtual.
 
 ## Decisión
-*Decidido por el equipo el 23/10/2026, pendiente de aceptación:*
+*Decidido por el equipo el 23/10/2026 y aceptado el 23/10/2026:*
 
 La asistencia se ata a un **token de dispositivo** propio, sin WebAuthn.
 

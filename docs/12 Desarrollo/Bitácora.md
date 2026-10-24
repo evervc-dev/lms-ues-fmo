@@ -24,9 +24,11 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#485 (sin registrar: `OP_URL`, `OP_TOKEN` y `OP_PROYECTO` no están en el entorno)
 - **Hecho:** el vault deja de hablar de Passkey y WebAuthn. [[RF27]], [[RF20]] (y CP-RF20-08), los flujos de asistencia con QR y de registro y cambio de dispositivo, el ER (solo el comentario de `credential_id`), la Seguridad, el Stack y los manuales hablan de un **token de dispositivo**. No cambian tablas ni columnas.
-- **Decisiones:** [[ADR-045 Token de dispositivo]] (pendiente): token aleatorio de 32 bytes; el servidor guarda solo su SHA-256 en `student_devices.credential_id`; cookie `device_token` (HttpOnly, Secure, SameSite=Lax, 1 año) más copia en `localStorage`; vale si coincide cualquiera de los dos. Reemplaza la parte WebAuthn de [[ADR-016 Paquetes]] y [[ADR-028 QR rotativo]]. **Riesgo aceptado:** el token en el cliente se puede copiar o borrar y es más débil que WebAuthn; lo mitigan el dispositivo único, el GPS, los 3 intentos, el token del QR de 10 s, la sesión de Google y el cambio autorizado por Soporte.
+- **Decisiones:** [[ADR-045 Token de dispositivo]] (aceptada el 23/10/2026): token aleatorio de 32 bytes; el servidor guarda solo su SHA-256 en `student_devices.credential_id`; cookie `device_token` (HttpOnly, Secure, SameSite=Lax, 1 año) más copia en `localStorage`; vale si coincide cualquiera de los dos. Reemplaza la parte WebAuthn de [[ADR-016 Paquetes]] y [[ADR-028 QR rotativo]]. **Riesgo aceptado:** el token en el cliente se puede copiar o borrar y es más débil que WebAuthn; lo mitigan el dispositivo único, el GPS, los 3 intentos, el token del QR de 10 s, la sesión de Google y el cambio autorizado por Soporte.
+  - Al integrar (23/10/2026): la cookie `device_token` es siempre `Secure`, sin depender de `SESSION_SECURE_COOKIE`.
+  - El rechazo de una solicitud de cambio no se audita: [[RF27]] solo pide auditar la aprobación y `device_change_requests` no tiene trigger. El motivo llega al estudiante en la notificación.
+  - El último uso (`last_used_at`, evento `used`) y la reescritura del token que falte los hace [[RF20]] al marcar.
 - **Pendiente:**
-  - Que el equipo acepte la ADR-045.
   - Registrar el avance en OpenProject (OP#485) cuando `OP_URL`, `OP_TOKEN` y `OP_PROYECTO` estén en el entorno.
   - Las maquetas HTML de `docs/13 Layout/Maquetas/html/` conservan el diseño anterior donde el cambio no es de texto simple. En la 51 Integraciones ya se quitó la tarjeta WebAuthn y su fila de la bitácora.
 
