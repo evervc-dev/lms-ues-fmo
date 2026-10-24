@@ -60,7 +60,7 @@ it('lets the student submit a task and rejects other extensions', function () {
     expect(DB::table('submissions')->where('enrollment_id', $e['matricula'])->value('is_late'))->toBeFalsy();
 });
 
-it('marks a submission in the grace period as late with its penalty', function () {
+it('CP-RF15-02 acepta la entrega dentro de la gracia, la marca tardía y aplica su penalización', function () {
     $e = escenario();
     $tarea = tareaDe($e, computos($e)[0], ['politica' => 'grace_penalty', 'penalizacion' => 10, 'gracia' => now()->addDays(3)->format('Y-m-d\TH:i')]);
     DbContext::system(fn () => DB::table('assessments')->where('ulid', $tarea)->update(['opens_at' => now()->subDays(3), 'closes_at' => now()->subHour()]));
@@ -76,7 +76,7 @@ it('marks a submission in the grace period as late with its penalty', function (
     expect((float) DB::table('grades')->value('score'))->toEqual(7.2);
 });
 
-it('hides names in anonymous grading until grades are published, then shows them in the report card', function () {
+it('CP-RF15-07 oculta los nombres en la calificación anónima hasta publicar las notas y luego los muestra en la boleta', function () {
     $e = escenario();
     $tarea = tareaDe($e, computos($e)[0], ['anonima' => true]);
     actingAs($e['estudiante']);

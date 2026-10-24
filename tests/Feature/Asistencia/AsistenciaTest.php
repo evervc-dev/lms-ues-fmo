@@ -32,7 +32,7 @@ it('opens a session between 5 and 15 minutes, only one at a time', function () {
     expect(fn () => sesionAbierta($e))->toThrow(ValidationException::class);
 });
 
-it('lets the student record attendance with a temporary code only once', function () {
+it('CP-RF28-03 registra la asistencia con el código temporal y no deja reutilizarlo', function () {
     $e = escenario();
     $sesion = sesionAbierta($e);
     $codigo = app(AsistenciaService::class)->generarCodigo($e['docente'], $e['seccion'], $sesion, $e['matricula']);
@@ -45,7 +45,7 @@ it('lets the student record attendance with a temporary code only once', functio
     expect(DB::table('attendance_records')->where('enrollment_id', $e['matricula'])->value('method'))->toBe('code');
 });
 
-it('rejects an expired temporary code', function () {
+it('CP-RF28-01 rechaza un código temporal con más de 30 s', function () {
     $e = escenario();
     $sesion = sesionAbierta($e);
     $codigo = app(AsistenciaService::class)->generarCodigo($e['docente'], $e['seccion'], $sesion, $e['matricula']);

@@ -104,7 +104,7 @@ it('shows the teacher the access heat map', function () {
     actingAs($e['docente'])->get(route('secciones.analitica', ['seccion' => $e['ulid']]))->assertOk()->assertSeeText(['Mapa de calor', 'Lectura guiada']);
 });
 
-it('opens a thread, answers it nested and lets the teacher close it', function () {
+it('CP-RF30-01 y CP-RF30-03 anida la respuesta bajo su mensaje y el hilo cerrado no admite respuestas nuevas', function () {
     $e = escenario();
     actingAs($e['estudiante']);
     Livewire::test(Foro::class, ['seccion' => $e['ulid']])->set('titulo', 'Duda de recursividad')->set('mensaje', '¿Cómo se detiene?')->call('crear');
