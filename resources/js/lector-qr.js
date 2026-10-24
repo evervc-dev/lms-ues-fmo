@@ -12,18 +12,21 @@ prepareZXingModule({
     },
 });
 
+/**
+ * @returns {Promise<{detector: object, motor: string}>}
+ */
 async function crearDetector() {
     if ('BarcodeDetector' in window) {
         try {
             if ((await window.BarcodeDetector.getSupportedFormats()).includes('qr_code')) {
-                return new window.BarcodeDetector({ formats: ['qr_code'] });
+                return { detector: new window.BarcodeDetector({ formats: ['qr_code'] }), motor: 'nativo' };
             }
         } catch {
             // Sigue con el ponyfill.
         }
     }
 
-    return new BarcodeDetectorPonyfill({ formats: ['qr_code'] });
+    return { detector: new BarcodeDetectorPonyfill({ formats: ['qr_code'] }), motor: 'zxing' };
 }
 
 /**
@@ -45,11 +48,14 @@ async function reproducir(video, alPedirToque) {
 }
 
 /**
- * Abre la cámara trasera en `video` y llama a `alLeer(texto)` con el primer QR que encuentre.
- * Devuelve una función que apaga la cámara. Si algo falla después de abrirla, la apaga antes de lanzar el error.
+ * Abre la cámara trasera en `video` y llama a `alLeer(texto)` con el primer QR que encuentre. Antes avisa con
+ * `alDetectar(esquinas, anchoVideo, altoVideo)` para dibujar su contorno, y espera un instante para que se vea.
+ * Si algo falla después de abrir la cámara, la apaga antes de lanzar el error.
+ *
+ * @returns {Promise<{detener: Function, motor: string, resolucion: string}>}
  */
-export async function leerQr(video, alLeer, alPedirToque) {
-    const detector = await crearDetector();
+export async function leerQr(video, { alLeer, alPedirToque, alDetectar } = {}) {
+    const { detector, motor } = await crearDetector();
     const flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
     let activo = true;
 
@@ -78,8 +84,12 @@ export async function leerQr(video, alLeer, alPedirToque) {
         try {
             const [codigo] = await detector.detect(video);
             if (codigo?.rawValue) {
-                detener();
-                alLeer(codigo.rawValue);
+                activo = false;
+                alDetectar?.(codigo.cornerPoints ?? [], video.videoWidth, video.videoHeight);
+                setTimeout(() => {
+                    detener();
+                    alLeer?.(codigo.rawValue);
+                }, 400);
 
                 return;
             }
@@ -90,5 +100,5 @@ export async function leerQr(video, alLeer, alPedirToque) {
     };
     buscar();
 
-    return detener;
+    return { detener, motor, resolucion: `${video.videoWidth}×${video.videoHeight}` };
 }

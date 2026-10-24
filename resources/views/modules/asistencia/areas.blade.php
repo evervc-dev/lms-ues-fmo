@@ -27,6 +27,27 @@
                 <x-ui.field :etiqueta="__('Latitud')" para="latitud" error="latitud" requerido><x-ui.input id="latitud" wire:model="latitud" placeholder="13.4393" /></x-ui.field>
                 <x-ui.field :etiqueta="__('Longitud')" para="longitud" error="longitud" requerido><x-ui.input id="longitud" wire:model="longitud" placeholder="-88.1597" /></x-ui.field>
             </div>
+            {{-- Centro con el GPS de este dispositivo: conviene tomarlo de pie en el centro del aula o del edificio. --}}
+            <div class="flex flex-wrap items-center gap-3" x-data="{
+                ubicando: false, mensaje: '', error: false,
+                textos: @js(['sinGps' => __('Este navegador no da la ubicación.'), 'buscando' => __('Obteniendo su ubicación…'),
+                    'precision' => __('Precisión del GPS: ±:n m. El radio debería cubrir ese margen.'),
+                    'fallo' => __('No se pudo obtener su ubicación. Permita el acceso a la ubicación en su navegador.')]),
+                usar() {
+                    if (!('geolocation' in navigator)) { this.error = true; this.mensaje = this.textos.sinGps; return; }
+                    this.ubicando = true; this.error = false; this.mensaje = this.textos.buscando;
+                    navigator.geolocation.getCurrentPosition((p) => {
+                        this.$wire.set('latitud', p.coords.latitude.toFixed(7));
+                        this.$wire.set('longitud', p.coords.longitude.toFixed(7));
+                        this.ubicando = false;
+                        this.mensaje = this.textos.precision.replace(':n', Math.round(p.coords.accuracy));
+                    }, () => { this.ubicando = false; this.error = true; this.mensaje = this.textos.fallo; },
+                    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+                },
+            }">
+                <x-ui.button variante="secundario" tamano="sm" icono="map-pin" x-bind:disabled="ubicando" x-on:click="usar()">{{ __('Usar mi ubicación') }}</x-ui.button>
+                <p class="text-xs" :class="error ? 'text-red-700' : 'text-texto-suave'" x-show="mensaje" x-text="mensaje"></p>
+            </div>
             <x-ui.field :etiqueta="__('Radio (metros)')" para="radio" error="radio" :ayuda="__('Entre 10 y 5 000 m, con margen para el GPS.')" requerido><x-ui.input id="radio" type="number" wire:model="radio" /></x-ui.field>
         </form>
         <x-slot:pie>
