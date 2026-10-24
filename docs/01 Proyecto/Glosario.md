@@ -27,7 +27,7 @@ estado: borrador
 | **Token QR** | Valor del QR proyectado, válido 10 s (`qr_tokens`) |
 | **Código temporal** | Código de 30 s para un solo estudiante, como respaldo del QR ([[RF28]]) |
 | **Área autorizada** | Zona GPS del campus donde vale el registro ([[RF26]]) |
-| **Passkey / WebAuthn** | Credencial criptográfica del teléfono del estudiante |
+| **Token de dispositivo** | Valor aleatorio de 32 bytes que identifica el teléfono registrado del estudiante; el servidor guarda solo su SHA-256 y el teléfono lo conserva en una cookie y en `localStorage` ([[ADR-045 Token de dispositivo]]) |
 | **student_devices** | El dispositivo registrado y activo del estudiante; solo uno ([[RF27]]) |
 | **Matrícula (enrollment)** | Estudiante + sección + período + materia; a ella se ligan notas, asistencia y entregas ([[Modelo entidad-relación]]) |
 | **system_settings** | Parámetros institucionales (nota mínima, redondeo, umbrales), con bandera de confirmación |

@@ -12,7 +12,7 @@ estado: borrador
 - Inicio de sesión **solo con Google `@ues.edu.sv`**, para usuarios dados de alta; más una cuenta de emergencia con 2FA.
 - Alta individual y **carga masiva por Excel** (la hace el Coordinador para su carrera); activar, desactivar y reactivar sin perder historial.
 - **RBAC** con 6 roles y alcance de datos por Policies.
-- **Dispositivo único** del estudiante con Passkey/WebAuthn; Soporte autoriza los cambios.
+- **Dispositivo único** del estudiante con token de dispositivo ([[ADR-045 Token de dispositivo]]); Soporte autoriza los cambios.
 - Historial de inicios de sesión; cierre remoto de sesiones; expiración a los 30 min.
 
 ## Requisitos
@@ -45,5 +45,5 @@ views:
 ## Notas técnicas
 - Laravel Socialite (Google) con validación de `hd` en el servidor.
 - spatie/laravel-permission + Policies.
-- Paquete WebAuthn para Laravel (por elegir en la fase 7).
+- Token de dispositivo propio, sin paquete ([[ADR-045 Token de dispositivo]]).
 - Importación en cola con informe por fila.

@@ -32,4 +32,4 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 
 ## 6. Integraciones
 
-1. Configure el cliente OAuth de Google, Calendar, el correo y WebAuthn. El procedimiento de la cuenta de emergencia está en la nota interna Operación - Cuenta de emergencia.
+1. Configure el cliente OAuth de Google, Calendar y el correo. El procedimiento de la cuenta de emergencia está en la nota interna Operación - Cuenta de emergencia.

@@ -156,7 +156,7 @@ Algunas pantallas necesitan una librería. Cada una requiere aprobación antes d
 | Mapa | Áreas de asistencia (H1) | Leaflet + OpenStreetMap |
 | Excel | Importar estudiantes, Reportes (H1–H3) | `openspout/openspout` |
 | PDF | Acta, Reportes (H3) | `barryvdh/laravel-dompdf` |
-| Passkey | Mi perfil › Dispositivo (H1) | `laragear/webauthn` |
+| Token de dispositivo | Mi perfil › Dispositivo (H1) | Sin librería: cookie y `localStorage` ([[ADR-045 Token de dispositivo]]) |
 
 ## 8. Plan de integración
 ### 8.1 Qué ya está en el código
@@ -205,7 +205,7 @@ Algunas pantallas necesitan una librería. Cada una requiere aprobación antes d
 3. **Equipos 3, 4 y 5** en paralelo: Contenidos (06), Tarea (08, 19) y Sesión de asistencia (21). Mientras falta un dato de otro equipo, usan los del seeder.
 
 ### 8.5 Decisiones pendientes antes de cada hito
-Las librerías de la sección 7 (QR, cámara, gráficos, mapa, Excel, PDF y Passkey) se aprueban **antes** del hito que las usa. Las de H1 son el mapa (Áreas de asistencia), Excel (Importar estudiantes) y Passkey (Dispositivo).
+Las librerías de la sección 7 (QR, cámara, gráficos, mapa, Excel y PDF) se aprueban **antes** del hito que las usa. Las de H1 son el mapa (Áreas de asistencia) y Excel (Importar estudiantes).
 
 ## 9. Estado de las vistas (11/10/2026)
 **58 de 60 vistas del registro están implementadas** con Service, componente Livewire, vista, `Alcance` y pruebas. Además, el Inicio por rol tiene datos reales. Quedan provisionales:
@@ -222,7 +222,7 @@ Cada equipo lo completa con su RF; las vistas ya tienen el lugar donde va.
 
 | RF | Pendiente |
 |---|---|
-| RF20, RF27 | Lectura del QR con cámara, GPS y Passkey. Hoy **Escanear QR** solo acepta el código temporal |
+| RF20, RF27 | Lectura del QR con cámara, GPS y token de dispositivo. Hoy **Escanear QR** solo acepta el código temporal |
 | RF21 | Programar la clase virtual (Calendar + Meet) y subir el reporte de asistencia de Meet |
 | RF31 | «Mensajear a estudiantes que…» desde el libro de calificaciones |
 | RF23 | Envío de notificaciones: los eventos aún no crean avisos; la campana y la pantalla solo leen los existentes |

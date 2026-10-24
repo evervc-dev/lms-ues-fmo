@@ -24,7 +24,7 @@ adr: ["[[ADR-015 Plataforma base]]", "[[ADR-016 Paquetes]]"]
 | Inicio de sesión con Google | `laravel/socialite` | [[RF01]] |
 | Google Calendar | `google/apiclient` (solo Calendar) | [[RF21]] |
 | Roles y permisos | `spatie/laravel-permission` | [[RF03]] |
-| Passkey del teléfono | `laragear/webauthn` | [[RF27]], [[RF20]] |
+| Token de dispositivo | **Sin paquete**: `random_bytes(32)`, SHA-256 y cookie `device_token` ([[ADR-045 Token de dispositivo]]) | [[RF27]], [[RF20]] |
 | Auditoría | **Triggers de PostgreSQL** + `App\Support\DbContext` (sin paquete) | [[RF05]], [[RNF02]], [[ADR-027 Base de datos híbrida]] |
 | Extensiones de PostgreSQL | `citext`, `btree_gist` | [[Modelo entidad-relación]] |
 | 2FA de la cuenta de emergencia | `pragmarx/google2fa` | [[ADR-007 Inicio de sesión con Google]] |

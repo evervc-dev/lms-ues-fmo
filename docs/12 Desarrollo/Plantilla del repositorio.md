@@ -36,4 +36,4 @@ El repositorio **`~/Github/lms-ues`** (Laravel 12) ya contiene estos archivos en
 | pestphp/pest · pest-plugin-laravel | 3.8 |
 | laravel/boost · laravel/pail | 2.10 · 1.2 |
 
-Los demás paquetes de [[Stack y paquetes]] (spatie/permission, laragear/webauthn, auditing, excel, dompdf, backup…) se instalan en la base técnica H0 ([[00 Plan de desarrollo]]).
+Los demás paquetes de [[Stack y paquetes]] (spatie/permission, auditing, excel, dompdf, backup…) se instalan en la base técnica H0 ([[00 Plan de desarrollo]]).

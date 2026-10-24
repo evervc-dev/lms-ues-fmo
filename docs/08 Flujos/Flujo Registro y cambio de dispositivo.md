@@ -15,16 +15,15 @@ estado: revisado
 sequenceDiagram
   actor E as Estudiante (en su teléfono)
   participant L as LMS
-  participant A as Autenticador del teléfono
+  participant A as Navegador del teléfono
   E->>L: Mi perfil → Registrar este teléfono
   L->>L: ¿Tiene dispositivo activo?
   alt Ya tiene uno
     L-->>E: «Ya tiene un teléfono registrado. Solicite el cambio.»
   else No tiene
-    L->>A: Desafío WebAuthn (registro)
-    A->>E: Huella / rostro / PIN
-    A-->>L: Credencial pública
-    L->>L: student_devices activo + device_events + auditoría
+    L->>L: Genera el token de dispositivo (32 bytes aleatorios)
+    L->>L: student_devices activo con el SHA-256 del token + device_events + auditoría
+    L-->>A: Cookie device_token (1 año) + copia en localStorage
     L-->>E: Teléfono registrado
   end
 ```
@@ -45,5 +44,6 @@ flowchart TD
 ## Reglas
 - La identidad del estudiante la garantiza su sesión de Google `@ues.edu.sv`; Soporte solo da el visto bueno.
 - Máximo **un cambio cada 30 días** sin justificación extra.
+- El servidor guarda solo el hash del token; la cookie `device_token` y su copia en `localStorage` valen si cualquiera coincide con el dispositivo activo ([[ADR-045 Token de dispositivo]]). Si se pierden ambas, el estudiante solicita el cambio.
 - Es una solicitud puntual, no una mesa de ayuda general (P08 no se aprobó).
 - Mientras no tenga dispositivo, el estudiante se registra con código temporal o de forma manual ([[RF28]], [[RF19]]).

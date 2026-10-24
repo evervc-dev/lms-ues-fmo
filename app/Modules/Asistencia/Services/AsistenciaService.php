@@ -15,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Asistencia (RF19, RF22, RF26, RF28, RF32; ADR-028; Flujo Código temporal).
  * Porcentaje: presente o justificada = 1, tardanza = 0,5, ausente = 0 (parámetros provisionales).
- * La marcación por QR (cámara, GPS y Passkey) llega con las librerías de RF20 y RF27.
+ * La marcación por QR (cámara, GPS y token de dispositivo, ADR-045) llega con RF20; el registro del dispositivo es de RF27.
  */
 class AsistenciaService
 {

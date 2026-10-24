@@ -125,7 +125,7 @@ Las fechas se fijan con *scheduleManually* para que las relaciones no las muevan
 | Rama | La de la propiedad `rama` del RF, p. ej. `asistencia-rf20-qr`; también va en la descripción del Feature |
 | Commits y PR | Incluyen `OP#123`; título del PR: `RF20 · Validación GPS (OP#123)` |
 | Cambiar estado (personas o IA) | En la interfaz, o `python scripts/openproject.py estado 123 "En test"` |
-| Comentar el avance (IA) | `python scripts/openproject.py comentar 123 "CP-RF20-01..04 pasan; falta WebAuthn"` |
+| Comentar el avance (IA) | `python scripts/openproject.py comentar 123 "CP-RF20-01..04 pasan; falta el token de dispositivo"` |
 | Reportar un defecto | En OpenProject, tipo Bug, o `python scripts/openproject.py bug --rf RF20 --titulo "QR acepta fuera del área" --severidad Alta` |
 | Registrar horas | Control de tiempo en el paquete de trabajo (opcional, recomendado) |
 

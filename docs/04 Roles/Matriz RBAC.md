@@ -123,7 +123,7 @@ Cada permiso de *Roles y permisos.pdf* y su nombre técnico. Sirve para revisar 
 | Estudiante | Subir entregables y realizar exámenes | `tareas.entregar`, `cuestionarios.resolver` | |
 | Estudiante | Crear hilos y publicar en foros | `foros.participar` (M) | |
 | Estudiante | Marcar asistencia por QR y consultar historial | `asistencia.marcar`, `asistencia.ver` (P) | El token rota cada 10 s, no 5 s (ADR-028) |
-| Estudiante | Registrar y gestionar su Passkey | `dispositivo.registrar`, `dispositivo.solicitar-cambio` | |
+| Estudiante | Registrar y gestionar su dispositivo (token de dispositivo) | `dispositivo.registrar`, `dispositivo.solicitar-cambio` | |
 | Docente | Crear, modificar o eliminar módulos y archivos | `contenidos.gestionar`, `contenidos.reutilizar` (S) | |
 | Docente | Administrar banco de preguntas y matrices de evaluación | `banco-preguntas.gestionar`, `rubricas.gestionar`, `cuestionarios.gestionar`, `tareas.gestionar` | |
 | Docente | Registrar notas, calificar con rúbricas, libro de calificaciones | `calificaciones.gestionar`, `calificaciones.corregir`, `actas.publicar` (S) | Incluye la calificación anónima |
@@ -136,6 +136,6 @@ Cada permiso de *Roles y permisos.pdf* y su nombre técnico. Sirve para revisar 
 | Jefe | Consultar y descargar desempeño docente | `desempeno-docente.ver`, `reportes.ver` (D) | |
 | Jefe | Inspeccionar auditoría departamental | `auditoria.ver` (D) | RLS (ADR-029) |
 | Jefe | *(enfoque)* Autorizar cierres departamentales | `cierre.autorizar` (D) | [[RF34]] |
-| Soporte | Credenciales WebAuthn y nuevos dispositivos | `dispositivos.gestionar` | |
+| Soporte | Dispositivos de asistencia (token de dispositivo) y su cambio | `dispositivos.gestionar` | |
 | Soporte | Atender y cerrar solicitudes e incidentes | — | Solo solicitudes de cambio de teléfono; la mesa de ayuda general no se aprobó (P08) |
 | Soporte | Inspeccionar logs de validación, GPS y tokens QR | `asistencia.diagnostico.ver` | Distancia y motivo, sin coordenadas (privacidad) |

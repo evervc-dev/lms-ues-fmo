@@ -14,7 +14,7 @@ La documentación vive en el vault de Obsidian en `docs/`. Antes de implementar 
 
 ## Decisiones clave (resumen; el detalle está en las ADR)
 - Inicio de sesión **solo con Google `@ues.edu.sv`**, validando `hd` en el servidor; una cuenta institucional que no existe se crea **sin rol** al primer ingreso (ADR-038). Hay una cuenta de emergencia con 2FA (ADR-007).
-- Asistencia QR: sesión de **5 a 15 min** configurable con **token que rota cada 10 s**, máximo 3 intentos, GPS dentro del área y dispositivo WebAuthn (ADR-028).
+- Asistencia QR: sesión de **5 a 15 min** configurable con **token que rota cada 10 s**, máximo 3 intentos, GPS dentro del área y token de dispositivo (ADR-028, ADR-045).
 - Asistencia virtual: el **docente sube el reporte de Meet**; Presente si es ≥ 70 % de la duración programada (ADR-003).
 - Auditoría por **triggers de PostgreSQL**, inmutable. La ve el Administrador (toda) y el Jefe (**solo su departamento**, con RLS) (ADR-027, ADR-029).
 - Entregas tardías configurables por tarea (ADR-008); 4 tipos de pregunta, con ensayo (ADR-009).

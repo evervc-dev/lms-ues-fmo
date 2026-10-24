@@ -20,6 +20,18 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-23 · RF27 · Token de dispositivo en lugar de WebAuthn
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#485 (sin registrar: `OP_URL`, `OP_TOKEN` y `OP_PROYECTO` no están en el entorno)
+- **Hecho:** el vault deja de hablar de Passkey y WebAuthn. [[RF27]], [[RF20]] (y CP-RF20-08), los flujos de asistencia con QR y de registro y cambio de dispositivo, el ER (solo el comentario de `credential_id`), la Seguridad, el Stack y los manuales hablan de un **token de dispositivo**. No cambian tablas ni columnas.
+- **Decisiones:** [[ADR-045 Token de dispositivo]] (pendiente): token aleatorio de 32 bytes; el servidor guarda solo su SHA-256 en `student_devices.credential_id`; cookie `device_token` (HttpOnly, Secure, SameSite=Lax, 1 año) más copia en `localStorage`; vale si coincide cualquiera de los dos. Reemplaza la parte WebAuthn de [[ADR-016 Paquetes]] y [[ADR-028 QR rotativo]]. **Riesgo aceptado:** el token en el cliente se puede copiar o borrar y es más débil que WebAuthn; lo mitigan el dispositivo único, el GPS, los 3 intentos, el token del QR de 10 s, la sesión de Google y el cambio autorizado por Soporte.
+- **Pendiente:**
+  - Que el equipo acepte la ADR-045.
+  - Registrar el avance en OpenProject (OP#485) cuando `OP_URL`, `OP_TOKEN` y `OP_PROYECTO` estén en el entorno.
+  - Las maquetas HTML de `docs/13 Layout/Maquetas/html/` conservan el diseño anterior donde el cambio no es de texto simple. En la 51 Integraciones ya se quitó la tarjeta WebAuthn y su fila de la bitácora.
+
+---
+
 ### 2026-10-22 · BASE · `php artisan dev --reverb` comprueba el puerto antes de levantar nada
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **Hecho:** el comando abre el puerto de Reverb antes de arrancar ningún proceso y, si está ocupado, **no levanta nada** y explica cómo ver quién lo usa y cómo cambiarlo. Antes arrancaba todo, dejaba que Reverb muriera con un stack trace de 16 líneas y solo entonces lo apagaba.
