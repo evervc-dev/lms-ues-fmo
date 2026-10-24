@@ -24,7 +24,7 @@ Pulse **Iniciar sesión con Google** y elija su correo **@ues.edu.sv** (por ejem
 > Botón «Iniciar sesión con Google» y el selector de cuentas con la cuenta @ues.edu.sv resaltada.
 
 ### 2. Registre su teléfono (una sola vez)
-Desde su teléfono: **Mi perfil → Dispositivo de asistencia → Registrar este teléfono**, y confirme con su huella o PIN.
+Desde su teléfono: **Mi perfil → Dispositivo de asistencia → Registrar este teléfono**. No necesita huella ni PIN.
 > [!warning] Solo un teléfono
 > Si lo cambia o lo pierde, pida a Soporte Técnico que autorice el nuevo.
 

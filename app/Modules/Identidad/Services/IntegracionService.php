@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Integraciones (RNF09): Google Workspace, correo institucional y WebAuthn. La configuración se guarda
+ * Integraciones (RNF09): Google Workspace y correo institucional. La configuración se guarda
  * cifrada; los secretos nunca se vuelven a mostrar (solo «guardado»).
  */
 class IntegracionService
@@ -18,7 +18,6 @@ class IntegracionService
     public const DEFINICION = [
         'google_workspace' => ['Google Workspace', ['client_id' => ['ID de cliente OAuth', false], 'client_secret' => ['Secreto del cliente', true], 'allowed_domain' => ['Dominio permitido', false]]],
         'correo' => ['Correo institucional (SMTP)', ['host' => ['Servidor', false], 'port' => ['Puerto', false], 'username' => ['Usuario', false], 'password' => ['Contraseña', true], 'from' => ['Remitente', false]]],
-        'webauthn' => ['Passkey (WebAuthn)', ['rp_id' => ['Dominio de la aplicación (RP ID)', false], 'rp_name' => ['Nombre visible', false]]],
     ];
 
     public function __construct(private Alcance $alcance) {}

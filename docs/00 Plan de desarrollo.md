@@ -121,7 +121,7 @@ flowchart LR
 | Roles y permisos sembrados + inicio de sesión de desarrollo | E1 | Todos | **16/10** |
 | Componentes UI | E1 | Todos | **16/10** (se amplían en H1) |
 | Servicio de notificaciones + Reverb (RF23) | E3 | E2, E4, E5 | **30/10** |
-| Dispositivo WebAuthn (RF27) | E1 | E5 (RF20) | **30/10** |
+| Token de dispositivo (RF27) | E1 | E5 (RF20) | **30/10** |
 | Secciones y matrículas (RF08, RF09) | E2 | Todos (datos reales) | RF08 **30/10**; RF09 **11/11** (mientras, factories) |
 | Calificaciones (RF17) | E4 | E2 (RF10, RF25), E3 (RF31) | **11/11** |
 

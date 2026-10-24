@@ -135,7 +135,7 @@ El **panel por rol** ([[RF24]]) carga en menos de 3 s ([[RNF03]]). Con varios ro
 | Pestaña | Qué muestra | Acciones | Permiso · RF |
 |---|---|---|---|
 | **Datos personales** | Nombre y foto de Google, correo institucional, roles y asignaciones vigentes (secciones, carrera o departamento). Estudiante: carné, carrera, plan y ciclo | Solo lectura: los datos vienen de Google y del registro académico | — · [[RF01]], [[RF04]] |
-| **Dispositivo de asistencia** | Teléfono activo, fecha de registro y último uso; solicitudes de cambio y su estado | Registrar este teléfono (Passkey) · Solicitar cambio | `dispositivo.registrar`, `dispositivo.solicitar-cambio` · [[RF27]] |
+| **Dispositivo de asistencia** | Teléfono activo, fecha de registro y último uso; solicitudes de cambio y su estado | Registrar este teléfono · Solicitar cambio | `dispositivo.registrar`, `dispositivo.solicitar-cambio` · [[RF27]] |
 | **Google Calendar** | Si el docente dio el permiso `calendar.events` | Conectar · Desconectar | `videoconferencias.gestionar` · [[ADR-018 Calendar con OAuth del docente]] |
 | **Notificaciones** | Tabla de tipos de aviso con el interruptor «También por correo» | Guardar | `notificaciones.preferencias` · [[RF23]] |
 | **Sesiones** | Sesiones abiertas: equipo, navegador, IP aproximada, última actividad; los últimos accesos | Cerrar una sesión · Cerrar las demás | `perfil.sesiones.cerrar` · [[RNF01]] |

@@ -12,7 +12,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 ## 2. Registrar su teléfono para la asistencia
 
 1. Desde su **teléfono**, entre a **Mi perfil → Dispositivo de asistencia**.
-2. Pulse **Registrar este teléfono** y confirme con la huella, el rostro o el PIN del teléfono (Passkey).
+2. Pulse **Registrar este teléfono** con su sesión de Google activa. El sistema guarda en el teléfono un token de dispositivo (no necesita huella ni PIN); no borre los datos del navegador, porque perdería el registro.
 3. Solo puede tener **un** teléfono activo.
 4. Si lo pierde o lo cambia: **Mi perfil → Dispositivo de asistencia → Solicitar cambio**, indique el motivo y espere la aprobación de Soporte. Si ya cambió en los últimos 30 días, deberá adjuntar una justificación.
 

@@ -10,7 +10,7 @@ use Livewire\Component;
 
 /**
  * Escanear QR (RF20, RF28, maqueta 04). Hoy funciona el código temporal (RF28); la lectura del QR con
- * cámara, GPS y Passkey se habilita cuando se aprueben sus librerías (Plan de implementación §7).
+ * cámara, GPS y token de dispositivo (ADR-045) se habilita cuando se aprueben sus librerías (Plan de implementación §7).
  */
 #[Layout('layouts::app')]
 class EscanearQr extends Component

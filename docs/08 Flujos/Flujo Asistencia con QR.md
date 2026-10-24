@@ -45,7 +45,7 @@ flowchart TD
   R -- Sí --> X5[already_recorded]
   R -- No --> A{¿Distancia al área ≤ radio?}
   A -- No --> X6[out_of_range]
-  A -- Sí --> W{¿Firma WebAuthn válida del dispositivo activo?}
+  A -- Sí --> W{¿Token de dispositivo válido del dispositivo activo?}
   W -- No --> X7[invalid_device]
   W -- Sí --> OK[attendance_records: present o late<br/>method=qr, hora del servidor, distancia, precisión]
   X0 & X1 & X2 & X3 & X4 & X5 & X6 & X7 & OK --> LOG[attendance_scan_attempts<br/>resultado exacto, inmutable]
@@ -53,7 +53,7 @@ flowchart TD
 
 ## Reglas
 - `UNIQUE (session_id, enrollment_id)` impide duplicados, incluso con doble clic o reintentos.
-- La hora que vale es la del **servidor**. La firma WebAuthn la verifica Laravel; PostgreSQL no puede hacerlo.
+- La hora que vale es la del **servidor**. El token de dispositivo lo verifica Laravel (compara su SHA-256 con el del dispositivo activo, [[ADR-045 Token de dispositivo]]); PostgreSQL no puede hacerlo.
 - **Tardanza:** si la marcación ocurre después de `late_after_minutes`, queda como `late`. Para el porcentaje vale 0,5 ([[ADR-030 Matrícula ampliada]]).
 - No se guardan coordenadas: solo la distancia, la precisión y si estaba dentro del área.
 - Quien no puede escanear: [[Flujo Código temporal]] o marcado manual (auditado).

@@ -12,7 +12,7 @@ rnf: ["[[RNF01]]", "[[RNF02]]", "[[RNF08]]"]
 | Sesiones | En PostgreSQL; expiran a los 30 min; cookie `Secure`, `HttpOnly` y `SameSite=Lax`; regenerada al entrar; listado y cierre remoto desde el perfil |
 | Autorización | spatie/permission (middleware `permission:` + `can()` en el Service) y alcance aplicado en el Service con `App\Support\Alcance`; **sin Policies ni Gates**, salvo el Gate `viewHorizon` del panel de Horizon ([[ADR-026 Autorización sin Policies]]); se prueba por rol ([[Matriz RBAC]]) |
 | CSRF / XSS / inyección SQL | Token CSRF de Laravel; escape de Blade; HTMLPurifier en el editor y los foros; Eloquent parametrizado |
-| Fraude de asistencia | Sesión de 5–15 min con **token rotativo de 10 s** + GPS en el área + WebAuthn del dispositivo + 3 intentos + un registro por sesión ([[Flujo Asistencia con QR]], [[ADR-028 QR rotativo]]) |
+| Fraude de asistencia | Sesión de 5–15 min con **token rotativo de 10 s** + GPS en el área + token del dispositivo ([[ADR-045 Token de dispositivo]]) + 3 intentos + un registro por sesión ([[Flujo Asistencia con QR]], [[ADR-028 QR rotativo]]) |
 | Fuerza bruta | Rate limit en el inicio de sesión de emergencia, en las claves de matrícula (5 intentos / 15 min) y en los códigos temporales |
 | Archivos | Lista blanca de extensiones y MIME real; tamaño máximo; nombre aleatorio; fuera de la carpeta pública; URL firmada temporal |
 | Secretos | `.env` fuera del repo; tokens de Google cifrados; `APP_KEY` rotable |

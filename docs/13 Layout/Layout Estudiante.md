@@ -62,7 +62,7 @@ Layout Aplicación · Estudiante
 └── Mi perfil ............................. /perfil
     ├── Datos personales: nombre, correo, carné, carrera, plan, ciclo (solo lectura)
     ├── Dispositivo de asistencia ......... /perfil/dispositivo ............... RF27
-    │   ├── Registrar este teléfono (Passkey: huella, rostro o PIN)
+    │   ├── Registrar este teléfono (token de dispositivo)
     │   ├── Teléfono activo: fecha de registro y último uso
     │   └── Solicitar cambio: motivo (+ justificación si cambió hace < 30 días)
     ├── Notificaciones: qué avisos recibe también por correo
@@ -94,7 +94,7 @@ Al pulsar **Comenzar intento**, el cuestionario se abre en `/intentos/{intento}`
 flowchart LR
   A["Iniciar sesión con Google"] --> B["Inicio"]
   B -->|Aviso: registre su teléfono| C["Mi perfil › Dispositivo de asistencia"]
-  C --> D["Registrar este teléfono (Passkey)"] --> B
+  C --> D["Registrar este teléfono"] --> B
   B --> E["Mis materias"] --> F["Inscribirme con clave"]
   F --> G["Elegir sección"] --> H["Vista de sección"]
 ```
