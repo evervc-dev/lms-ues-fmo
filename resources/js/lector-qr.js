@@ -27,23 +27,49 @@ async function crearDetector() {
 }
 
 /**
- * Abre la cámara trasera en `video` y llama a `alLeer(texto)` con el primer QR que encuentre.
- * Devuelve una función que apaga la cámara.
+ * Reproduce la cámara en `video`. Si el navegador bloquea la reproducción automática (pasa cuando ya no hay un
+ * toque reciente del usuario, p. ej. tras esperar el GPS), avisa con `alPedirToque` y espera a que toquen el video.
  */
-export async function leerQr(video, alLeer) {
-    const detector = await crearDetector();
-    const flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-    let activo = true;
+async function reproducir(video, alPedirToque) {
+    try {
+        await video.play();
+    } catch (error) {
+        if (error?.name !== 'NotAllowedError') {
+            throw error;
+        }
+        alPedirToque?.();
+        await new Promise((resolver, rechazar) => {
+            video.addEventListener('click', () => video.play().then(resolver, rechazar), { once: true });
+        });
+    }
+}
 
-    video.srcObject = flujo;
-    video.setAttribute('playsinline', '');
-    await video.play();
+/**
+ * Abre la cámara trasera en `video` y llama a `alLeer(texto)` con el primer QR que encuentre.
+ * Devuelve una función que apaga la cámara. Si algo falla después de abrirla, la apaga antes de lanzar el error.
+ */
+export async function leerQr(video, alLeer, alPedirToque) {
+    const detector = await crearDetector();
+    const flujo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    let activo = true;
 
     const detener = () => {
         activo = false;
         flujo.getTracks().forEach((pista) => pista.stop());
         video.srcObject = null;
     };
+
+    try {
+        // Como propiedades, no solo atributos: sin `muted` el navegador no reproduce sin un toque del usuario.
+        video.muted = true;
+        video.playsInline = true;
+        video.setAttribute('playsinline', '');
+        video.srcObject = flujo;
+        await reproducir(video, alPedirToque);
+    } catch (error) {
+        detener();
+        throw error;
+    }
 
     const buscar = async () => {
         if (!activo) {

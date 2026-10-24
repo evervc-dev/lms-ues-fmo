@@ -31,11 +31,13 @@ function tokenLocal() {
 export default (qrInicial, textos) => ({
     estado: 'inicio',
     error: null,
+    tocar: false,
     ubicacion: null,
     detener: null,
 
     async empezar() {
         this.error = null;
+        this.tocar = false;
         this.estado = 'ubicando';
         this.ubicacion = await ubicacion();
 
@@ -49,10 +51,15 @@ export default (qrInicial, textos) => ({
         this.estado = 'leyendo';
         try {
             const { leerQr } = await import('./lector-qr');
-            this.detener = await leerQr(this.$refs.video, (texto) => this.enviar(texto));
-        } catch {
+            const detener = await leerQr(this.$refs.video, (texto) => this.enviar(texto), () => (this.tocar = true));
+            this.tocar = false;
+            // Si canceló mientras la cámara arrancaba, se apaga ahora.
+            this.estado === 'leyendo' ? (this.detener = detener) : detener();
+        } catch (error) {
             this.estado = 'inicio';
-            this.error = textos.camara;
+            this.tocar = false;
+            // El nombre técnico (NotAllowedError, NotReadableError…) ayuda a Soporte a saber qué pasó.
+            this.error = `${textos.camara} (${error?.name ?? 'Error'}${error?.message ? `: ${error.message}` : ''})`;
         }
     },
 
@@ -67,6 +74,7 @@ export default (qrInicial, textos) => ({
     cancelar() {
         this.detener?.();
         this.detener = null;
+        this.tocar = false;
         this.estado = 'inicio';
     },
 
