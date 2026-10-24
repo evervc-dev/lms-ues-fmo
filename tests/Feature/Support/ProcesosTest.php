@@ -55,6 +55,11 @@ it('encuentra los descendientes antes de que el padre muera', function () {
     Procesos::detener($padre, 2);
 })->skip(PHP_OS_FAMILY === 'Windows', 'ps no existe en Windows.');
 
+it('nunca devuelve el sistema entero como descendientes de init', function () {
+    expect(Procesos::descendientes(0))->toBe([])
+        ->and(Procesos::descendientes(1))->toBe([]);
+});
+
 it('no falla con un proceso que ya terminó', function () {
     $terminado = new Process(['true']);
     $terminado->run();

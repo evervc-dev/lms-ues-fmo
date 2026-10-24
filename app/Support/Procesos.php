@@ -19,8 +19,10 @@ class Procesos
      */
     public static function detener(Process $proceso, int $esperaSegundos = 5): void
     {
+        // getPid() es null en cuanto el proceso deja de correr: hay que leerlo antes de stop().
+        $pid = $proceso->getPid();
+        $descendientes = $pid !== null && PHP_OS_FAMILY !== 'Windows' ? self::descendientes($pid) : [];
         $proceso->stop($esperaSegundos);
-        $descendientes = PHP_OS_FAMILY !== 'Windows' ? self::descendientes((int) $proceso->getPid()) : [];
 
         if ($descendientes === [] || ! function_exists('posix_kill')) {
             return;
@@ -37,12 +39,17 @@ class Procesos
     }
 
     /**
-     * Pids de todos los descendientes de un proceso, de los más profundos a los más cercanos.
+     * Pids de todos los descendientes de un proceso, de los más profundos a los más cercanos. Con el pid 0 o 1
+     * devuelve vacío: sus descendientes son todo el sistema, incluida la sesión gráfica del usuario.
      *
      * @return array<int, int>
      */
     public static function descendientes(int $pid): array
     {
+        if ($pid <= 1) {
+            return [];
+        }
+
         $tabla = new Process(['ps', '-eo', 'pid=,ppid=']);
         $tabla->run();
         if (! $tabla->isSuccessful()) {
