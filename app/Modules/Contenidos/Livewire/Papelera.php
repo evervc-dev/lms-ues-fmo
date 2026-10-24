@@ -22,8 +22,18 @@ class Papelera extends Component
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Recurso restaurado.'));
     }
 
+    public function restaurarUnidad(int $unidad, ContenidoService $contenidos): void
+    {
+        $contenidos->restaurarUnidad(auth()->user(), $this->seccionId(), $unidad);
+        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Unidad restaurada con sus materiales.'));
+    }
+
     public function render(ContenidoService $contenidos): View
     {
-        return $this->paginaDeSeccion('modules.contenidos.papelera', ['eliminados' => $contenidos->papelera(auth()->user(), $this->seccionId())]);
+        return $this->paginaDeSeccion('modules.contenidos.papelera', [
+            'eliminados' => $contenidos->papelera(auth()->user(), $this->seccionId()),
+            'tipos' => ContenidoService::TIPOS,
+            'dias' => ContenidoService::DIAS_PAPELERA,
+        ]);
     }
 }

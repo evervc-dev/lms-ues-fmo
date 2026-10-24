@@ -20,6 +20,20 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-24 · RF11, RF12 · Materiales: validación, PDF, búsqueda, papelera y video
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#413 (RF11) y OP#417 (RF12), sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** Plan 6 del documento de planes pendientes. Validación de archivo por extensión y mime real con `ContenidoService::EXTENSIONES` (PDF, Word, Excel, PowerPoint, imágenes, texto y ZIP) y 50 MB, con zona de arrastre. El docente cambia `pdf_mode` después de crear el recurso y el PDF se ve incrustado o se descarga. Búsqueda con filtro por tipo en **español** (antes solo coincidía en inglés) e índices nuevos en una migración adaptativa. Papelera: ahora también se eliminan y restauran **unidades**, restaurar un recurso restaura su unidad, restaurar pasados los 30 días se rechaza, y el job `PurgarPapelera` (cola `default`, diario) purga lo vencido. RF12: `embebido()` salió de Livewire al Service y reconoce `embed/`, `shorts/`, `live/`, `m.youtube.com`, `v=` en cualquier posición y Drive `open?id=`; las URL solo aceptan `http`/`https`.
+- **CP cubiertos:** CP-RF11-01, 02, 03, 04, 05 y 08; CP-RF12-01 y 02. Además se renombraron con su ID las pruebas de Contenidos que ya existían y no contaban (CP-RF13-01 y CP-RF18-01). **RF12 queda `implementado`.**
+- **Decisiones:**
+  - **Qué borra la purga:** se borra el archivo del disco y se vacía el contenido del recurso, pero **la fila se conserva**. El ER exige que los logs de acceso nunca se borren (FK `RESTRICT`) y borrar el recurso obligaría a borrarlos; así desaparece el material y se conserva la analítica de [[RF13]]. Queda anotado en las reglas de negocio de [[RF11]].
+  - Tipos admitidos y 50 MB; restaurar un recurso restaura su unidad; filtro por tipo en español con índice, sin medir tiempos en CP-RF11-04.
+  - El módulo dejó de usar `abort_unless(..., 403)` y ahora lanza `AuthorizationException`, como exige AGENTS.md.
+- **Pendiente:**
+  - CP-RF11-06 (carpetas y .zip) y CP-RF11-07 (editor con HTML sanitizado) son el **Plan 7** y necesitan aprobar `mews/purifier` y ZipStream.
+  - **Defecto conocido:** el visor de PDF incrustado carga la ruta del archivo desde el `<iframe>`, que llama a `abrir()`, así que una apertura cuenta dos veces. Lo corrige el **Plan 8** (separar «abrir» de «registrar»).
+  - Larastan no se pudo correr: no está instalado en el entorno.
+
 ### 2026-10-24 · RF04, RF07, RF08 · Carreras visibles, carga masiva sin el Coordinador y fuga de notas
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** sin tarea (funcionalidad pedida en sesión; `OP_URL` y `OP_TOKEN` tampoco están en el entorno)

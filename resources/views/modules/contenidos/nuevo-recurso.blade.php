@@ -25,12 +25,21 @@
             <x-ui.card :titulo="__('Contenido')" :descripcion="__('Recurso de tipo :t.', ['t' => __($tipos[$tipo])])">
                 <div class="flex flex-col gap-4">
                     @if ($tipo === 'file')
-                        <x-ui.field :etiqueta="__('Archivo')" para="archivo" error="archivo" :ayuda="__('Máximo 50 MB.')" requerido>
-                            <input id="archivo" type="file" wire:model="archivo" class="text-sm">
-                            <p wire:loading wire:target="archivo" class="mt-1 text-xs text-texto-suave">{{ __('Subiendo el archivo…') }}</p>
+                        <x-ui.field :etiqueta="__('Archivo')" para="archivo" error="archivo" :ayuda="__('Admite :tipos. Máximo :mb MB.', ['tipos' => implode(', ', $extensiones), 'mb' => $maximoMb])" requerido>
+                            {{-- Arrastrar y soltar con wire:drop: los archivos soltados entran por la misma subida temporal que el input. --}}
+                            <div wire:drop.file="$upload('archivo')"
+                                class="flex flex-col items-center gap-2 rounded-lg border-2 border-dashed border-borde bg-zinc-50 px-4 py-6 text-center data-dragging:border-marca-600 data-dragging:bg-marca-50">
+                                <x-ui.icon name="arrow-up-tray" class="size-6 text-texto-suave" />
+                                <p class="text-sm text-texto-suave">{{ __('Arrastre el archivo aquí o elíjalo desde su equipo.') }}</p>
+                                <input id="archivo" type="file" wire:model="archivo" accept="{{ $accept }}" class="text-sm">
+                                <p wire:loading wire:target="archivo" class="text-xs text-texto-suave">{{ __('Subiendo el archivo…') }}</p>
+                                @if ($archivo)
+                                    <p class="text-xs font-medium text-texto">{{ __('Archivo elegido: :nombre', ['nombre' => $archivo->getClientOriginalName()]) }}</p>
+                                @endif
+                            </div>
                         </x-ui.field>
-                        <x-ui.field :etiqueta="__('Si es PDF')" para="pdf">
-                            <x-ui.select id="pdf" wire:model="pdf"><option value="viewer">{{ __('Ver en la plataforma') }}</option><option value="download">{{ __('Solo descargar') }}</option></x-ui.select>
+                        <x-ui.field :etiqueta="__('Si es PDF')" para="pdf" :ayuda="__('Después puede cambiarlo desde el recurso.')">
+                            <x-ui.select id="pdf" wire:model="pdf">@foreach ($modosPdf as $valor => $etiqueta)<option value="{{ $valor }}">{{ __($etiqueta) }}</option>@endforeach</x-ui.select>
                         </x-ui.field>
                     @elseif ($tipo === 'page')
                         <x-ui.field :etiqueta="__('Contenido')" para="texto" error="texto" :ayuda="__('Texto de la lectura. Se marca como completada al abrirla.')">

@@ -28,8 +28,27 @@
                 <p class="mt-2 break-all text-xs text-texto-suave">{{ $recurso->url }}</p>
                 @break
             @default
+                @php($esPdf = $recurso->file_path && \Illuminate\Support\Str::endsWith(mb_strtolower((string) $recurso->file_path), '.pdf'))
                 @if ($recurso->file_path)
-                    <x-ui.button :href="route('secciones.recurso.archivo', ['seccion' => $resumen['ulid'], 'recurso' => $recurso->ulid])" :navegar="false" icono="arrow-up-tray">{{ $recurso->pdf_mode === 'viewer' ? __('Abrir el PDF') : __('Descargar') }}</x-ui.button>
+                    @php($archivoUrl = route('secciones.recurso.archivo', ['seccion' => $resumen['ulid'], 'recurso' => $recurso->ulid]))
+                    @if ($esPdf && $recurso->pdf_mode === 'viewer')
+                        {{-- Visor incrustado: el archivo se sirve en línea desde el disco privado (RF11). --}}
+                        <div class="h-[70vh] overflow-hidden rounded-lg border border-borde bg-zinc-100">
+                            <iframe src="{{ $archivoUrl }}" title="{{ $recurso->title }}" class="size-full" loading="lazy"></iframe>
+                        </div>
+                        <x-ui.button class="mt-3" variante="secundario" tamano="sm" :href="$archivoUrl" :navegar="false" icono="arrow-up-tray">{{ __('Abrir en una pestaña nueva') }}</x-ui.button>
+                    @else
+                        <x-ui.button :href="$archivoUrl" :navegar="false" icono="arrow-up-tray">{{ $esPdf ? __('Descargar el PDF') : __('Descargar') }}</x-ui.button>
+                    @endif
+                @endif
+
+                @if ($gestiona && $recurso->resource_type === 'file')
+                    <form wire:submit="cambiarModoPdf" class="mt-4 flex flex-wrap items-end gap-3 border-t border-borde pt-4">
+                        <x-ui.field class="w-64" :etiqueta="__('Cómo se abre el PDF')" para="pdf" error="pdf" :ayuda="__('Puede cambiarlo cuando quiera.')">
+                            <x-ui.select id="pdf" wire:model="pdf">@foreach ($modosPdf as $valor => $etiqueta)<option value="{{ $valor }}">{{ __($etiqueta) }}</option>@endforeach</x-ui.select>
+                        </x-ui.field>
+                        <x-ui.button type="submit" tamano="sm" variante="secundario">{{ __('Guardar') }}</x-ui.button>
+                    </form>
                 @endif
                 @if ($archivos->isNotEmpty())
                     <ul class="mt-3 divide-y divide-borde text-sm">

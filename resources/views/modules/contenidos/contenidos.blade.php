@@ -4,7 +4,13 @@
     <x-seccion.encabezado :resumen="$resumen" :pestanas="$pestanas" />
 
     <div class="flex flex-wrap items-center justify-between gap-3">
-        <x-ui.search class="w-full max-w-sm" wire:model.live.debounce.300ms="buscar" :placeholder="__('Buscar material por nombre…')" />
+        <div class="flex w-full max-w-xl flex-wrap items-center gap-2">
+            <x-ui.search class="min-w-0 flex-1" wire:model.live.debounce.300ms="buscar" :placeholder="__('Buscar material por nombre…')" />
+            <x-ui.select class="w-44" wire:model.live="tipo" :aria-label="__('Filtrar por tipo')">
+                <option value="">{{ __('Todos los tipos') }}</option>
+                @foreach ($tipos as $valor => $etiqueta)<option value="{{ $valor }}">{{ __($etiqueta) }}</option>@endforeach
+            </x-ui.select>
+        </div>
         <div class="flex flex-wrap gap-2">
             @if ($gestiona)
                 <x-ui.button variante="fantasma" icono="x-circle" :href="route('secciones.papelera', ['seccion' => $seccion])">{{ __('Papelera') }}</x-ui.button>
@@ -19,8 +25,8 @@
     @endif
 
     @if ($unidades->isEmpty())
-        <x-ui.card><x-ui.empty-state icono="book-open" :titulo="$buscar ? __('No hay materiales con ese nombre') : __('Aún no hay materiales')">
-            {{ $gestiona ? __('Cree la primera unidad o importe el contenido de un período anterior.') : __('Su docente todavía no publicó materiales.') }}
+        <x-ui.card><x-ui.empty-state icono="book-open" :titulo="$buscar || $tipo ? __('No hay materiales con ese criterio') : __('Aún no hay materiales')">
+            {{ $buscar || $tipo ? __('Pruebe con otro nombre o quite el filtro de tipo.') : ($gestiona ? __('Cree la primera unidad o importe el contenido de un período anterior.') : __('Su docente todavía no publicó materiales.')) }}
         </x-ui.empty-state></x-ui.card>
     @else
         <x-ui.accordion>
@@ -50,7 +56,10 @@
                         @endforelse
                     </ul>
                     @if ($gestiona)
-                        <x-ui.button tamano="sm" variante="fantasma" icono="plus" class="mt-2" :href="route('secciones.recursos.crear', ['seccion' => $seccion, 'unidad' => $u->id])">{{ __('Agregar recurso') }}</x-ui.button>
+                        <div class="mt-2 flex flex-wrap items-center gap-2">
+                            <x-ui.button tamano="sm" variante="fantasma" icono="plus" :href="route('secciones.recursos.crear', ['seccion' => $seccion, 'unidad' => $u->id])">{{ __('Agregar recurso') }}</x-ui.button>
+                            <x-ui.button tamano="sm" variante="fantasma" icono="x-circle" wire:click="eliminarUnidad({{ $u->id }})" wire:confirm="{{ __('¿Mover esta unidad y sus materiales a la papelera?') }}">{{ __('Eliminar unidad') }}</x-ui.button>
+                        </div>
                     @endif
                 </x-ui.accordion.item>
             @endforeach
