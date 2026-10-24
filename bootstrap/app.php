@@ -15,6 +15,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Detrás del proxy de la plataforma (Railway, Coolify) el TLS termina fuera: sin esto las URLs salen en http.
+        $middleware->trustProxies(at: '*');
+
         // spatie/laravel-permission (ADR-026): la ruta exige el permiso; el Service, el alcance.
         $middleware->alias([
             'role' => RoleMiddleware::class,
