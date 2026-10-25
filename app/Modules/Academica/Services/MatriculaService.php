@@ -3,8 +3,10 @@
 namespace App\Modules\Academica\Services;
 
 use App\Models\User;
+use App\Modules\Academica\Events\MatriculaCambiada;
 use App\Support\Alcance;
 use App\Support\DbContext;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -59,7 +61,7 @@ class MatriculaService
     {
         $alcance = $this->alcance->exigir($actor, 'matricula.gestionar');
         if (! $this->alcance->puedeEnSeccion($actor, 'matricula.gestionar', $seccionId)) {
-            abort(403);
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
         }
         if (! DB::table('student_careers')->where('student_id', $estudianteId)->where('status', 'active')->exists()) {
             throw ValidationException::withMessages(['estudiante' => __('La persona no es estudiante activo.')]);
@@ -73,7 +75,7 @@ class MatriculaService
         $alcance = $this->alcance->exigir($actor, 'matricula.gestionar');
         $matricula = DB::table('enrollments')->where('id', $matriculaId)->first() ?? abort(404);
         if ($alcance === 'S' || ! $this->alcance->puedeEnSeccion($actor, 'matricula.gestionar', (int) $matricula->section_id)) {
-            abort(403);
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
         }
         if ($matricula->status !== 'active') {
             throw ValidationException::withMessages(['motivo' => __('La matrícula ya no está activa.')]);
@@ -83,6 +85,8 @@ class MatriculaService
             DB::table('enrollments')->where('id', $matricula->id)->update(['status' => 'withdrawn', 'updated_at' => now()]);
             DB::table('enrollment_changes')->insert(['enrollment_id' => $matricula->id, 'change_type' => 'withdrawn', 'reason' => $motivo, 'actor_id' => $actor->id, 'occurred_at' => now()]);
         }, 'enrollment.withdrawn', $motivo);
+
+        MatriculaCambiada::dispatch((int) $matricula->id, 'retirada', (string) Str::ulid(), $motivo);
     }
 
     /**
@@ -165,7 +169,7 @@ class MatriculaService
     {
         $this->alcance->exigir($actor, 'matricula.claves.gestionar');
         if (! $this->claves($actor)->contains('id', $asignaturaId)) {
-            abort(403);
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
         }
         $periodo = PeriodoService::activoId();
         $codigo = DB::table('subjects')->where('id', $asignaturaId)->value('code');
@@ -184,7 +188,7 @@ class MatriculaService
     {
         $this->alcance->exigir($actor, 'matricula.claves.gestionar');
         if (! $this->claves($actor)->contains('id', $asignaturaId)) {
-            abort(403);
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
         }
         DbContext::run(fn () => DB::table('enrollment_keys')->where('subject_id', $asignaturaId)->where('period_id', PeriodoService::activoId())
             ->where('is_active', true)->update(['is_active' => false, 'updated_at' => now()]), 'enrollment_key.disabled');
@@ -284,16 +288,22 @@ class MatriculaService
         $origen = DB::table('enrollments')->where('id', $solicitud->enrollment_id)->first();
         $destino = DB::table('sections')->where('id', $solicitud->target_section_id)->first();
 
-        $this->validarCupoYChoque((int) $origen->student_id, (int) $destino->id, (int) $origen->section_id);
+        $nueva = DbContext::run(function () use ($actor, $solicitud, $origen, $destino) {
+            // Igual que al matricular: con la sección destino bloqueada, el último cupo no se entrega dos veces.
+            DB::table('sections')->where('id', $destino->id)->lockForUpdate()->first();
+            $this->validarCupoYChoque((int) $origen->student_id, (int) $destino->id, (int) $origen->section_id);
 
-        DbContext::run(function () use ($actor, $solicitud, $origen, $destino) {
             DB::table('enrollments')->where('id', $origen->id)->update(['status' => 'transferred', 'updated_at' => now()]);
             $nueva = DB::table('enrollments')->insertGetId(['student_id' => $origen->student_id, 'section_id' => $destino->id, 'period_id' => $origen->period_id,
                 'subject_id' => $origen->subject_id, 'status' => 'active', 'enrolled_via' => 'group_change', 'enrolled_by' => $actor->id, 'created_at' => now(), 'updated_at' => now()]);
             DB::table('enrollments')->where('id', $origen->id)->update(['transferred_to_id' => $nueva]);
             DB::table('enrollment_changes')->insert(['enrollment_id' => $origen->id, 'change_type' => 'transferred', 'reason' => $solicitud->justification, 'actor_id' => $actor->id, 'occurred_at' => now()]);
             DB::table('section_change_requests')->where('id', $solicitud->id)->update(['status' => 'approved', 'resolved_by' => $actor->id, 'resolved_at' => now(), 'updated_at' => now()]);
+
+            return $nueva;
         }, 'enrollment.group_changed');
+
+        MatriculaCambiada::dispatch((int) $nueva, 'trasladada', (string) Str::ulid());
     }
 
     public function rechazarCambio(User $actor, int $solicitudId, string $motivo): void
@@ -301,6 +311,8 @@ class MatriculaService
         $solicitud = $this->solicitudPendiente($actor, $solicitudId);
         DbContext::run(fn () => DB::table('section_change_requests')->where('id', $solicitud->id)
             ->update(['status' => 'rejected', 'resolved_by' => $actor->id, 'resolved_at' => now(), 'updated_at' => now()]), 'enrollment.group_change_rejected', $motivo);
+
+        MatriculaCambiada::dispatch((int) $solicitud->enrollment_id, 'cambio_rechazado', (string) Str::ulid(), $motivo);
     }
 
     private function solicitudPendiente(User $actor, int $solicitudId): object
@@ -308,7 +320,7 @@ class MatriculaService
         $solicitud = DB::table('section_change_requests')->where('id', $solicitudId)->first() ?? abort(404);
         $seccion = (int) DB::table('enrollments')->where('id', $solicitud->enrollment_id)->value('section_id');
         if (! $this->alcance->puedeEnSeccion($actor, 'matricula.gestionar', $seccion)) {
-            abort(403);
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
         }
         if ($solicitud->status !== 'pending') {
             throw ValidationException::withMessages(['solicitud' => __('La solicitud ya fue resuelta.')]);
@@ -319,20 +331,28 @@ class MatriculaService
 
     private function matricular(int $estudianteId, int $seccionId, string $via, int $actorId): int
     {
-        $seccion = DB::table('sections')->where('id', $seccionId)->first() ?? abort(404);
-        if (DB::table('enrollments')->where('student_id', $estudianteId)->where('period_id', $seccion->period_id)
-            ->where('subject_id', $seccion->subject_id)->where('status', 'active')->exists()) {
-            throw ValidationException::withMessages(['seccion' => __('El estudiante ya está inscrito en esta materia en el período.')]);
-        }
-        $this->validarCupoYChoque($estudianteId, $seccionId);
+        DB::table('sections')->where('id', $seccionId)->exists() || abort(404);
 
-        return DbContext::run(function () use ($estudianteId, $seccion, $via, $actorId) {
+        // La sección queda bloqueada mientras se revisan el cupo y los choques: dos inscripciones al último cupo
+        // esperan en fila y la segunda ya la encuentra llena (RF09).
+        $id = (int) DbContext::run(function () use ($estudianteId, $seccionId, $via, $actorId) {
+            $seccion = DB::table('sections')->where('id', $seccionId)->lockForUpdate()->first();
+            if (DB::table('enrollments')->where('student_id', $estudianteId)->where('period_id', $seccion->period_id)
+                ->where('subject_id', $seccion->subject_id)->where('status', 'active')->exists()) {
+                throw ValidationException::withMessages(['seccion' => __('El estudiante ya está inscrito en esta materia en el período.')]);
+            }
+            $this->validarCupoYChoque($estudianteId, $seccionId);
+
             $id = DB::table('enrollments')->insertGetId(['student_id' => $estudianteId, 'section_id' => $seccion->id, 'period_id' => $seccion->period_id,
                 'subject_id' => $seccion->subject_id, 'status' => 'active', 'enrolled_via' => $via, 'enrolled_by' => $actorId, 'created_at' => now(), 'updated_at' => now()]);
             DB::table('enrollment_changes')->insert(['enrollment_id' => $id, 'change_type' => 'enrolled', 'actor_id' => $actorId, 'occurred_at' => now()]);
 
             return $id;
         }, 'enrollment.created');
+
+        MatriculaCambiada::dispatch($id, 'inscrita', (string) Str::ulid());
+
+        return $id;
     }
 
     private function matriculaPropia(User $estudiante, int $matriculaId): object

@@ -2,13 +2,17 @@
 
 use App\Modules\Comunicacion\Livewire\Foro;
 use App\Modules\Comunicacion\Livewire\HiloForo;
+use App\Modules\Comunicacion\Notifications\Aviso;
+use App\Modules\Comunicacion\Services\ForoService;
 use App\Modules\Contenidos\Livewire\ContenidosSeccion;
 use App\Modules\Contenidos\Livewire\Importar;
 use App\Modules\Contenidos\Livewire\NuevoRecurso;
 use App\Support\DbContext;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -129,4 +133,67 @@ it('CP-RF30-01 y CP-RF30-03 anida la respuesta bajo su mensaje y el hilo cerrado
 
     actingAs($e['estudiante']);
     Livewire::test(HiloForo::class, ['seccion' => $e['ulid'], 'hilo' => $hilo])->set('mensaje', 'Gracias')->call('responder')->assertHasErrors(['mensaje']);
+});
+
+it('CP-RF30-02 el mensaje que el docente oculta deja de verse para los estudiantes y se conserva', function () {
+    $e = escenario();
+    $foro = app(ForoService::class);
+    actingAs($e['estudiante']);
+    $hilo = $foro->crearHilo($e['estudiante'], $e['seccion'], 'Duda de recursividad', 'Mensaje fuera de lugar');
+    $mensaje = (int) DB::table('forum_posts')->where('thread_id', $hilo)->value('id');
+
+    actingAs($e['docente']);
+    $foro->moderar($e['docente'], $e['seccion'], $hilo, 'ocultar', $mensaje);
+
+    expect($foro->hilo($e['estudiante'], $e['seccion'], $hilo)['raiz'])->toBeEmpty()
+        ->and($foro->hilo($e['docente'], $e['seccion'], $hilo)['raiz']->pluck('is_hidden')->map(fn ($oculto) => (bool) $oculto)->all())->toBe([true])
+        ->and(DB::table('forum_posts')->where('id', $mensaje)->value('body_html'))->toBe('Mensaje fuera de lugar');
+});
+
+it('CP-RF30-02 el estudiante no puede ocultar mensajes del foro', function () {
+    $e = escenario();
+    $foro = app(ForoService::class);
+    actingAs($e['estudiante']);
+    $hilo = $foro->crearHilo($e['estudiante'], $e['seccion'], 'Duda', 'Mensaje');
+    $mensaje = (int) DB::table('forum_posts')->where('thread_id', $hilo)->value('id');
+
+    expect(fn () => $foro->moderar($e['estudiante'], $e['seccion'], $hilo, 'ocultar', $mensaje))->toThrow(AuthorizationException::class);
+
+    expect((bool) DB::table('forum_posts')->where('id', $mensaje)->value('is_hidden'))->toBeFalse();
+});
+
+it('CP-RF30-04 avisa al autor del mensaje respondido por push y correo, pero no a quien responde', function () {
+    Notification::fake();
+    $e = escenario();
+    $foro = app(ForoService::class);
+    actingAs($e['estudiante']);
+    $hilo = $foro->crearHilo($e['estudiante'], $e['seccion'], 'Duda de recursividad', '¿Cómo se detiene?');
+    $raiz = (int) DB::table('forum_posts')->where('thread_id', $hilo)->value('id');
+
+    actingAs($e['docente']);
+    $foro->responder($e['docente'], $e['seccion'], $hilo, 'Con el caso base.', $raiz);
+
+    Notification::assertSentTo($e['estudiante'], Aviso::class, fn (Aviso $aviso, array $canales) => $aviso->evento === 'forum.reply'
+        && str_contains($aviso->cuerpo, 'respondió en «Duda de recursividad»') && $canales === ['broadcast', 'mail']);
+    Notification::assertNotSentTo($e['docente'], Aviso::class);
+
+    // El estudiante responde en su propio hilo: el aviso va al autor del hilo, que es él mismo, así que no sale.
+    actingAs($e['estudiante']);
+    $foro->responder($e['estudiante'], $e['seccion'], $hilo, 'Gracias.');
+    Notification::assertSentToTimes($e['estudiante'], Aviso::class, 1);
+});
+
+it('CP-RF30-04 respeta la preferencia: con el correo de foros desactivado el aviso llega solo a la plataforma', function () {
+    Notification::fake();
+    $e = escenario();
+    $foro = app(ForoService::class);
+    DbContext::system(fn () => DB::table('notification_preferences')->insert(['user_id' => $e['estudiante']->id, 'event_code' => 'forum.reply', 'mail_enabled' => false]));
+    actingAs($e['estudiante']);
+    $hilo = $foro->crearHilo($e['estudiante'], $e['seccion'], 'Duda', 'Mensaje');
+
+    actingAs($e['docente']);
+    $foro->responder($e['docente'], $e['seccion'], $hilo, 'Respuesta');
+
+    Notification::assertSentTo($e['estudiante'], Aviso::class, fn (Aviso $aviso, array $canales) => $aviso->evento === 'forum.reply' && $canales === ['broadcast']);
+    expect(DB::table('notifications')->where('notifiable_id', $e['estudiante']->id)->where('event_code', 'forum.reply')->count())->toBe(1);
 });

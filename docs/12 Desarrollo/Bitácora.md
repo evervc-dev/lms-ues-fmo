@@ -20,6 +20,23 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-24 · H2 · Pruebas de matrícula, notas y foro; avisos, cupo bloqueado y días cancelados
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:**
+  - **H2-a:** se escribieron o se renombraron con su ID las pruebas de 16 casos que ya tenían código. `MatriculaService` y `ForoService` lanzan `AuthorizationException` en lugar de `abort(403)`.
+  - **H2-b:** la matrícula bloquea la sección (`lockForUpdate`) mientras cuenta el cupo, también al aprobar un cambio de grupo. Hay avisos de matrícula, retiro y cambio de grupo (`MatriculaCambiada` → `enrollment.changed`), de respuesta en el foro (`RespuestaPublicada` → `forum.reply`) y de cancelación o cambio de modalidad aprobados (`ClaseCancelada` → `class.cancelled`). `porcentajeSql()` ignora los registros de un día cancelado (sección, carrera o facultad), y con él todos los reportes que lo usan. Se agregó un trigger de auditoría para `class_cancellations` (`10_audit_class_cancellations.sql`), y la solicitud, la aprobación y la cancelación directa guardan su motivo en `app.reason`.
+- **CP cubiertos:** CP-RF09-01, 02, 03, 04, 06, 09 y 10; CP-RF17-02, 03, 06, 07, 09 y 10; CP-RF24-03; CP-RF29-01, 02, 04 y 06; CP-RF30-02 y 04; CP-RF32-01 y 03. **RF30 queda `implementado`.**
+- **Decisiones:**
+  - `enrollment.changed` y `class.cancelled` se agregan a `NotificacionService::SIN_AGRUPAR`: llevan un motivo (retiro, cambio rechazado, cancelación) que «N avisos nuevos» perdería. Es la misma regla que ya seguía la devolución de un acta.
+  - La respuesta en el foro avisa al autor del mensaje respondido o, si responde al hilo, al autor del hilo. No avisa a quien responde ni si el mensaje está oculto.
+  - Un cambio de modalidad no saca la clase del porcentaje; solo una cancelación aprobada lo hace.
+- **Pendiente:**
+  - No se ejecutaron porque solo corren en PostgreSQL: CP-RF09-09 (la consulta `FOR UPDATE` antes del conteo) y CP-RF32-03 (la auditoría).
+  - Una cancelación de toda una carrera queda en la auditoría sin `department_id` (`fn_audit_department` solo lo deduce de `section_id`): la ve el Administrador, no el Jefe.
+  - Decisiones abiertas de H2: CP-RF09-05 contradice la Matriz RBAC y ADR-037 (Soporte sí inscribe); CP-RF09-08 (cómo se trasladan las entregas y notas al cambiar de grupo); CP-RF29-03 (validar el ciclo); CP-RF24-02 (medir los 3 s); CP-RF32-02 (depende de RF21); Planes 2, 3, 4, 8 y 9.
+  - El mensaje de choque es «Choca con el horario de PRN115 · 01»; CP-RF09-02 pide «La sección choca en horario con otra matrícula».
+
 ### 2026-10-24 · RF06, RF15, RF17 · Pesos y puntos enteros mostrados sin sus ceros
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** sin tarea (defecto encontrado en el Plan H1-a)

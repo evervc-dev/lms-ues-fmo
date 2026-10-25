@@ -33,9 +33,10 @@ class NotificacionService
 
     /**
      * Avisos que nunca se agrupan: cada mensaje del docente dice algo distinto y «3 avisos nuevos» lo perdería;
-     * lo mismo la resolución de un cambio de teléfono (RF27) y la devolución de un acta (RF34), cuyo motivo no puede perderse.
+     * lo mismo la resolución de un cambio de teléfono (RF27), la devolución de un acta (RF34), el retiro o el cambio de
+     * grupo rechazado (RF09) y la cancelación de una clase (RF32), cuyo motivo no puede perderse.
      */
-    public const SIN_AGRUPAR = ['mass_message.sent', 'device_request.resolved', 'grade_sheet.returned'];
+    public const SIN_AGRUPAR = ['mass_message.sent', 'device_request.resolved', 'grade_sheet.returned', 'enrollment.changed', 'class.cancelled'];
 
     /** Cuántas claves de idempotencia recuerda un aviso agrupado, para no contar dos veces el mismo evento. */
     private const MAX_AGRUPADOS = 50;

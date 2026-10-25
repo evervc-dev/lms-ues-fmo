@@ -3,6 +3,7 @@
 namespace App\Modules\Asistencia\Services;
 
 use App\Models\User;
+use App\Modules\Asistencia\Events\ClaseCancelada;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -27,11 +28,28 @@ class AsistenciaService
     public function __construct(private Alcance $alcance) {}
 
     /**
-     * Expresión SQL del porcentaje de asistencia de un conjunto de registros.
+     * Expresión SQL del porcentaje de asistencia de un conjunto de registros. Los de un día cancelado no cuentan
+     * (RF32): sin ningún registro que cuente, el porcentaje es NULL.
      */
     public static function porcentajeSql(string $tabla = 'r'): string
     {
-        return "round(100.0 * sum(case when {$tabla}.status in ('present', 'justified') then 1 when {$tabla}.status = 'late' then 0.5 else 0 end) / count(*), 1)";
+        $cuenta = self::cuentaSql($tabla);
+
+        return "round(100.0 * sum(case when not ({$cuenta}) then 0 when {$tabla}.status in ('present', 'justified') then 1 when {$tabla}.status = 'late' then 0.5 else 0 end)"
+            ." / nullif(sum(case when {$cuenta} then 1 else 0 end), 0), 1)";
+    }
+
+    /**
+     * Condición SQL: el registro cuenta para el porcentaje porque su sesión no cae en un día cancelado (RF32), sea
+     * por una cancelación aprobada de la sección, de una carrera de su asignatura o de toda la facultad.
+     */
+    public static function cuentaSql(string $tabla = 'r'): string
+    {
+        return 'not exists (select 1 from attendance_sessions cs join class_cancellations cc on cc.date = cs.session_date'
+            ." where cs.id = {$tabla}.session_id and cc.status = 'approved' and cc.kind = 'cancellation'"
+            ." and (cc.scope = 'faculty' or (cc.scope = 'section' and cc.section_id = {$tabla}.section_id)"
+            ." or (cc.scope = 'career' and cc.career_id in (select sp.career_id from sections sx join career_subjects csx on csx.subject_id = sx.subject_id"
+            ." join study_plans sp on sp.id = csx.study_plan_id where sx.id = {$tabla}.section_id))))";
     }
 
     /**
@@ -63,7 +81,7 @@ class AsistenciaService
         $registros = DB::table('attendance_records as r')->join('attendance_sessions as s', 's.id', '=', 'r.session_id')
             ->leftJoin('attendance_justifications as j', 'j.record_id', '=', 'r.id')
             ->where('r.enrollment_id', $matricula)->orderByDesc('s.session_date')
-            ->get(['r.id', 'r.status', 'r.method', 'r.recorded_at', 's.session_date', 's.modality', 'j.status as justificacion']);
+            ->get(['r.id', 'r.status', 'r.method', 'r.recorded_at', 's.session_date', 's.modality', 'j.status as justificacion', DB::raw(self::cuentaSql().' as cuenta')]);
 
         return [
             'registros' => $registros,
@@ -71,7 +89,7 @@ class AsistenciaService
             'porComputo' => DB::table('attendance_records as r')->join('attendance_sessions as s', 's.id', '=', 'r.session_id')
                 ->join('grading_components as c', 'c.id', '=', 's.grading_component_id')->where('r.enrollment_id', $matricula)
                 ->groupBy('c.id', 'c.name', 'c.number')->orderBy('c.number')
-                ->get(['c.name', DB::raw(self::porcentajeSql().' as porcentaje'), DB::raw('count(*) as clases')]),
+                ->get(['c.name', DB::raw(self::porcentajeSql().' as porcentaje'), DB::raw('sum(case when '.self::cuentaSql().' then 1 else 0 end) as clases')]),
         ];
     }
 
@@ -89,8 +107,8 @@ class AsistenciaService
             ->where('e.student_id', $estudiante->id)->where('e.status', 'active')->orderBy('subjects.code')
             ->get(['e.id', 'sections.id as seccion_id', 'sections.ulid', 'sections.code as grupo', 'subjects.code', 'subjects.name',
                 DB::raw('(select '.self::porcentajeSql().' from attendance_records r where r.enrollment_id = e.id) as porcentaje'),
-                DB::raw('(select count(*) from attendance_records r where r.enrollment_id = e.id) as clases'),
-                DB::raw("(select count(*) from attendance_records r where r.enrollment_id = e.id and r.status = 'absent') as faltas")])
+                DB::raw('(select count(*) from attendance_records r where r.enrollment_id = e.id and '.self::cuentaSql().') as clases'),
+                DB::raw("(select count(*) from attendance_records r where r.enrollment_id = e.id and r.status = 'absent' and ".self::cuentaSql().') as faltas')])
             ->each(fn ($m) => $m->nivel = $m->porcentaje === null ? 'sin_datos' : ($m->porcentaje < 75 ? 'critico' : ($m->porcentaje < 78 ? 'riesgo' : ($m->porcentaje < 85 ? 'aviso' : 'bien'))));
     }
 
@@ -301,7 +319,7 @@ class AsistenciaService
         $this->exigirEnSeccion($docente, 'clases.solicitar-cancelacion', $seccionId);
         DbContext::run(fn () => DB::table('class_cancellations')->insert(['scope' => 'section', 'section_id' => $seccionId, 'date' => $fecha, 'kind' => $tipo,
             'new_modality' => $tipo === 'modality_change' ? $modalidad : null, 'reason' => $motivo, 'status' => 'requested', 'requested_by' => $docente->id,
-            'created_at' => now(), 'updated_at' => now()]), 'class_cancellation.requested');
+            'created_at' => now(), 'updated_at' => now()]), 'class_cancellation.requested', $motivo);
     }
 
     /**
@@ -326,11 +344,18 @@ class AsistenciaService
         return $consulta->get();
     }
 
+    /**
+     * El Coordinador o el Administrador aprueba o rechaza la solicitud. Al aprobarla se avisa a los afectados (RF32).
+     */
     public function resolverCancelacion(User $actor, int $id, bool $aprobar): void
     {
-        $this->cancelaciones($actor)->contains('id', $id) || abort(404);
+        $solicitud = $this->cancelaciones($actor)->firstWhere('id', $id) ?? abort(404);
         DbContext::run(fn () => DB::table('class_cancellations')->where('id', $id)->update(['status' => $aprobar ? 'approved' : 'rejected', 'approved_by' => $actor->id, 'updated_at' => now()]),
-            $aprobar ? 'class_cancellation.approved' : 'class_cancellation.rejected');
+            $aprobar ? 'class_cancellation.approved' : 'class_cancellation.rejected', $solicitud->reason);
+
+        if ($aprobar) {
+            ClaseCancelada::dispatch($id);
+        }
     }
 
     /**
@@ -340,8 +365,10 @@ class AsistenciaService
     {
         $alcance = $this->alcance->exigir($actor, 'clases.cancelar');
         $carrera = $alcance === 'C' ? ($this->alcance->carreras($actor)[0] ?? throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'))) : null;
-        DbContext::run(fn () => DB::table('class_cancellations')->insert(['scope' => $carrera ? 'career' : 'faculty', 'career_id' => $carrera, 'date' => $fecha, 'kind' => 'cancellation',
-            'reason' => $motivo, 'status' => 'approved', 'requested_by' => $actor->id, 'approved_by' => $actor->id, 'created_at' => now(), 'updated_at' => now()]), 'class_cancellation.created');
+        $id = DbContext::run(fn () => DB::table('class_cancellations')->insertGetId(['scope' => $carrera ? 'career' : 'faculty', 'career_id' => $carrera, 'date' => $fecha, 'kind' => 'cancellation',
+            'reason' => $motivo, 'status' => 'approved', 'requested_by' => $actor->id, 'approved_by' => $actor->id, 'created_at' => now(), 'updated_at' => now()]), 'class_cancellation.created', $motivo);
+
+        ClaseCancelada::dispatch((int) $id);
     }
 
     /**
@@ -375,6 +402,8 @@ class AsistenciaService
      */
     private function porcentaje(Collection $registros): ?float
     {
+        // Los registros de un día cancelado (RF32) no cuentan.
+        $registros = $registros->filter(fn ($r) => (bool) $r->cuenta);
         if ($registros->isEmpty()) {
             return null;
         }
