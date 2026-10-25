@@ -10,7 +10,7 @@
     @endif
 
     @forelse ($computos as $c)
-        <x-ui.card :titulo="$c->name.' · '.rtrim(rtrim($c->weight_percent, '0'), '.').' %'" :descripcion="\Illuminate\Support\Carbon::parse($c->starts_on)->format('d/m').' – '.\Illuminate\Support\Carbon::parse($c->ends_on)->format('d/m/Y')">
+        <x-ui.card :titulo="$c->name.' · '.rtrim(rtrim(number_format((float) $c->weight_percent, 2, '.', ''), '0'), '.').' %'" :descripcion="\Illuminate\Support\Carbon::parse($c->starts_on)->format('d/m').' – '.\Illuminate\Support\Carbon::parse($c->ends_on)->format('d/m/Y')">
             @if ($c->actividades->isEmpty())
                 <p class="text-sm text-texto-suave">{{ __('Sin actividades en este cómputo.') }}</p>
             @else
@@ -23,7 +23,7 @@
                                     <x-ui.icon :name="$a->assessment_type === 'quiz' ? 'clipboard-document-check' : 'document-chart-bar'" class="size-4 text-marca-600" />{{ $a->title }}
                                     @if ($a->is_anonymous)<x-ui.badge>{{ __('Anónima') }}</x-ui.badge>@endif
                                 </span>
-                                <span class="text-xs text-texto-suave">{{ __('Cierra :f · :p % del cómputo', ['f' => \Illuminate\Support\Carbon::parse($a->closes_at)->timezone('America/El_Salvador')->format('d/m/Y H:i'), 'p' => rtrim(rtrim($a->weight_percent, '0'), '.')]) }}</span>
+                                <span class="text-xs text-texto-suave">{{ __('Cierra :f · :p % del cómputo', ['f' => \Illuminate\Support\Carbon::parse($a->closes_at)->timezone('America/El_Salvador')->format('d/m/Y H:i'), 'p' => rtrim(rtrim(number_format((float) $a->weight_percent, 2, '.', ''), '0'), '.')]) }}</span>
                             </a>
                             <span class="flex items-center gap-2">
                                 <x-ui.badge :color="$estados[$estado][0]">{{ $estados[$estado][1] }}</x-ui.badge>

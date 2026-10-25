@@ -8,7 +8,7 @@
                 <x-ui.field :etiqueta="__('Instrucciones')" para="instrucciones" error="instrucciones"><x-ui.textarea id="instrucciones" wire:model="instrucciones" rows="6" /></x-ui.field>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <x-ui.field :etiqueta="__('Cómputo')" para="componente" error="componente" requerido>
-                        <x-ui.select id="componente" wire:model="componente"><option value="">{{ __('Elija…') }}</option>@foreach ($computos as $c)<option value="{{ $c->id }}">{{ $c->name }} ({{ rtrim(rtrim($c->weight_percent, '0'), '.') }} %)</option>@endforeach</x-ui.select>
+                        <x-ui.select id="componente" wire:model="componente"><option value="">{{ __('Elija…') }}</option>@foreach ($computos as $c)<option value="{{ $c->id }}">{{ $c->name }} ({{ rtrim(rtrim(number_format((float) $c->weight_percent, 2, '.', ''), '0'), '.') }} %)</option>@endforeach</x-ui.select>
                     </x-ui.field>
                     <x-ui.field :etiqueta="__('Peso dentro del cómputo (%)')" para="peso" error="peso" requerido><x-ui.input id="peso" type="number" step="0.5" wire:model="peso" /></x-ui.field>
                 </div>

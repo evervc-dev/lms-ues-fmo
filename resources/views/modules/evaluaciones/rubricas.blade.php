@@ -9,7 +9,7 @@
             <x-ui.table>
                 <x-slot:cabecera><th>{{ __('Criterio') }}</th>@foreach ($r->criterios->first()?->niveles ?? [] as $n)<th class="text-right">{{ $n->name }}</th>@endforeach</x-slot:cabecera>
                 @foreach ($r->criterios as $c)
-                    <tr><td>{{ $c->name }}</td>@foreach ($c->niveles as $n)<td class="text-right">{{ rtrim(rtrim($n->points, '0'), '.') }}</td>@endforeach</tr>
+                    <tr><td>{{ $c->name }}</td>@foreach ($c->niveles as $n)<td class="text-right">{{ rtrim(rtrim(number_format((float) $n->points, 2, '.', ''), '0'), '.') }}</td>@endforeach</tr>
                 @endforeach
             </x-ui.table>
         </x-ui.card>

@@ -15,7 +15,7 @@
                 <div><dt class="text-texto-suave">{{ __('Política de entrega') }}</dt><dd>{{ __($politicas[$tarea->late_policy]) }}@if ($tarea->late_policy === 'grace_penalty') ({{ $tarea->late_penalty_percent }} %)@endif @if ($tarea->grace_until) · {{ __('hasta :f', ['f' => $fecha($tarea->grace_until)]) }}@endif</dd></div>
                 <div><dt class="text-texto-suave">{{ __('Archivos permitidos') }}</dt><dd>{{ $tarea->extensiones ? implode(', ', $tarea->extensiones) : __('cualquiera') }} · {{ __('máx. :n MB', ['n' => $tarea->max_file_mb]) }}</dd></div>
                 <div><dt class="text-texto-suave">{{ __('Intentos') }}</dt><dd>{{ $tarea->max_attempts }}</dd></div>
-                <div><dt class="text-texto-suave">{{ __('Peso') }}</dt><dd>{{ rtrim(rtrim($tarea->weight_percent, '0'), '.') }} % {{ __('del cómputo') }}</dd></div>
+                <div><dt class="text-texto-suave">{{ __('Peso') }}</dt><dd>{{ rtrim(rtrim(number_format((float) $tarea->weight_percent, 2, '.', ''), '0'), '.') }} % {{ __('del cómputo') }}</dd></div>
             </dl>
         </x-ui.card>
 

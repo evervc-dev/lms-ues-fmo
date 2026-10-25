@@ -291,3 +291,22 @@ it('renders the evaluation screens for their roles', function () {
     actingAs($e['coordinador'])->get(route('secciones.notas', ['seccion' => $e['ulid']]))->assertOk()->assertSeeText('Libro de calificaciones');
     actingAs($e['estudiante'])->get(route('secciones.tareas.crear', ['seccion' => $e['ulid']]))->assertForbidden();
 });
+
+it('shows whole weights and rubric points without cutting their trailing zeros', function () {
+    $e = escenario();
+    $c = computos($e);
+    actingAs($e['docente']);
+    app(CuestionarioService::class)->crearRubrica($e['docente'], 'Informe', [['nombre' => 'Contenido', 'maximo' => 10]]);
+    $tarea = tareaDe($e, $c[0], ['rubrica' => (int) DB::table('rubrics')->value('id')]);
+
+    // En SQLite un decimal entero llega como 30, no como 30.00: recortar ceros sin number_format lo dejaba en «3».
+    $this->get(route('secciones.actividades', ['seccion' => $e['ulid']]))->assertOk()
+        ->assertSeeText(['Cómputo 1 · 30 %', 'Cómputo 3 · 40 %', '50 % del cómputo']);
+    $this->get(route('secciones.tareas.show', ['seccion' => $e['ulid'], 'tarea' => $tarea]))->assertOk()->assertSeeText('50 % del cómputo');
+    $this->get(route('secciones.tareas.crear', ['seccion' => $e['ulid']]))->assertOk()->assertSeeText('(30 %)');
+    $this->get(route('secciones.notas', ['seccion' => $e['ulid']]))->assertOk()->assertSeeText('Cómputo 3 (40 %)');
+    $this->get(route('rubricas'))->assertOk()->assertSeeHtml('<td class="text-right">10</td>');
+    Livewire::test(Entregas::class, ['seccion' => $e['ulid'], 'tarea' => $tarea])->assertSee('Contenido (10 pts)');
+
+    actingAs($e['estudiante'])->get(route('secciones.notas', ['seccion' => $e['ulid']]))->assertOk()->assertSeeText(['Cómputo 3 · 40 %', '(50 %)']);
+});
