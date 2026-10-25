@@ -17,6 +17,8 @@
         "laravel/socialite": "^5.31",
         "laravel/tinker": "^2.10.1",
         "livewire/livewire": "^4.0",
+        "maennchen/zipstream-php": "^3.2",
+        "mews/purifier": "^3.4",
         "predis/predis": "^3.7",
         "spatie/laravel-permission": "^8.3"
     },

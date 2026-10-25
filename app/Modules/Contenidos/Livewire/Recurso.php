@@ -5,6 +5,7 @@ namespace App\Modules\Contenidos\Livewire;
 use App\Modules\Contenidos\Services\ContenidoService;
 use App\Support\Navegacion\PaginaDeSeccion;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -28,9 +29,16 @@ class Recurso extends Component
         $this->recursoUlid = $recurso;
         $this->datos = $contenidos->abrir(auth()->user(), $this->seccionId(), $recurso);
         $this->pdf = (string) ($this->datos['recurso']->pdf_mode ?? 'viewer');
+        // Solo quien edita carga el HTML en el estado del componente: al estudiante no le hace falta viajar con él.
+        $this->texto = $contenidos->puedeGestionar(auth()->user(), $this->seccionId())
+            ? (string) ($this->datos['recurso']->html_content ?? '')
+            : '';
     }
 
     public string $pdf = '';
+
+    /** Contenido de la página en el editor del docente (RF11). Lo sanea el Service al guardarlo. */
+    public string $texto = '';
 
     public function marcarLeido(ContenidoService $contenidos): void
     {
@@ -48,6 +56,38 @@ class Recurso extends Component
         $contenidos->cambiarModoPdf(auth()->user(), $this->seccionId(), (int) $this->datos()['recurso']->id, $this->pdf);
         $this->datos = [];
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Se actualizó cómo se abre el archivo.'));
+    }
+
+    /**
+     * El docente reescribe el contenido de una página ya publicada (RF11). El formato se valida aquí; el
+     * saneado del HTML y el permiso, en el Service.
+     */
+    public function editarPagina(ContenidoService $contenidos): void
+    {
+        $this->validate(['texto' => 'required|string|max:60000'], [], ['texto' => __('contenido')]);
+
+        $contenidos->editarPagina(auth()->user(), $this->seccionId(), (int) $this->datos()['recurso']->id, $this->texto);
+        $this->datos = [];
+        $this->texto = (string) ($this->datos()['recurso']->html_content ?? '');
+        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Se actualizó el contenido de la página.'));
+    }
+
+    /**
+     * Archivos de una carpeta agrupados por subcarpeta, para mostrar su estructura (RF11).
+     *
+     * @param  Collection<int, object>  $archivos
+     * @return array<string, array<int, object>>
+     */
+    public static function arbol(Collection $archivos): array
+    {
+        $grupos = [];
+        foreach ($archivos as $archivo) {
+            $directorio = dirname((string) $archivo->path);
+            $grupos[$directorio === '.' ? '' : $directorio][] = $archivo;
+        }
+        ksort($grupos);
+
+        return $grupos;
     }
 
     /**
@@ -79,6 +119,7 @@ class Recurso extends Component
             'esEstudiante' => auth()->user()->hasRole('estudiante'),
             'gestiona' => $contenidos->puedeGestionar(auth()->user(), $this->seccionId()),
             'modosPdf' => ContenidoService::MODOS_PDF,
+            'arbol' => self::arbol($datos['archivos']),
         ]);
     }
 }
