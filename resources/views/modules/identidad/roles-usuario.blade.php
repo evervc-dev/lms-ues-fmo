@@ -82,6 +82,10 @@
                         </div>
                     @endforeach
                 </dl>
+                @php($relevos = $this->relevos)
+                @foreach (array_intersect(array_keys($relevos), $marcados) as $rolRelevo)
+                    <div class="mt-4">@include('modules.identidad.partials.relevo', ['rol' => $rolRelevo, 'titular' => $relevos[$rolRelevo]])</div>
+                @endforeach
 
                 <x-ui.alert class="mt-4" tipo="aviso">{{ __('Los roles que usted no puede asignar no se tocan y conservan su asignación.') }}</x-ui.alert>
             </x-ui.card>

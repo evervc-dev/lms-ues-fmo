@@ -1,4 +1,4 @@
-{{-- Vista de sección › Asistencia (RF19, RF22). --}}
+{{-- Vista de sección › Asistencia (RF19, RF21, RF22). --}}
 @php($colores = ['present' => 'verde', 'late' => 'ambar', 'absent' => 'rojo', 'justified' => 'azul'])
 <div class="flex flex-col gap-5">
     <x-seccion.encabezado :resumen="$resumen" :pestanas="$pestanas" />
@@ -62,4 +62,6 @@
             </x-ui.table>
         </x-ui.card>
     @endif
+
+    <livewire:asistencia.clases-virtuales :seccion-id="$seccionId" :key="'clases-virtuales-'.$seccionId" />
 </div>

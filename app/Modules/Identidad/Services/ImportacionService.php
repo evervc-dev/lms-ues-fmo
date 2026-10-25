@@ -11,7 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Carga masiva de usuarios (RF04, Flujo Carga masiva de usuarios). Columnas: carnet, nombres, apellidos,
- * correo, rol, carrera, plan, ciclo. El Coordinador solo importa estudiantes de su carrera; Soporte, estudiantes
+ * correo, rol, carrera, plan, ciclo. El carné del estudiante sale del correo; la columna carnet es opcional y, si viene, debe
+ * coincidir. El Coordinador solo importa estudiantes de su carrera; Soporte, estudiantes
  * de cualquier carrera (ADR-037); el Administrador, cualquier rol. Hoy lee CSV; el Excel llega con su librería (y el proceso, a la cola
  * «importaciones»).
  */
@@ -33,7 +34,9 @@ class ImportacionService
         $filas = $this->leer($ruta);
         $carreras = DB::table('careers')->when($alcance === 'C', fn ($q) => $q->whereIn('id', $this->alcance->carreras($actor)))->pluck('id', 'code')->mapWithKeys(fn ($id, $c) => [mb_strtoupper($c) => (int) $id]);
         $existentes = DB::table('users')->pluck('institutional_email')->map(fn ($c) => mb_strtolower($c))->flip();
+        $carnesExistentes = DB::table('student_profiles')->pluck('student_code')->map(fn ($c) => mb_strtolower($c))->flip();
         $vistos = [];
+        $carnesVistos = [];
         $validas = collect();
         $errores = collect();
         $duplicados = 0;
@@ -42,9 +45,16 @@ class ImportacionService
             $correo = mb_strtolower(trim($f['correo'] ?? ''));
             $rol = mb_strtolower(trim($f['rol'] ?? 'estudiante')) ?: 'estudiante';
             $carrera = $carreras[mb_strtoupper(trim($f['carrera'] ?? ''))] ?? null;
+            // El carné sale del correo (ll22017@ues.edu.sv → ll22017); la columna carnet solo cuenta si el correo no da uno.
+            $carnet = mb_strtolower(trim($f['carnet'] ?? ''));
+            $delCorreo = AsignacionService::carneDeCorreo($correo);
+            $carne = $delCorreo ?? $carnet;
             $error = match (true) {
                 ! str_ends_with($correo, '@ues.edu.sv') => ['correo', __('El correo no es @ues.edu.sv')],
                 $existentes->has($correo) || isset($vistos[$correo]) => ['correo', __('El correo ya existe')],
+                $rol === 'estudiante' && $delCorreo !== null && $carnet !== '' && $carnet !== $delCorreo => ['carnet', __('El carnet no coincide con el correo (:carne)', ['carne' => $delCorreo])],
+                $rol === 'estudiante' && ($carne === '' || mb_strlen($carne) > 20) => ['carnet', __('Falta el carnet o tiene más de 20 caracteres')],
+                $rol === 'estudiante' && ($carnesExistentes->has($carne) || isset($carnesVistos[$carne])) => ['carnet', __('El carnet ya existe')],
                 ! in_array($rol, ['estudiante', 'docente', 'coordinador', 'jefe_departamento', 'administrador', 'soporte_tecnico'], true) => ['rol', __('El rol no existe')],
                 ! $controlTotal && $rol !== 'estudiante' => ['rol', __('Solo puede importar estudiantes')],
                 $rol === 'estudiante' && $carrera === null => ['carrera', __('La carrera no existe o no es suya')],
@@ -54,13 +64,16 @@ class ImportacionService
                 default => null,
             };
             if ($error) {
-                $error[1] === __('El correo ya existe') && $duplicados++;
+                in_array($error[1], [__('El correo ya existe'), __('El carnet ya existe')], true) && $duplicados++;
                 $errores->push(['fila' => $n + 2, 'campo' => $error[0], 'mensaje' => $error[1], 'datos' => $f]);
 
                 continue;
             }
             $vistos[$correo] = true;
-            $validas->push($f + ['_correo' => $correo, '_rol' => $rol, '_carrera' => $carrera]);
+            if ($rol === 'estudiante') {
+                $carnesVistos[$carne] = true;
+            }
+            $validas->push($f + ['_correo' => $correo, '_rol' => $rol, '_carrera' => $carrera, '_carne' => $carne]);
         }
 
         return ['validas' => $validas, 'errores' => $errores, 'duplicados' => $duplicados];
@@ -82,7 +95,7 @@ class ImportacionService
                 DB::table('users')->where('id', $usuario->id)->update(['import_batch_id' => $lote]);
                 $usuario->assignRole($f['_rol']);
                 if ($f['_rol'] === 'estudiante') {
-                    DB::table('student_profiles')->insert(['user_id' => $usuario->id, 'student_code' => mb_strtoupper(trim($f['carnet'] ?? '')) ?: null, 'created_at' => now(), 'updated_at' => now()]);
+                    DB::table('student_profiles')->insert(['user_id' => $usuario->id, 'student_code' => $f['_carne'], 'created_at' => now(), 'updated_at' => now()]);
                     DB::table('student_careers')->insert(['student_id' => $usuario->id, 'career_id' => $f['_carrera'],
                         'study_plan_id' => DB::table('study_plans')->where('career_id', $f['_carrera'])->where('name', trim($f['plan']))->value('id'),
                         'current_cycle' => (int) $f['ciclo'], 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]);

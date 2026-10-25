@@ -20,6 +20,31 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-25 · RF04 · Carné y correo desde la parte antes de la @, y aviso de relevo
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#385, sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** el carné del estudiante sale del correo institucional (`AsignacionService::carneDeCorreo()`: `ll22017@ues.edu.sv` → `ll22017`), al dar el rol Estudiante y en la carga masiva. Al crear una cuenta se escribe solo la parte antes de la @ y el formulario agrega `@ues.edu.sv`. Antes de dar una jefatura o una coordinación que ya tiene titular, el formulario avisa a quién se reemplazará (pasos 2 y 3).
+- **CP cubiertos:** CP-RF04-02, 03 y 12 (pruebas nuevas y ajustadas).
+- **Decisiones (usuario, 25/10/2026):**
+  - El carné se guarda en minúsculas, igual que el correo; los ya guardados en mayúsculas no se tocan y la unicidad no distingue mayúsculas.
+  - Solo se escribe a mano si el correo no da un carné válido (más de 20 caracteres). Un carné distinto del correo se rechaza; en la carga masiva la columna `carnet` es opcional.
+  - Un correo de otro dominio pegado en el alta no se recorta: se rechaza.
+- **Pendiente:** nada.
+
+### 2026-10-25 · RF21 · Asistencia virtual con el reporte de Meet (entrega 1 de 2)
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#453, sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** el docente programa la clase virtual (tema, inicio, duración y enlace de Meet a mano), sube el reporte de Meet en CSV o `.xlsx`, revisa la vista previa (Presentes, Ausentes y Sin asociar), asigna o descarta las filas sin asociar y confirma. Se crea la sesión de asistencia virtual cerrada y los registros con `method = meet` y `meet_percent`. `ReporteMeetService`, `App\Support\HojaCalculo`, el componente `ClasesVirtuales` en la pestaña Asistencia de la sección y la auditoría de `video_sessions` y `meet_reports` (`11_audit_meet.sql`).
+- **CP cubiertos:** CP-RF21-02 a 08 (`automatizado`).
+- **Decisiones (usuario, 24/10/2026):**
+  - RF21 va en dos entregas: esta, y Calendar con el OAuth del docente (CP-RF21-01, pestaña 52 de Mi perfil) cuando TI agregue el scope `calendar.events`.
+  - Lector propio de `.xlsx` sin dependencias ([[ADR-048 Lector propio de hojas para el reporte de Meet]], **pendiente**: se aparta de [[ADR-016 Paquetes]]).
+  - Columnas del reporte con alias en español e inglés, y la fecha de la primera hora de entrada (o de los metadatos) debe ser el día de la clase. Se ajustan cuando haya un reporte real.
+  - El estado de la clase (programada, en curso, finalizada) se calcula por la hora; el reporte solo se acepta en una clase finalizada.
+  - Un reporte nuevo reemplaza al vigente y recalcula a todos, salvo los registros `justified`; las correcciones manuales previas se sobrescriben y quedan en la auditoría. Para confirmar no deben quedar filas sin asociar.
+  - Una duración numérica menor que 1 es fracción de día de Excel; desde 1, minutos.
+- **Pendiente:** entrega 2 (Calendar, CP-RF21-01), recordatorio de sesiones sin reporte en el panel (RF24), cambio de modalidad → método (CP-RF32-02), probar los triggers nuevos en PostgreSQL (CI) y confirmar con TI el reporte de asistencia de Meet.
+
 ### 2026-10-24 · RF22, RF25, RF18, RF33 · Alertas de inasistencia, reportes por correo, avance por unidad y período
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno

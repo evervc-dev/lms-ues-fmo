@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Modules\Academica\Services\CargaAcademicaService;
+use App\Modules\Identidad\Livewire\CrearUsuario;
 use App\Modules\Identidad\Livewire\RolesUsuario;
 use App\Modules\Identidad\Livewire\UsuarioDetalle;
 use App\Modules\Identidad\Services\AsignacionService;
@@ -290,7 +291,7 @@ it('CP-RF04-12 exige carrera, plan de esa carrera, ciclo de 1 a 12 y carné úni
     $nuevo = usuarioCon('soporte_tecnico');
     $usuarios = app(UsuarioService::class);
     $roles = ['soporte_tecnico', 'estudiante'];
-    $datos = ['carrera' => $e['isi'], 'plan' => $e['plan'], 'ciclo' => 12, 'carne' => 'NV26001'];
+    $datos = ['carrera' => $e['isi'], 'plan' => $e['plan'], 'ciclo' => 12];
     actingAs($e['administrador']);
 
     expect(clavesDeErrorDeAsignacion(fn () => $usuarios->cambiarRoles($e['administrador'], $nuevo->id, $roles)))->toContain('asignaciones.estudiante')
@@ -306,8 +307,55 @@ it('CP-RF04-12 exige carrera, plan de esa carrera, ciclo de 1 a 12 y carné úni
 
     $carrera = DB::table('student_careers')->where('student_id', $nuevo->id)->where('status', 'active')->first();
     expect($nuevo->fresh()->hasRole('estudiante'))->toBeTrue()
-        ->and(DB::table('student_profiles')->where('user_id', $nuevo->id)->value('student_code'))->toBe('NV26001')
+        ->and(DB::table('student_profiles')->where('user_id', $nuevo->id)->value('student_code'))->toBe(AsignacionService::carneDeCorreo($nuevo->institutional_email))
         ->and([(int) $carrera->career_id, (int) $carrera->study_plan_id, (int) $carrera->current_cycle])->toBe([$e['isi'], $e['plan'], 12]);
+});
+
+it('CP-RF04-12 avisa a quién reemplaza antes de dar una jefatura o coordinación que ya tiene titular', function () {
+    $e = escenario();
+    $nuevo = DbContext::system(fn () => User::factory()->create(['institutional_email' => 'jr26001@ues.edu.sv']));
+    actingAs($e['administrador']);
+
+    $roles = Livewire::test(RolesUsuario::class, ['usuario' => $nuevo->id])->set('roles', ['jefe_departamento', 'coordinador'])->call('siguiente')
+        ->set('departamentoJefatura', $e['dia'])
+        ->assertSee(__('Se reemplazará a :nombre', ['nombre' => $e['jefe']->fullName()]))->assertSee($e['jefe']->institutional_email)
+        ->set('carreraCoordina', $e['isi'])
+        ->assertSee(__('Se reemplazará a :nombre', ['nombre' => $e['coordinador']->fullName()]));
+
+    expect(app(AsignacionService::class)->titularARelevar('jefe_departamento', $e['dia'], $e['jefe']->id))->toBeNull()
+        ->and(app(AsignacionService::class)->titularARelevar('docente', $e['dia'], $nuevo->id))->toBeNull();
+
+    $roles->call('siguiente')->assertSet('paso', 3)->assertSee(__('Se reemplazará a :nombre', ['nombre' => $e['jefe']->fullName()]))
+        ->call('guardar')->assertHasNoErrors();
+
+    expect($e['jefe']->fresh()->hasRole('jefe_departamento'))->toBeFalse()
+        ->and(DB::table('department_heads')->where('department_id', $e['dia'])->whereNull('valid_to')->value('user_id'))->toBe($nuevo->id);
+
+    Livewire::test(CrearUsuario::class)->set('correo', 'mr26004')->set('nombres', 'Marta')->set('apellidos', 'Ríos')->call('siguiente')
+        ->set('rolNuevo', 'coordinador')->set('carreraCoordina', $e['isi'])
+        ->assertSee(__('Se reemplazará a :nombre', ['nombre' => $nuevo->fresh()->fullName()]));
+});
+
+it('CP-RF04-12 toma el carné del correo institucional y solo pide escribirlo si el correo no da uno', function () {
+    $e = escenario();
+    $usuarios = app(UsuarioService::class);
+    $datos = ['carrera' => $e['isi'], 'plan' => $e['plan'], 'ciclo' => 1];
+    $conCarne = DbContext::system(fn () => User::factory()->create(['institutional_email' => 'LL22017@ues.edu.sv']));
+    $largo = DbContext::system(fn () => User::factory()->create(['institutional_email' => 'nombre.apellido.muy.largo@ues.edu.sv']));
+    actingAs($e['administrador']);
+
+    expect(clavesDeErrorDeAsignacion(fn () => $usuarios->cambiarRoles($e['administrador'], $conCarne->id, ['estudiante'], ['estudiante' => ['carne' => 'XX99999'] + $datos])))->toContain('asignaciones.estudiante.carne')
+        ->and(clavesDeErrorDeAsignacion(fn () => $usuarios->cambiarRoles($e['administrador'], $largo->id, ['estudiante'], ['estudiante' => $datos])))->toContain('asignaciones.estudiante.carne');
+
+    $usuarios->cambiarRoles($e['administrador'], $conCarne->id, ['estudiante'], ['estudiante' => $datos]);
+    $usuarios->cambiarRoles($e['administrador'], $largo->id, ['estudiante'], ['estudiante' => ['carne' => 'NA26001'] + $datos]);
+
+    expect(DB::table('student_profiles')->where('user_id', $conCarne->id)->value('student_code'))->toBe('ll22017')
+        ->and(DB::table('student_profiles')->where('user_id', $largo->id)->value('student_code'))->toBe('na26001')
+        ->and(AsignacionService::carneDeCorreo('gs21004@ues.edu.sv'))->toBe('gs21004');
+
+    Livewire::test(RolesUsuario::class, ['usuario' => DbContext::system(fn () => User::factory()->create(['institutional_email' => 'mc26003@ues.edu.sv']))->id])
+        ->set('roles', ['estudiante'])->call('siguiente')->assertSet('paso', 2)->assertSee('value="mc26003"', false);
 });
 
 it('CP-RF04-12 no modifica el carné, cambia de carrera dejando la anterior changed y no quita el rol con matrículas activas', function () {
@@ -389,7 +437,7 @@ it('CP-RF04-14 registra en audit_logs los cambios de perfiles, carreras, coordin
         'coordinador' => ['carrera' => $e['isi']],
         'jefe_departamento' => ['departamento' => $e['dia']],
     ]);
-    $usuarios->cambiarRoles($e['administrador'], $estudiante->id, ['estudiante'], ['estudiante' => ['carrera' => $e['isi'], 'plan' => $e['plan'], 'ciclo' => 1, 'carne' => 'NV26001']]);
+    $usuarios->cambiarRoles($e['administrador'], $estudiante->id, ['estudiante'], ['estudiante' => ['carrera' => $e['isi'], 'plan' => $e['plan'], 'ciclo' => 1]]);
     app(AsignacionService::class)->perfilEstudiante($e['administrador'], $e['estudiante']->id, ['carrera' => $otra['carrera'], 'plan' => $otra['plan'], 'ciclo' => 3, 'carne' => 'GS21004']);
 
     DbContext::auditScope(all: true);

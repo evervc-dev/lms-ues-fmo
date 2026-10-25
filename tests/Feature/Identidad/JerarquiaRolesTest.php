@@ -216,7 +216,7 @@ it('CP-RF04-18 lets technical support give the first role to an account without 
     actingAs($e['soporte']);
 
     $usuarios->actualizarDatos($e['soporte'], $sinRoles->id, ['nombres' => 'Kevin', 'apellidos' => 'Rodríguez']);
-    $usuarios->cambiarRoles($e['soporte'], $sinRoles->id, ['estudiante'], ['estudiante' => ['carrera' => $e['isi'], 'plan' => $e['plan'], 'ciclo' => 1, 'carne' => 'SR26001']]);
+    $usuarios->cambiarRoles($e['soporte'], $sinRoles->id, ['estudiante'], ['estudiante' => ['carrera' => $e['isi'], 'plan' => $e['plan'], 'ciclo' => 1]]);
 
     expect($sinRoles->fresh()->getRoleNames()->all())->toBe(['estudiante'])
         ->and($sinRoles->fresh()->first_name)->toBe('Kevin')

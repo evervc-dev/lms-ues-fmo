@@ -2,6 +2,7 @@
 
 namespace App\Modules\Identidad\Livewire;
 
+use App\Models\User;
 use App\Modules\Identidad\Livewire\Concerns\ConAsignacion;
 use App\Modules\Identidad\Services\JerarquiaService;
 use App\Modules\Identidad\Services\RolService;
@@ -90,5 +91,15 @@ class RolesUsuario extends Component
             'rolesDisponibles' => RolService::ROLES,
             'rolesAsignables' => $jerarquia->rolesAsignables(auth()->user()),
         ], intermedias: [['etiqueta' => $ficha['usuario']->fullName(), 'url' => route('usuarios.show', ['usuario' => $this->usuarioId])]]);
+    }
+
+    protected function correoDeAsignacion(): string
+    {
+        return (string) User::query()->whereKey($this->usuarioId)->value('institutional_email');
+    }
+
+    protected function usuarioDeAsignacion(): ?int
+    {
+        return $this->usuarioId;
     }
 }

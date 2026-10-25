@@ -71,6 +71,27 @@ it('CP-RF04-02 importa las filas válidas y resume creados, duplicados y rechaza
         ->and(DB::table('import_batch_errors')->count())->toBe(3);
 });
 
+it('CP-RF04-02 toma el carné del correo al importar y rechaza el carnet que no coincide o ya existe', function () {
+    $e = escenario();
+    actingAs($e['soporte']);
+    $archivo = csvDeImportacion([
+        ['', 'Laura', 'López', 'll22017@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1'],
+        ['LL22018', 'Lucía', 'Lara', 'll22018@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1'],
+        ['XX99999', 'Pedro', 'Paz', 'pp22019@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1'],
+        ['', 'Gabriel', 'Soto', 'GS21004@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1'],
+    ]);
+
+    $c = Livewire::test(ImportarUsuarios::class)->set('archivo', $archivo);
+    expect($c->get('previa')['validas'])->toBe(2)
+        ->and(collect($c->get('previa')['errores'])->pluck('campo')->all())->toBe(['carnet', 'carnet'])
+        ->and($c->get('previa')['duplicados'])->toBe(1);
+
+    $c->call('importar')->assertRedirect();
+    expect(DB::table('student_profiles')->join('users', 'users.id', '=', 'student_profiles.user_id')
+        ->whereIn('users.institutional_email', ['ll22017@ues.edu.sv', 'll22018@ues.edu.sv'])->orderBy('student_code')->pluck('student_code')->all())
+        ->toBe(['ll22017', 'll22018']);
+});
+
 it('shows each user only the help manuals of their roles', function () {
     $this->artisan('ayuda:sincronizar')->assertSuccessful();
     $e = escenario();

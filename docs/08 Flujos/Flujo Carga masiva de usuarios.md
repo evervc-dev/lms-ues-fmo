@@ -13,7 +13,7 @@ estado: revisado
 ## Formato (Excel, también se acepta CSV)
 | Columna | Obligatoria | Validación |
 |---|---|---|
-| `carnet` | Sí | Único, p. ej. `RR19118` |
+| `carnet` | No | Sale del correo (`rr19118@ues.edu.sv` → `rr19118`); si viene, debe coincidir. Único |
 | `nombres` | Sí | |
 | `apellidos` | Sí | |
 | `correo` | Sí | Único; termina en `@ues.edu.sv` |
