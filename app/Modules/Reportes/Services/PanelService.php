@@ -212,7 +212,8 @@ class PanelService
             'secciones' => $secciones->count(),
             'alertas' => DB::table('academic_alerts as a')->join('enrollments as e', 'e.id', '=', 'a.enrollment_id')->join('users as u', 'u.id', '=', 'e.student_id')
                 ->join('sections', 'sections.id', '=', 'e.section_id')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
-                ->whereIn('e.section_id', $secciones)->whereNull('a.closed_at')->orderByDesc('a.opened_at')->limit(5)
+                // El preventivo (85 %) solo avisa al estudiante; el docente ve desde el crítico (RF22, Flujo Alerta de inasistencias).
+                ->whereIn('e.section_id', $secciones)->whereNull('a.closed_at')->where('a.alert_type', '!=', 'attendance_85')->orderByDesc('a.opened_at')->limit(5)
                 ->get(['a.alert_type', 'u.first_name', 'u.last_name', 'subjects.code']),
         ];
     }
@@ -295,8 +296,9 @@ class PanelService
             'matricula' => DB::table('enrollments')->whereIn('section_id', $secciones)->where('status', 'active')->count(),
             'sinDocente' => DB::table('sections')->whereIn('id', $secciones)
                 ->whereNotExists(fn ($q) => $q->from('teaching_assignments as t')->whereColumn('t.section_id', 'sections.id')->whereNull('t.ended_at'))->count(),
+            // «En riesgo»: bajo el mínimo de asistencia del cómputo (RF22) o de reprobar por notas (RF17).
             'riesgo' => DB::table('academic_alerts as a')->join('enrollments as e', 'e.id', '=', 'a.enrollment_id')->whereIn('e.section_id', $secciones)
-                ->whereNull('a.closed_at')->distinct()->count('a.enrollment_id'),
+                ->whereNull('a.closed_at')->whereIn('a.alert_type', ['attendance_75', 'grade_risk'])->distinct()->count('a.enrollment_id'),
             'asistencia' => $asistencia === null ? null : (float) $asistencia,
         ];
     }

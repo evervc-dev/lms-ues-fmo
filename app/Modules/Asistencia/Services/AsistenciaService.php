@@ -3,7 +3,9 @@
 namespace App\Modules\Asistencia\Services;
 
 use App\Models\User;
+use App\Modules\Asistencia\Events\AlertaAsistenciaAbierta;
 use App\Modules\Asistencia\Events\ClaseCancelada;
+use App\Modules\Asistencia\Jobs\EvaluarAlertasAsistencia;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -24,6 +26,12 @@ class AsistenciaService
     public const ESTADOS = ['present' => 'Presente', 'late' => 'Tarde', 'absent' => 'Ausente', 'justified' => 'Justificada'];
 
     public const METODOS = ['qr' => 'QR', 'code' => 'Código', 'manual' => 'Manual', 'import' => 'Importado', 'meet' => 'Meet'];
+
+    /** Alertas de inasistencia (RF22): su ajuste en system_settings y el valor por omisión. */
+    public const ALERTAS = ['attendance_85' => 85, 'attendance_78' => 78, 'attendance_75' => 75];
+
+    /** Las que avisan al estudiante: preventiva y crítica. Bajo el mínimo solo se marca «en riesgo» (Flujo Alerta de inasistencias). */
+    public const ALERTAS_CON_AVISO = ['attendance_85', 'attendance_78'];
 
     public function __construct(private Alcance $alcance) {}
 
@@ -193,6 +201,8 @@ class AsistenciaService
                     'method' => 'manual', 'recorded_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
             }
         }, $existente ? 'attendance.corrected' : 'attendance.manual', $motivo);
+
+        EvaluarAlertasAsistencia::dispatch($seccionId);
     }
 
     /**
@@ -264,6 +274,8 @@ class AsistenciaService
             }
             DB::table('attendance_sessions')->where('id', $sesion->id)->update(['status' => 'closed', 'closed_at' => now(), 'updated_at' => now()]);
         }, 'attendance_session.closed');
+
+        EvaluarAlertasAsistencia::dispatch($seccionId);
     }
 
     public function justificar(User $estudiante, int $registroId, string $motivo, ?UploadedFile $documento): void
@@ -309,6 +321,10 @@ class AsistenciaService
                 DB::table('attendance_records')->where('id', $j->record_id)->update(['status' => 'justified', 'corrected_by' => $docente->id, 'correction_reason' => __('Justificación aceptada: :m', ['m' => $j->reason]), 'updated_at' => now()]);
             }
         }, $aceptar ? 'attendance.justification_accepted' : 'attendance.justification_rejected');
+
+        if ($aceptar) {
+            EvaluarAlertasAsistencia::dispatch($seccionId);
+        }
     }
 
     /**
@@ -369,6 +385,100 @@ class AsistenciaService
             'reason' => $motivo, 'status' => 'approved', 'requested_by' => $actor->id, 'approved_by' => $actor->id, 'created_at' => now(), 'updated_at' => now()]), 'class_cancellation.created', $motivo);
 
         ClaseCancelada::dispatch((int) $id);
+    }
+
+    /**
+     * Abre y cierra las alertas de inasistencia de las matrículas activas de la sección, por cómputo (RF22). Lo
+     * llama el job EvaluarAlertasAsistencia; es idempotente: con los mismos registros no cambia nada.
+     *
+     * Una alerta se abre cuando el porcentaje del cómputo baja del umbral y se cierra cuando lo vuelve a superar.
+     * El aviso al estudiante sale una sola vez por umbral y cómputo (RNF12): si la alerta se cerró y se vuelve a
+     * abrir, ya no avisa. Si de una vez cruza el preventivo y el crítico, sale un solo aviso, el crítico, y el
+     * preventivo queda como avisado.
+     *
+     * @return int Alertas abiertas en esta evaluación.
+     */
+    public function evaluarAlertas(int $seccionId): int
+    {
+        $umbrales = self::umbralesDeAlerta();
+        $porcentajes = DB::table('attendance_records as r')->join('attendance_sessions as s', 's.id', '=', 'r.session_id')
+            ->join('enrollments as e', 'e.id', '=', 'r.enrollment_id')->where('r.section_id', $seccionId)->where('e.status', 'active')
+            ->groupBy('r.enrollment_id', 's.grading_component_id')
+            ->get(['r.enrollment_id', 's.grading_component_id', DB::raw(self::porcentajeSql().' as porcentaje')]);
+        $abiertas = DB::table('academic_alerts')->whereIn('enrollment_id', $porcentajes->pluck('enrollment_id')->unique())
+            ->whereIn('alert_type', array_keys($umbrales))->whereNull('closed_at')->get();
+
+        $nuevas = DbContext::system(function () use ($porcentajes, $abiertas, $umbrales) {
+            $nuevas = [];
+            foreach ($porcentajes as $p) {
+                $porcentaje = $p->porcentaje === null ? null : (float) $p->porcentaje;
+                $aviso = null;
+                foreach ($umbrales as $tipo => $umbral) {
+                    $abierta = $abiertas->first(fn ($a) => (int) $a->enrollment_id === (int) $p->enrollment_id && $a->alert_type === $tipo
+                        && (int) $a->grading_component_id === (int) $p->grading_component_id);
+                    $baja = $porcentaje !== null && $porcentaje < $umbral;
+
+                    if ($baja && ! $abierta) {
+                        $avisada = DB::table('academic_alerts')->where('enrollment_id', $p->enrollment_id)->where('alert_type', $tipo)
+                            ->where('grading_component_id', $p->grading_component_id)->whereNotNull('notified_at')->exists();
+                        $avisar = in_array($tipo, self::ALERTAS_CON_AVISO, true) && ! $avisada;
+                        $id = DB::table('academic_alerts')->insertGetId(['enrollment_id' => $p->enrollment_id, 'alert_type' => $tipo,
+                            'grading_component_id' => $p->grading_component_id, 'opened_at' => now(), 'notified_at' => $avisar ? now() : null]);
+                        if ($avisar) {
+                            // Los umbrales van de menos a más grave: el último que se abre es el que se avisa.
+                            $aviso = [$id, $porcentaje];
+                        }
+                    }
+                    if (! $baja && $abierta) {
+                        DB::table('academic_alerts')->where('id', $abierta->id)->update(['closed_at' => now()]);
+                    }
+                }
+                if ($aviso !== null) {
+                    $nuevas[] = $aviso;
+                }
+            }
+
+            return $nuevas;
+        }, 'academic_alert.evaluated');
+
+        foreach ($nuevas as [$id, $porcentaje]) {
+            AlertaAsistenciaAbierta::dispatch((int) $id, $porcentaje);
+        }
+
+        return count($nuevas);
+    }
+
+    /**
+     * Umbrales vigentes de las alertas (RF22): preventivo y crítico de `attendance_alert_thresholds` y el mínimo de
+     * `min_attendance_percent`, con 85, 78 y 75 si faltan.
+     *
+     * @return array<string, float>
+     */
+    public static function umbralesDeAlerta(): array
+    {
+        $ajuste = fn (string $clave) => json_decode((string) DB::table('system_settings')->where('key', $clave)->value('value'), true);
+        [$preventivo, $critico] = array_pad((array) ($ajuste('attendance_alert_thresholds') ?? []), 2, null);
+
+        return [
+            'attendance_85' => (float) ($preventivo ?? self::ALERTAS['attendance_85']),
+            'attendance_78' => (float) ($critico ?? self::ALERTAS['attendance_78']),
+            'attendance_75' => (float) ($ajuste('min_attendance_percent') ?? self::ALERTAS['attendance_75']),
+        ];
+    }
+
+    /**
+     * Secciones del período activo que alcanza una cancelación (RF32): la sección, las de una carrera o todas.
+     *
+     * @return Collection<int, int>
+     */
+    public static function seccionesDeCancelacion(object $cancelacion): Collection
+    {
+        return DB::table('sections')->join('academic_periods as p', 'p.id', '=', 'sections.period_id')->where('p.status', 'active')
+            ->when($cancelacion->scope === 'section', fn ($q) => $q->where('sections.id', $cancelacion->section_id))
+            ->when($cancelacion->scope === 'career', fn ($q) => $q->whereIn('sections.subject_id', DB::table('career_subjects')
+                ->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
+                ->where('study_plans.career_id', $cancelacion->career_id)->select('career_subjects.subject_id')))
+            ->pluck('sections.id')->map(fn ($id) => (int) $id);
     }
 
     /**

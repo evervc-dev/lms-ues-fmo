@@ -14,7 +14,7 @@ Casos derivados de los criterios de aceptación de [[RF33]]. Nivel: **feature**.
 
 | ID | Caso (Dado / Cuando / Entonces) | Estado |
 |---|---|---|
-| CP-RF33-01 | **Dado** el Jefe, **entonces** ve los indicadores de los docentes de su departamento, filtrables por período. | pendiente |
+| CP-RF33-01 | **Dado** el Jefe, **entonces** ve los indicadores de los docentes de su departamento, filtrables por período. | automatizado |
 | CP-RF33-02 | **Dado** un docente, **entonces** su puntualidad se calcula como los minutos entre el inicio programado de la clase y la apertura de la sesión de asistencia. | pendiente |
 | CP-RF33-03 | **Dado** el tiempo de revisión, **entonces** se mide desde la entrega hasta la publicación de la nota. | pendiente |
 | CP-RF33-04 | **Dado** el panel, **entonces** se exporta a Excel o PDF ([[RF25]]). | pendiente |

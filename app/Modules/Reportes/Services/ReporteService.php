@@ -5,8 +5,11 @@ namespace App\Modules\Reportes\Services;
 use App\Models\User;
 use App\Modules\Academica\Services\PeriodoService;
 use App\Modules\Asistencia\Services\AsistenciaService;
+use App\Modules\Reportes\Notifications\ReporteProgramado;
 use App\Support\Alcance;
 use App\Support\DbContext;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -93,6 +96,79 @@ class ReporteService
         $siguiente = $frecuencia === 'weekly' ? now()->next('Monday')->setTime(7, 0) : now()->addMonth()->startOfMonth()->setTime(7, 0);
         DbContext::run(fn () => DB::table('scheduled_reports')->insert(['user_id' => $usuario->id, 'report_type' => $tipo, 'filters' => json_encode([]), 'frequency' => $frecuencia,
             'next_run_at' => $siguiente, 'created_at' => now(), 'updated_at' => now()]), 'report.scheduled');
+    }
+
+    /**
+     * Contenido CSV del reporte, con BOM para que Excel abra bien los acentos.
+     *
+     * @param  array{columnas: array<int, string>, filas: Collection<int, array<int, mixed>>}  $reporte
+     */
+    public static function csv(array $reporte): string
+    {
+        $salida = fopen('php://temp', 'r+');
+        fwrite($salida, "\xEF\xBB\xBF");
+        fputcsv($salida, $reporte['columnas']);
+        foreach ($reporte['filas'] as $fila) {
+            fputcsv($salida, $fila);
+        }
+        rewind($salida);
+        $contenido = (string) stream_get_contents($salida);
+        fclose($salida);
+
+        return $contenido;
+    }
+
+    /**
+     * Genera los reportes programados que ya tocan y se los manda por correo a quien los programó (RF25). Lo corre
+     * el job EnviarReportesProgramados en la cola «reportes».
+     *
+     * Idempotente: cada reporte se toma con la fila bloqueada y su próxima fecha avanza en la misma transacción,
+     * así que repetir el job no lo envía dos veces. Si quien lo programó ya no tiene permiso, no se envía.
+     *
+     * @return int Reportes enviados.
+     */
+    public function enviarProgramados(): int
+    {
+        $enviados = 0;
+        foreach (DB::table('scheduled_reports')->where('next_run_at', '<=', now())->pluck('id') as $id) {
+            $envio = DbContext::system(function () use ($id) {
+                $programado = DB::table('scheduled_reports')->where('id', $id)->where('next_run_at', '<=', now())->lockForUpdate()->first();
+                if ($programado === null) {
+                    return null;
+                }
+                DB::table('scheduled_reports')->where('id', $id)->update(['next_run_at' => self::siguiente($programado->frequency, Carbon::parse($programado->next_run_at)), 'updated_at' => now()]);
+
+                return $programado;
+            }, 'report.scheduled_run');
+            $usuario = $envio ? User::query()->where('is_active', true)->find($envio->user_id) : null;
+            if ($usuario === null || ! array_key_exists($envio->report_type, self::TIPOS)) {
+                continue;
+            }
+
+            try {
+                $reporte = $this->generar($usuario, $envio->report_type);
+            } catch (AuthorizationException) {
+                continue;
+            }
+            $usuario->notify(new ReporteProgramado($envio->report_type, self::csv($reporte), count($reporte['filas'])));
+            $enviados++;
+        }
+
+        return $enviados;
+    }
+
+    /**
+     * Próxima fecha de un reporte programado: el lunes siguiente o el primer día del mes siguiente, a las 7:00, y
+     * siempre en el futuro aunque el programador haya estado detenido.
+     */
+    private static function siguiente(string $frecuencia, Carbon $desde): Carbon
+    {
+        $proxima = $desde->copy();
+        do {
+            $proxima = $frecuencia === 'weekly' ? $proxima->next('Monday')->setTime(7, 0) : $proxima->addMonthNoOverflow()->startOfMonth()->setTime(7, 0);
+        } while ($proxima->lte(now()));
+
+        return $proxima;
     }
 
     public function cancelarProgramado(User $usuario, int $id): void

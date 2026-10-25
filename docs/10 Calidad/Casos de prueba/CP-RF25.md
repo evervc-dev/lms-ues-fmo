@@ -5,7 +5,7 @@ nombre: Reportes y exportación de datos
 prioridad: Media
 nivel: feature
 casos: 2
-estado: pendiente
+estado: automatizado
 ---
 
 # CP-RF25 · Reportes y exportación de datos
@@ -14,7 +14,7 @@ Casos derivados de los criterios de aceptación de [[RF25]]. Nivel: **feature**.
 
 | ID | Caso (Dado / Cuando / Entonces) | Estado |
 |---|---|---|
-| CP-RF25-01 | **Dado** un docente, **cuando** genera un reporte, **entonces** solo incluye sus secciones. | pendiente |
-| CP-RF25-02 | **Dado** un reporte programado, **entonces** se genera en segundo plano y se envía por correo. | pendiente |
+| CP-RF25-01 | **Dado** un docente, **cuando** genera un reporte, **entonces** solo incluye sus secciones. | automatizado |
+| CP-RF25-02 | **Dado** un reporte programado, **entonces** se genera en segundo plano y se envía por correo. | automatizado |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF25-01 …')`.

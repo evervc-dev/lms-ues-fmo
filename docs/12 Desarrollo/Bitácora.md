@@ -20,6 +20,22 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-24 · RF22, RF25, RF18, RF33 · Alertas de inasistencia, reportes por correo, avance por unidad y período
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** Plan H3-a.
+  - **RF22:** `AsistenciaService::evaluarAlertas()` abre y cierra las alertas de `academic_alerts` por matrícula y cómputo, con los umbrales de `system_settings` (85 y 78, y el mínimo de 75). Lo llama el job `EvaluarAlertasAsistencia` (cola `default`, único por sección hasta que corre) al cerrar una sesión, al corregir un registro, al aceptar una justificación y al aprobar una cancelación. El aviso `academic_alert.opened` sale por el evento `AlertaAsistenciaAbierta`. Antes **nadie escribía** en esa tabla, así que los paneles y el reporte de bajo rendimiento siempre estaban vacíos.
+  - **RF25:** el job `EnviarReportesProgramados` (cola `reportes`, cada hora) genera los reportes programados que ya tocan y los manda por correo con el CSV adjunto (`ReporteProgramado`). La exportación y el correo comparten `ReporteService::csv()`.
+  - **RF18:** barra de avance por unidad (slot `resumen` de `x-ui.accordion.item`).
+  - **RF33:** filtro por período (el activo y los cerrados) en desempeño docente y su exportación.
+- **CP cubiertos:** CP-RF18-01 y 03; CP-RF22-01 a 06; CP-RF25-01 y 02; CP-RF33-01. **RF22 y RF25 quedan `implementado`.**
+- **Decisiones:**
+  - El aviso de cada umbral sale una sola vez por cómputo: si la alerta se cierra porque el estudiante se recupera y luego se vuelve a abrir, ya no avisa (`notified_at` de la alerta anterior). Si cruza 85 % y 78 % de una vez, sale solo el crítico.
+  - Bajo 75 % no sale un aviso aparte: se marca «en riesgo» en los paneles (Flujo Alerta de inasistencias).
+  - El panel del docente muestra las alertas desde el umbral crítico (no el preventivo de 85 %), y el «en riesgo» del Coordinador cuenta solo `attendance_75` y `grade_risk`.
+  - El reporte programado es una notificación solo por correo, no un aviso de la bandeja: no hay clave para él en el catálogo de avisos. No se envía a una cuenta desactivada ni a quien perdió el permiso. Su próxima fecha avanza al tomarlo, así que el job no lo envía dos veces.
+- **Pendiente (decisiones de H3):** RF33-02 y 03 (el código mide la puntualidad y el tiempo de revisión distinto de lo que piden los casos; la pantalla ya los marca como provisionales), RF33-04 (Excel o PDF), RF10-01 y 02 (qué son «ingresados» y «egresados», y dónde se guarda el ajuste de grupos), RF18-02 (`completion_rule`, Plan 5) y RF21 (Meet: Calendar y lectura de Excel).
+
 ### 2026-10-24 · H2 · Pruebas de matrícula, notas y foro; avisos, cupo bloqueado y días cancelados
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno

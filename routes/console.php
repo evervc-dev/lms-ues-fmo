@@ -4,6 +4,7 @@ use App\Modules\Asistencia\Jobs\PurgarTokensQr;
 use App\Modules\Contenidos\Jobs\PurgarPapelera;
 use App\Modules\Evaluaciones\Jobs\AvisarRevisionesDisponibles;
 use App\Modules\Evaluaciones\Jobs\CerrarIntentosVencidos;
+use App\Modules\Reportes\Jobs\EnviarReportesProgramados;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -23,3 +24,6 @@ Schedule::job(new PurgarTokensQr)->dailyAt('03:00')->withoutOverlapping();
 
 // Vacía la papelera de contenidos: lo eliminado hace más de 30 días y su archivo del disco (RF11).
 Schedule::job(new PurgarPapelera)->dailyAt('03:30')->withoutOverlapping();
+
+// Envía por correo los reportes programados que ya tocan: semanales los lunes y mensuales el día 1, a las 7:00 (RF25).
+Schedule::job(new EnviarReportesProgramados)->hourly()->withoutOverlapping();

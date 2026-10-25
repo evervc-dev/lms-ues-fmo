@@ -43,6 +43,24 @@ it('CP-RF18-01 muestra las unidades al estudiante matriculado y cuenta como comp
     expect(DB::table('resource_progress')->where('enrollment_id', $e['matricula'])->where('resource_id', $c['recurso'])->value('origin'))->toBe('manual');
 });
 
+it('CP-RF18-03 muestra al estudiante una barra con el avance de cada unidad', function () {
+    $e = escenario();
+    $primera = unidadDeContenidos($e['seccion'], 'Unidad 1 · Fundamentos');
+    $segunda = unidadDeContenidos($e['seccion'], 'Unidad 2 · Recursividad', 2);
+    $leido = recursoEnUnidad($primera, ['title' => 'Lectura 1']);
+    recursoEnUnidad($primera, ['title' => 'Lectura 2', 'position' => 2]);
+    recursoEnUnidad($segunda, ['title' => 'Lectura 3']);
+    DbContext::system(fn () => DB::table('resource_progress')->insert(['resource_id' => $leido['id'], 'enrollment_id' => $e['matricula'], 'origin' => 'manual']));
+    actingAs($e['estudiante']);
+
+    Livewire::test(ContenidosSeccion::class, ['seccion' => $e['ulid']])
+        ->assertSeeHtml('aria-label="Avance de Unidad 1 · Fundamentos"')->assertSeeHtml('aria-valuenow="50"')
+        ->assertSeeHtml('aria-label="Avance de Unidad 2 · Recursividad"')->assertSeeHtml('aria-valuenow="0"');
+
+    actingAs($e['docente']);
+    Livewire::test(ContenidosSeccion::class, ['seccion' => $e['ulid']])->assertDontSeeHtml('aria-label="Avance de Unidad 1');
+});
+
 it('CP-RF13-01 registra con fecha y hora la apertura del recurso y completa el automático', function () {
     $e = escenario();
     $c = unidadConRecurso($e, 'automatic');

@@ -27,15 +27,8 @@ class Reportes extends Component
     {
         $reporte = $reportes->generar(auth()->user(), $this->tipo);
 
-        return response()->streamDownload(function () use ($reporte) {
-            $salida = fopen('php://output', 'w');
-            fwrite($salida, "\xEF\xBB\xBF"); // BOM: Excel abre bien los acentos.
-            fputcsv($salida, $reporte['columnas']);
-            foreach ($reporte['filas'] as $fila) {
-                fputcsv($salida, $fila);
-            }
-            fclose($salida);
-        }, "reporte-{$this->tipo}-".now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return response()->streamDownload(fn () => print (ReporteService::csv($reporte)),
+            "reporte-{$this->tipo}-".now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function programar(ReporteService $reportes): void
