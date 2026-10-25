@@ -4,6 +4,7 @@ namespace App\Modules\Identidad\Services;
 
 use App\Models\User;
 use App\Support\Alcance;
+use App\Support\Busqueda;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -26,22 +27,42 @@ class UsuarioService
     public function __construct(private Alcance $alcance, private AsignacionService $asignaciones, private JerarquiaService $jerarquia) {}
 
     /**
-     * @param  array{buscar?: string, rol?: string, estado?: string}  $filtros
+     * El filtro «telefono» mira el teléfono de asistencia de los estudiantes con carrera activa (RF27): es el
+     * detalle de la tarjeta «Estudiantes sin teléfono» del panel de Soporte, así que cuenta lo mismo que ella.
+     *
+     * @param  array{buscar?: string, rol?: string, estado?: string, telefono?: string}  $filtros
      */
     public function listar(User $actor, array $filtros, int $porPagina = 20): LengthAwarePaginator
     {
         $alcance = $this->alcance->exigir($actor, 'usuarios.ver');
-        $buscar = mb_strtolower(trim($filtros['buscar'] ?? ''));
+        $buscar = trim($filtros['buscar'] ?? '');
+        $correo = mb_strtolower($buscar);
+        $telefono = $filtros['telefono'] ?? '';
 
         return User::query()->with('roles')
-            ->when($alcance !== 'G', fn ($q) => $this->soloPersonal($q, $actor, $buscar))
-            ->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(institutional_email) like ?', ["%{$buscar}%"])
-                ->orWhereRaw("lower(first_name || ' ' || last_name) like ?", ["%{$buscar}%"])))
+            ->when($alcance !== 'G', fn ($q) => $this->soloPersonal($q, $actor, $correo))
+            ->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw("lower(institutional_email) like ? escape '\'", [Busqueda::fragmento($buscar)])
+                ->orWhere(Busqueda::porNombre($buscar, ['first_name', 'last_name']))))
             ->when($filtros['rol'] ?? null, fn ($q, $rol) => $rol === self::SIN_ROL ? $q->doesntHave('roles') : $q->role($rol))
             ->when(($filtros['estado'] ?? '') === 'activos', fn ($q) => $q->where('is_active', true))
             ->when(($filtros['estado'] ?? '') === 'inactivos', fn ($q) => $q->where('is_active', false))
+            ->when(in_array($telefono, ['sin', 'con'], true), fn ($q) => $this->porTelefono($q, $telefono))
             ->orderBy('last_name')->orderBy('first_name')
             ->paginate($porPagina);
+    }
+
+    /**
+     * Estudiantes con carrera activa que tienen («con») o no tienen («sin») teléfono de asistencia activo.
+     *
+     * @param  Builder<User>  $consulta
+     * @return Builder<User>
+     */
+    private function porTelefono(Builder $consulta, string $filtro): Builder
+    {
+        $activos = DB::table('student_devices')->where('status', 'active')->select('student_id');
+
+        return $consulta->whereIn('id', DB::table('student_careers')->where('status', 'active')->select('student_id'))
+            ->when($filtro === 'sin', fn ($q) => $q->whereNotIn('id', $activos), fn ($q) => $q->whereIn('id', $activos));
     }
 
     /**

@@ -10,6 +10,9 @@
 | muestra una sola vez, en el primero. Las rutas que aún no existen se
 | muestran deshabilitadas («Pronto»).
 |
+| «contador» es la clave de App\Support\Navegacion\Contadores con la que se
+| calcula el número de pendientes que acompaña a la opción.
+|
 */
 
 return [
@@ -85,9 +88,9 @@ return [
             'titulo' => 'Soporte',
             'rol' => 'soporte_tecnico',
             'opciones' => [
-                ['clave' => 'solicitudes-de-dispositivo', 'etiqueta' => 'Solicitudes de dispositivo', 'ruta' => 'dispositivos', 'permiso' => 'dispositivos.gestionar', 'icono' => 'device-phone-mobile'],
+                ['clave' => 'solicitudes-de-dispositivo', 'etiqueta' => 'Solicitudes de dispositivo', 'ruta' => 'dispositivos', 'permiso' => 'dispositivos.gestionar', 'icono' => 'device-phone-mobile', 'contador' => 'dispositivos-pendientes'],
                 ['clave' => 'diagnostico-de-asistencia', 'etiqueta' => 'Diagnóstico de asistencia', 'ruta' => 'asistencia.diagnostico', 'permiso' => 'asistencia.diagnostico.ver', 'icono' => 'signal'],
-                ['clave' => 'usuarios', 'etiqueta' => 'Usuarios (consulta)', 'ruta' => 'usuarios', 'permiso' => 'usuarios.ver', 'icono' => 'users'],
+                ['clave' => 'usuarios', 'etiqueta' => 'Usuarios', 'ruta' => 'usuarios', 'permiso' => 'usuarios.ver', 'icono' => 'users'],
                 ['clave' => 'importar-estudiantes', 'etiqueta' => 'Importar estudiantes', 'ruta' => 'usuarios.importar', 'permiso' => 'usuarios.importar', 'icono' => 'arrow-up-tray'],
             ],
         ],

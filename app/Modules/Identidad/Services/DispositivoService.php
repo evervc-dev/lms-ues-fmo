@@ -8,6 +8,8 @@ use App\Modules\Identidad\Models\DeviceEvent;
 use App\Modules\Identidad\Models\StudentDevice;
 use App\Modules\Identidad\Notifications\DispositivoCambioAprobado;
 use App\Modules\Identidad\Notifications\DispositivoCambioRechazado;
+use App\Modules\Identidad\Notifications\DispositivoCambioResuelto;
+use App\Modules\Identidad\Notifications\DispositivoCambioSolicitado;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -18,7 +20,11 @@ use Illuminate\Validation\ValidationException;
 /**
  * Teléfono de asistencia (RF27, Flujo Registro y cambio de dispositivo, ADR-045).
  * El estudiante registra su teléfono (token de dispositivo) y solicita el cambio; Soporte aprueba (revoca el
- * anterior) o rechaza con motivo, y en ambos casos se avisa al estudiante.
+ * anterior) o rechaza con motivo (que queda en `resolution_note` y se ve en «Resueltas»), y en ambos casos se
+ * avisa al estudiante.
+ *
+ * Quienes atienden la bandeja (`dispositivos.gestionar`) también reciben aviso: cuando llega una solicitud
+ * (`device_request.pending`) y cuando otra persona del equipo la resuelve (`device_request.resolved`).
  */
 class DispositivoService
 {
@@ -86,7 +92,7 @@ class DispositivoService
             ->when($estado === 'pending', fn ($q) => $q->where('r.status', 'pending'), fn ($q) => $q->where('r.status', '!=', 'pending'))
             ->orderBy($estado === 'pending' ? 'r.created_at' : 'r.resolved_at', $estado === 'pending' ? 'asc' : 'desc')
             ->limit(100)
-            ->get(['r.id', 'r.student_id', 'r.reason', 'r.status', 'r.created_at', 'r.resolved_at', 'r.justification_path',
+            ->get(['r.id', 'r.student_id', 'r.reason', 'r.status', 'r.created_at', 'r.resolved_at', 'r.resolution_note', 'r.justification_path',
                 'u.first_name', 'u.last_name', 'u.institutional_email', 'p.student_code',
                 DB::raw("s.first_name || ' ' || s.last_name as resuelta_por")]);
     }
@@ -119,6 +125,7 @@ class DispositivoService
         }, 'device.change_approved');
 
         $this->notificaciones->enviar([$solicitud->student_id], new DispositivoCambioAprobado($solicitud->id, route('perfil.dispositivo')));
+        $this->avisarAlEquipo($actor, $solicitud, aprobada: true);
     }
 
     public function rechazar(User $actor, int $solicitudId, string $motivo): void
@@ -127,9 +134,10 @@ class DispositivoService
         $solicitud = $this->pendiente($solicitudId);
 
         DbContext::run(fn () => DB::table('device_change_requests')->where('id', $solicitud->id)
-            ->update(['status' => 'rejected', 'resolved_by' => $actor->id, 'resolved_at' => now(), 'updated_at' => now()]), 'device.change_rejected', $motivo);
+            ->update(['status' => 'rejected', 'resolved_by' => $actor->id, 'resolved_at' => now(), 'resolution_note' => $motivo, 'updated_at' => now()]), 'device.change_rejected', $motivo);
 
         $this->notificaciones->enviar([$solicitud->student_id], new DispositivoCambioRechazado($solicitud->id, $motivo, route('perfil.dispositivo')));
+        $this->avisarAlEquipo($actor, $solicitud, aprobada: false);
     }
 
     /**
@@ -146,10 +154,40 @@ class DispositivoService
             throw ValidationException::withMessages(['justificacion' => __('Cambió de teléfono hace menos de 30 días: adjunte una justificación.')]);
         }
 
-        DbContext::run(fn () => DB::table('device_change_requests')->insert([
+        $solicitudId = DbContext::run(fn () => DB::table('device_change_requests')->insertGetId([
             'student_id' => $estudiante->id, 'reason' => $motivo, 'justification_path' => $justificacion, 'status' => 'pending',
             'created_at' => now(), 'updated_at' => now(),
         ]), 'device.change_requested');
+
+        $this->notificaciones->enviar(
+            $this->equipoDeSoporte(),
+            new DispositivoCambioSolicitado((int) $solicitudId, $estudiante->fullName(), $motivo, route('dispositivos')),
+        );
+    }
+
+    /**
+     * Avisa del cierre de la solicitud a los demás de la bandeja: quien la resolvió ya lo sabe.
+     */
+    private function avisarAlEquipo(User $actor, object $solicitud, bool $aprobada): void
+    {
+        $estudiante = User::query()->find($solicitud->student_id);
+
+        $this->notificaciones->enviar(
+            $this->equipoDeSoporte($actor->id),
+            new DispositivoCambioResuelto((int) $solicitud->id, $estudiante?->fullName() ?? '', $actor->fullName(), $aprobada, route('dispositivos')),
+        );
+    }
+
+    /**
+     * Cuentas activas que atienden las solicitudes de dispositivo, sin la indicada.
+     *
+     * @return array<int, int>
+     */
+    private function equipoDeSoporte(?int $excepto = null): array
+    {
+        return User::query()->permission('dispositivos.gestionar')->where('is_active', true)
+            ->when($excepto !== null, fn ($q) => $q->whereKeyNot($excepto))
+            ->pluck('id')->all();
     }
 
     private function cambioReciente(int $estudianteId): bool

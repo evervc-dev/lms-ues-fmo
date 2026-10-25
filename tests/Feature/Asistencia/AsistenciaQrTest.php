@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Modules\Asistencia\Jobs\PurgarTokensQr;
+use App\Modules\Asistencia\Livewire\DiagnosticoAsistencia;
 use App\Modules\Asistencia\Livewire\EscanearQr;
 use App\Modules\Asistencia\Livewire\ProyectarQr;
 use App\Modules\Asistencia\Services\AsistenciaQrService;
@@ -460,7 +461,7 @@ it('CP-RF20-11 muestra a Soporte los intentos con su motivo y sin coordenadas', 
     escanear($e, qrProyectado($e), null, null);
     actingAs($e['soporte']);
 
-    $intentos = app(DiagnosticoService::class)->intentos($e['soporte'], 'GS21004');
+    $intentos = app(DiagnosticoService::class)->intentos($e['soporte'], ['buscar' => 'GS21004']);
     $deHoy = app(DiagnosticoService::class)->intentos($e['soporte']);
 
     expect($intentos)->toHaveCount(1)
@@ -682,3 +683,65 @@ it('CP-RF20-04 acota la rotación del parámetro a 5–30 segundos al abrir la s
 
     expect((int) DB::table('attendance_sessions')->where('ulid', $ulid)->value('qr_rotation_seconds'))->toBe($esperado);
 })->with([[0, 5], [90, 30]]);
+
+/**
+ * Intento de un estudiante con nombre conocido, para probar la búsqueda y los filtros del diagnóstico.
+ *
+ * @param  array<string, mixed>  $e
+ */
+function intentoDe(array $e, string $nombre, string $apellido, string $resultado, ?Carbon $cuando = null): User
+{
+    $estudiante = usuarioCon('estudiante');
+
+    return DbContext::system(function () use ($e, $estudiante, $nombre, $apellido, $resultado, $cuando) {
+        DB::table('users')->where('id', $estudiante->id)->update(['first_name' => $nombre, 'last_name' => $apellido]);
+        DB::table('attendance_scan_attempts')->insert([
+            'session_id' => DB::table('attendance_sessions')->where('ulid', $e['sesion'])->value('id'),
+            'student_id' => $estudiante->id, 'result' => $resultado, 'occurred_at' => $cuando ?? now(),
+        ]);
+
+        return $estudiante->refresh();
+    });
+}
+
+it('CP-RF20-13 busca al estudiante por el inicio de cada palabra del nombre, no por cualquier parte', function () {
+    $e = escenarioQr();
+    intentoDe($e, 'Jan Carlos', 'Pérez', 'out_of_range');
+    intentoDe($e, 'Alejandra', 'Gómez', 'token_expired');
+    actingAs($e['soporte']);
+
+    $jan = app(DiagnosticoService::class)->intentos($e['soporte'], ['buscar' => 'Jan']);
+
+    expect($jan)->toHaveCount(1)
+        ->and($jan->first()->first_name)->toBe('Jan Carlos')
+        ->and(app(DiagnosticoService::class)->intentos($e['soporte'], ['buscar' => 'pérez jan']))->toHaveCount(1)
+        ->and(app(DiagnosticoService::class)->intentos($e['soporte'], ['buscar' => 'ale']))->toHaveCount(1)
+        ->and(app(DiagnosticoService::class)->intentos($e['soporte'], ['buscar' => '%']))->toHaveCount(0);
+});
+
+it('CP-RF20-13 filtra el diagnóstico por rango de fechas y por motivo', function () {
+    $e = escenarioQr();
+    intentoDe($e, 'Jan Carlos', 'Pérez', 'out_of_range');
+    intentoDe($e, 'Alejandra', 'Gómez', 'token_expired', now()->subDays(3));
+    actingAs($e['soporte']);
+    $diagnostico = app(DiagnosticoService::class);
+
+    expect($diagnostico->intentos($e['soporte'], []))->toHaveCount(1)
+        ->and($diagnostico->intentos($e['soporte'], ['desde' => now()->subDays(5)->toDateString(), 'hasta' => now()->toDateString()]))->toHaveCount(2)
+        ->and($diagnostico->intentos($e['soporte'], ['desde' => now()->subDays(5)->toDateString(), 'hasta' => now()->subDays(2)->toDateString()])->pluck('result')->all())->toBe(['token_expired'])
+        ->and($diagnostico->intentos($e['soporte'], ['desde' => now()->subDays(5)->toDateString(), 'motivo' => 'out_of_range'])->pluck('result')->all())->toBe(['out_of_range']);
+});
+
+it('CP-RF20-13 exporta los intentos del filtro en CSV sin coordenadas', function () {
+    $e = escenarioQr();
+    intentoDe($e, 'Jan Carlos', 'Pérez', 'out_of_range');
+    actingAs($e['soporte']);
+
+    $reporte = app(DiagnosticoService::class)->exportar($e['soporte'], []);
+    $csv = Livewire::test(DiagnosticoAsistencia::class)->call('exportar');
+
+    expect($reporte['columnas'])->not->toContain('Latitud')->not->toContain('Longitud')
+        ->and($reporte['filas'])->toHaveCount(1)
+        ->and($reporte['filas'][0])->toContain('Jan Carlos Pérez')->toContain('Fuera del área')
+        ->and($csv->effects['download']['name'] ?? '')->toContain('diagnostico-asistencia-');
+});

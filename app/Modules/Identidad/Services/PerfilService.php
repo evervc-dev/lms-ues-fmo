@@ -3,6 +3,7 @@
 namespace App\Modules\Identidad\Services;
 
 use App\Models\User;
+use App\Modules\Comunicacion\Services\NotificacionService;
 use App\Support\DbContext;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -34,20 +35,44 @@ class PerfilService
     }
 
     /**
-     * @return Collection<int, object{codigo: string, descripcion: string, correo: bool}>
+     * Avisos que el usuario puede recibir por su rol (config/notificaciones.php): a nadie se le ofrece elegir
+     * sobre avisos que nunca le van a llegar. Los de correo obligatorio se muestran, pero no se pueden apagar.
+     *
+     * @return Collection<int, object{codigo: string, descripcion: string, correo: bool, obligatorio: bool}>
      */
     public function preferencias(User $usuario): Collection
     {
         $apagados = DB::table('notification_preferences')->where('user_id', $usuario->id)->where('mail_enabled', false)->pluck('event_code')->all();
 
-        return DB::table('notification_events')->orderBy('code')->get(['code', 'description'])
-            ->map(fn ($e) => (object) ['codigo' => $e->code, 'descripcion' => $e->description, 'correo' => ! in_array($e->code, $apagados, true)]);
+        return DB::table('notification_events')->whereNotIn('code', $this->ajenos($usuario))->orderBy('code')->get(['code', 'description'])
+            ->map(fn ($e) => (object) [
+                'codigo' => $e->code,
+                'descripcion' => $e->description,
+                'correo' => ! in_array($e->code, $apagados, true),
+                'obligatorio' => in_array($e->code, NotificacionService::CORREO_OBLIGATORIO, true),
+            ]);
+    }
+
+    /**
+     * Códigos de aviso que no son de ningún rol del usuario. Un evento sin audiencia declarada no se oculta.
+     *
+     * @return array<int, string>
+     */
+    private function ajenos(User $usuario): array
+    {
+        $roles = $usuario->getRoleNames()->all();
+
+        /** @var array<string, array<int, string>> $audiencias */
+        $audiencias = config('notificaciones.audiencias', []);
+
+        return collect($audiencias)->reject(fn (array $audiencia) => array_intersect($audiencia, $roles) !== [])->keys()->all();
     }
 
     public function alternarCorreo(User $usuario, string $evento): bool
     {
         $usuario->checkPermissionTo('notificaciones.preferencias') || abort(403);
         abort_unless(DB::table('notification_events')->where('code', $evento)->exists(), 404);
+        abort_if(in_array($evento, NotificacionService::CORREO_OBLIGATORIO, true), 403, __('Ese aviso siempre llega por correo.'));
 
         $actual = DB::table('notification_preferences')->where('user_id', $usuario->id)->where('event_code', $evento)->value('mail_enabled');
         $nuevo = $actual === null ? false : ! (bool) $actual;

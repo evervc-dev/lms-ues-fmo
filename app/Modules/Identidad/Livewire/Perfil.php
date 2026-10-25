@@ -76,19 +76,21 @@ class Perfil extends Component
     public function render(PerfilService $perfil): View
     {
         $usuario = auth()->user();
+        // Las preferencias ya vienen filtradas por rol: a quien no le toca ningún aviso no se le ofrece la pestaña.
+        $preferencias = $usuario->checkPermissionTo('notificaciones.preferencias') ? $perfil->preferencias($usuario) : collect();
         $pestanas = collect([
-            ['clave' => 'datos', 'ruta' => 'perfil', 'etiqueta' => __('Datos personales'), 'permiso' => null],
-            ['clave' => 'dispositivo', 'ruta' => 'perfil.dispositivo', 'etiqueta' => __('Dispositivo de asistencia'), 'permiso' => 'dispositivo.registrar'],
-            ['clave' => 'notificaciones', 'ruta' => 'perfil.notificaciones', 'etiqueta' => __('Notificaciones'), 'permiso' => 'notificaciones.preferencias'],
-            ['clave' => 'sesiones', 'ruta' => 'perfil.sesiones', 'etiqueta' => __('Sesiones'), 'permiso' => 'perfil.sesiones.cerrar'],
-        ])->filter(fn ($p) => $p['permiso'] === null || $usuario->checkPermissionTo($p['permiso']))
+            ['clave' => 'datos', 'ruta' => 'perfil', 'etiqueta' => __('Datos personales'), 'visible' => true],
+            ['clave' => 'dispositivo', 'ruta' => 'perfil.dispositivo', 'etiqueta' => __('Dispositivo de asistencia'), 'visible' => $usuario->checkPermissionTo('dispositivo.registrar')],
+            ['clave' => 'notificaciones', 'ruta' => 'perfil.notificaciones', 'etiqueta' => __('Notificaciones'), 'visible' => $preferencias->isNotEmpty()],
+            ['clave' => 'sesiones', 'ruta' => 'perfil.sesiones', 'etiqueta' => __('Sesiones'), 'visible' => $usuario->checkPermissionTo('perfil.sesiones.cerrar')],
+        ])->filter(fn ($p) => $p['visible'])
             ->map(fn ($p) => ['etiqueta' => $p['etiqueta'], 'url' => route($p['ruta']), 'activa' => $p['clave'] === $this->pestana])->values()->all();
 
         return $this->pagina('modules.identidad.perfil', [
             'usuario' => $usuario,
             'pestanas' => $pestanas,
             'datos' => $this->pestana === 'datos' ? $perfil->datos($usuario) : null,
-            'preferencias' => $this->pestana === 'notificaciones' ? $perfil->preferencias($usuario) : null,
+            'preferencias' => $preferencias,
             'sesiones' => $this->pestana === 'sesiones' ? $perfil->sesiones($usuario) : null,
             'dispositivo' => $this->pestana === 'dispositivo' ? $perfil->dispositivo($usuario) : null,
         ], titulo: __('Mi perfil'));

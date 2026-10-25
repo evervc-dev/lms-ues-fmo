@@ -91,6 +91,7 @@ class BaseSystemSeeder extends Seeder
             'academic_alert.opened' => 'Alerta académica (nota o asistencia)',
             'grade_sheet.returned' => 'Acta devuelta con observaciones',
             'grade_sheet.published' => 'Acta por validar',
+            'device_request.pending' => 'Nueva solicitud de cambio de teléfono',
             'device_request.resolved' => 'Solicitud de cambio de teléfono resuelta',
             'class.cancelled' => 'Clase cancelada o cambio de modalidad',
             'forum.reply' => 'Respuesta en un foro',
