@@ -1,8 +1,13 @@
 {{-- Desempeño docente (RF33, maqueta 27). --}}
 @php($pct = fn ($v) => $v === null ? '—' : rtrim(rtrim(number_format($v, 1), '0'), '.').' %')
 <div class="flex flex-col gap-5 lg:h-full">
-    <x-ui.encabezado :titulo="__('Desempeño docente')" :subtitulo="__('Docentes de su departamento en el período en curso.')">
+    <x-ui.encabezado :titulo="__('Desempeño docente')" :subtitulo="__('Docentes de su departamento en el período elegido.')">
         <x-slot:acciones>
+            <x-ui.select wire:model.live="periodo" :aria-label="__('Período')">
+                @foreach ($periodos as $p)
+                    <option value="{{ $p->status === 'active' ? '' : $p->id }}">{{ $p->name }}{{ $p->status === 'active' ? ' · '.__('en curso') : '' }}</option>
+                @endforeach
+            </x-ui.select>
             <x-ui.select wire:model.live="orden" :aria-label="__('Ordenar por')">
                 <option value="last_name">{{ __('Ordenar por nombre') }}</option><option value="puntualidad">{{ __('Puntualidad') }}</option><option value="recursos">{{ __('Recursos') }}</option>
                 <option value="revisionHoras">{{ __('Tiempo de revisión') }}</option><option value="publicadas">{{ __('Notas publicadas') }}</option>

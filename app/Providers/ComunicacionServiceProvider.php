@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Modules\Academica\Events\HorarioCambiado;
 use App\Modules\Academica\Events\MatriculaCambiada;
+use App\Modules\Asistencia\Events\AlertaAsistenciaAbierta;
 use App\Modules\Asistencia\Events\ClaseCancelada;
 use App\Modules\Calificaciones\Events\ActaDevuelta;
 use App\Modules\Calificaciones\Events\ActaPublicada;
@@ -45,6 +46,7 @@ class ComunicacionServiceProvider extends ModuloServiceProvider
         Event::listen(MatriculaCambiada::class, [EnviarAvisos::class, 'matriculaCambiada']);
         Event::listen(RespuestaPublicada::class, [EnviarAvisos::class, 'respuestaPublicada']);
         Event::listen(ClaseCancelada::class, [EnviarAvisos::class, 'claseCancelada']);
+        Event::listen(AlertaAsistenciaAbierta::class, [EnviarAvisos::class, 'alertaAsistencia']);
 
         // Cuándo salió cada aviso por cada canal: la medición de RNF12.
         Event::listen(NotificationSent::class, [RegistrarEntregas::class, 'enviada']);

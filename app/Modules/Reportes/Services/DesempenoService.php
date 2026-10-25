@@ -22,12 +22,14 @@ class DesempenoService
     public function __construct(private Alcance $alcance) {}
 
     /**
+     * Indicadores de los docentes del alcance en un período (RF33): el elegido, o el activo si no se elige.
+     *
      * @return Collection<int, object>
      */
-    public function indicadores(User $jefe): Collection
+    public function indicadores(User $jefe, ?int $periodoId = null): Collection
     {
         $alcance = $this->alcance->exigir($jefe, 'desempeno-docente.ver');
-        $periodo = PeriodoService::activoId();
+        $periodo = $periodoId ?? PeriodoService::activoId();
 
         $docentes = DB::table('teacher_profiles as t')->join('users as u', 'u.id', '=', 't.user_id')->join('departments as d', 'd.id', '=', 't.department_id')
             ->when($alcance !== 'G', fn ($q) => $q->whereIn('t.department_id', $this->alcance->departamentos($jefe)))
@@ -52,6 +54,16 @@ class DesempenoService
 
             return $d;
         });
+    }
+
+    /**
+     * Períodos que se pueden consultar: el activo y los cerrados, del más reciente al más antiguo.
+     *
+     * @return Collection<int, object>
+     */
+    public function periodos(): Collection
+    {
+        return DB::table('academic_periods')->whereIn('status', ['active', 'closed'])->orderByDesc('start_date')->get(['id', 'name', 'status']);
     }
 
     /**
