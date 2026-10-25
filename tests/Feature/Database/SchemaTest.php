@@ -49,7 +49,7 @@ it('permite una sola matrícula activa por estudiante, materia y período', func
     expect(fn () => enroll($ids, $ids['sectionB']))->toThrow(QueryException::class);
 });
 
-it('permite un solo período activo', function () {
+it('CP-RF06-01 permite un solo período activo en la base', function () {
     seedSection();
 
     expect(fn () => DbContext::system(fn () => DB::table('academic_periods')->insert([

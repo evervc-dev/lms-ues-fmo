@@ -5,13 +5,13 @@ use App\Modules\Academica\Livewire\CargaAcademica;
 use App\Modules\Academica\Services\CargaAcademicaService;
 use App\Modules\Comunicacion\Notifications\Aviso;
 use App\Support\DbContext;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 use function Pest\Laravel\actingAs;
 
@@ -106,8 +106,8 @@ it('CP-RF08-03 impide quitar o cambiar el horario a quien no programa esa secciÃ
     $e = escenario();
     $bloque = bloqueDelEscenario($e);
 
-    expect(fn () => carga()->quitarHorario($e[$rol], $e['seccion'], $bloque))->toThrow(HttpException::class)
-        ->and(fn () => carga()->cambiarAula($e[$rol], $e['seccion'], $bloque, null))->toThrow(HttpException::class);
+    expect(fn () => carga()->quitarHorario($e[$rol], $e['seccion'], $bloque))->toThrow(AuthorizationException::class)
+        ->and(fn () => carga()->cambiarAula($e[$rol], $e['seccion'], $bloque, null))->toThrow(AuthorizationException::class);
 
     expect((int) DB::table('section_schedules')->where('id', $bloque)->value('classroom_id'))->toBe($e['aula']);
     Event::assertNotDispatched(HorarioCambiado::class);
@@ -118,7 +118,7 @@ it('CP-RF08-03 impide al Coordinador tocar el horario de una secciÃ³n fuera de s
     $bloque = DbContext::system(fn () => DB::table('section_schedules')->insertGetId(['section_id' => $e['otra'], 'period_id' => $e['periodo'],
         'classroom_id' => null, 'weekday' => 2, 'start_time' => '10:00', 'end_time' => '11:40', 'created_at' => now(), 'updated_at' => now()]));
 
-    expect(fn () => carga()->quitarHorario($e['coordinador'], $e['otra'], $bloque))->toThrow(HttpException::class);
+    expect(fn () => carga()->quitarHorario($e['coordinador'], $e['otra'], $bloque))->toThrow(AuthorizationException::class);
 
     expect(DB::table('section_schedules')->where('id', $bloque)->exists())->toBeTrue();
 });

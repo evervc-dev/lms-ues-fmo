@@ -6,6 +6,7 @@ use App\Modules\Asistencia\Livewire\ClasesCanceladas;
 use App\Modules\Asistencia\Livewire\EscanearQr;
 use App\Modules\Asistencia\Livewire\SesionAsistencia;
 use App\Modules\Asistencia\Services\AsistenciaService;
+use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +47,42 @@ it('CP-RF28-03 registra la asistencia con el código temporal y no deja reutiliz
     expect(DB::table('attendance_records')->where('enrollment_id', $e['matricula'])->value('method'))->toBe('code');
 });
 
+it('CP-RF28-02 rechaza el código temporal que usa otra cuenta', function () {
+    $e = escenario();
+    $sesion = sesionAbierta($e);
+    $codigo = app(AsistenciaService::class)->generarCodigo($e['docente'], $e['seccion'], $sesion, $e['matricula']);
+    $companero = usuarioCon('estudiante');
+    DbContext::system(fn () => DB::table('enrollments')->insert(['student_id' => $companero->id, 'section_id' => $e['seccion'], 'period_id' => $e['periodo'], 'subject_id' => $e['prn'],
+        'status' => 'active', 'enrolled_via' => 'key', 'enrolled_by' => $companero->id, 'created_at' => now(), 'updated_at' => now()]));
+    actingAs($companero);
+
+    expect(fn () => app(AsistenciaService::class)->usarCodigo($companero, $codigo))->toThrow(ValidationException::class);
+
+    expect(DB::table('attendance_records')->count())->toBe(0)
+        ->and(DB::table('temporary_attendance_codes')->whereNotNull('used_at')->count())->toBe(0);
+});
+
+it('CP-RF28-04 no genera el código para un estudiante que ya tiene asistencia en la sesión', function () {
+    $e = escenario();
+    $sesion = sesionAbierta($e);
+    app(AsistenciaService::class)->marcar($e['docente'], $e['seccion'], $sesion, $e['matricula'], 'present');
+
+    expect(fn () => app(AsistenciaService::class)->generarCodigo($e['docente'], $e['seccion'], $sesion, $e['matricula']))
+        ->toThrow(ValidationException::class, 'ya tiene registro');
+
+    expect(DB::table('temporary_attendance_codes')->count())->toBe(0);
+});
+
+it('CP-RF19-01 el docente marca a mano presente, ausente o tardanza', function (string $estado) {
+    $e = escenario();
+    $sesion = sesionAbierta($e);
+
+    app(AsistenciaService::class)->marcar($e['docente'], $e['seccion'], $sesion, $e['matricula'], $estado);
+
+    $registro = DB::table('attendance_records')->where('enrollment_id', $e['matricula'])->sole();
+    expect($registro->status)->toBe($estado)->and($registro->method)->toBe('manual');
+})->with(['present', 'absent', 'late']);
+
 it('CP-RF28-01 rechaza un código temporal con más de 30 s', function () {
     $e = escenario();
     $sesion = sesionAbierta($e);
@@ -55,7 +92,7 @@ it('CP-RF28-01 rechaza un código temporal con más de 30 s', function () {
     expect(fn () => app(AsistenciaService::class)->usarCodigo($e['estudiante'], $codigo))->toThrow(ValidationException::class);
 });
 
-it('requires a reason to correct a record and closes the session marking the rest absent', function () {
+it('CP-RF19-04 requires a reason to correct a record and closes the session marking the rest absent', function () {
     $e = escenario();
     $sesion = sesionAbierta($e);
     actingAs($e['docente']);
@@ -71,7 +108,7 @@ it('requires a reason to correct a record and closes the session marking the res
     expect($registro->status)->toBe('present')->and($registro->correction_reason)->toBe('Llegó con el docente.');
 });
 
-it('lets the student justify an absence and the teacher accept it', function () {
+it('CP-RF19-03 lets the student justify an absence and the teacher accept it', function () {
     $e = escenario();
     $sesion = sesionAbierta($e);
     app(AsistenciaService::class)->cerrar($e['docente'], $e['seccion'], $sesion);

@@ -49,7 +49,7 @@ function tareaDe(array $e, int $componente, array $cambios = []): string
     return (string) DB::table('assessments')->where('title', 'Tarea 1')->value('ulid');
 }
 
-it('lets the student submit a task and rejects other extensions', function () {
+it('CP-RF15-04 lets the student submit a task and rejects other extensions', function () {
     $e = escenario();
     $tarea = tareaDe($e, computos($e)[0]);
     actingAs($e['estudiante']);
@@ -58,6 +58,46 @@ it('lets the student submit a task and rejects other extensions', function () {
     Livewire::test(Tarea::class, ['seccion' => $e['ulid'], 'tarea' => $tarea])->set('archivo', UploadedFile::fake()->create('informe.pdf', 100))->call('entregar')->assertHasNoErrors();
 
     expect(DB::table('submissions')->where('enrollment_id', $e['matricula'])->value('is_late'))->toBeFalsy();
+});
+
+it('CP-RF15-04 rechaza el archivo que pasa del peso permitido con un mensaje claro', function () {
+    $e = escenario();
+    $tarea = tareaDe($e, computos($e)[0], ['mb' => 1]);
+    actingAs($e['estudiante']);
+
+    Livewire::test(Tarea::class, ['seccion' => $e['ulid'], 'tarea' => $tarea])->set('archivo', UploadedFile::fake()->create('informe.pdf', 2048))
+        ->call('entregar')->assertHasErrors(['archivo' => __('El archivo supera :n MB.', ['n' => 1])]);
+
+    expect(DB::table('submissions')->count())->toBe(0);
+});
+
+it('CP-RF15-01 rechaza la entrega un minuto después del cierre estricto', function () {
+    $e = escenario();
+    $tarea = tareaDe($e, computos($e)[0], ['politica' => 'strict']);
+    DbContext::system(fn () => DB::table('assessments')->where('ulid', $tarea)->update(['closes_at' => now()->subMinute()]));
+    actingAs($e['estudiante']);
+
+    Livewire::test(Tarea::class, ['seccion' => $e['ulid'], 'tarea' => $tarea])->set('archivo', UploadedFile::fake()->create('informe.pdf', 100))
+        ->call('entregar')->assertHasErrors(['archivo' => __('La tarea ya cerró.')]);
+
+    expect(DB::table('submissions')->count())->toBe(0);
+});
+
+it('CP-RF15-03 descuenta la penalización de la entrega tardía al calificar y se la muestra al estudiante', function () {
+    $e = escenario();
+    $tarea = tareaDe($e, computos($e)[0], ['politica' => 'grace_penalty', 'penalizacion' => 20, 'gracia' => now()->addDays(3)->format('Y-m-d\TH:i')]);
+    DbContext::system(fn () => DB::table('assessments')->where('ulid', $tarea)->update(['opens_at' => now()->subDays(3), 'closes_at' => now()->subHour()]));
+    actingAs($e['estudiante']);
+    Livewire::test(Tarea::class, ['seccion' => $e['ulid'], 'tarea' => $tarea])->set('archivo', UploadedFile::fake()->create('tarde.pdf', 50))->call('entregar');
+
+    actingAs($e['docente']);
+    Livewire::test(Entregas::class, ['seccion' => $e['ulid'], 'tarea' => $tarea])->call('abrir', DB::table('submissions')->value('id'))->set('nota', 9)->call('calificar');
+
+    expect((float) DB::table('grades')->value('score'))->toEqual(7.2)
+        ->and((float) DB::table('grades')->value('score_before_penalty'))->toEqual(9.0);
+
+    actingAs($e['estudiante']);
+    Livewire::test(Tarea::class, ['seccion' => $e['ulid'], 'tarea' => $tarea])->assertSee('penalización 20 %');
 });
 
 it('CP-RF15-02 acepta la entrega dentro de la gracia, la marca tardía y aplica su penalización', function () {
@@ -114,6 +154,38 @@ it('runs a quiz attempt in the exam layout and grades it automatically', functio
     expect(DB::table('quiz_attempts')->value('status'))->toBe('graded')
         ->and((float) DB::table('quiz_attempts')->value('score'))->toEqual(10.0)
         ->and(DB::table('grades')->value('status'))->toBe('draft');
+});
+
+it('CP-RF16-01 da a cada estudiante 10 preguntas al azar de un banco de 50', function () {
+    $e = escenario();
+    $c = computos($e);
+    $otro = usuarioCon('estudiante');
+    DbContext::system(fn () => DB::table('enrollments')->insert(['student_id' => $otro->id, 'section_id' => $e['seccion'], 'period_id' => $e['periodo'], 'subject_id' => $e['prn'],
+        'status' => 'active', 'enrolled_via' => 'key', 'enrolled_by' => $otro->id, 'created_at' => now(), 'updated_at' => now()]));
+    actingAs($e['docente']);
+    $banco = app(CuestionarioService::class)->crearBanco($e['docente'], 'Banco PRN', $e['prn']);
+    $preguntas = DbContext::system(fn () => collect(range(1, 50))->map(fn (int $n) => DB::table('questions')->insertGetId([
+        'bank_id' => $banco, 'question_type' => 'true_false', 'statement' => "Afirmación {$n}", 'created_at' => now(), 'updated_at' => now(),
+    ]))->all());
+    Livewire::test(NuevoCuestionario::class, ['seccion' => $e['ulid']])->set('titulo', 'Parcial 1')->set('componente', $c[1])->set('banco', $banco)->set('cantidad', 10)
+        ->set('abre', now()->subHour()->format('Y-m-d\TH:i'))->set('cierra', now()->addHour()->format('Y-m-d\TH:i'))->call('guardar')->assertHasNoErrors();
+    $ulid = (string) DB::table('assessments')->where('title', 'Parcial 1')->value('ulid');
+
+    $recibidas = [];
+    foreach ([$e['estudiante'], $otro] as $estudiante) {
+        actingAs($estudiante);
+        $intento = app(CuestionarioService::class)->iniciar($estudiante, $e['seccion'], $ulid);
+        $recibidas[] = DB::table('attempt_answers')->join('quiz_attempts', 'quiz_attempts.id', '=', 'attempt_answers.attempt_id')
+            ->where('quiz_attempts.ulid', $intento)->pluck('question_id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    foreach ($recibidas as $ids) {
+        expect($ids)->toHaveCount(10)
+            ->and(array_unique($ids))->toHaveCount(10)
+            ->and(array_diff($ids, $preguntas))->toBeEmpty();
+    }
+    // Dos selecciones de 10 entre 50 coinciden con probabilidad menor que 1 en 10 mil millones.
+    expect($recibidas[0])->not->toEqualCanonicalizing($recibidas[1]);
 });
 
 it('CP-RF16-05 muestra al docente el porcentaje de aciertos por pregunta al cerrar el cuestionario', function () {

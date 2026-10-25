@@ -9,7 +9,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 use function Pest\Laravel\actingAs;
 
@@ -36,7 +35,7 @@ it('CP-RF08-04 lets the head assign teachers only to sections of their departmen
     $carga->asignarDocente($e['jefe'], $e['seccion'], $docente, false);
 
     $this->assertDatabaseHas('teaching_assignments', ['section_id' => $e['seccion'], 'teacher_id' => $docente, 'ended_at' => null]);
-    expect(fn () => $carga->asignarDocente($e['jefe'], $e['otra'], $docente))->toThrow(HttpException::class);
+    expect(fn () => $carga->asignarDocente($e['jefe'], $e['otra'], $docente))->toThrow(AuthorizationException::class);
     $this->assertDatabaseMissing('teaching_assignments', ['section_id' => $e['otra'], 'teacher_id' => $docente]);
 });
 
@@ -55,7 +54,7 @@ it('CP-RF08-05 lets the head change the capacity of a section of their departmen
     $carga->cambiarCupo($e['jefe'], $e['seccion'], 55);
 
     expect(DB::table('sections')->where('id', $e['seccion'])->value('max_capacity'))->toBe(55)
-        ->and(fn () => $carga->cambiarCupo($e['jefe'], $e['otra'], 55))->toThrow(HttpException::class)
+        ->and(fn () => $carga->cambiarCupo($e['jefe'], $e['otra'], 55))->toThrow(AuthorizationException::class)
         ->and(DB::table('sections')->where('id', $e['otra'])->value('max_capacity'))->toBe(40);
 });
 
@@ -99,8 +98,8 @@ it('CP-RF08-04 does not let the head remove teachers or schedule sections outsid
     $carga = app(CargaAcademicaService::class);
     actingAs($e['jefe']);
 
-    expect(fn () => $carga->quitarDocente($e['jefe'], $e['otra'], $ajeno))->toThrow(HttpException::class)
-        ->and(fn () => $carga->agregarHorario($e['jefe'], $e['seccion'], 2, '09:00', '10:40', null))->toThrow(HttpException::class);
+    expect(fn () => $carga->quitarDocente($e['jefe'], $e['otra'], $ajeno))->toThrow(AuthorizationException::class)
+        ->and(fn () => $carga->agregarHorario($e['jefe'], $e['seccion'], 2, '09:00', '10:40', null))->toThrow(AuthorizationException::class);
     $this->assertDatabaseHas('teaching_assignments', ['section_id' => $e['otra'], 'teacher_id' => $ajeno, 'ended_at' => null]);
     expect(DB::table('section_schedules')->where('section_id', $e['seccion'])->count())->toBe(1);
 });

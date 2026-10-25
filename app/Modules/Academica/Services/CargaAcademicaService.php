@@ -130,6 +130,8 @@ class CargaAcademicaService
 
     /**
      * Quita un bloque del horario de la sección (RF08) y avisa a sus estudiantes y docentes.
+     *
+     * @throws AuthorizationException
      */
     public function quitarHorario(User $actor, int $seccionId, int $bloqueId): void
     {
@@ -144,6 +146,7 @@ class CargaAcademicaService
     /**
      * Cambia el aula de un bloque del horario (RF08), sin choques de aula, y avisa a sus estudiantes y docentes.
      *
+     * @throws AuthorizationException
      * @throws ValidationException
      */
     public function cambiarAula(User $actor, int $seccionId, int $bloqueId, ?int $aulaId): void
@@ -220,10 +223,13 @@ class CargaAcademicaService
             ->orderBy('code')->get(['id', 'code', 'name']);
     }
 
+    /**
+     * @throws AuthorizationException
+     */
     private function exigirSeccion(User $actor, int $seccionId, string $permiso = 'secciones.gestionar'): void
     {
         if (! $this->alcance->puedeEnSeccion($actor, $permiso, $seccionId)) {
-            abort(403);
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
         }
     }
 
@@ -275,10 +281,13 @@ class CargaAcademicaService
         });
     }
 
+    /**
+     * @throws AuthorizationException
+     */
     private function exigirAsignaturaEnAlcance(User $actor, int $asignaturaId): void
     {
         if (! $this->asignaturas($actor)->contains('id', $asignaturaId)) {
-            abort(403);
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
         }
     }
 

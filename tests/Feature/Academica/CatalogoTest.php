@@ -107,6 +107,15 @@ it('CP-RF07-02 impide eliminar y desactivar asignaturas a quien no administra el
     expect((bool) DB::table('subjects')->where('id', $asignatura)->value('is_active'))->toBeTrue();
 })->with(['coordinador', 'jefe']);
 
+it('CP-RF07-01 solo quien administra el catálogo crea asignaturas', function (string $rol) {
+    $e = escenario();
+
+    expect(fn () => catalogo()->guardarAsignatura($e[$rol], null, ['codigo' => 'ELE200', 'nombre' => 'Electiva', 'creditos' => 3, 'departamento' => $e['dia']]))
+        ->toThrow(AuthorizationException::class);
+
+    expect(DB::table('subjects')->where('code', 'ELE200')->exists())->toBeFalse();
+})->with(['coordinador', 'jefe']);
+
 it('CP-RF07-04 filtra el catálogo por créditos, combinado con el departamento y el nombre', function () {
     $e = escenario();
     asignaturaSuelta($e['dia'], 'ELE101', 3);

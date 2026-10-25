@@ -20,6 +20,17 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-24 · H1 · Pruebas con ID de los casos que ya tenían código
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** Plan H1-a. Se escribieron o se renombraron con su ID las pruebas de 24 casos de H1 que ya tenían código. Donde ya había una prueba con otro ID para el mismo criterio, se le agregó el segundo ID en lugar de duplicarla (CP-RF06-03 en CP-RF34-07, CP-RF26-02 en CP-RF20-07 y CP-RF19-04 en CP-RF03-05). `CargaAcademicaService` lanza `AuthorizationException` en lugar de `abort(403)`.
+- **CP cubiertos:** CP-RF03-01, 02, 04 y 05; CP-RF05-01, 03, 04 y 05; CP-RF06-01 y 03; CP-RF07-01 y 03; CP-RF08-01 y 02; CP-RF15-01, 03 y 04; CP-RF16-01; CP-RF19-01, 03 y 04; CP-RF26-02; CP-RF28-02 y 04. **RF07, RF08, RF16 y RF28 quedan `implementado`.**
+- **Decisiones:** RF03 y RF05 tienen todos sus casos automatizados, pero siguen `en-desarrollo`: CP-RF03-05, CP-RF05-01, CP-RF05-05 y la parte de auditoría o RLS de CP-RF03-01, CP-RF05-03 y CP-RF19-04 solo corren en PostgreSQL y no se pudieron ejecutar en esta sesión.
+- **Defectos:**
+  - **Corregido:** la penalización de una entrega tardía se mostraba como «2 %» en lugar de «20 %» cuando el valor llegaba sin decimales (SQLite): `rtrim(rtrim('20', '0'), '.')` da `'2'`.
+  - **Pendiente:** el mismo patrón (`rtrim` sin `number_format`) sigue en unas 10 vistas: pesos de cómputos y actividades, puntos de rúbricas y criterios. En PostgreSQL se ven bien porque `numeric` siempre trae decimales; en SQLite un peso de 30 % se mostraría como «3 %».
+  - **Pendiente:** `CalificacionService::corregir()` todavía usa `abort_unless(..., 403)`.
+
 ### 2026-10-24 · RF07, RF08 · Eliminar o desactivar asignaturas, filtro por créditos y avisos de horario
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#397 (RF07) y OP#401 (RF08), sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
