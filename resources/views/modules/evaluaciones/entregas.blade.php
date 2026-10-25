@@ -24,8 +24,8 @@
         <form wire:submit="calificar" id="form-calificar" class="flex flex-col gap-4">
             @if ($rubrica->isNotEmpty())
                 @foreach ($rubrica as $criterio)
-                    <x-ui.field :etiqueta="$criterio->name.' ('.rtrim(rtrim($criterio->max_points, '0'), '.').' pts)'" :para="'crit-'.$criterio->id">
-                        <x-ui.select :id="'crit-'.$criterio->id" wire:model="niveles.{{ $criterio->id }}"><option value="">{{ __('Elija nivel…') }}</option>@foreach ($criterio->niveles as $n)<option value="{{ $n->id }}">{{ $n->name }} · {{ rtrim(rtrim($n->points, '0'), '.') }}</option>@endforeach</x-ui.select>
+                    <x-ui.field :etiqueta="$criterio->name.' ('.rtrim(rtrim(number_format((float) $criterio->max_points, 2, '.', ''), '0'), '.').' pts)'" :para="'crit-'.$criterio->id">
+                        <x-ui.select :id="'crit-'.$criterio->id" wire:model="niveles.{{ $criterio->id }}"><option value="">{{ __('Elija nivel…') }}</option>@foreach ($criterio->niveles as $n)<option value="{{ $n->id }}">{{ $n->name }} · {{ rtrim(rtrim(number_format((float) $n->points, 2, '.', ''), '0'), '.') }}</option>@endforeach</x-ui.select>
                     </x-ui.field>
                 @endforeach
                 <p class="text-xs text-texto-suave">{{ __('La nota es la suma de los niveles elegidos.') }}</p>

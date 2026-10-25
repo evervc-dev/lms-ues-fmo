@@ -8,10 +8,10 @@
             <x-ui.card :titulo="__('Mi boleta')" :descripcion="__('Solo cuentan las notas publicadas. Las actividades sin nota cuentan como 0.')">
                 @foreach ($boleta['computos'] as $c)
                     <div class="mb-4">
-                        <div class="mb-2 flex items-center justify-between text-sm font-semibold"><span>{{ $c->name }} · {{ rtrim(rtrim($c->weight_percent, '0'), '.') }} %</span><span>{{ $fmt($servicio->notaComputo($c, $boleta['notas'], true)) }}</span></div>
+                        <div class="mb-2 flex items-center justify-between text-sm font-semibold"><span>{{ $c->name }} · {{ rtrim(rtrim(number_format((float) $c->weight_percent, 2, '.', ''), '0'), '.') }} %</span><span>{{ $fmt($servicio->notaComputo($c, $boleta['notas'], true)) }}</span></div>
                         <ul class="divide-y divide-borde text-sm">
                             @foreach ($c->items as $i)
-                                <li class="flex justify-between py-1.5"><span>{{ $i->title }} <span class="text-xs text-texto-suave">({{ rtrim(rtrim($i->weight_percent, '0'), '.') }} %)</span></span>
+                                <li class="flex justify-between py-1.5"><span>{{ $i->title }} <span class="text-xs text-texto-suave">({{ rtrim(rtrim(number_format((float) $i->weight_percent, 2, '.', ''), '0'), '.') }} %)</span></span>
                                     <span>{{ $i->is_published ? $fmt($boleta['notas'][$i->id]->score ?? 0) : __('Pendiente') }}</span></li>
                             @endforeach
                         </ul>
@@ -46,7 +46,7 @@
                 <table class="min-w-full text-sm">
                     <thead class="bg-zinc-50 text-xs text-texto-suave">
                         <tr><th rowspan="2" class="sticky left-0 bg-zinc-50 p-2 text-left">{{ __('Estudiante') }}</th>
-                            @foreach ($libro['computos'] as $c)<th colspan="{{ max(1, $c->items->count()) }}" class="border-l border-borde p-2">{{ $c->name }} ({{ rtrim(rtrim($c->weight_percent, '0'), '.') }} %)</th>@endforeach
+                            @foreach ($libro['computos'] as $c)<th colspan="{{ max(1, $c->items->count()) }}" class="border-l border-borde p-2">{{ $c->name }} ({{ rtrim(rtrim(number_format((float) $c->weight_percent, 2, '.', ''), '0'), '.') }} %)</th>@endforeach
                             <th rowspan="2" class="border-l border-borde p-2">{{ __('Final') }}</th></tr>
                         <tr>@foreach ($libro['computos'] as $c)
                                 @forelse ($c->items as $i)

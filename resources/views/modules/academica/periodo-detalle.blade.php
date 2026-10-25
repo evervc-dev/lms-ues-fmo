@@ -45,7 +45,7 @@
             <x-ui.table>
                 <x-slot:cabecera><th>{{ __('Cómputo') }}</th><th>{{ __('Fechas') }}</th><th class="text-right">{{ __('Peso') }}</th></x-slot:cabecera>
                 @foreach ($computos as $c)
-                    <tr><td>{{ $c->name }}</td><td>{{ \Illuminate\Support\Carbon::parse($c->starts_on)->format('d/m') }} – {{ \Illuminate\Support\Carbon::parse($c->ends_on)->format('d/m/Y') }}</td><td class="text-right">{{ rtrim(rtrim($c->weight_percent, '0'), '.') }} %</td></tr>
+                    <tr><td>{{ $c->name }}</td><td>{{ \Illuminate\Support\Carbon::parse($c->starts_on)->format('d/m') }} – {{ \Illuminate\Support\Carbon::parse($c->ends_on)->format('d/m/Y') }}</td><td class="text-right">{{ rtrim(rtrim(number_format((float) $c->weight_percent, 2, '.', ''), '0'), '.') }} %</td></tr>
                 @endforeach
             </x-ui.table>
         </x-ui.card>

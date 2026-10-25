@@ -20,6 +20,12 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-24 · RF06, RF15, RF17 · Pesos y puntos enteros mostrados sin sus ceros
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** sin tarea (defecto encontrado en el Plan H1-a)
+- **Hecho:** se corrigieron 11 usos de `rtrim(rtrim($valor, '0'), '.')` en 7 vistas: detalle del período, libro y boleta de notas, actividades, nueva tarea, detalle de la tarea, entregas y rúbricas. Sin `number_format`, un decimal que llegaba sin decimales (SQLite) perdía sus ceros: un peso de 30 % se mostraba como «3 %» y un criterio de 10 puntos como «1». En PostgreSQL ya se veían bien, porque `numeric` siempre trae decimales. Hay dos pruebas de regresión que fallan sin la corrección.
+- **Pendiente:** `CalificacionService::corregir()` todavía usa `abort_unless(..., 403)`.
+
 ### 2026-10-24 · H1 · Pruebas con ID de los casos que ya tenían código
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno

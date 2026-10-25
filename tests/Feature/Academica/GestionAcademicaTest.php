@@ -43,6 +43,15 @@ describe('períodos (RF06)', function () {
             ->and(DB::table('grading_component_templates')->where('period_id', $periodo->id)->sum('weight_percent'))->toEqual(100);
     });
 
+    it('shows the whole weights of the grading components without cutting their zeros', function () {
+        $e = escenario();
+        actingAs($e['administrador']);
+        Livewire::test(Periodos::class)->set('nombre', '2027-I')->set('inicio', '2027-02-01')->set('fin', '2027-06-18')->call('crear');
+
+        $this->get(route('periodos.show', ['periodo' => DB::table('academic_periods')->where('name', '2027-I')->value('id')]))
+            ->assertOk()->assertSeeText(['30 %', '40 %']);
+    });
+
     it('CP-RF06-01 refuses to activate a second period while one is in course', function () {
         $e = escenario();
         $id = DbContext::system(fn () => DB::table('academic_periods')->insertGetId(['name' => '2027-I', 'start_date' => '2027-02-01', 'end_date' => '2027-06-18', 'status' => 'planned', 'preparation_stage' => 'ready', 'created_at' => now(), 'updated_at' => now()]));
