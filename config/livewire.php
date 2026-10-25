@@ -130,7 +130,10 @@ return [
 
     'temporary_file_upload' => [
         'disk' => env('LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK'), // Example: 'local', 's3'             | Default: 'default'
-        'rules' => null,                                      // Example: ['file', 'mimes:png,jpg'] | Default: ['required', 'file', 'max:12288'] (12MB)
+        // Techo de la subida temporal. Sin esto rige el máximo de Livewire (12 MB) y cualquier archivo mayor
+        // muere antes de llegar a la regla del formulario: 100 MB es el mayor del proyecto (entregas, RF15);
+        // cada formulario sigue aplicando su propio límite, más estricto (50 MB en materiales, RF11).
+        'rules' => ['required', 'file', 'max:102400'],
         'directory' => null,                                  // Example: 'tmp'                     | Default: 'livewire-tmp'
         'middleware' => null,                                 // Example: 'throttle:5,1'            | Default: 'throttle:60,1'
         'preview_mimes' => [                                  // Supported file types for temporary pre-signed file URLs...

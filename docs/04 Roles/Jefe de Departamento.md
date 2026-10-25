@@ -18,6 +18,7 @@ fuente: Roles y permisos.pdf p.5
 ### Rendimiento docente
 - Panel de KPIs: puntualidad al abrir la asistencia QR, frecuencia de subida de recursos y tiempo promedio de revisión ([[RF33]]).
 ### Supervisión y trazabilidad
+- Ver las carreras de su departamento y entrar a cada una: su Coordinador, los docentes, y las materias con sus grupos y horarios ([[ADR-047 Carreras visibles y carga masiva sin el Coordinador]]).
 - Consultar la auditoría de su departamento ([[RF05]]).
 - Estadísticas de oferta académica para proyectar grupos ([[RF10]]).
 - Inscribir estudiantes en secciones de su departamento ([[RF09]]).
@@ -26,6 +27,7 @@ fuente: Roles y permisos.pdf p.5
 ## Permisos
 Las celdas con su alcance están en [[Matriz RBAC]].
 - `auditoria.ver`
+- `carreras.ver`
 - `cierre.autorizar`
 - `matricula.gestionar`
 - `oferta.estadisticas.ver`

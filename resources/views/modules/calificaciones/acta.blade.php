@@ -17,9 +17,12 @@
         <x-slot:acciones>
             <x-ui.badge :color="$estados[$estado][0]">{{ $estados[$estado][1] }}</x-ui.badge>
             @if (in_array($estado, ['draft', 'returned'], true))
-                <x-ui.button tamano="sm" wire:click="publicar" wire:confirm="{{ __('Las actividades sin nota cuentan como 0. ¿Publicar el acta?') }}">{{ __('Publicar acta') }}</x-ui.button>
+                <x-ui.button tamano="sm" wire:click="publicar" wire:confirm="{{ $faltantes > 0 ? __(':n notas faltantes contarán como 0. ¿Publicar el acta de todos modos?', ['n' => $faltantes]) : __('Se publicará el acta y no podrá cambiar notas hasta que el Coordinador la devuelva. ¿Publicar el acta?') }}">{{ __('Publicar acta') }}</x-ui.button>
             @endif
         </x-slot:acciones>
+        @if ($faltantes > 0 && in_array($estado, ['draft', 'returned'], true))
+            <x-ui.alert class="mb-4" tipo="aviso">{{ __(':n notas faltantes contarán como 0', ['n' => $faltantes]) }}</x-ui.alert>
+        @endif
         @if ($estado === 'returned' && $acta->return_reason)
             <x-ui.alert class="mb-4" tipo="aviso" :titulo="__('Observaciones del Coordinador')">{{ $acta->return_reason }}</x-ui.alert>
         @endif

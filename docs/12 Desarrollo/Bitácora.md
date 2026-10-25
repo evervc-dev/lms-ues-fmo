@@ -20,6 +20,101 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-24 · RF06, RF15, RF17 · Pesos y puntos enteros mostrados sin sus ceros
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** sin tarea (defecto encontrado en el Plan H1-a)
+- **Hecho:** se corrigieron 11 usos de `rtrim(rtrim($valor, '0'), '.')` en 7 vistas: detalle del período, libro y boleta de notas, actividades, nueva tarea, detalle de la tarea, entregas y rúbricas. Sin `number_format`, un decimal que llegaba sin decimales (SQLite) perdía sus ceros: un peso de 30 % se mostraba como «3 %» y un criterio de 10 puntos como «1». En PostgreSQL ya se veían bien, porque `numeric` siempre trae decimales. Hay dos pruebas de regresión que fallan sin la corrección.
+- **Pendiente:** `CalificacionService::corregir()` todavía usa `abort_unless(..., 403)`.
+
+### 2026-10-24 · H1 · Pruebas con ID de los casos que ya tenían código
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** Plan H1-a. Se escribieron o se renombraron con su ID las pruebas de 24 casos de H1 que ya tenían código. Donde ya había una prueba con otro ID para el mismo criterio, se le agregó el segundo ID en lugar de duplicarla (CP-RF06-03 en CP-RF34-07, CP-RF26-02 en CP-RF20-07 y CP-RF19-04 en CP-RF03-05). `CargaAcademicaService` lanza `AuthorizationException` en lugar de `abort(403)`.
+- **CP cubiertos:** CP-RF03-01, 02, 04 y 05; CP-RF05-01, 03, 04 y 05; CP-RF06-01 y 03; CP-RF07-01 y 03; CP-RF08-01 y 02; CP-RF15-01, 03 y 04; CP-RF16-01; CP-RF19-01, 03 y 04; CP-RF26-02; CP-RF28-02 y 04. **RF07, RF08, RF16 y RF28 quedan `implementado`.**
+- **Decisiones:** RF03 y RF05 tienen todos sus casos automatizados, pero siguen `en-desarrollo`: CP-RF03-05, CP-RF05-01, CP-RF05-05 y la parte de auditoría o RLS de CP-RF03-01, CP-RF05-03 y CP-RF19-04 solo corren en PostgreSQL y no se pudieron ejecutar en esta sesión.
+- **Defectos:**
+  - **Corregido:** la penalización de una entrega tardía se mostraba como «2 %» en lugar de «20 %» cuando el valor llegaba sin decimales (SQLite): `rtrim(rtrim('20', '0'), '.')` da `'2'`.
+  - **Pendiente:** el mismo patrón (`rtrim` sin `number_format`) sigue en unas 10 vistas: pesos de cómputos y actividades, puntos de rúbricas y criterios. En PostgreSQL se ven bien porque `numeric` siempre trae decimales; en SQLite un peso de 30 % se mostraría como «3 %».
+  - **Pendiente:** `CalificacionService::corregir()` todavía usa `abort_unless(..., 403)`.
+
+### 2026-10-24 · RF07, RF08 · Eliminar o desactivar asignaturas, filtro por créditos y avisos de horario
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#397 (RF07) y OP#401 (RF08), sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** Plan H1-b de la revisión de H1. Catálogo: eliminar una asignatura solo si nada la usa; si no, se ofrece desactivarla, y la inactiva deja de ofrecerse al crear secciones. Filtro por créditos en el catálogo. Carga académica: quitar un bloque del horario y cambiar su aula (sin choques); agregar, quitar o cambiar avisa a los estudiantes matriculados y a los docentes vigentes con el evento `schedule.changed` (`HorarioCambiado` → `EnviarAvisos`). `AsistenciaService` lanza `AuthorizationException` en lugar de `abort(403)`, como exige AGENTS.md.
+- **CP cubiertos:** CP-RF07-02 y 04; CP-RF08-03.
+- **Decisiones:**
+  - Una asignatura sin secciones tampoco se elimina si está en un plan de estudios, es prerrequisito de otra o tiene claves de matrícula o bancos de preguntas: el mensaje dice qué la usa y sugiere desactivarla. Sus propios prerrequisitos se borran con ella.
+  - Como antes solo se podía agregar bloques de horario, se agregaron quitar un bloque y cambiar su aula, que son los cambios que RF08 manda notificar.
+- **Pendiente:**
+  - **Defecto conocido:** `CargaAcademicaService` todavía usa `abort(403)` en `exigirSeccion()` y `exigirAsignaturaEnAlcance()`. Hay pruebas de CP-RF08-04 y 05 que esperan `HttpException`, así que corregirlo también implica actualizar esas pruebas.
+  - CP-RF07-01, CP-RF07-03, CP-RF08-01 y CP-RF08-02 tienen código, pero les faltan las pruebas con su ID (Plan H1-a).
+
+### 2026-10-24 · RF11 · Editor de páginas y carpetas en .zip
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#413, sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** Plan 7. Editor de páginas con **Quill 2.0.3** (carga diferida, barra en español) y HTML saneado en el servidor con **mews/purifier 3.4** (perfil `contenidos` de `config/purifier.php`), al crear y al editar una página ya publicada; la página se muestra con su formato. Tipo `folder`: el docente elige una carpeta en el navegador (`webkitdirectory`), cada archivo se guarda en `resource_files` con su ruta relativa y el estudiante la descarga completa en un .zip que se arma al vuelo con **ZipStream 3.2**, sin archivo temporal. La purga de la papelera borra el directorio de la carpeta.
+- **CP cubiertos:** CP-RF11-06 y 07. **RF11 queda `implementado`** con sus 8 criterios.
+- **Decisiones:**
+  - Editor Quill, porque trae alineación de serie y RF11 pide «centrado».
+  - Lista blanca: `p`, `br`, `strong`, `b`, `em`, `i`, `u`, `s`, `h2`, `h3`, `ul`, `ol`, `li`, `blockquote` y `a`. Enlaces solo `http`/`https`, con `target="_blank"` y `rel="noopener noreferrer"`. La alineación viaja solo como clase `ql-align-*`. Fuera: `script`, `style`, `iframe`, `img`, `table`, los `on*` y `javascript:`.
+  - Carpeta: hasta 50 archivos y 80 MB en total, con los mismos tipos y el mismo máximo por archivo que un archivo suelto. Las rutas se normalizan contra *zip slip*: se rechazan rutas absolutas, `..`, `\`, unidades de Windows y rutas repetidas.
+- **Pendiente:**
+  - El disco `archivos` de ADR-020 sigue pendiente; las carpetas usan el disco por defecto, como los archivos sueltos.
+  - Larastan no está en `composer.json` y el entorno no tiene driver de cobertura: `composer check` solo corrió Pint y las pruebas.
+
+### 2026-10-24 · RF11, RF12 · Materiales: validación, PDF, búsqueda, papelera y video
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#413 (RF11) y OP#417 (RF12), sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** Plan 6 del documento de planes pendientes. Validación de archivo por extensión y mime real con `ContenidoService::EXTENSIONES` (PDF, Word, Excel, PowerPoint, imágenes, texto y ZIP) y 50 MB, con zona de arrastre. El docente cambia `pdf_mode` después de crear el recurso y el PDF se ve incrustado o se descarga. Búsqueda con filtro por tipo en **español** (antes solo coincidía en inglés) e índices nuevos en una migración adaptativa. Papelera: ahora también se eliminan y restauran **unidades**, restaurar un recurso restaura su unidad, restaurar pasados los 30 días se rechaza, y el job `PurgarPapelera` (cola `default`, diario) purga lo vencido. RF12: `embebido()` salió de Livewire al Service y reconoce `embed/`, `shorts/`, `live/`, `m.youtube.com`, `v=` en cualquier posición y Drive `open?id=`; las URL solo aceptan `http`/`https`.
+- **CP cubiertos:** CP-RF11-01, 02, 03, 04, 05 y 08; CP-RF12-01 y 02. Además se renombraron con su ID las pruebas de Contenidos que ya existían y no contaban (CP-RF13-01 y CP-RF18-01). **RF12 queda `implementado`.**
+- **Decisiones:**
+  - **Qué borra la purga:** se borra el archivo del disco y se vacía el contenido del recurso, pero **la fila se conserva**. El ER exige que los logs de acceso nunca se borren (FK `RESTRICT`) y borrar el recurso obligaría a borrarlos; así desaparece el material y se conserva la analítica de [[RF13]]. Queda anotado en las reglas de negocio de [[RF11]].
+  - Tipos admitidos y 50 MB; restaurar un recurso restaura su unidad; filtro por tipo en español con índice, sin medir tiempos en CP-RF11-04.
+  - El módulo dejó de usar `abort_unless(..., 403)` y ahora lanza `AuthorizationException`, como exige AGENTS.md.
+- **Pendiente:**
+  - CP-RF11-06 (carpetas y .zip) y CP-RF11-07 (editor con HTML sanitizado) son el **Plan 7** y necesitan aprobar `mews/purifier` y ZipStream.
+  - **Defecto conocido:** el visor de PDF incrustado carga la ruta del archivo desde el `<iframe>`, que llama a `abrir()`, así que una apertura cuenta dos veces. Lo corrige el **Plan 8** (separar «abrir» de «registrar»).
+  - Larastan no se pudo correr: no está instalado en el entorno.
+
+### 2026-10-24 · RF04, RF07, RF08 · Carreras visibles, carga masiva sin el Coordinador y fuga de notas
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** sin tarea (funcionalidad pedida en sesión; `OP_URL` y `OP_TOKEN` tampoco están en el entorno)
+- **Hecho:**
+  1. **Defecto de seguridad corregido:** `CalificacionService::libro()` dejaba a un estudiante matriculado leer las notas de toda su sección, porque `calificaciones.ver` es de alcance P y `Alcance::secciones()` lo trata como M. Ahora el libro exige alcance G, D, C o S; el estudiante sigue con `boleta()` y `misNotas()`. Arrastraba también a `acta()`.
+  2. **Carreras para el Jefe y el Coordinador:** permiso nuevo `carreras.ver` (D para el Jefe, C para el Coordinador), `CarreraService` con `listar()` y `detalle()`, y las pantallas `/carreras` y `/carreras/{carrera}`: Coordinador vigente, docentes, y las materias con sus grupos y horarios del período en curso.
+  3. **La carga masiva deja de ser del Coordinador:** `usuarios.importar` queda en el Administrador y en Soporte. La opción «Importar estudiantes» pasó del menú de Coordinación a los de Administración y Soporte, donde antes no existía.
+- **CP cubiertos:** CP-RF04-01 reescrito (el Coordinador recibe 403 en el Service y en la ruta; el Administrador y Soporte importan de cualquier carrera) y CP-RF04-02 pasa a Soporte. La fuga de notas se cubre con dos pruebas en `ActasTest.php`. La vista de carreras se prueba en `tests/Feature/Academica/CarrerasTest.php`, sin ID porque todavía no tiene criterios en el vault.
+- **Decisiones:** [[ADR-047 Carreras visibles y carga masiva sin el Coordinador]] (**pendiente de aceptar**): registra el permiso nuevo y modifica [[ADR-030 Matrícula ampliada]], que estaba aceptada y daba la carga masiva al Coordinador. Se reescribieron el criterio correspondiente de [[RF04]] y CP-RF04-01, que ya no describen el comportamiento acordado.
+- **Pendiente:**
+  - **ADR-047 necesita que el equipo la acepte**: modifica una decisión aceptada.
+  - `carreras.ver` no pertenece a ningún RF: conviene reflejarlo en [[RF07]] o [[RF08]], o abrir un RF propio, con sus criterios y casos de prueba.
+  - [[Flujo Carga masiva de usuarios]] todavía nombra al Coordinador.
+  - El detalle de carrera usa el período en curso; sin período activo muestra las materias del plan y cero grupos.
+
+### 2026-10-24 · RF34 · Actas: bloqueo de notas, aviso de faltantes y devoluciones
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#513 (sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno)
+- **Hecho:** `actaBloqueada()` / `exigirActaAbierta()` cierran todas las vías del docente para cambiar notas con el acta `published` o `validated` (`calificar`, `publicar`, `ActividadService::calificarEntrega`, `CuestionarioService::calificarEnsayo`), y las cuatro pantallas afectadas muestran el aviso en vez de fallar en silencio. `acta()` devuelve `faltantes` y la pantalla **solo advierte**. `devolverActa()` acepta actas `validated` (salvo período cerrado) y limpia validador y fecha. Eventos `ActaPublicada` y `ActaDevuelta` con avisos a los Coordinadores con alcance y a los docentes de la sección. El Jefe ve las secciones pendientes por «CÓDIGO-grupo».
+- **CP cubiertos:** CP-RF34-01, 02, 03, 04, 05, 06 y 09 (`tests/Feature/Calificaciones/ActasTest.php`, 80 pruebas; CP-RF34-03 y 06 también en `EvaluacionesYNotasTest`). Con 07 y 08 del cierre, RF34 queda con sus 9 criterios automatizados.
+- **Decisiones:** las notas faltantes **solo se advierten**, nunca bloquean (decisión del 24/10/2026). No se bloquean las escrituras automáticas del sistema (autocalificación, `CerrarIntentosVencidos`, `cerrarIntento`) ni la corrección del Coordinador. `grade_sheet.returned` se agrega a `NotificacionService::SIN_AGRUPAR` para que la agrupación de [[ADR-043 Agrupación y correo de las notificaciones]] no pierda las observaciones. RF35 reutiliza `actaBloqueada()` en vez de duplicar la lista de estados.
+- **Pendiente:**
+  - **Defecto previo, ajeno a este cambio:** `libro()` y `acta()` dejan a un estudiante matriculado leer las notas de toda la sección (`calificaciones.ver` es P y `Alcance::secciones()` lo trata como M). Documentado con `->skip()` en `ActasTest.php`. Sin corregir, a la espera de decisión.
+  - `publicarActa()` no comprueba el período cerrado; `resolverActa` solo lo comprueba para actas `validated`.
+  - La auditoría de la validación y de la devolución (CP-RF34-03 y 04) nunca se ejecutó: requiere PostgreSQL.
+  - `composer check` no pasa en el entorno: Pint falla en `bootstrap/providers.php` (ya rojo en `test`), larastan no está en `require-dev` y no hay driver de cobertura ni workflow de CI.
+
+### 2026-10-24 · RF34 · Cierre del período por el Administrador
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#513 (sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno)
+- **Hecho:** `PeriodoService::cerrar()` (período bloqueado dentro de la transacción, pendientes por nombre y cierre en una sola `DbContext::run`), `CalificacionService::congelarResultados()` (una fila por matrícula activa en `enrollment_results`, idempotente) y el botón «Cerrar período» en el detalle del período.
+- **CP cubiertos:** CP-RF34-07, CP-RF34-08 y CP-RF17-04 (`tests/Feature/Calificaciones/CierrePeriodoTest.php`). Las de triggers y auditoría se saltan fuera de PostgreSQL.
+- **Decisiones:** permiso `periodos.gestionar` (sin permiso nuevo en la Matriz RBAC). Solo los departamentos con secciones en el período deben haber autorizado; un departamento sin secciones no bloquea el cierre. El `policy_snapshot` usa el formato de `system_settings` (`passing_score`, `grade_rounding`, `missing_grade_policy`) más `components` y `confirmed`. Las notas no publicadas cuentan, igual que en el libro y el acta.
+- **Pendiente:**
+  - Período sin secciones o sección sin cómputos: hoy se cierra, y la sección sin cómputos congela a sus estudiantes como `failed` con 0.0. Falta decidir si se bloquea o se avisa.
+  - Reabrir el período, el histórico exportable y el aviso de acta publicada o devuelta.
+  - Probar el cierre en PostgreSQL (trigger `AC203`, auditoría) y la concurrencia de dos cierres.
+  - RF34-01, 02, 04 y 09 siguen abiertos; por eso RF34 sigue `en-desarrollo`.
+
 ### 2026-10-23 · RF20 · QR rotativo con lector en la página
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#449 (sin registrar: no se usa OpenProject en esta tarea)

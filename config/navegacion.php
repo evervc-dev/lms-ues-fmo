@@ -46,10 +46,10 @@ return [
             'titulo' => 'Coordinación',
             'rol' => 'coordinador',
             'opciones' => [
+                ['clave' => 'carreras', 'etiqueta' => 'Carreras', 'ruta' => 'carreras', 'permiso' => 'carreras.ver', 'icono' => 'academic-cap'],
                 ['clave' => 'supervision-de-aulas', 'etiqueta' => 'Supervisión de aulas', 'ruta' => 'secciones', 'parametros' => ['ambito' => 'carrera'], 'permiso' => 'contenidos.ver', 'icono' => 'eye'],
                 ['clave' => 'carga-academica', 'etiqueta' => 'Carga académica', 'ruta' => 'carga-academica', 'permiso' => 'secciones.gestionar', 'icono' => 'building-office'],
                 ['clave' => 'matricula', 'etiqueta' => 'Matrícula', 'ruta' => 'matricula', 'permiso' => 'matricula.gestionar', 'icono' => 'user-plus'],
-                ['clave' => 'importar-estudiantes', 'etiqueta' => 'Importar estudiantes', 'ruta' => 'usuarios.importar', 'permiso' => 'usuarios.importar', 'icono' => 'arrow-up-tray'],
                 ['clave' => 'actas', 'etiqueta' => 'Actas por validar', 'ruta' => 'actas', 'permiso' => 'actas.validar', 'icono' => 'clipboard-document-list'],
                 ['clave' => 'clases-canceladas', 'etiqueta' => 'Clases canceladas', 'ruta' => 'clases-canceladas', 'permiso' => 'clases.cancelar', 'icono' => 'x-circle'],
             ],
@@ -58,6 +58,7 @@ return [
             'titulo' => 'Jefatura',
             'rol' => 'jefe_departamento',
             'opciones' => [
+                ['clave' => 'carreras', 'etiqueta' => 'Carreras', 'ruta' => 'carreras', 'permiso' => 'carreras.ver', 'icono' => 'academic-cap'],
                 ['clave' => 'secciones-del-departamento', 'etiqueta' => 'Secciones del departamento', 'ruta' => 'secciones', 'parametros' => ['ambito' => 'departamento'], 'permiso' => 'matricula.gestionar', 'icono' => 'building-library'],
                 ['clave' => 'cierre', 'etiqueta' => 'Cierre del período', 'ruta' => 'cierre', 'permiso' => 'cierre.autorizar', 'icono' => 'lock-closed'],
                 ['clave' => 'desempeno-docente', 'etiqueta' => 'Desempeño docente', 'ruta' => 'desempeno-docente', 'permiso' => 'desempeno-docente.ver', 'icono' => 'chart-pie'],
@@ -68,6 +69,7 @@ return [
             'rol' => 'administrador',
             'opciones' => [
                 ['clave' => 'usuarios', 'etiqueta' => 'Usuarios', 'ruta' => 'usuarios', 'permiso' => 'usuarios.gestionar', 'icono' => 'users'],
+                ['clave' => 'importar-estudiantes', 'etiqueta' => 'Importar estudiantes', 'ruta' => 'usuarios.importar', 'permiso' => 'usuarios.importar', 'icono' => 'arrow-up-tray'],
                 ['clave' => 'roles', 'etiqueta' => 'Roles y permisos', 'ruta' => 'roles', 'permiso' => 'roles.gestionar', 'icono' => 'shield-check'],
                 ['clave' => 'periodos', 'etiqueta' => 'Períodos', 'ruta' => 'periodos', 'permiso' => 'periodos.gestionar', 'icono' => 'calendar-days'],
                 ['clave' => 'catalogo', 'etiqueta' => 'Catálogo', 'ruta' => 'catalogo', 'permiso' => 'asignaturas.gestionar', 'icono' => 'squares-2x2'],
@@ -86,6 +88,7 @@ return [
                 ['clave' => 'solicitudes-de-dispositivo', 'etiqueta' => 'Solicitudes de dispositivo', 'ruta' => 'dispositivos', 'permiso' => 'dispositivos.gestionar', 'icono' => 'device-phone-mobile'],
                 ['clave' => 'diagnostico-de-asistencia', 'etiqueta' => 'Diagnóstico de asistencia', 'ruta' => 'asistencia.diagnostico', 'permiso' => 'asistencia.diagnostico.ver', 'icono' => 'signal'],
                 ['clave' => 'usuarios', 'etiqueta' => 'Usuarios (consulta)', 'ruta' => 'usuarios', 'permiso' => 'usuarios.ver', 'icono' => 'users'],
+                ['clave' => 'importar-estudiantes', 'etiqueta' => 'Importar estudiantes', 'ruta' => 'usuarios.importar', 'permiso' => 'usuarios.importar', 'icono' => 'arrow-up-tray'],
             ],
         ],
         [

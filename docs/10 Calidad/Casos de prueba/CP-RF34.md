@@ -14,14 +14,13 @@ Casos derivados de los criterios de aceptación de [[RF34]]. Nivel: **feature**.
 
 | ID | Caso (Dado / Cuando / Entonces) | Estado |
 |---|---|---|
-| CP-RF34-01 | **Dado** una sección con todas sus notas registradas, **cuando** el docente publica el acta, **entonces** el acta pasa a `published` y el docente ya no puede cambiar notas sin que se la devuelvan. | pendiente |
-| CP-RF34-02 | **Dado** una sección con actividades sin nota, **cuando** el docente publica, **entonces** se le advierte que contarán como 0 y debe confirmar. | pendiente |
-| CP-RF34-03 | **Dado** un acta publicada, **cuando** el Coordinador la valida, **entonces** pasa a `validated` y queda auditada. | pendiente |
-| CP-RF34-04 | **Dado** un acta publicada, **cuando** el Coordinador la devuelve con observaciones, **entonces** pasa a `returned`, el docente recibe una notificación y puede corregir y volver a publicar. | pendiente |
-| CP-RF34-05 | **Dado** un departamento con actas sin validar, **cuando** el Jefe intenta autorizar el cierre, **entonces** se rechaza y se listan las secciones pendientes. | pendiente |
-| CP-RF34-06 | **Dado** todas las actas del departamento validadas, **cuando** el Jefe autoriza, **entonces** se registra la autorización departamental con fecha y autor. | pendiente |
-| CP-RF34-07 | **Dado** algún departamento sin autorizar, **cuando** el Administrador intenta cerrar el período, **entonces** se rechaza y se listan los departamentos pendientes. | pendiente |
-| CP-RF34-08 | **Dado** todos los departamentos autorizados, **cuando** el Administrador cierra, **entonces** se congelan los resultados en `enrollment_results` ([[RF17]]). | pendiente |
-| CP-RF34-09 | **Dado** un acta validada, **cuando** se necesita cambiar una nota antes del cierre, **entonces** el Coordinador la devuelve y el ciclo se repite; después del cierre aplica la corrección del Coordinador ([[RF17]]). | pendiente |
-
+| CP-RF34-01 | **Dado** una sección con todas sus notas registradas, **cuando** el docente publica el acta, **entonces** el acta pasa a `published` y el docente ya no puede cambiar notas sin que se la devuelvan. | automatizado |
+| CP-RF34-02 | **Dado** una sección con actividades sin nota, **cuando** el docente publica, **entonces** se le advierte que contarán como 0 y debe confirmar. | automatizado |
+| CP-RF34-03 | **Dado** un acta publicada, **cuando** el Coordinador la valida, **entonces** pasa a `validated` y queda auditada. | automatizado |
+| CP-RF34-04 | **Dado** un acta publicada, **cuando** el Coordinador la devuelve con observaciones, **entonces** pasa a `returned`, el docente recibe una notificación y puede corregir y volver a publicar. | automatizado |
+| CP-RF34-05 | **Dado** un departamento con actas sin validar, **cuando** el Jefe intenta autorizar el cierre, **entonces** se rechaza y se listan las secciones pendientes. | automatizado |
+| CP-RF34-06 | **Dado** todas las actas del departamento validadas, **cuando** el Jefe autoriza, **entonces** se registra la autorización departamental con fecha y autor. | automatizado |
+| CP-RF34-07 | **Dado** algún departamento sin autorizar, **cuando** el Administrador intenta cerrar el período, **entonces** se rechaza y se listan los departamentos pendientes. | automatizado |
+| CP-RF34-08 | **Dado** todos los departamentos autorizados, **cuando** el Administrador cierra, **entonces** se congelan los resultados en `enrollment_results` ([[RF17]]). | automatizado |
+| CP-RF34-09 | **Dado** un acta validada, **cuando** se necesita cambiar una nota antes del cierre, **entonces** el Coordinador la devuelve y el ciclo se repite; después del cierre aplica la corrección del Coordinador ([[RF17]]). | automatizado |
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF34-01 …')`.

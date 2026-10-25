@@ -35,7 +35,8 @@ it('joins the groups of a coordinator who also teaches', function () {
     $menu = menuDe(usuarioCon('coordinador', 'docente'));
 
     expect(array_keys($menu))->toBe(['—', 'Docencia', 'Coordinación', 'Consultas', 'Cuenta'])
-        ->and($menu['Coordinación'])->toContain('matricula', 'actas', 'importar-estudiantes');
+        ->and($menu['Coordinación'])->toContain('matricula', 'actas', 'carreras')
+        ->and($menu['Coordinación'])->not->toContain('importar-estudiantes');
 });
 
 it('does not give teachers the enrollment option although they hold matricula.gestionar', function () {

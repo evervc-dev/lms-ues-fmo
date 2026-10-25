@@ -10,6 +10,8 @@ use App\Modules\Contenidos\Livewire\Recurso;
 use App\Modules\Contenidos\Services\ContenidoService;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use ZipStream\ZipStream;
 
 // Vistas del registro (config/vistas.php): mismo nombre y URI.
 Route::middleware('auth')->group(function (): void {
@@ -30,4 +32,23 @@ Route::middleware('auth')->group(function (): void {
             ? Storage::response($ruta)
             : Storage::download($ruta, basename($ruta));
     })->middleware('permission:contenidos.ver')->name('secciones.recurso.archivo');
+
+    // Carpeta completa en .zip (RF11): se arma al vuelo con ZipStream, sin archivo temporal. El permiso y el
+    // alcance sobre la sección los exige el Service; aquí solo se transmite.
+    Route::get('/secciones/{seccion}/recursos/{recurso}/zip', function (string $seccion, string $recurso, SeccionService $secciones, ContenidoService $contenidos): StreamedResponse {
+        $datos = $contenidos->carpeta(auth()->user(), $secciones->idPorUlid($seccion), $recurso);
+        $base = (string) $datos['recurso']->file_path;
+        abort_if($base === '' || $datos['archivos']->isEmpty(), 404, __('La carpeta no tiene archivos para descargar.'));
+
+        return response()->streamDownload(function () use ($base, $datos): void {
+            $zip = new ZipStream(sendHttpHeaders: false);
+            foreach ($datos['archivos'] as $archivo) {
+                $flujo = Storage::readStream($base.'/'.$archivo->path);
+                if ($flujo !== null) {
+                    $zip->addFileFromStream(fileName: (string) $archivo->path, stream: $flujo);
+                }
+            }
+            $zip->finish();
+        }, ContenidoService::nombreZip((string) $datos['recurso']->title), ['Content-Type' => 'application/zip']);
+    })->middleware('permission:contenidos.ver')->name('secciones.recurso.zip');
 });

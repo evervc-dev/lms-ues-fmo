@@ -43,7 +43,16 @@ describe('períodos (RF06)', function () {
             ->and(DB::table('grading_component_templates')->where('period_id', $periodo->id)->sum('weight_percent'))->toEqual(100);
     });
 
-    it('refuses to activate a second period while one is in course', function () {
+    it('shows the whole weights of the grading components without cutting their zeros', function () {
+        $e = escenario();
+        actingAs($e['administrador']);
+        Livewire::test(Periodos::class)->set('nombre', '2027-I')->set('inicio', '2027-02-01')->set('fin', '2027-06-18')->call('crear');
+
+        $this->get(route('periodos.show', ['periodo' => DB::table('academic_periods')->where('name', '2027-I')->value('id')]))
+            ->assertOk()->assertSeeText(['30 %', '40 %']);
+    });
+
+    it('CP-RF06-01 refuses to activate a second period while one is in course', function () {
         $e = escenario();
         $id = DbContext::system(fn () => DB::table('academic_periods')->insertGetId(['name' => '2027-I', 'start_date' => '2027-02-01', 'end_date' => '2027-06-18', 'status' => 'planned', 'preparation_stage' => 'ready', 'created_at' => now(), 'updated_at' => now()]));
         actingAs($e['administrador']);
@@ -55,14 +64,14 @@ describe('períodos (RF06)', function () {
 });
 
 describe('catálogo (RF07)', function () {
-    it('rejects a duplicated subject code', function () {
+    it('CP-RF07-01 rejects a duplicated subject code', function () {
         $e = escenario();
         actingAs($e['administrador']);
 
         Livewire::test(Catalogo::class)->call('nueva')->set('codigo', 'prn115')->set('nombre', 'Otra')->set('departamentoId', $e['dia'])->call('guardar')->assertHasErrors(['codigo']);
     });
 
-    it('rejects a prerequisite cycle', function () {
+    it('CP-RF07-03 rejects a prerequisite cycle', function () {
         $e = escenario();
         DbContext::system(fn () => DB::table('subject_prerequisites')->insert(['subject_id' => $e['prn'], 'prerequisite_id' => $e['mat']]));
         actingAs($e['administrador']);
@@ -72,16 +81,33 @@ describe('catálogo (RF07)', function () {
 });
 
 describe('carga académica (RF08)', function () {
-    it('rejects a classroom clash', function () {
+    it('CP-RF08-01 rejects a classroom clash naming the section that holds the room', function () {
         $e = escenario();
         $otra = grupoDos($e);
         actingAs($e['coordinador']);
 
         Livewire::test(CargaAcademica::class)->set('seccionId', $otra)->set('dia', 1)->set('inicio', '07:30')->set('fin', '09:00')->set('aulaId', $e['aula'])
-            ->call('agregarHorario')->assertHasErrors(['aula']);
+            ->call('agregarHorario')->assertHasErrors(['aula' => __('El aula ya está ocupada en ese horario por :seccion.', ['seccion' => 'PRN115 · 01'])]);
+
+        expect(DB::table('section_schedules')->where('section_id', $otra)->count())->toBe(1);
     });
 
-    it('rejects a teacher who would have two sections at the same time', function () {
+    it('CP-RF08-02 lets a section have a responsible teacher and a co-teacher', function () {
+        $e = escenario();
+        $coDocente = usuarioCon('docente');
+        DbContext::system(fn () => DB::table('teacher_profiles')->insert(['user_id' => $coDocente->id, 'department_id' => $e['dia'], 'created_at' => now(), 'updated_at' => now()]));
+        actingAs($e['coordinador']);
+
+        Livewire::test(CargaAcademica::class)->set('seccionId', $e['seccion'])->set('docenteId', $coDocente->id)->set('responsable', false)
+            ->call('asignarDocente')->assertHasNoErrors()->assertSee('co-docente');
+
+        $vigentes = DB::table('teaching_assignments')->where('section_id', $e['seccion'])->whereNull('ended_at')->orderByDesc('is_responsible')->get();
+        expect($vigentes->pluck('teacher_id')->map(fn ($id) => (int) $id)->all())->toBe([$e['docente']->id, $coDocente->id])
+            ->and((bool) $vigentes[0]->is_responsible)->toBeTrue()
+            ->and((bool) $vigentes[1]->is_responsible)->toBeFalse();
+    });
+
+    it('CP-RF08-01 rejects a teacher who would have two sections at the same time', function () {
         $e = escenario();
         $otra = grupoDos($e, '07:00', '08:40');
         actingAs($e['coordinador']);

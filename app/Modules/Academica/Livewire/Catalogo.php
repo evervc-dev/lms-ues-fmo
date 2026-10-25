@@ -6,6 +6,7 @@ use App\Modules\Academica\Services\CatalogoService;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -26,6 +27,9 @@ class Catalogo extends Component
     #[Url(except: '')]
     public string $departamento = '';
 
+    #[Url(as: 'creditos', except: '')]
+    public string $filtroCreditos = '';
+
     public ?int $editando = null;
 
     public string $codigo = '';
@@ -41,7 +45,7 @@ class Catalogo extends Component
 
     public function updating(string $propiedad): void
     {
-        if (in_array($propiedad, ['buscar', 'departamento'], true)) {
+        if (in_array($propiedad, ['buscar', 'departamento', 'filtroCreditos'], true)) {
             $this->resetPage();
         }
     }
@@ -84,14 +88,35 @@ class Catalogo extends Component
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Asignatura guardada.'));
     }
 
+    /**
+     * Elimina la asignatura si nada la usa; si no, el Service explica qué la usa y sugiere desactivarla (RF07).
+     */
+    public function eliminar(int $id, CatalogoService $catalogo): void
+    {
+        try {
+            $catalogo->eliminarAsignatura(auth()->user(), $id);
+            $this->dispatch('aviso', tipo: 'exito', mensaje: __('Asignatura eliminada.'));
+        } catch (ValidationException $e) {
+            $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
+        }
+    }
+
+    public function alternarEstado(int $id, CatalogoService $catalogo): void
+    {
+        $activa = ! (bool) (DB::table('subjects')->where('id', $id)->value('is_active') ?? abort(404));
+        $catalogo->cambiarEstadoAsignatura(auth()->user(), $id, $activa);
+        $this->dispatch('aviso', tipo: 'exito', mensaje: $activa ? __('Asignatura reactivada.') : __('Asignatura desactivada: no se ofrecerá al crear secciones.'));
+    }
+
     public function render(CatalogoService $catalogo): View
     {
-        $asignaturas = $catalogo->asignaturas(auth()->user(), ['buscar' => $this->buscar, 'departamento' => $this->departamento]);
+        $asignaturas = $catalogo->asignaturas(auth()->user(), ['buscar' => $this->buscar, 'departamento' => $this->departamento, 'creditos' => $this->filtroCreditos]);
 
         return $this->pagina('modules.academica.catalogo', [
             'asignaturas' => $asignaturas,
             'prerrequisitosDe' => $catalogo->prerrequisitos($asignaturas->pluck('id')->all()),
             'departamentos' => DB::table('departments')->orderBy('code')->get(['id', 'code', 'name']),
+            'valoresCreditos' => DB::table('subjects')->distinct()->orderBy('credits')->pluck('credits'),
             'todas' => DB::table('subjects')->orderBy('code')->get(['id', 'code', 'name']),
         ]);
     }

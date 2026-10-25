@@ -34,11 +34,21 @@ class PeriodoDetalle extends Component
         $this->intentar(fn () => $periodos->activar(auth()->user(), $this->periodoId), __('El período quedó en curso.'));
     }
 
-    private function intentar(callable $accion, string $mensaje): void
+    public function cerrar(PeriodoService $periodos): void
+    {
+        $this->intentar(function () use ($periodos): void {
+            $congelados = $periodos->cerrar(auth()->user(), $this->periodoId);
+            $this->dispatch('aviso', tipo: 'exito', mensaje: __('Período cerrado: :n resultados congelados.', ['n' => $congelados]));
+        }, null);
+    }
+
+    private function intentar(callable $accion, ?string $mensaje): void
     {
         try {
             $accion();
-            $this->dispatch('aviso', tipo: 'exito', mensaje: $mensaje);
+            if ($mensaje !== null) {
+                $this->dispatch('aviso', tipo: 'exito', mensaje: $mensaje);
+            }
         } catch (ValidationException $e) {
             $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
         }

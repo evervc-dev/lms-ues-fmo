@@ -20,7 +20,7 @@ class CatalogoService
     public function __construct(private Alcance $alcance) {}
 
     /**
-     * @param  array{buscar?: string, departamento?: string}  $filtros
+     * @param  array{buscar?: string, departamento?: string, creditos?: int|string|null}  $filtros
      */
     public function asignaturas(User $actor, array $filtros): LengthAwarePaginator
     {
@@ -32,6 +32,7 @@ class CatalogoService
                 DB::raw("(select count(*) from sections s join academic_periods p on p.id = s.period_id where s.subject_id = subjects.id and p.status = 'active') as secciones"))
             ->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(subjects.code) like ?', ["%{$buscar}%"])->orWhereRaw('lower(subjects.name) like ?', ["%{$buscar}%"])))
             ->when($filtros['departamento'] ?? null, fn ($q, $d) => $q->where('subjects.department_id', $d))
+            ->when($filtros['creditos'] ?? null, fn ($q, $c) => $q->where('subjects.credits', (int) $c))
             ->orderBy('subjects.code')
             ->paginate(25);
     }
@@ -93,6 +94,47 @@ class CatalogoService
                 ->each(fn ($c) => $c->planes = DB::table('study_plans')->where('career_id', $c->id)->orderBy('name')->pluck('name')->all()),
             'aulas' => DB::table('classrooms')->orderBy('code')->get(),
         ];
+    }
+
+    /**
+     * Elimina una asignatura que nada usa (RF07). Si tiene secciones en algún período, está en un plan de estudios,
+     * es prerrequisito de otra o tiene claves o bancos de preguntas, se rechaza: solo se puede desactivar.
+     * Sus propios prerrequisitos se borran con ella.
+     *
+     * @throws ValidationException
+     */
+    public function eliminarAsignatura(User $actor, int $id): void
+    {
+        $this->alcance->exigir($actor, 'asignaturas.gestionar');
+        DB::table('subjects')->where('id', $id)->exists() || abort(404);
+
+        $usos = array_keys(array_filter([
+            __('secciones') => DB::table('sections')->where('subject_id', $id)->exists(),
+            __('planes de estudio') => DB::table('career_subjects')->where('subject_id', $id)->exists(),
+            __('prerrequisito de otra asignatura') => DB::table('subject_prerequisites')->where('prerequisite_id', $id)->exists(),
+            __('claves de matrícula') => DB::table('enrollment_keys')->where('subject_id', $id)->exists(),
+            __('bancos de preguntas') => DB::table('question_banks')->where('subject_id', $id)->exists(),
+        ]));
+        if ($usos !== []) {
+            throw ValidationException::withMessages(['asignatura' => __('No se puede eliminar: tiene :usos. Desactívela para que no se programe en nuevos períodos.', ['usos' => implode(', ', $usos)])]);
+        }
+
+        DbContext::run(function () use ($id): void {
+            DB::table('subject_prerequisites')->where('subject_id', $id)->delete();
+            DB::table('subjects')->where('id', $id)->delete();
+        }, 'subject.deleted');
+    }
+
+    /**
+     * Desactiva o reactiva una asignatura (RF07). Inactiva, no se ofrece al crear secciones; las que ya tiene siguen igual.
+     */
+    public function cambiarEstadoAsignatura(User $actor, int $id, bool $activa): void
+    {
+        $this->alcance->exigir($actor, 'asignaturas.gestionar');
+        DB::table('subjects')->where('id', $id)->exists() || abort(404);
+
+        DbContext::run(fn () => DB::table('subjects')->where('id', $id)->update(['is_active' => $activa, 'updated_at' => now()]),
+            $activa ? 'subject.activated' : 'subject.deactivated');
     }
 
     public function guardarAula(User $actor, string $codigo, int $capacidad): void

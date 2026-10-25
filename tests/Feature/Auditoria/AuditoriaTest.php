@@ -1,10 +1,16 @@
 <?php
 
+use App\Modules\Academica\Services\CargaAcademicaService;
+use App\Modules\Academica\Services\PeriodoService;
 use App\Modules\Asistencia\Livewire\DiagnosticoAsistencia;
+use App\Modules\Asistencia\Services\AsistenciaService;
 use App\Modules\Auditoria\Livewire\Auditoria;
 use App\Modules\Auditoria\Services\AuditoriaService;
 use App\Modules\Comunicacion\Livewire\Notificaciones;
+use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\DbContext;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -19,7 +25,7 @@ function eventoDeAuditoria(?int $departamento, string $evento): void
         'old_values' => json_encode(['score' => 5]), 'new_values' => json_encode(['score' => 6])]);
 }
 
-it('shows the department head only the events of their department', function () {
+it('CP-RF05-03 shows the department head only the events of their department', function () {
     $e = escenario();
     if (DB::connection()->getDriverName() === 'pgsql') {
         $this->markTestSkipped('En PostgreSQL los eventos los escriben los triggers; la RLS se prueba en SchemaTest.');
@@ -50,11 +56,87 @@ it('CP-RF05-02 exporta a CSV los eventos filtrados dentro de su alcance', functi
     Livewire::test(Auditoria::class)->call('exportar')->assertFileDownloaded('auditoria-'.now()->format('Y-m-d').'.csv');
 });
 
-it('forbids the audit trail to coordinators', function () {
+it('CP-RF05-03 no deja al Jefe ver eventos de otro departamento aunque los busque', function () {
+    $e = escenario();
+    if (DB::connection()->getDriverName() === 'pgsql') {
+        $this->markTestSkipped('En PostgreSQL los eventos los escriben los triggers; la RLS se prueba aparte.');
+    }
+    eventoDeAuditoria($e['dia'], 'grade.corrected.dia');
+    eventoDeAuditoria($e['dcnm'], 'grade.corrected.dcnm');
+
+    $filas = app(AuditoriaService::class)->listar($e['jefe'], ['buscar' => 'dcnm'])->items();
+
+    expect($filas)->toBeEmpty();
+});
+
+it('CP-RF05-03 la RLS de PostgreSQL oculta al Jefe los eventos de otro departamento aunque consulte sin filtros', function () {
+    $e = escenario();
+    eventoDeAuditoria($e['dia'], 'grade.corrected.dia');
+    eventoDeAuditoria($e['dcnm'], 'grade.corrected.dcnm');
+
+    // Sin where: lo que se ve lo decide solo la política de la tabla.
+    DbContext::auditScope(false, [$e['dia']]);
+    $visibles = DB::table('audit_logs')->whereIn('event_type', ['grade.corrected.dia', 'grade.corrected.dcnm'])->pluck('event_type')->all();
+
+    expect($visibles)->toBe(['grade.corrected.dia']);
+})->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'La RLS existe solo en PostgreSQL (ADR-029, ADR-033).');
+
+it('CP-RF05-04 forbids the audit trail to every role but the administrator and the head', function (string $rol) {
     $e = escenario();
 
-    actingAs($e['coordinador'])->get(route('auditoria'))->assertForbidden();
-});
+    actingAs($e[$rol])->get(route('auditoria'))->assertForbidden();
+    expect(fn () => app(AuditoriaService::class)->listar($e[$rol], []))->toThrow(AuthorizationException::class);
+})->with(['coordinador', 'docente', 'estudiante', 'soporte']);
+
+it('CP-RF05-01 registra quién, cuándo, desde qué IP, la acción, la entidad y los valores de cada cambio crítico', function (string $cambio) {
+    $e = escenario();
+    [$actor, $entidad, $hacer] = match ($cambio) {
+        'asignación docente' => [$e['administrador'], 'teaching_assignments', function () use ($e) {
+            $docente = usuarioCon('docente');
+            DbContext::system(fn () => DB::table('teacher_profiles')->insert(['user_id' => $docente->id, 'department_id' => $e['dia'], 'created_at' => now(), 'updated_at' => now()]));
+            app(CargaAcademicaService::class)->asignarDocente($e['administrador'], $e['seccion'], $docente->id, false);
+        }],
+        'corrección de asistencia' => [$e['docente'], 'attendance_records', function () use ($e) {
+            $asistencia = app(AsistenciaService::class);
+            $sesion = $asistencia->abrir($e['docente'], $e['seccion'], 10);
+            $asistencia->cerrar($e['docente'], $e['seccion'], $sesion);
+            $asistencia->marcar($e['docente'], $e['seccion'], $sesion, $e['matricula'], 'present', 'Llegó con el docente.');
+        }],
+        'modificación de período' => [$e['administrador'], 'academic_periods', function () use ($e) {
+            $periodo = DbContext::system(fn () => DB::table('academic_periods')->insertGetId(['name' => '2027-I', 'start_date' => '2027-02-01', 'end_date' => '2027-06-30',
+                'status' => 'planned', 'preparation_stage' => 'planning', 'created_at' => now(), 'updated_at' => now()]));
+            app(PeriodoService::class)->avanzarEtapa($e['administrador'], $periodo);
+        }],
+        'gestión de usuarios' => [$e['administrador'], 'users', fn () => app(UsuarioService::class)->desactivar($e['administrador'], $e['estudiante']->id, 'Retiro de la carrera.')],
+    };
+    actingAs($actor);
+
+    $hacer();
+
+    DbContext::auditScope(all: true);
+    $evento = DB::table('audit_logs')->where('entity_type', $entidad)->where('actor_user_id', $actor->id)->whereIn('action', ['insert', 'update'])->orderByDesc('id')->first();
+    expect($evento)->not->toBeNull()
+        ->and((int) $evento->actor_user_id)->toBe($actor->id)
+        ->and($evento->occurred_at)->not->toBeNull()
+        ->and($evento->ip_address)->not->toBeNull()
+        ->and($evento->entity_id)->not->toBeNull()
+        ->and($evento->new_values)->not->toBeNull();
+})->with(['asignación docente', 'corrección de asistencia', 'modificación de período', 'gestión de usuarios'])
+    ->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'La auditoría la escriben los triggers, solo en PostgreSQL (ADR-033).');
+
+it('CP-RF05-05 nadie edita ni borra un registro de auditoría, tampoco el Administrador', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+    DbContext::run(fn () => eventoDeAuditoria($e['dia'], 'grade.corrected.dia'));
+    DbContext::auditScope(all: true);
+    $id = (int) DB::table('audit_logs')->where('event_type', 'grade.corrected.dia')->value('id');
+
+    expect(fn () => DbContext::run(fn () => DB::table('audit_logs')->where('id', $id)->update(['event_type' => 'maquillado'])))->toThrow(QueryException::class)
+        ->and(fn () => DbContext::run(fn () => DB::table('audit_logs')->where('id', $id)->delete()))->toThrow(QueryException::class);
+
+    DbContext::auditScope(all: true);
+    expect(DB::table('audit_logs')->where('id', $id)->value('event_type'))->toBe('grade.corrected.dia');
+})->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'La inmutabilidad la dan los triggers, solo en PostgreSQL (ADR-027, ADR-033).');
 
 it('shows support the rejected scans of today without coordinates', function () {
     $e = escenario();

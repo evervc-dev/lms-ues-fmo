@@ -14,7 +14,6 @@ Casos derivados de los criterios de aceptación de [[RF12]]. Nivel: **feature**.
 
 | ID | Caso (Dado / Cuando / Entonces) | Estado |
 |---|---|---|
-| CP-RF12-01 | **Dado** un enlace de YouTube o Drive, **cuando** el docente lo agrega, **entonces** se muestra incrustado como reproductor. | pendiente |
-| CP-RF12-02 | **Dado** un enlace que no se puede incrustar, **entonces** se muestra como enlace externo. | pendiente |
-
+| CP-RF12-01 | **Dado** un enlace de YouTube o Drive, **cuando** el docente lo agrega, **entonces** se muestra incrustado como reproductor. | automatizado |
+| CP-RF12-02 | **Dado** un enlace que no se puede incrustar, **entonces** se muestra como enlace externo. | automatizado |
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF12-01 …')`.

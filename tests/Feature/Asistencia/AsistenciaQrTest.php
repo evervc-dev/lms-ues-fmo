@@ -273,7 +273,7 @@ it('CP-RF20-06 rechaza el escaneo sin ubicación, indica activar el GPS o pedir 
         ->and((int) $intento->student_id)->toBe($e['estudiante']->id);
 });
 
-it('CP-RF20-07 rechaza una ubicación fuera del área con «Fuera del área de asistencia» y guarda la distancia', function () {
+it('CP-RF20-07 CP-RF26-02 rechaza una ubicación fuera del área con «Fuera del área de asistencia» y guarda la distancia', function () {
     $e = escenarioQr();
 
     // 0,01° de latitud son unos 1 112 m: muy fuera del radio de 100 m.
@@ -285,6 +285,32 @@ it('CP-RF20-07 rechaza una ubicación fuera del área con «Fuera del área de a
     expect($intento->result)->toBe('out_of_range')
         ->and((int) $intento->distance_m)->toBeGreaterThan(1100)->toBeLessThan(1125)
         ->and(DB::table('attendance_records')->count())->toBe(0);
+});
+
+it('CP-RF20-07 acepta una ubicación dentro de cualquier área activa, no solo la de la sesión', function () {
+    $e = escenarioQr();
+    DbContext::system(fn () => DB::table('attendance_areas')->insert([
+        'name' => 'Prueba', 'area_type' => 'circle', 'center_lat' => 13.82197, 'center_lng' => -87.95553,
+        'radius_m' => 5000, 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+    ]));
+
+    $respuesta = escanear($e, qrProyectado($e), 13.82079, -87.9575);
+
+    expect($respuesta['resultado'])->toBe('ok')
+        ->and((int) DB::table('attendance_records')->sole()->distance_m)->toBeLessThan(300);
+});
+
+it('CP-RF20-07 rechaza una ubicación que no cae en ninguna área activa y guarda la distancia a la más cercana', function () {
+    $e = escenarioQr();
+    DbContext::system(fn () => DB::table('attendance_areas')->insert([
+        'name' => 'Lejana', 'area_type' => 'circle', 'center_lat' => 13.82197, 'center_lng' => -87.95553,
+        'radius_m' => 100, 'is_active' => true, 'created_at' => now(), 'updated_at' => now(),
+    ]));
+
+    $respuesta = escanear($e, qrProyectado($e), QR_LAT + 0.01, QR_LNG);
+
+    expect($respuesta['resultado'])->toBe('out_of_range')
+        ->and((int) DB::table('attendance_scan_attempts')->sole()->distance_m)->toBeLessThan(1125);
 });
 
 it('CP-RF20-07 acepta una ubicación dentro del radio y guarda la distancia', function () {
@@ -621,6 +647,12 @@ it('rechaza en la pantalla coordenadas imposibles y un QR que no es de asistenci
     Livewire::actingAs($e['estudiante'])->test(EscanearQr::class)
         ->call('marcar', 'https://ejemplo.com/otra-cosa', QR_LAT, QR_LNG, 10.0, $e['token'])->assertHasErrors(['qr']);
     expect(resultadosGuardados($e))->toBe([]);
+});
+
+it('entrega al lector el texto para mostrar las coordenadas de la ubicación', function () {
+    $e = escenario();
+
+    Livewire::actingAs($e['estudiante'])->test(EscanearQr::class)->assertSee('Lat :lat, Lng :lng', false);
 });
 
 it('toma el QR de la URL cuando la cámara nativa abre la página', function () {

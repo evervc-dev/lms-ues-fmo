@@ -23,17 +23,17 @@ fuente: Roles y permisos.pdf p.4–5
 - Verificar la carga horaria del personal docente ([[RF24]]).
 ### Supervisión
 - Ver en solo lectura las aulas, el progreso y la asistencia de su carrera ([[RF03]]).
+- Ver su carrera con sus docentes, y las materias con sus grupos y horarios ([[ADR-047 Carreras visibles y carga masiva sin el Coordinador]]).
 - Reportes de asistencia y notas de la carrera ([[RF25]]).
-- Carga masiva de estudiantes de su carrera por Excel ([[RF04]]).
 - Validar o devolver las actas de notas de las secciones de su carrera ([[RF34]]).
 
 ## Permisos
 Las celdas con su alcance están en [[Matriz RBAC]].
 - `secciones.gestionar`
+- `carreras.ver`
 - `secciones.asignar-docente`
 - `matricula.gestionar`
 - `actas.validar`
-- `usuarios.importar`
 - `matricula.claves.gestionar`
 - `oferta.estadisticas.ver`
 - `contenidos.ver`

@@ -15,7 +15,7 @@
                 <div><dt class="text-texto-suave">{{ __('Política de entrega') }}</dt><dd>{{ __($politicas[$tarea->late_policy]) }}@if ($tarea->late_policy === 'grace_penalty') ({{ $tarea->late_penalty_percent }} %)@endif @if ($tarea->grace_until) · {{ __('hasta :f', ['f' => $fecha($tarea->grace_until)]) }}@endif</dd></div>
                 <div><dt class="text-texto-suave">{{ __('Archivos permitidos') }}</dt><dd>{{ $tarea->extensiones ? implode(', ', $tarea->extensiones) : __('cualquiera') }} · {{ __('máx. :n MB', ['n' => $tarea->max_file_mb]) }}</dd></div>
                 <div><dt class="text-texto-suave">{{ __('Intentos') }}</dt><dd>{{ $tarea->max_attempts }}</dd></div>
-                <div><dt class="text-texto-suave">{{ __('Peso') }}</dt><dd>{{ rtrim(rtrim($tarea->weight_percent, '0'), '.') }} % {{ __('del cómputo') }}</dd></div>
+                <div><dt class="text-texto-suave">{{ __('Peso') }}</dt><dd>{{ rtrim(rtrim(number_format((float) $tarea->weight_percent, 2, '.', ''), '0'), '.') }} % {{ __('del cómputo') }}</dd></div>
             </dl>
         </x-ui.card>
 
@@ -25,7 +25,7 @@
                     @if ($entrega)
                         <x-ui.alert :tipo="$entrega->is_late ? 'aviso' : 'exito'" :titulo="$entrega->is_late ? __('Entregada tarde') : __('Entregada')">
                             {{ $fecha($entrega->submitted_at) }} · {{ $archivos->pluck('original_name')->join(', ') }}
-                            @if ($entrega->late_penalty_applied > 0) · {{ __('penalización :p %', ['p' => rtrim(rtrim($entrega->late_penalty_applied, '0'), '.')]) }}@endif
+                            @if ($entrega->late_penalty_applied > 0) · {{ __('penalización :p %', ['p' => rtrim(rtrim(number_format((float) $entrega->late_penalty_applied, 2, '.', ''), '0'), '.')]) }}@endif
                         </x-ui.alert>
                         @if ($estado === 'abierta')<x-ui.button variante="peligro" tamano="sm" wire:click="cancelar" wire:confirm="{{ __('¿Cancelar su entrega?') }}">{{ __('Cancelar entrega') }}</x-ui.button>@endif
                     @endif

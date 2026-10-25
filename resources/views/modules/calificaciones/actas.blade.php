@@ -17,6 +17,8 @@
                         @if ($a->status === 'published')
                             <x-ui.button tamano="sm" variante="peligro" wire:click="confirmarDevolucion({{ $a->section_id }})">{{ __('Devolver') }}</x-ui.button>
                             <x-ui.button tamano="sm" wire:click="validar({{ $a->section_id }})">{{ __('Validar') }}</x-ui.button>
+                        @elseif ($a->status === 'validated')
+                            <x-ui.button tamano="sm" variante="peligro" wire:click="confirmarDevolucion({{ $a->section_id }})">{{ __('Devolver') }}</x-ui.button>
                         @elseif ($a->status === 'returned')<span class="text-xs text-texto-suave">{{ $a->return_reason }}</span>@endif
                     </td>
                 </tr>

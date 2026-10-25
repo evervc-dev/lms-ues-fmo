@@ -14,9 +14,9 @@ Casos derivados de los criterios de aceptación de [[RF06]]. Nivel: **feature**.
 
 | ID | Caso (Dado / Cuando / Entonces) | Estado |
 |---|---|---|
-| CP-RF06-01 | **Dado** un período activo, **cuando** se intenta activar otro, **entonces** se rechaza: solo puede haber un período activo. | pendiente |
+| CP-RF06-01 | **Dado** un período activo, **cuando** se intenta activar otro, **entonces** se rechaza: solo puede haber un período activo. | automatizado |
 | CP-RF06-02 | **Dado** un período, **cuando** se cierra o se reabre, **entonces** solo lo puede hacer un rol con permiso y el cambio queda en la auditoría. | pendiente |
-| CP-RF06-03 | **Dado** un departamento que no ha autorizado su cierre, **cuando** el Administrador intenta cerrar el período, **entonces** se rechaza ([[RF34]]). | pendiente |
+| CP-RF06-03 | **Dado** un departamento que no ha autorizado su cierre, **cuando** el Administrador intenta cerrar el período, **entonces** se rechaza ([[RF34]]). | automatizado |
 | CP-RF06-04 | **Dado** el calendario de evaluaciones, **cuando** se sincroniza, **entonces** los usuarios involucrados reciben el evento en Google Calendar. | pendiente |
 | CP-RF06-05 | **Dado** un período cerrado, **entonces** se puede consultar y exportar a Excel o PDF. | pendiente |
 

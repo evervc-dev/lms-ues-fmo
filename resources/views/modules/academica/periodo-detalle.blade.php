@@ -14,13 +14,16 @@
             @if ($periodo->status === 'planned' && $periodo->preparation_stage === 'ready')
                 <x-ui.button wire:click="activar" wire:confirm="{{ __('El período quedará en curso. ¿Continuar?') }}">{{ __('Poner en curso') }}</x-ui.button>
             @endif
+            @if ($periodo->status === 'active')
+                <x-ui.button wire:click="cerrar" wire:confirm="{{ __('Se congelarán las notas finales y el período quedará cerrado. ¿Continuar?') }}">{{ __('Cerrar período') }}</x-ui.button>
+            @endif
         </x-slot:acciones>
     </x-ui.encabezado>
 
     <div class="grid gap-3 sm:grid-cols-3">
         <x-ui.stat :etiqueta="__('Secciones')" :valor="$secciones" icono="building-office" />
         <x-ui.stat :etiqueta="__('Matrículas activas')" :valor="number_format($matriculas)" icono="users" />
-        <x-ui.stat :etiqueta="__('Cierres autorizados')" :valor="$cierres->whereNotNull('authorized_at')->count().' / '.$cierres->count()" icono="lock-closed" :tono="$todosAutorizados ? 'exito' : 'aviso'" />
+        <x-ui.stat :etiqueta="__('Cierres autorizados')" :valor="$cierres->where('secciones', '>', 0)->whereNotNull('authorized_at')->count().' / '.$cierres->where('secciones', '>', 0)->count()" icono="lock-closed" :tono="$todosAutorizados ? 'exito' : 'aviso'" />
     </div>
 
     @if ($periodo->status === 'planned')
@@ -42,7 +45,7 @@
             <x-ui.table>
                 <x-slot:cabecera><th>{{ __('Cómputo') }}</th><th>{{ __('Fechas') }}</th><th class="text-right">{{ __('Peso') }}</th></x-slot:cabecera>
                 @foreach ($computos as $c)
-                    <tr><td>{{ $c->name }}</td><td>{{ \Illuminate\Support\Carbon::parse($c->starts_on)->format('d/m') }} – {{ \Illuminate\Support\Carbon::parse($c->ends_on)->format('d/m/Y') }}</td><td class="text-right">{{ rtrim(rtrim($c->weight_percent, '0'), '.') }} %</td></tr>
+                    <tr><td>{{ $c->name }}</td><td>{{ \Illuminate\Support\Carbon::parse($c->starts_on)->format('d/m') }} – {{ \Illuminate\Support\Carbon::parse($c->ends_on)->format('d/m/Y') }}</td><td class="text-right">{{ rtrim(rtrim(number_format((float) $c->weight_percent, 2, '.', ''), '0'), '.') }} %</td></tr>
                 @endforeach
             </x-ui.table>
         </x-ui.card>
@@ -52,7 +55,9 @@
                 @foreach ($cierres as $c)
                     <li class="flex items-center justify-between gap-3 py-2.5">
                         <span><span class="font-medium">{{ $c->code }}</span> · {{ $c->name }}</span>
-                        @if ($c->authorized_at)
+                        @if ($c->secciones === 0)
+                            <x-ui.badge color="gris">{{ __('Sin secciones') }}</x-ui.badge>
+                        @elseif ($c->authorized_at)
                             <x-ui.badge color="verde">{{ __('Autorizado por :quien', ['quien' => $c->autorizo]) }}</x-ui.badge>
                         @else
                             <x-ui.badge color="ambar">{{ __('Pendiente') }}</x-ui.badge>
@@ -60,9 +65,6 @@
                     </li>
                 @endforeach
             </ul>
-            @if ($periodo->status === 'active')
-                <p class="mt-3 text-xs text-texto-suave">{{ __('El cierre del período (congelar notas finales) se habilita con RF34.') }}</p>
-            @endif
         </x-ui.card>
     </div>
 </div>

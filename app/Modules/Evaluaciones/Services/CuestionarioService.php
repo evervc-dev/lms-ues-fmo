@@ -3,6 +3,7 @@
 namespace App\Modules\Evaluaciones\Services;
 
 use App\Models\User;
+use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Support\Carbon;
@@ -21,7 +22,7 @@ class CuestionarioService
 {
     public const TIPOS = ['multiple_choice' => 'Opción múltiple', 'true_false' => 'Verdadero / falso', 'short_answer' => 'Respuesta corta', 'essay' => 'Ensayo'];
 
-    public function __construct(private Alcance $alcance, private ActividadService $actividades) {}
+    public function __construct(private Alcance $alcance, private ActividadService $actividades, private CalificacionService $calificaciones) {}
 
     /**
      * Bancos propios y compartidos conmigo.
@@ -459,6 +460,7 @@ class CuestionarioService
         $respuesta = DB::table('attempt_answers as r')->join('quiz_attempts as q', 'q.id', '=', 'r.attempt_id')->join('assessments as a', 'a.id', '=', 'q.assessment_id')
             ->where('r.id', $respuestaId)->first(['r.id', 'q.id as intento', 'a.section_id']) ?? abort(404);
         abort_unless($this->alcance->puedeEnSeccion($docente, 'calificaciones.gestionar', (int) $respuesta->section_id), 403);
+        $this->calificaciones->exigirActaAbierta((int) $respuesta->section_id);
         if ($puntos < 0 || $puntos > 1) {
             throw ValidationException::withMessages(['puntos' => __('Califique el ensayo entre 0 y 1 (proporción del valor de la pregunta).')]);
         }

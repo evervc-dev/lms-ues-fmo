@@ -6,6 +6,7 @@ use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Modules\Evaluaciones\Services\ActividadService;
 use App\Support\Navegacion\PaginaDeSeccion;
 use Illuminate\Contracts\View\View;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -45,17 +46,25 @@ class Entregas extends Component
 
     public function calificar(ActividadService $actividades): void
     {
-        $final = $actividades->calificarEntrega(auth()->user(), $this->seccionId(), (int) $this->entregaId, $this->nota,
-            array_map('intval', array_filter($this->niveles)), $this->comentario ?: null);
-        $this->dispatch('cerrar-modal', 'calificar');
-        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Calificada con :n.', ['n' => number_format($final, 2)]));
+        try {
+            $final = $actividades->calificarEntrega(auth()->user(), $this->seccionId(), (int) $this->entregaId, $this->nota,
+                array_map('intval', array_filter($this->niveles)), $this->comentario ?: null);
+            $this->dispatch('cerrar-modal', 'calificar');
+            $this->dispatch('aviso', tipo: 'exito', mensaje: __('Calificada con :n.', ['n' => number_format($final, 2)]));
+        } catch (ValidationException $e) {
+            $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
+        }
     }
 
     public function publicar(CalificacionService $calificaciones, ActividadService $actividades): void
     {
-        $item = $actividades->entregas(auth()->user(), $this->seccionId(), $this->tareaUlid)['tarea']->item_id;
-        $n = $calificaciones->publicar(auth()->user(), (int) $item);
-        $this->dispatch('aviso', tipo: 'exito', mensaje: trans_choice('{0} Notas publicadas.|{1} Se publicó 1 nota.|[2,*] Se publicaron :count notas.', $n));
+        try {
+            $item = $actividades->entregas(auth()->user(), $this->seccionId(), $this->tareaUlid)['tarea']->item_id;
+            $n = $calificaciones->publicar(auth()->user(), (int) $item);
+            $this->dispatch('aviso', tipo: 'exito', mensaje: trans_choice('{0} Notas publicadas.|{1} Se publicó 1 nota.|[2,*] Se publicaron :count notas.', $n));
+        } catch (ValidationException $e) {
+            $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
+        }
     }
 
     public function render(ActividadService $actividades): View

@@ -20,9 +20,14 @@ fuente: Roles y permisos.pdf p.5–6
 ### Diagnóstico de asistencia
 - Consultar en solo lectura los intentos de marcación QR y su motivo exacto: token vencido, fuera del área, dispositivo inválido, sin intentos ([[RF20]]).
 
+### Cuentas
+- Crear y corregir cuentas de estudiantes, y la **carga masiva** de estudiantes de cualquier carrera ([[RF04]], [[ADR-047 Carreras visibles y carga masiva sin el Coordinador]]). Docentes solo con el permiso directo `usuarios.crear-docente` ([[ADR-037 Jerarquía de creación y asignación de roles]]).
+
 ## Permisos
 Las celdas con su alcance están en [[Matriz RBAC]].
 - `usuarios.ver`
+- `usuarios.gestionar`
+- `usuarios.importar`
 - `dispositivos.gestionar`
 - `asistencia.diagnostico.ver`
 

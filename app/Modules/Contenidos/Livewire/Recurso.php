@@ -5,6 +5,7 @@ namespace App\Modules\Contenidos\Livewire;
 use App\Modules\Contenidos\Services\ContenidoService;
 use App\Support\Navegacion\PaginaDeSeccion;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -27,12 +28,66 @@ class Recurso extends Component
     {
         $this->recursoUlid = $recurso;
         $this->datos = $contenidos->abrir(auth()->user(), $this->seccionId(), $recurso);
+        $this->pdf = (string) ($this->datos['recurso']->pdf_mode ?? 'viewer');
+        // Solo quien edita carga el HTML en el estado del componente: al estudiante no le hace falta viajar con él.
+        $this->texto = $contenidos->puedeGestionar(auth()->user(), $this->seccionId())
+            ? (string) ($this->datos['recurso']->html_content ?? '')
+            : '';
     }
+
+    public string $pdf = '';
+
+    /** Contenido de la página en el editor del docente (RF11). Lo sanea el Service al guardarlo. */
+    public string $texto = '';
 
     public function marcarLeido(ContenidoService $contenidos): void
     {
         $contenidos->marcarLeido(auth()->user(), $this->seccionId(), (int) $this->datos()['recurso']->id);
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Recurso marcado como completado.'));
+    }
+
+    /**
+     * El docente cambia, ya publicado el archivo, si el PDF se ve incrustado o solo se descarga (RF11).
+     */
+    public function cambiarModoPdf(ContenidoService $contenidos): void
+    {
+        $this->validate(['pdf' => 'required|in:'.implode(',', array_keys(ContenidoService::MODOS_PDF))], [], ['pdf' => __('modo')]);
+
+        $contenidos->cambiarModoPdf(auth()->user(), $this->seccionId(), (int) $this->datos()['recurso']->id, $this->pdf);
+        $this->datos = [];
+        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Se actualizó cómo se abre el archivo.'));
+    }
+
+    /**
+     * El docente reescribe el contenido de una página ya publicada (RF11). El formato se valida aquí; el
+     * saneado del HTML y el permiso, en el Service.
+     */
+    public function editarPagina(ContenidoService $contenidos): void
+    {
+        $this->validate(['texto' => 'required|string|max:60000'], [], ['texto' => __('contenido')]);
+
+        $contenidos->editarPagina(auth()->user(), $this->seccionId(), (int) $this->datos()['recurso']->id, $this->texto);
+        $this->datos = [];
+        $this->texto = (string) ($this->datos()['recurso']->html_content ?? '');
+        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Se actualizó el contenido de la página.'));
+    }
+
+    /**
+     * Archivos de una carpeta agrupados por subcarpeta, para mostrar su estructura (RF11).
+     *
+     * @param  Collection<int, object>  $archivos
+     * @return array<string, array<int, object>>
+     */
+    public static function arbol(Collection $archivos): array
+    {
+        $grupos = [];
+        foreach ($archivos as $archivo) {
+            $directorio = dirname((string) $archivo->path);
+            $grupos[$directorio === '.' ? '' : $directorio][] = $archivo;
+        }
+        ksort($grupos);
+
+        return $grupos;
     }
 
     /**
@@ -47,29 +102,24 @@ class Recurso extends Component
         return $this->datos;
     }
 
-    /** Enlace embebible de YouTube o Drive, o null (RF12). */
+    /**
+     * Enlace embebible de YouTube o Drive, o null (RF12). La lógica vive en el Service; aquí solo se delega.
+     */
     public static function embebido(?string $url): ?string
     {
-        if (! $url) {
-            return null;
-        }
-        if (preg_match('~(?:youtube\.com/watch\?v=|youtu\.be/)([\w-]{11})~', $url, $m)) {
-            return 'https://www.youtube-nocookie.com/embed/'.$m[1];
-        }
-        if (preg_match('~drive\.google\.com/file/d/([\w-]+)~', $url, $m)) {
-            return 'https://drive.google.com/file/d/'.$m[1].'/preview';
-        }
-
-        return null;
+        return ContenidoService::embebido($url);
     }
 
-    public function render(): View
+    public function render(ContenidoService $contenidos): View
     {
         $datos = $this->datos();
 
         return $this->paginaDeSeccion('modules.contenidos.recurso', $datos + [
-            'video' => $datos['recurso']->resource_type === 'video' ? self::embebido($datos['recurso']->url) : null,
+            'video' => $datos['recurso']->resource_type === 'video' ? ContenidoService::embebido($datos['recurso']->url) : null,
             'esEstudiante' => auth()->user()->hasRole('estudiante'),
+            'gestiona' => $contenidos->puedeGestionar(auth()->user(), $this->seccionId()),
+            'modosPdf' => ContenidoService::MODOS_PDF,
+            'arbol' => self::arbol($datos['archivos']),
         ]);
     }
 }

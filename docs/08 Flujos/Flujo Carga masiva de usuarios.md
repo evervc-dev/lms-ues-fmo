@@ -8,7 +8,7 @@ estado: revisado
 
 # Flujo · Carga masiva de usuarios
 
-**Actores:** [[Coordinador]] (estudiantes de su carrera) y [[Administrador]] (cualquiera), según [[ADR-030 Matrícula ampliada]]. **Cuándo:** al iniciar cada período, con los estudiantes de nuevo ingreso.
+**Actores:** [[Administrador]] y [[Soporte Técnico]], ambos de cualquier carrera ([[ADR-047 Carreras visibles y carga masiva sin el Coordinador]], que modifica [[ADR-030 Matrícula ampliada]]; el Coordinador ya no importa). **Cuándo:** al iniciar cada período, con los estudiantes de nuevo ingreso.
 
 ## Formato (Excel, también se acepta CSV)
 | Columna | Obligatoria | Validación |
@@ -24,7 +24,7 @@ estado: revisado
 
 ```mermaid
 flowchart TD
-  A[Coordinador o Admin sube el Excel] --> B{¿Formato y encabezados válidos?}
+  A[Admin o Soporte sube el Excel] --> B{¿Formato y encabezados válidos?}
   B -- No --> X[Rechazo total con la lista de columnas faltantes]
   B -- Sí --> C[import_batches + job en cola fila por fila]
   C --> D{¿Fila válida?}
@@ -38,6 +38,6 @@ flowchart TD
 
 ## Reglas
 - Cada fila va en su propio SAVEPOINT: una fila mala no detiene las demás; se guardan las válidas y se reportan las erróneas.
-- El Coordinador solo puede dar de alta estudiantes de **su carrera**; una fila de otra carrera se rechaza.
+- El Administrador y Soporte dan de alta estudiantes de **cualquier carrera**; Soporte no puede crear otros roles ([[ADR-037 Jerarquía de creación y asignación de roles]]).
 - No se envían contraseñas: el usuario entra con Google ([[Flujo Inicio de sesión con Google]]).
 - Volver a subir el mismo archivo es seguro: los duplicados se omiten.

@@ -3,6 +3,8 @@
 namespace App\Modules\Calificaciones\Services;
 
 use App\Models\User;
+use App\Modules\Calificaciones\Events\ActaDevuelta;
+use App\Modules\Calificaciones\Events\ActaPublicada;
 use App\Modules\Calificaciones\Events\NotasPublicadas;
 use App\Support\Alcance;
 use App\Support\DbContext;
@@ -52,7 +54,10 @@ class CalificacionService
      */
     public function libro(User $usuario, int $seccionId): array
     {
-        abort_unless($this->alcance->puedeEnSeccion($usuario, 'calificaciones.ver', $seccionId), 403);
+        // El estudiante también tiene `calificaciones.ver`, pero con alcance P: su vista es boleta(), no el libro
+        // de toda la sección. Sin este filtro, un matriculado leería las notas de sus compañeros.
+        abort_unless(in_array($this->alcance->de($usuario, 'calificaciones.ver'), ['G', 'D', 'C', 'S'], true)
+            && $this->alcance->puedeEnSeccion($usuario, 'calificaciones.ver', $seccionId), 403);
         $computos = $this->estructura($seccionId);
         $notas = DB::table('grades')->where('section_id', $seccionId)->get(['id', 'grade_item_id', 'enrollment_id', 'score', 'status'])->groupBy('enrollment_id');
 
@@ -127,6 +132,7 @@ class CalificacionService
         if ($this->periodoCerrado((int) $item->section_id)) {
             throw ValidationException::withMessages(['nota' => __('El período está cerrado: pida la corrección al Coordinador.')]);
         }
+        $this->exigirActaAbierta((int) $item->section_id);
 
         DbContext::run(fn () => DB::table('grades')->updateOrInsert(
             ['grade_item_id' => $itemId, 'enrollment_id' => $matriculaId],
@@ -142,6 +148,7 @@ class CalificacionService
     {
         $item = DB::table('grade_items')->where('id', $itemId)->first() ?? abort(404);
         abort_unless($this->alcance->puedeEnSeccion($docente, 'calificaciones.gestionar', (int) $item->section_id), 403);
+        $this->exigirActaAbierta((int) $item->section_id);
 
         $publicadas = DbContext::run(function () use ($itemId) {
             DB::table('grade_items')->where('id', $itemId)->update(['is_published' => true, 'updated_at' => now()]);
@@ -172,7 +179,9 @@ class CalificacionService
     /**
      * Acta de la sección (RF34): nota final de cada estudiante y estado del acta.
      *
-     * @return array{acta: object|null, filas: Collection<int, object>, minima: float}
+     * `faltantes` cuenta los pares (matrícula activa × actividad de la sección) sin nota: contarán como 0 al publicar.
+     *
+     * @return array{acta: object|null, filas: Collection<int, object>, minima: float, faltantes: int}
      */
     public function acta(User $usuario, int $seccionId): array
     {
@@ -185,7 +194,17 @@ class CalificacionService
                 $f->aprobado = $f->final >= $minima;
             }),
             'minima' => $minima,
+            'faltantes' => $this->notasFaltantes($seccionId),
         ];
+    }
+
+    /**
+     * ¿El acta de la sección está publicada o validada? Mientras lo esté, el docente no cambia ni publica notas:
+     * debe pedir al Coordinador que la devuelva (RF34).
+     */
+    public function actaBloqueada(int $seccionId): bool
+    {
+        return DB::table('grade_sheets')->where('section_id', $seccionId)->whereIn('status', ['published', 'validated'])->exists();
     }
 
     public function publicarActa(User $docente, int $seccionId): void
@@ -197,8 +216,10 @@ class CalificacionService
         }
 
         DbContext::run(fn () => DB::table('grade_sheets')->updateOrInsert(['section_id' => $seccionId], [
-            'status' => 'published', 'published_by' => $docente->id, 'published_at' => now(), 'return_reason' => null, 'updated_at' => now(), 'created_at' => $acta->created_at ?? now(),
+            'status' => 'published', 'published_by' => $docente->id, 'published_at' => now(), 'return_reason' => null, 'validated_by' => null, 'validated_at' => null, 'updated_at' => now(), 'created_at' => $acta->created_at ?? now(),
         ]), 'grade_sheet.published');
+
+        ActaPublicada::dispatch($seccionId);
     }
 
     /**
@@ -224,13 +245,17 @@ class CalificacionService
 
     public function devolverActa(User $coordinador, int $seccionId, string $motivo): void
     {
-        $this->resolverActa($coordinador, $seccionId, ['status' => 'returned', 'return_reason' => $motivo], 'grade_sheet.returned', $motivo);
+        $this->resolverActa($coordinador, $seccionId, ['status' => 'returned', 'return_reason' => $motivo, 'validated_by' => null, 'validated_at' => null], 'grade_sheet.returned', $motivo, ['published', 'validated']);
+
+        ActaDevuelta::dispatch($seccionId, $motivo);
     }
 
     /**
      * Estado de las actas del departamento del Jefe para el período en curso (RF34).
      *
-     * @return array{carreras: Collection<string, Collection<int, object>>, total: int, validadas: int, autorizado: object|null, periodo: object|null}
+     * `pendientes` lista las secciones sin acta validada como «CÓDIGO-grupo».
+     *
+     * @return array{carreras: Collection<string, Collection<int, object>>, total: int, validadas: int, pendientes: Collection<int, string>, autorizado: object|null, periodo: object|null}
      */
     public function estadoCierre(User $jefe): array
     {
@@ -252,6 +277,7 @@ class CalificacionService
             'carreras' => $secciones->groupBy('carrera'),
             'total' => $secciones->count(),
             'validadas' => $secciones->where('estado', 'validated')->count(),
+            'pendientes' => $secciones->where('estado', '!=', 'validated')->map(fn ($s) => $s->code.'-'.$s->grupo)->values(),
             'autorizado' => $periodo ? DB::table('department_closures')->where('period_id', $periodo->id)->whereIn('department_id', $departamentos)->first() : null,
             'periodo' => $periodo,
         ];
@@ -263,8 +289,13 @@ class CalificacionService
         if ($estado['periodo'] === null || $estado['autorizado']) {
             throw ValidationException::withMessages(['cierre' => __('No hay un cierre pendiente de autorizar.')]);
         }
-        if ($estado['total'] === 0 || $estado['validadas'] < $estado['total']) {
-            throw ValidationException::withMessages(['cierre' => __('Faltan actas por validar: :n de :t.', ['n' => $estado['total'] - $estado['validadas'], 't' => $estado['total']])]);
+        if ($estado['total'] === 0) {
+            throw ValidationException::withMessages(['cierre' => __('Su departamento no tiene secciones en este período.')]);
+        }
+        if ($estado['validadas'] < $estado['total']) {
+            throw ValidationException::withMessages(['cierre' => __('Faltan actas por validar (:n de :t): :secciones.', [
+                'n' => $estado['total'] - $estado['validadas'], 't' => $estado['total'], 'secciones' => $estado['pendientes']->implode(', '),
+            ])]);
         }
 
         DbContext::run(function () use ($jefe, $estado) {
@@ -273,6 +304,49 @@ class CalificacionService
                     'authorized_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
             }
         }, 'department_closure.authorized');
+    }
+
+    /**
+     * Congela la nota final de cada matrícula activa del período en `enrollment_results` (RF17, RF34).
+     * Cuenta como 0 la nota faltante y guarda en `policy_snapshot` los parámetros aplicados. No abre su propio
+     * contexto: corre bajo el `DbContext::run()` de quien la llama. Es idempotente (una fila por matrícula).
+     *
+     * @return int Cantidad de resultados guardados.
+     */
+    public function congelarResultados(int $periodoId): int
+    {
+        $minima = self::notaMinima();
+        $redondeo = json_decode((string) DB::table('system_settings')->where('key', 'grade_rounding')->value('value'), true) ?? ['decimals' => 1, 'mode' => 'half_up'];
+        $faltante = json_decode((string) DB::table('system_settings')->where('key', 'missing_grade_policy')->value('value'), true) ?? 'zero';
+        $confirmada = (bool) DB::table('system_settings')->where('key', 'passing_score')->value('is_confirmed');
+        $matriculas = DB::table('enrollments')->where('period_id', $periodoId)->where('status', 'active')->orderBy('id')->get(['id', 'section_id'])->groupBy('section_id');
+        $guardados = 0;
+
+        foreach ($matriculas as $seccionId => $deLaSeccion) {
+            $computos = $this->estructura((int) $seccionId);
+            $politica = json_encode([
+                'passing_score' => $minima,
+                'grade_rounding' => $redondeo,
+                'missing_grade_policy' => $faltante,
+                'confirmed' => $confirmada,
+                'components' => $computos->map(fn ($c) => ['number' => (int) $c->number, 'name' => $c->name, 'weight_percent' => (float) $c->weight_percent])->values()->all(),
+            ], JSON_UNESCAPED_UNICODE);
+            $notas = DB::table('grades')->whereIn('enrollment_id', $deLaSeccion->pluck('id'))->get(['enrollment_id', 'grade_item_id', 'score'])->groupBy('enrollment_id');
+
+            foreach ($deLaSeccion as $matricula) {
+                $final = $this->notaFinal($computos, ($notas[$matricula->id] ?? collect())->keyBy('grade_item_id'), soloPublicadas: false);
+
+                DB::table('enrollment_results')->updateOrInsert(['enrollment_id' => $matricula->id], [
+                    'final_score' => $final,
+                    'result' => $final >= $minima ? 'passed' : 'failed',
+                    'policy_snapshot' => $politica,
+                    'frozen_at' => now(),
+                ]);
+                $guardados++;
+            }
+        }
+
+        return $guardados;
     }
 
     /**
@@ -297,13 +371,43 @@ class CalificacionService
         return $pesos > 0 ? $items->sum(fn ($i) => (float) $i->weight_percent * (float) ($notas[$i->id]->score ?? 0)) / $pesos : 0.0;
     }
 
-    private function resolverActa(User $coordinador, int $seccionId, array $cambios, string $evento, ?string $motivo = null): void
+    /**
+     * @param  array<string, mixed>  $cambios
+     * @param  array<int, string>  $estadosPermitidos  estados desde los que se puede resolver el acta
+     */
+    private function resolverActa(User $coordinador, int $seccionId, array $cambios, string $evento, ?string $motivo = null, array $estadosPermitidos = ['published']): void
     {
         abort_unless($this->alcance->puedeEnSeccion($coordinador, 'actas.validar', $seccionId), 403);
-        if (DB::table('grade_sheets')->where('section_id', $seccionId)->value('status') !== 'published') {
+        $estado = DB::table('grade_sheets')->where('section_id', $seccionId)->value('status');
+        if (! in_array($estado, $estadosPermitidos, true)) {
             throw ValidationException::withMessages(['acta' => __('El acta no está publicada.')]);
         }
+        if ($estado === 'validated' && $this->periodoCerrado($seccionId)) {
+            throw ValidationException::withMessages(['acta' => __('El período está cerrado: use la corrección del Coordinador.')]);
+        }
         DbContext::run(fn () => DB::table('grade_sheets')->where('section_id', $seccionId)->update($cambios + ['updated_at' => now()]), $evento, $motivo);
+    }
+
+    /**
+     * Rechaza el cambio de notas del docente si el acta de la sección está publicada o validada.
+     *
+     * @throws ValidationException
+     */
+    public function exigirActaAbierta(int $seccionId): void
+    {
+        if ($this->actaBloqueada($seccionId)) {
+            throw ValidationException::withMessages(['acta' => __('El acta está publicada: pida al Coordinador que la devuelva para cambiar notas.')]);
+        }
+    }
+
+    private function notasFaltantes(int $seccionId): int
+    {
+        $matriculas = DB::table('enrollments')->where('section_id', $seccionId)->where('status', 'active')->count();
+        $actividades = DB::table('grade_items')->where('section_id', $seccionId)->count();
+        $conNota = DB::table('grades')->where('section_id', $seccionId)->whereNotNull('score')
+            ->whereIn('enrollment_id', DB::table('enrollments')->where('section_id', $seccionId)->where('status', 'active')->select('id'))->count();
+
+        return max(0, $matriculas * $actividades - $conNota);
     }
 
     private function periodoCerrado(int $seccionId): bool

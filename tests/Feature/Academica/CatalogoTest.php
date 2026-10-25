@@ -1,0 +1,140 @@
+<?php
+
+use App\Modules\Academica\Livewire\Catalogo;
+use App\Modules\Academica\Services\CargaAcademicaService;
+use App\Modules\Academica\Services\CatalogoService;
+use App\Support\DbContext;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+
+use function Pest\Laravel\actingAs;
+
+uses(RefreshDatabase::class);
+
+/*
+| Catálogo de asignaturas (RF07): eliminar solo lo que nada usa, desactivar lo demás (CP-RF07-02) y
+| filtrar por departamento, créditos o nombre (CP-RF07-04). Lo mantiene el Administrador (asignaturas.gestionar G).
+*/
+
+function catalogo(): CatalogoService
+{
+    return app(CatalogoService::class);
+}
+
+/** Una asignatura sin secciones, planes ni prerrequisitos. */
+function asignaturaSuelta(int $departamento, string $codigo = 'ELE101', int $creditos = 3): int
+{
+    return DbContext::system(fn () => DB::table('subjects')->insertGetId([
+        'code' => $codigo, 'name' => 'Electiva '.$codigo, 'credits' => $creditos, 'department_id' => $departamento, 'created_at' => now(), 'updated_at' => now(),
+    ]));
+}
+
+it('CP-RF07-02 impide eliminar la asignatura que tiene secciones y sugiere desactivarla', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    expect(fn () => catalogo()->eliminarAsignatura($e['administrador'], $e['prn']))
+        ->toThrow(ValidationException::class, 'Desactívela');
+
+    expect(DB::table('subjects')->where('id', $e['prn'])->exists())->toBeTrue();
+});
+
+it('CP-RF07-02 impide eliminar la asignatura sin secciones que otra cosa usa', function (string $uso) {
+    $e = escenario();
+    $asignatura = asignaturaSuelta($e['dia']);
+    DbContext::system(fn () => match ($uso) {
+        'plan de estudios' => DB::table('career_subjects')->insert(['study_plan_id' => $e['plan'], 'subject_id' => $asignatura, 'cycle' => 3]),
+        'prerrequisito' => DB::table('subject_prerequisites')->insert(['subject_id' => $e['prn'], 'prerequisite_id' => $asignatura]),
+    });
+    actingAs($e['administrador']);
+
+    expect(fn () => catalogo()->eliminarAsignatura($e['administrador'], $asignatura))->toThrow(ValidationException::class);
+
+    expect(DB::table('subjects')->where('id', $asignatura)->exists())->toBeTrue();
+})->with(['plan de estudios', 'prerrequisito']);
+
+it('CP-RF07-02 elimina la asignatura que nada usa junto con sus propios prerrequisitos', function () {
+    $e = escenario();
+    $asignatura = asignaturaSuelta($e['dia']);
+    DbContext::system(fn () => DB::table('subject_prerequisites')->insert(['subject_id' => $asignatura, 'prerequisite_id' => $e['prn']]));
+    actingAs($e['administrador']);
+
+    catalogo()->eliminarAsignatura($e['administrador'], $asignatura);
+
+    expect(DB::table('subjects')->where('id', $asignatura)->exists())->toBeFalse()
+        ->and(DB::table('subject_prerequisites')->where('subject_id', $asignatura)->exists())->toBeFalse()
+        ->and(DB::table('subjects')->where('id', $e['prn'])->exists())->toBeTrue();
+});
+
+it('CP-RF07-02 la asignatura desactivada deja de ofrecerse al crear secciones y conserva las que tiene', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+    $carga = app(CargaAcademicaService::class);
+
+    catalogo()->cambiarEstadoAsignatura($e['administrador'], $e['prn'], false);
+
+    expect($carga->asignaturas($e['coordinador'])->pluck('code')->all())->not->toContain('PRN115')
+        ->and(DB::table('sections')->where('id', $e['seccion'])->exists())->toBeTrue();
+
+    catalogo()->cambiarEstadoAsignatura($e['administrador'], $e['prn'], true);
+
+    expect($carga->asignaturas($e['coordinador'])->pluck('code')->all())->toContain('PRN115');
+});
+
+it('CP-RF07-02 avisa en pantalla por qué no se puede eliminar y desactiva desde el catálogo', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(Catalogo::class)
+        ->call('eliminar', $e['prn'])
+        ->assertDispatched('aviso', tipo: 'error', mensaje: __('No se puede eliminar: tiene :usos. Desactívela para que no se programe en nuevos períodos.', ['usos' => 'secciones, planes de estudio']))
+        ->call('alternarEstado', $e['prn'])
+        ->assertSee('Inactiva')->assertSee('Reactivar');
+
+    expect((bool) DB::table('subjects')->where('id', $e['prn'])->value('is_active'))->toBeFalse();
+});
+
+it('CP-RF07-02 impide eliminar y desactivar asignaturas a quien no administra el catálogo', function (string $rol) {
+    $e = escenario();
+    $asignatura = asignaturaSuelta($e['dia']);
+
+    expect(fn () => catalogo()->eliminarAsignatura($e[$rol], $asignatura))->toThrow(AuthorizationException::class)
+        ->and(fn () => catalogo()->cambiarEstadoAsignatura($e[$rol], $asignatura, false))->toThrow(AuthorizationException::class);
+
+    expect((bool) DB::table('subjects')->where('id', $asignatura)->value('is_active'))->toBeTrue();
+})->with(['coordinador', 'jefe']);
+
+it('CP-RF07-01 solo quien administra el catálogo crea asignaturas', function (string $rol) {
+    $e = escenario();
+
+    expect(fn () => catalogo()->guardarAsignatura($e[$rol], null, ['codigo' => 'ELE200', 'nombre' => 'Electiva', 'creditos' => 3, 'departamento' => $e['dia']]))
+        ->toThrow(AuthorizationException::class);
+
+    expect(DB::table('subjects')->where('code', 'ELE200')->exists())->toBeFalse();
+})->with(['coordinador', 'jefe']);
+
+it('CP-RF07-04 filtra el catálogo por créditos, combinado con el departamento y el nombre', function () {
+    $e = escenario();
+    asignaturaSuelta($e['dia'], 'ELE101', 3);
+    asignaturaSuelta($e['dcnm'], 'ELE102', 3);
+
+    $codigos = fn (array $filtros) => catalogo()->asignaturas($e['administrador'], $filtros)->pluck('code')->all();
+
+    expect($codigos(['creditos' => 3]))->toEqualCanonicalizing(['ELE101', 'ELE102'])
+        ->and($codigos(['creditos' => 4]))->toEqualCanonicalizing(['PRN115', 'MAT115'])
+        ->and($codigos(['creditos' => 3, 'departamento' => $e['dia']]))->toBe(['ELE101'])
+        ->and($codigos(['creditos' => 4, 'buscar' => 'progra']))->toBe(['PRN115']);
+});
+
+it('CP-RF07-04 filtra por créditos desde la pantalla y lo guarda en la URL', function () {
+    $e = escenario();
+    asignaturaSuelta($e['dia'], 'ELE101', 3);
+    actingAs($e['administrador']);
+
+    Livewire::withQueryParams(['creditos' => '3'])->test(Catalogo::class)
+        ->assertSet('filtroCreditos', '3')
+        ->assertViewHas('asignaturas', fn ($pagina) => collect($pagina->items())->pluck('code')->all() === ['ELE101']);
+});
