@@ -273,7 +273,7 @@ it('CP-RF20-06 rechaza el escaneo sin ubicación, indica activar el GPS o pedir 
         ->and((int) $intento->student_id)->toBe($e['estudiante']->id);
 });
 
-it('CP-RF20-07 rechaza una ubicación fuera del área con «Fuera del área de asistencia» y guarda la distancia', function () {
+it('CP-RF20-07 CP-RF26-02 rechaza una ubicación fuera del área con «Fuera del área de asistencia» y guarda la distancia', function () {
     $e = escenarioQr();
 
     // 0,01° de latitud son unos 1 112 m: muy fuera del radio de 100 m.

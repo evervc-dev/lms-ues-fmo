@@ -124,7 +124,7 @@ function cierreErrores(object $actor, int $periodo): array
     return [];
 }
 
-it('CP-RF34-07 rechaza el cierre mientras falten departamentos con secciones por autorizar y los lista por nombre', function () {
+it('CP-RF34-07 CP-RF06-03 rechaza el cierre mientras falten departamentos con secciones por autorizar y los lista por nombre', function () {
     $e = escenario();
     cierreAutorizar($e, $e['dia']);
 
