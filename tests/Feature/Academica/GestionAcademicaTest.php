@@ -10,11 +10,11 @@ use App\Modules\Academica\Livewire\Periodos;
 use App\Modules\Academica\Livewire\SolicitudesCambio;
 use App\Modules\Academica\Services\MatriculaService;
 use App\Support\DbContext;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 use function Pest\Laravel\actingAs;
 
@@ -124,7 +124,7 @@ describe('carga académica (RF08)', function () {
 });
 
 describe('matrícula (RF09, RF29)', function () {
-    it('rejects enrolling the same student twice in a subject', function () {
+    it('CP-RF09-06 rejects enrolling the same student twice in a subject', function () {
         $e = escenario();
         $otra = grupoDos($e);
         actingAs($e['coordinador']);
@@ -132,7 +132,7 @@ describe('matrícula (RF09, RF29)', function () {
         Livewire::test(Matricula::class)->set('estudianteId', $e['estudiante']->id)->set('seccionId', $otra)->call('inscribir')->assertHasErrors(['seccion']);
     });
 
-    it('rejects a full section', function () {
+    it('CP-RF09-01 rejects a full section', function () {
         $e = escenario();
         DbContext::system(fn () => DB::table('sections')->where('id', $e['seccion'])->update(['max_capacity' => 1]));
         $otro = usuarioCon('estudiante');
@@ -149,7 +149,7 @@ describe('matrícula (RF09, RF29)', function () {
         Livewire::test(Matricula::class)->call('confirmarRetiro', $e['matricula'])->set('motivo', 'Retiro voluntario.')->call('retirar')->assertHasNoErrors();
         expect(DB::table('enrollments')->where('id', $e['matricula'])->value('status'))->toBe('withdrawn');
 
-        expect(fn () => app(MatriculaService::class)->retirar($e['docente'], $e['matricula'], 'x'))->toThrow(HttpException::class);
+        expect(fn () => app(MatriculaService::class)->retirar($e['docente'], $e['matricula'], 'x'))->toThrow(AuthorizationException::class);
     });
 
     it('lets a student enroll with the subject key', function () {
