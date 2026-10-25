@@ -261,7 +261,9 @@ it('CP-RF32-01 avisa a los estudiantes y docentes de la sección cuando se aprue
 
     foreach ([$e['estudiante'], $e['docente']] as $afectado) {
         Notification::assertSentTo($afectado, Aviso::class, fn (Aviso $aviso) => $aviso->evento === 'class.cancelled'
-            && str_contains($aviso->titulo, 'PRN115-01') && str_contains($aviso->cuerpo, '08/09/2026') && str_contains($aviso->cuerpo, 'Fumigación del edificio.'));
+            && str_contains($aviso->titulo, 'PRN115-01') && str_contains($aviso->cuerpo, '08/09/2026') && str_contains($aviso->cuerpo, 'Fumigación del edificio.')
+            // El aviso lleva a la sección cancelada (RF23 CA4).
+            && $aviso->url === route('secciones.contenidos', ['seccion' => $e['ulid']]));
     }
     Notification::assertNotSentTo($e['coordinador'], Aviso::class);
 });

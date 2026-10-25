@@ -176,8 +176,9 @@ class EnviarAvisos
      */
     public function claseCancelada(ClaseCancelada $evento): void
     {
-        $c = DB::table('class_cancellations as c')->leftJoin('careers', 'careers.id', '=', 'c.career_id')->where('c.id', $evento->cancelacionId)
-            ->first(['c.scope', 'c.section_id', 'c.career_id', 'c.date', 'c.kind', 'c.new_modality', 'c.reason', 'careers.name as carrera']);
+        $c = DB::table('class_cancellations as c')->leftJoin('careers', 'careers.id', '=', 'c.career_id')
+            ->leftJoin('sections', 'sections.id', '=', 'c.section_id')->where('c.id', $evento->cancelacionId)
+            ->first(['c.scope', 'c.section_id', 'c.career_id', 'c.date', 'c.kind', 'c.new_modality', 'c.reason', 'careers.name as carrera', 'sections.ulid as seccion']);
         $secciones = AsistenciaService::seccionesDeCancelacion($c);
         $usuarios = DB::table('enrollments')->whereIn('section_id', $secciones)->where('status', 'active')->pluck('student_id')
             ->concat(DB::table('teaching_assignments')->whereIn('section_id', $secciones)->whereNull('ended_at')->pluck('teacher_id'))->unique()->values();
@@ -193,7 +194,11 @@ class EnviarAvisos
             ? [__('Cambio de modalidad: :d', ['d' => $donde]), __('El :f, la clase de :d será :m. Motivo: :r', ['f' => $fecha, 'd' => $donde, 'm' => $c->new_modality === 'virtual' ? __('virtual') : __('presencial'), 'r' => $c->reason])]
             : [__('Clase cancelada: :d', ['d' => $donde]), __('El :f no hay clases en :d. Motivo: :r', ['f' => $fecha, 'd' => $donde, 'r' => $c->reason])];
 
-        $this->enviar($usuarios->all(), new Aviso('class.cancelled', $titulo, $cuerpo, null, 'class.cancelled:'.$evento->cancelacionId));
+        // La cancelación de una sección lleva a esa sección; la de una carrera o de toda la facultad no tiene una
+        // sola pantalla a la que ir, y el texto del aviso ya dice la fecha, el alcance y el motivo.
+        $url = $c->scope === 'section' && $c->seccion !== null ? route('secciones.contenidos', ['seccion' => $c->seccion]) : null;
+
+        $this->enviar($usuarios->all(), new Aviso('class.cancelled', $titulo, $cuerpo, $url, 'class.cancelled:'.$evento->cancelacionId));
     }
 
     /**

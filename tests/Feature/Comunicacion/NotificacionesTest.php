@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Modules\Comunicacion\Events\AvisoAgrupado;
 use App\Modules\Comunicacion\Livewire\Campana;
+use App\Modules\Comunicacion\Livewire\Notificaciones;
 use App\Modules\Comunicacion\Notifications\Aviso;
 use App\Modules\Comunicacion\Services\NotificacionService;
 use App\Support\DbContext;
@@ -251,4 +252,40 @@ it('CP-RF23-01 la campana suena y avisa cuando sube el número, y baja al marcar
 
     $estudiante->unreadNotifications()->update(['read_at' => now()]);
     $campana->dispatch('avisos-actualizados')->assertSet('sinLeer', 0)->assertNotDispatched('campana-nueva');
+});
+
+it('CP-RF23-04 abrir un aviso de la bandeja lo marca leído y lleva a la pantalla del evento', function () {
+    $e = escenario();
+    enviarAviso($e['estudiante'], aviso(dedup: 'grade.published:item:1'));
+    $id = (string) DB::table('notifications')->value('id');
+    actingAs($e['estudiante']);
+
+    Livewire::test(Notificaciones::class)->assertSeeText(__('Ir al evento'))
+        ->call('abrir', $id)
+        ->assertDispatched('avisos-actualizados')
+        ->assertRedirect('http://localhost/mis-notas');
+
+    expect(DB::table('notifications')->value('read_at'))->not->toBeNull();
+});
+
+it('CP-RF23-04 un aviso sin pantalla a la que ir solo se marca leído', function () {
+    $e = escenario();
+    enviarAviso($e['estudiante'], new Aviso('class.cancelled', 'Clase cancelada: toda la facultad', 'El 15/09/2026 no hay clases. Motivo: asueto.', null, 'class.cancelled:1'));
+    $id = (string) DB::table('notifications')->value('id');
+    actingAs($e['estudiante']);
+
+    Livewire::test(Notificaciones::class)->assertDontSeeText(__('Ir al evento'))->call('abrir', $id)->assertNoRedirect();
+
+    expect(DB::table('notifications')->value('read_at'))->not->toBeNull();
+});
+
+it('CP-RF23-04 la campana abre el aviso en la pantalla del evento', function () {
+    $e = escenario();
+    enviarAviso($e['estudiante'], aviso(dedup: 'grade.published:item:1'));
+    $id = (string) DB::table('notifications')->value('id');
+    actingAs($e['estudiante']);
+
+    Livewire::test(Campana::class)->assertSeeText(__('Ir al evento'))->call('abrir', $id)->assertRedirect('http://localhost/mis-notas');
+
+    expect(DB::table('notifications')->value('read_at'))->not->toBeNull();
 });

@@ -60,6 +60,7 @@ Define los **layouts** de la aplicación, el **menú unificado** y las **vistas 
 - **Período activo** con su estado. Si el período de la vista está cerrado, se muestra «Período cerrado · solo lectura».
 - **?**: abre la ayuda contextual de esa pantalla, p. ej. `/ayuda/docente#7-tomar-asistencia-con-qr` ([[Ayuda en la app]]).
 - **🔔 Campana** con el número de avisos sin leer ([[RF23]]). Abre un panel con los últimos 10; desde ahí se va a **Notificaciones**. Llega por Reverb, con consulta cada 15 s como respaldo ([[ADR-010 Notificaciones en tiempo real]]).
+  Al pulsar un aviso, en el panel o en la bandeja, queda leído y la plataforma lleva a la pantalla del evento («Ir al evento»); el aviso que no tiene una sola pantalla a la que ir no muestra el botón y se explica en su texto.
 - **Menú de usuario** (iniciales o foto de Google): Mi perfil · Ayuda · Cerrar sesión.
 - **Aviso de asistencia abierta**: si el estudiante tiene una sesión de asistencia abierta, aparece «Asistencia abierta · PRN115 · Marcar», que lleva a Escanear QR.
 - **Cuenta de emergencia**: franja roja fija «Está usando la cuenta de emergencia» ([[ADR-007 Inicio de sesión con Google]]).

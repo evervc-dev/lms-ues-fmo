@@ -72,6 +72,23 @@ class NotificacionService
     }
 
     /**
+     * Abre un aviso: lo marca leído y devuelve la pantalla del evento que avisa, o null si ese aviso no lleva a
+     * ninguna (una cancelación de toda la facultad, p. ej., se explica sola en su texto). La usan la campana y
+     * la bandeja, para que abrir un aviso haga lo mismo en las dos.
+     */
+    public function abrir(User $usuario, string $id): ?string
+    {
+        $aviso = $usuario->notifications()->whereKey($id)->first();
+        if ($aviso === null) {
+            return null;
+        }
+
+        $this->marcarLeida($usuario, $id);
+
+        return $aviso->data['url'] ?? null;
+    }
+
+    /**
      * Si el usuario recibe por correo este tipo de aviso. Sin fila en notification_preferences se asume que sí
      * (RF23 CA2: solo deja de llegar si lo desactivó).
      */
