@@ -32,13 +32,17 @@ class Usuarios extends Component
     #[Url(except: '')]
     public string $estado = '';
 
+    /** «sin» o «con» teléfono de asistencia (RF27): el detalle de la tarjeta del panel de Soporte. */
+    #[Url(except: '')]
+    public string $telefono = '';
+
     public ?int $desactivarId = null;
 
     public string $motivo = '';
 
     public function updating(string $propiedad): void
     {
-        if (in_array($propiedad, ['buscar', 'rol', 'estado'], true)) {
+        if (in_array($propiedad, ['buscar', 'rol', 'estado', 'telefono'], true)) {
             $this->resetPage();
         }
     }
@@ -46,7 +50,7 @@ class Usuarios extends Component
     #[Computed]
     public function usuarios(): LengthAwarePaginator
     {
-        return app(UsuarioService::class)->listar(auth()->user(), ['buscar' => $this->buscar, 'rol' => $this->rol, 'estado' => $this->estado]);
+        return app(UsuarioService::class)->listar(auth()->user(), ['buscar' => $this->buscar, 'rol' => $this->rol, 'estado' => $this->estado, 'telefono' => $this->telefono]);
     }
 
     public function confirmarDesactivar(int $usuario): void

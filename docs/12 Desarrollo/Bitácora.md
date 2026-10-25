@@ -20,6 +20,26 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-25 · RF27, RF20, RF04, RF23 · Retroalimentación del rol Soporte Técnico
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** pendiente de registrar: la retroalimentación llegó fuera de una tarea
+- **Hecho:**
+  - **Alcance y etiquetas.** El menú de Soporte dice **Usuarios** (ya no «Usuarios (consulta)»): el rol sí crea estudiantes e importa ([[ADR-037 Jerarquía de creación y asignación de roles]], [[ADR-047 Carreras visibles y carga masiva sin el Coordinador]]); se documentó en [[Manual Soporte Técnico]] (apartados 4 y 5) y en [[Layout Soporte Técnico]]. El botón «Importar Excel» pasó a **«Importar estudiantes (CSV)»**, que es lo que acepta hoy.
+  - **Preferencias de aviso por rol.** `config/notificaciones.php` declara la audiencia de cada evento; «Mi perfil → Notificaciones» solo lista los avisos que el rol puede recibir y la pestaña se oculta cuando no queda ninguno. Los de correo obligatorio (`mass_message.sent`) se muestran como «Siempre por correo», sin interruptor que engañe.
+  - **Copy del perfil.** Los datos personales ya no remiten a «la coordinación de su carrera» a quien no es estudiante.
+  - **Búsqueda por nombre.** `App\Support\Busqueda` exige que cada palabra escrita empiece una palabra del nombre («jan» ya no trae a «Alejandra»), neutraliza los comodines de LIKE y se usa en el diagnóstico y en la lista de usuarios.
+  - **Diagnóstico de asistencia.** Rango de fechas, filtro por resultado, atajos «Hoy» y «Limpiar filtros» y exportación a CSV (sin coordenadas, solo la distancia).
+  - **Solicitudes de dispositivo.** El motivo del rechazo se guarda y se ve en «Resueltas»; rechazar pide confirmación y marca el motivo como obligatorio; desde la solicitud se salta al diagnóstico del mismo estudiante.
+  - **Menú y panel.** Contador de pendientes junto a «Solicitudes de dispositivo» (`App\Support\Navegacion\Contadores`), y la tarjeta «Estudiantes sin teléfono» del Inicio enlaza a `/usuarios?rol=estudiante&telefono=sin`, un filtro nuevo de la lista.
+  - **Avisos de la bandeja de Soporte.** Evento nuevo `device_request.pending`: cuando un estudiante pide el cambio, avisa a quien tiene `dispositivos.gestionar` (`DispositivoCambioSolicitado`), que es la entrada «Aviso o contador del menú» del Layout del rol. Al resolver, el cierre se avisa al **resto** del equipo con `device_request.resolved` (`DispositivoCambioResuelto`), nunca a quien la resolvió; el estudiante sigue recibiendo el suyo. Criterio nuevo en [[RF27]] y [[Flujo Registro y cambio de dispositivo]] actualizado.
+- **CP cubiertos:** CP-RF27-06, CP-RF27-07 y CP-RF20-13, nuevos (`pasa`, `pasa` y `automatizado`), más pruebas de regresión del menú, del perfil y de la lista de usuarios.
+- **Decisiones (usuario, 25/10/2026):**
+  - El motivo del rechazo se **persiste** en `device_change_requests.resolution_note` (migración nueva y [[Modelo entidad-relación]] actualizado), en vez de leerlo de la auditoría: así funciona también en SQLite.
+  - El detalle de «Estudiantes sin teléfono» es un **filtro en `/usuarios`**, no una vista nueva; cuenta lo mismo que la tarjeta (estudiantes con carrera activa sin teléfono activo).
+  - Si a un rol no le corresponde ningún aviso configurable, la pestaña **Notificaciones se oculta**; entrando por URL se explica con un estado vacío. Hoy es el caso del **Administrador**: ningún evento lo tiene como audiencia.
+  - A Soporte **sí** se le avisa de la bandeja de dispositivos: al llegar la solicitud y al cierre que haga otra persona del equipo. Los destinatarios se buscan por el permiso `dispositivos.gestionar`, no por el rol, para que sirva igual si el permiso se concede a alguien más.
+- **Pendiente:** sigue sin implementarse «Dispositivos de un estudiante → Revocar con motivo» del Layout del rol. Queda por registrar el `OP#` de esta retroalimentación.
+
 ### 2026-10-25 · RF04 · Carné y correo desde la parte antes de la @, y aviso de relevo
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#385, sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno

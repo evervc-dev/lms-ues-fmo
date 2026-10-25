@@ -30,6 +30,11 @@
                     >
                         <x-ui.icon :name="$opcion->icono" class="text-texto-suave group-hover:text-texto" />
                         <span x-show="! {{ $contraido }}" class="flex-1 truncate">{{ $opcion->etiqueta }}</span>
+                        @if ($opcion->contador > 0)
+                            <span x-show="! {{ $contraido }}" aria-label="{{ trans_choice('{1} 1 pendiente|[2,*] :count pendientes', $opcion->contador) }}"
+                                class="rounded-full bg-marca-600 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">{{ $opcion->contador > 99 ? '99+' : $opcion->contador }}</span>
+                            <span x-show="{{ $contraido }}" x-cloak class="absolute right-1.5 top-1.5 size-2 rounded-full bg-marca-600" aria-hidden="true"></span>
+                        @endif
                         @if ($opcion->pendiente)
                             <span x-show="! {{ $contraido }}" class="size-1.5 rounded-full bg-texto-desactivado" title="{{ __('En construcción') }}"></span>
                         @endif

@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
  */
 class Menu
 {
-    public function __construct(private Request $request) {}
+    public function __construct(private Request $request, private Contadores $contadores) {}
 
     /**
      * @return array{grupos: array<int, array{titulo: ?string, opciones: array<int, Opcion>}>, conTitulos: bool}
@@ -35,7 +35,7 @@ class Menu
                     continue;
                 }
                 $incluidas[$opcion['clave']] = true;
-                $opciones[] = $this->resolver($opcion);
+                $opciones[] = $this->resolver($opcion, $usuario);
             }
 
             if ($opciones !== []) {
@@ -56,7 +56,7 @@ class Menu
     /**
      * @param  array<string, mixed>  $opcion
      */
-    private function resolver(array $opcion): Opcion
+    private function resolver(array $opcion, User $usuario): Opcion
     {
         $parametros = $opcion['parametros'] ?? [];
         $existe = Route::has($opcion['ruta']);
@@ -69,6 +69,7 @@ class Menu
             activa: $existe && $this->request->routeIs($opcion['ruta'], $opcion['ruta'].'.*')
                 && collect($parametros)->every(fn ($valor, $clave) => $this->request->query($clave) === $valor),
             pendiente: $existe && Vistas::pendiente($opcion['ruta']),
+            contador: $existe && isset($opcion['contador']) ? $this->contadores->para($opcion['contador'], $usuario) : 0,
         );
     }
 }

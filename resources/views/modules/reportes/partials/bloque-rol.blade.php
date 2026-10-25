@@ -146,7 +146,11 @@
         <div class="grid gap-3 sm:grid-cols-3">
             <a href="{{ route('dispositivos') }}" wire:navigate><x-ui.stat :etiqueta="__('Solicitudes de teléfono pendientes')" :valor="$b['solicitudes']" icono="device-phone-mobile" :tono="$b['solicitudes'] ? 'aviso' : 'exito'" /></a>
             <a href="{{ route('asistencia.diagnostico') }}" wire:navigate><x-ui.stat :etiqueta="__('Rechazos de asistencia de hoy')" :valor="array_sum($b['rechazosHoy'])" icono="signal" :tono="array_sum($b['rechazosHoy']) ? 'aviso' : 'exito'" /></a>
-            <x-ui.stat :etiqueta="__('Estudiantes sin teléfono')" :valor="$b['sinTelefono']" icono="exclamation-triangle" />
+            @can('usuarios.ver')
+                <a href="{{ route('usuarios', ['rol' => 'estudiante', 'telefono' => 'sin']) }}" wire:navigate><x-ui.stat :etiqueta="__('Estudiantes sin teléfono')" :valor="$b['sinTelefono']" icono="exclamation-triangle" :detalle="__('Ver quiénes son')" /></a>
+            @else
+                <x-ui.stat :etiqueta="__('Estudiantes sin teléfono')" :valor="$b['sinTelefono']" icono="exclamation-triangle" />
+            @endcan
         </div>
         @break
 @endswitch

@@ -38,6 +38,7 @@ Las restricciones y la auditoría viven en PostgreSQL; las operaciones de varios
 | `2026_10_17_000000_audit_direct_permissions` | Sin tablas nuevas: `database/sql/pgsql/07_audit_permissions.sql` agrega `fn_audit_row` a `model_has_permissions` (permisos directos como `usuarios.crear-docente`, [[ADR-037 Jerarquía de creación y asignación de roles]]) |
 | `2026_10_18_000629_create_grade_review_tables` | `grade_review_requests` y `grade_review_items` (RF35), y `assessment_extensions` (prórrogas), con CHECK, UNIQUE «una solicitud por actividad» y la auditoría `08_audit_grade_reviews.sql` ([[ADR-040 Solicitud de revisión de calificaciones]]) |
 | `2026_10_17_234710_add_avatar_url_to_users_table` | `users.avatar_url`: enlace a la foto de Google; no se descarga ([[ADR-039 Foto de perfil enlazada desde Google]]) |
+| `2026_10_25_121116_add_resolution_note_to_device_change_requests` | `device_change_requests.resolution_note`: el motivo con que Soporte rechaza un cambio de teléfono, para poder mostrarlo en «Resueltas»; también siembra el evento de aviso `device_request.pending` ([[RF27]]) |
 
 > [!note] Ajustes al implementar
 > - **`notifications`** es **compatible con el canal `database` de Laravel**: `uuid` como id, `notifiable` polimórfico, `data` y `read_at`. Se le agregan `event_code` y `dedup_key`, con un único parcial (`notifiable_type`, `notifiable_id`, `dedup_key`). `notification_deliveries.notification_id` es uuid.
@@ -167,6 +168,7 @@ erDiagram
     varchar status "pending, approved, rejected"
     bigint resolved_by FK
     timestamptz resolved_at
+    text resolution_note "motivo del rechazo"
   }
   users ||--o| student_profiles : "is student"
   users ||--o| teacher_profiles : "is teacher"
