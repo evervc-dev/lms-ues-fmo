@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Modules\Contenidos\Services\ContenidoService;
 use App\Support\DbContext;
 use Database\Seeders\BaseSystemSeeder;
 use Illuminate\Support\Facades\DB;
@@ -114,6 +115,58 @@ function escenario(): array
 
         return compact('docente', 'coordinador', 'jefe', 'estudiante', 'administrador', 'soporte', 'dia', 'dcnm', 'isi', 'plan', 'periodo', 'prn', 'mat', 'aula', 'seccion', 'ulid', 'otra', 'otraUlid', 'matricula');
     });
+}
+
+/**
+ * Contenidos (RF11–RF14): el servicio de contenidos. Compartido porque lo usan varios archivos de
+ * pruebas y, con `pest --parallel`, cada archivo corre en un proceso aparte.
+ */
+function contenidos(): ContenidoService
+{
+    return app(ContenidoService::class);
+}
+
+/** Una unidad vacía en la sección indicada. */
+function unidadDeContenidos(int $seccionId, string $titulo = 'Unidad 1 · Fundamentos', int $posicion = 1): int
+{
+    return DbContext::system(fn () => DB::table('units')->insertGetId([
+        'section_id' => $seccionId, 'title' => $titulo, 'position' => $posicion, 'created_at' => now(), 'updated_at' => now(),
+    ]));
+}
+
+/**
+ * Un recurso de la unidad, con los campos que se indiquen.
+ *
+ * @param  array<string, mixed>  $datos
+ * @return array{id: int, ulid: string}
+ */
+function recursoEnUnidad(int $unidadId, array $datos = []): array
+{
+    return DbContext::system(function () use ($unidadId, $datos) {
+        $ulid = (string) str()->ulid();
+        $id = DB::table('resources')->insertGetId($datos + [
+            'ulid' => $ulid, 'unit_id' => $unidadId, 'resource_type' => 'page', 'title' => 'Lectura guiada',
+            'completion_mode' => 'manual', 'position' => 1, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return ['id' => $id, 'ulid' => $ulid];
+    });
+}
+
+/**
+ * Un docente responsable de la otra sección del escenario: tiene el permiso, pero no el alcance.
+ *
+ * @param  array<string, mixed>  $e
+ */
+function docenteAjeno(array $e): User
+{
+    $docente = usuarioCon('docente');
+    DbContext::system(function () use ($docente, $e): void {
+        DB::table('teacher_profiles')->insert(['user_id' => $docente->id, 'department_id' => $e['dcnm'], 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('teaching_assignments')->insert(['section_id' => $e['otra'], 'teacher_id' => $docente->id, 'is_responsible' => true, 'started_at' => '2026-07-01', 'created_at' => now(), 'updated_at' => now()]);
+    });
+
+    return $docente;
 }
 
 /**

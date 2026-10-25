@@ -20,8 +20,43 @@
                 @endif
                 @break
             @case('page')
-                {{-- Texto plano seguro: el HTML del docente se mostrará con formato cuando se apruebe un saneador (HTMLPurifier). --}}
-                <div class="max-w-prose whitespace-pre-line text-sm leading-relaxed text-texto">{{ trim(html_entity_decode(strip_tags(str_replace(['</p>', '<br>', '</h2>', '</h3>', '</li>'], "\n", (string) $recurso->html_content)))) }}</div>
+                {{-- El HTML se saneó en el servidor al guardarlo (HTMLPurifier, perfil `contenidos`): aquí se muestra con su formato. --}}
+                <div class="contenido-pagina max-w-prose text-sm leading-relaxed text-texto">{!! $recurso->html_content !!}</div>
+
+                @if ($gestiona)
+                    <form wire:submit="editarPagina" class="mt-4 flex flex-col gap-3 border-t border-borde pt-4">
+                        <x-ui.field :etiqueta="__('Editar el contenido')" para="editor-pagina" error="texto" :ayuda="__('Dé formato con la barra. El HTML se sanea en el servidor al guardar.')">
+                            {{-- wire:ignore: el editor vive en el navegador y Livewire no debe redibujar su HTML. --}}
+                            <div wire:ignore x-data="editorPaginas('texto')" class="rounded-lg bg-white">
+                                <div id="editor-pagina" x-ref="editor" class="min-h-48"></div>
+                            </div>
+                        </x-ui.field>
+                        <div><x-ui.button type="submit" tamano="sm" variante="secundario">{{ __('Guardar la página') }}</x-ui.button></div>
+                    </form>
+                @endif
+                @break
+            @case('folder')
+                {{-- Carpeta (RF11): su estructura original y la descarga completa en .zip, que se arma al vuelo. --}}
+                @if ($archivos->isEmpty())
+                    <p class="text-sm text-texto-suave">{{ __('Esta carpeta ya no tiene archivos disponibles.') }}</p>
+                @else
+                    <x-ui.button :href="route('secciones.recurso.zip', ['seccion' => $resumen['ulid'], 'recurso' => $recurso->ulid])" :navegar="false" icono="rectangle-stack">{{ __('Descargar todo (.zip)') }}</x-ui.button>
+                    <div class="mt-3 flex flex-col gap-3">
+                        @foreach ($arbol as $directorio => $contenido)
+                            <div>
+                                <p class="text-xs font-semibold uppercase tracking-wide text-texto-suave">{{ $directorio === '' ? __('Raíz de la carpeta') : $directorio }}</p>
+                                <ul class="divide-y divide-borde text-sm">
+                                    @foreach ($contenido as $a)
+                                        <li class="flex justify-between gap-3 py-2">
+                                            <span class="min-w-0 truncate">{{ $a->name }}</span>
+                                            <span class="shrink-0 text-texto-suave">{{ number_format(max($a->bytes / 1024, 1), 0) }} KB</span>
+                                        </li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
                 @break
             @case('link')
                 <x-ui.button :href="$recurso->url" :navegar="false" target="_blank" rel="noopener" icono="arrow-up-tray">{{ __('Abrir el enlace') }}</x-ui.button>
@@ -49,12 +84,6 @@
                         </x-ui.field>
                         <x-ui.button type="submit" tamano="sm" variante="secundario">{{ __('Guardar') }}</x-ui.button>
                     </form>
-                @endif
-                @if ($archivos->isNotEmpty())
-                    <ul class="mt-3 divide-y divide-borde text-sm">
-                        @foreach ($archivos as $a)<li class="flex justify-between py-2"><span>{{ $a->name }}</span><span class="text-texto-suave">{{ number_format($a->bytes / 1024, 0) }} KB</span></li>@endforeach
-                    </ul>
-                    <p class="mt-2 text-xs text-texto-suave">{{ __('La descarga de la carpeta completa en .zip se habilita con RF11.') }}</p>
                 @endif
         @endswitch
     </x-ui.card>

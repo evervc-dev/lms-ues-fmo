@@ -20,6 +20,19 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-24 · RF11 · Editor de páginas y carpetas en .zip
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#413, sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** Plan 7. Editor de páginas con **Quill 2.0.3** (carga diferida, barra en español) y HTML saneado en el servidor con **mews/purifier 3.4** (perfil `contenidos` de `config/purifier.php`), al crear y al editar una página ya publicada; la página se muestra con su formato. Tipo `folder`: el docente elige una carpeta en el navegador (`webkitdirectory`), cada archivo se guarda en `resource_files` con su ruta relativa y el estudiante la descarga completa en un .zip que se arma al vuelo con **ZipStream 3.2**, sin archivo temporal. La purga de la papelera borra el directorio de la carpeta.
+- **CP cubiertos:** CP-RF11-06 y 07. **RF11 queda `implementado`** con sus 8 criterios.
+- **Decisiones:**
+  - Editor Quill, porque trae alineación de serie y RF11 pide «centrado».
+  - Lista blanca: `p`, `br`, `strong`, `b`, `em`, `i`, `u`, `s`, `h2`, `h3`, `ul`, `ol`, `li`, `blockquote` y `a`. Enlaces solo `http`/`https`, con `target="_blank"` y `rel="noopener noreferrer"`. La alineación viaja solo como clase `ql-align-*`. Fuera: `script`, `style`, `iframe`, `img`, `table`, los `on*` y `javascript:`.
+  - Carpeta: hasta 50 archivos y 80 MB en total, con los mismos tipos y el mismo máximo por archivo que un archivo suelto. Las rutas se normalizan contra *zip slip*: se rechazan rutas absolutas, `..`, `\`, unidades de Windows y rutas repetidas.
+- **Pendiente:**
+  - El disco `archivos` de ADR-020 sigue pendiente; las carpetas usan el disco por defecto, como los archivos sueltos.
+  - Larastan no está en `composer.json` y el entorno no tiene driver de cobertura: `composer check` solo corrió Pint y las pruebas.
+
 ### 2026-10-24 · RF11, RF12 · Materiales: validación, PDF, búsqueda, papelera y video
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#413 (RF11) y OP#417 (RF12), sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno

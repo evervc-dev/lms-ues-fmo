@@ -31,6 +31,12 @@ class ContenidoService
     /** Tamaño máximo del archivo, en kilobytes (50 MB). */
     public const MAXIMO_KB = 51200;
 
+    /** Archivos máximos de una carpeta (RF11): una carpeta de materiales, no un respaldo del disco. */
+    public const MAXIMO_ARCHIVOS = 50;
+
+    /** Tamaño máximo de la carpeta completa, en kilobytes (80 MB), sumando todos sus archivos. */
+    public const MAXIMO_TOTAL_KB = 81920;
+
     /** Días que lo eliminado se queda en la papelera antes de la purga definitiva. */
     public const DIAS_PAPELERA = 30;
 
@@ -53,6 +59,16 @@ class ContenidoService
     public static function accept(): string
     {
         return '.'.implode(',.', self::EXTENSIONES);
+    }
+
+    /**
+     * Nombre del .zip de una carpeta, a partir de su título (RF11). Saneado: sin acentos, espacios ni rutas.
+     */
+    public static function nombreZip(string $titulo): string
+    {
+        $base = Str::limit(Str::slug($titulo), 80, '');
+
+        return ($base === '' ? 'carpeta' : $base).'.zip';
     }
 
     /**
@@ -148,14 +164,18 @@ class ContenidoService
     }
 
     /**
-     * @param  array{tipo: string, titulo: string, descripcion?: string|null, url?: string|null, texto?: string|null, pdf?: string|null, archivo?: UploadedFile|null}  $datos
+     * @param  array{tipo: string, titulo: string, descripcion?: string|null, url?: string|null, texto?: string|null, pdf?: string|null, archivo?: UploadedFile|null, archivos?: array<int, UploadedFile>, rutas?: array<int, string>}  $datos
+     *
+     * @throws ValidationException
      */
     public function agregarRecurso(User $usuario, int $unidadId, array $datos): void
     {
         $seccionId = (int) (DB::table('units')->where('id', $unidadId)->value('section_id') ?? abort(404));
         $this->exigirEnSeccion($usuario, 'contenidos.gestionar', $seccionId);
 
+        $ulid = (string) Str::ulid();
         $ruta = null;
+        $carpeta = [];
         if ($datos['tipo'] === 'file') {
             $archivo = $datos['archivo'] ?? null;
             if (! $archivo instanceof UploadedFile) {
@@ -164,19 +184,81 @@ class ContenidoService
             $this->exigirArchivoAdmitido($archivo);
             $ruta = $archivo->store("contenidos/{$seccionId}");
         }
+        if ($datos['tipo'] === 'folder') {
+            // Se valida todo antes de escribir: una ruta inválida no deja ni el recurso ni archivos a medias.
+            $carpeta = $this->carpetaAdmitida($datos['archivos'] ?? [], $datos['rutas'] ?? []);
+            $ruta = "contenidos/{$seccionId}/carpetas/{$ulid}";
+            foreach ($carpeta as $indice => $entrada) {
+                $carpeta[$indice]['bytes'] = (int) $entrada['archivo']->getSize();
+                $entrada['archivo']->storeAs($ruta, $entrada['ruta']);
+            }
+        }
         if (in_array($datos['tipo'], ['link', 'video'], true)) {
             $this->exigirUrlAdmitida((string) ($datos['url'] ?? ''));
         }
 
-        DbContext::run(fn () => DB::table('resources')->insert([
-            'ulid' => (string) Str::ulid(), 'unit_id' => $unidadId, 'resource_type' => $datos['tipo'], 'title' => $datos['titulo'],
-            'description' => $datos['descripcion'] ?? null, 'file_path' => $ruta, 'url' => $datos['url'] ?? null,
-            'html_content' => $datos['tipo'] === 'page' ? e((string) ($datos['texto'] ?? '')) : null,
-            'pdf_mode' => $datos['tipo'] === 'file' ? ($datos['pdf'] ?? 'viewer') : null,
-            'completion_mode' => $datos['tipo'] === 'page' ? 'automatic' : 'manual',
-            'position' => (int) DB::table('resources')->where('unit_id', $unidadId)->max('position') + 1,
-            'created_at' => now(), 'updated_at' => now(),
-        ]), 'resource.created');
+        DbContext::run(function () use ($ulid, $unidadId, $datos, $ruta, $carpeta): void {
+            $recursoId = DB::table('resources')->insertGetId([
+                'ulid' => $ulid, 'unit_id' => $unidadId, 'resource_type' => $datos['tipo'], 'title' => $datos['titulo'],
+                'description' => $datos['descripcion'] ?? null, 'file_path' => $ruta, 'url' => $datos['url'] ?? null,
+                'html_content' => $datos['tipo'] === 'page' ? $this->saneado((string) ($datos['texto'] ?? '')) : null,
+                'pdf_mode' => $datos['tipo'] === 'file' ? ($datos['pdf'] ?? 'viewer') : null,
+                'completion_mode' => $datos['tipo'] === 'page' ? 'automatic' : 'manual',
+                'position' => (int) DB::table('resources')->where('unit_id', $unidadId)->max('position') + 1,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+
+            foreach ($carpeta as $entrada) {
+                DB::table('resource_files')->insert([
+                    'resource_id' => $recursoId, 'path' => $entrada['ruta'], 'name' => basename($entrada['ruta']),
+                    'bytes' => $entrada['bytes'] ?? 0, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
+        }, 'resource.created');
+    }
+
+    /**
+     * Contenido de una página ya publicada (RF11). El HTML se sanea igual que al crearla: lo que llega
+     * del editor nunca se guarda tal cual.
+     *
+     * @throws ValidationException
+     */
+    public function editarPagina(User $usuario, int $seccionId, int $recursoId, string $texto): void
+    {
+        $this->exigirEnSeccion($usuario, 'contenidos.gestionar', $seccionId);
+        $recurso = $this->recursoDeSeccion($seccionId, $recursoId)->whereNull('deleted_at')->first(['id', 'resource_type']) ?? abort(404);
+        if ($recurso->resource_type !== 'page') {
+            throw ValidationException::withMessages(['texto' => __('Solo las páginas tienen contenido para editar.')]);
+        }
+
+        $limpio = $this->saneado($texto);
+        if (trim(strip_tags($limpio)) === '') {
+            throw ValidationException::withMessages(['texto' => __('Escriba el contenido de la página.')]);
+        }
+
+        DbContext::run(fn () => $this->recursoDeSeccion($seccionId, $recursoId)
+            ->update(['html_content' => $limpio, 'updated_at' => now()]), 'resource.page_updated');
+    }
+
+    /**
+     * Carpeta y sus archivos para armar el .zip (RF11). Exige el permiso con su alcance sobre la sección;
+     * no registra apertura: eso es trabajo de abrir() y de RF13.
+     *
+     * @return array{recurso: object, archivos: Collection<int, object>}
+     *
+     * @throws AuthorizationException
+     */
+    public function carpeta(User $usuario, int $seccionId, string $ulid): array
+    {
+        $this->exigirEnSeccion($usuario, 'contenidos.ver', $seccionId);
+        $recurso = $this->recursosDe($seccionId)->where('resources.ulid', $ulid)->where('resources.resource_type', 'folder')
+            ->whereNull('resources.deleted_at')->whereNull('units.deleted_at')
+            ->first(['resources.id', 'resources.ulid', 'resources.title', 'resources.file_path']) ?? abort(404);
+
+        return [
+            'recurso' => $recurso,
+            'archivos' => DB::table('resource_files')->where('resource_id', $recurso->id)->orderBy('path')->get(['id', 'path', 'name', 'bytes']),
+        ];
     }
 
     /**
@@ -201,7 +283,7 @@ class ContenidoService
 
         return [
             'recurso' => $recurso,
-            'archivos' => DB::table('resource_files')->where('resource_id', $recurso->id)->get(['id', 'name', 'bytes']),
+            'archivos' => DB::table('resource_files')->where('resource_id', $recurso->id)->orderBy('path')->get(['id', 'path', 'name', 'bytes']),
             'completado' => $matricula && DB::table('resource_progress')->where('enrollment_id', $matricula)->where('resource_id', $recurso->id)->exists(),
         ];
     }
@@ -319,14 +401,19 @@ class ContenidoService
             ->where(fn ($q) => $q->where(fn ($q) => $q->whereNotNull('deleted_at')->where('deleted_at', '<', $limite))->orWhereIn('unit_id', $unidades))
             // Ya purgado: sin archivo, sin enlace y sin texto. No se vuelve a tocar.
             ->where(fn ($q) => $q->whereNotNull('file_path')->orWhereNotNull('url')->orWhereNotNull('html_content'))
-            ->get(['id', 'file_path']);
+            ->get(['id', 'file_path', 'resource_type']);
 
         if ($recursos->isEmpty()) {
             return 0;
         }
 
         $ids = $recursos->pluck('id')->map(fn ($id) => (int) $id)->all();
-        $rutas = $recursos->pluck('file_path')->concat(DB::table('resource_files')->whereIn('resource_id', $ids)->pluck('path'))
+        $sueltos = $recursos->where('resource_type', '!=', 'folder');
+        // En una carpeta, resource_files.path es la ruta dentro de la carpeta: lo que se borra es el directorio.
+        $directorios = $recursos->where('resource_type', 'folder')->pluck('file_path')
+            ->filter(fn ($ruta) => is_string($ruta) && $ruta !== '')->unique()->values()->all();
+        $rutas = $sueltos->pluck('file_path')
+            ->concat(DB::table('resource_files')->whereIn('resource_id', $sueltos->pluck('id'))->pluck('path'))
             ->filter(fn ($ruta) => is_string($ruta) && $ruta !== '')->unique()->values()->all();
 
         $purgados = DbContext::system(function () use ($ids): int {
@@ -339,6 +426,9 @@ class ContenidoService
 
         // Los archivos se borran después de confirmar la transacción: si esta falla, nada se pierde del disco.
         Storage::delete($rutas);
+        foreach ($directorios as $directorio) {
+            Storage::deleteDirectory($directorio);
+        }
 
         return $purgados;
     }
@@ -436,6 +526,103 @@ class ContenidoService
         }
 
         return array_keys(array_filter(self::TIPOS, fn (string $etiqueta) => str_starts_with(mb_strtolower(__($etiqueta)), $buscar)));
+    }
+
+    /**
+     * HTML del editor de páginas saneado en el servidor (RF11, RNF01), con el perfil `contenidos` de
+     * config/purifier.php: solo texto con formato, listas, títulos y enlaces http o https.
+     *
+     * HTMLPurifier escribe el rel de los enlaces externos como «noreferrer noopener» (ese es el orden en
+     * que agrega sus transformaciones); se normaliza al orden convencional para que el HTML guardado sea
+     * siempre el mismo.
+     */
+    private function saneado(string $texto): string
+    {
+        return str_replace('rel="noreferrer noopener"', 'rel="noopener noreferrer"', (string) clean($texto, 'contenidos'));
+    }
+
+    /**
+     * Archivos de una carpeta con su ruta relativa ya normalizada (RF11). Valida tipo y tamaño de cada
+     * archivo, el número de archivos, el tamaño total y que ninguna ruta se salga de la carpeta.
+     *
+     * @param  array<int, UploadedFile>  $archivos
+     * @param  array<int, string>  $rutas  Ruta relativa de cada archivo, en el mismo orden
+     * @return array<int, array{archivo: UploadedFile, ruta: string}>
+     *
+     * @throws ValidationException
+     */
+    private function carpetaAdmitida(array $archivos, array $rutas): array
+    {
+        $archivos = array_values($archivos);
+        $rutas = array_values($rutas);
+
+        if ($archivos === []) {
+            throw ValidationException::withMessages(['archivos' => __('Elija una carpeta con al menos un archivo.')]);
+        }
+        if (count($archivos) > self::MAXIMO_ARCHIVOS) {
+            throw ValidationException::withMessages(['archivos' => __('La carpeta no puede tener más de :n archivos.', ['n' => self::MAXIMO_ARCHIVOS])]);
+        }
+        if (count($rutas) !== count($archivos)) {
+            throw ValidationException::withMessages(['archivos' => __('No se pudo leer la estructura de la carpeta. Vuelva a elegirla.')]);
+        }
+
+        Validator::make(['archivos' => $archivos], ['archivos.*' => self::reglaDeArchivo()], [
+            'archivos.*.mimes' => __('Solo puede subir archivos :tipos.', ['tipos' => implode(', ', self::EXTENSIONES)]),
+            'archivos.*.extensions' => __('Solo puede subir archivos :tipos.', ['tipos' => implode(', ', self::EXTENSIONES)]),
+            'archivos.*.max' => __('El archivo no puede pasar de :mb MB.', ['mb' => intdiv(self::MAXIMO_KB, 1024)]),
+        ])->validate();
+
+        $total = array_sum(array_map(fn (UploadedFile $archivo) => (int) $archivo->getSize(), $archivos));
+        if ($total > self::MAXIMO_TOTAL_KB * 1024) {
+            throw ValidationException::withMessages(['archivos' => __('La carpeta completa no puede pasar de :mb MB.', ['mb' => intdiv(self::MAXIMO_TOTAL_KB, 1024)])]);
+        }
+
+        $entradas = [];
+        $vistas = [];
+        foreach ($archivos as $indice => $archivo) {
+            $ruta = $this->rutaDeCarpetaSegura((string) $rutas[$indice]);
+            if (in_array(mb_strtolower($ruta), $vistas, true)) {
+                throw ValidationException::withMessages(['archivos' => __('La carpeta trae dos archivos con la misma ruta: :ruta.', ['ruta' => $ruta])]);
+            }
+            $vistas[] = mb_strtolower($ruta);
+            $entradas[] = ['archivo' => $archivo, 'ruta' => $ruta];
+        }
+
+        return $entradas;
+    }
+
+    /**
+     * Ruta relativa de un archivo dentro de la carpeta, normalizada (RF11). Rechaza lo que podría escapar
+     * del directorio del recurso o del .zip («zip slip»): rutas absolutas, unidades de Windows, `.`, `..`,
+     * separadores invertidos, segmentos vacíos y caracteres de control.
+     *
+     * @throws ValidationException
+     */
+    private function rutaDeCarpetaSegura(string $ruta): string
+    {
+        $ruta = trim($ruta);
+        $invalida = fn (): never => throw ValidationException::withMessages([
+            'archivos' => __('La ruta «:ruta» no es válida dentro de la carpeta.', ['ruta' => $ruta]),
+        ]);
+
+        if ($ruta === '' || mb_strlen($ruta) > 400 || str_contains($ruta, '\\') || preg_match('/[\x00-\x1F\x7F]/', $ruta) === 1) {
+            $invalida();
+        }
+        if (str_starts_with($ruta, '/') || preg_match('~^[a-zA-Z]:~', $ruta) === 1) {
+            $invalida();
+        }
+
+        $segmentos = explode('/', $ruta);
+        if (count($segmentos) > 10) {
+            $invalida();
+        }
+        foreach ($segmentos as $segmento) {
+            if ($segmento === '' || $segmento === '.' || $segmento === '..' || mb_strlen($segmento) > 120) {
+                $invalida();
+            }
+        }
+
+        return $ruta;
     }
 
     /**
