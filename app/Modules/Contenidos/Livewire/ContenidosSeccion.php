@@ -22,6 +22,10 @@ class ContenidosSeccion extends Component
     #[Url(except: '')]
     public string $buscar = '';
 
+    /** Filtro por tipo de recurso: clave de ContenidoService::TIPOS o '' para todos. */
+    #[Url(except: '')]
+    public string $tipo = '';
+
     public string $tituloUnidad = '';
 
     public function crearUnidad(ContenidoService $contenidos): void
@@ -44,10 +48,16 @@ class ContenidosSeccion extends Component
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Se movió a la papelera. Puede restaurarlo durante 30 días.'));
     }
 
+    public function eliminarUnidad(int $unidad, ContenidoService $contenidos): void
+    {
+        $contenidos->eliminarUnidad(auth()->user(), $this->seccionId(), $unidad);
+        $this->dispatch('aviso', tipo: 'exito', mensaje: __('La unidad se movió a la papelera. Puede restaurarla durante 30 días.'));
+    }
+
     public function render(ContenidoService $contenidos): View
     {
         $seccion = $this->seccionId();
-        $unidades = $contenidos->unidades(auth()->user(), $seccion, $this->buscar);
+        $unidades = $contenidos->unidades(auth()->user(), $seccion, $this->buscar, $this->tipo);
         $gestiona = $contenidos->puedeGestionar(auth()->user(), $seccion);
         $esEstudiante = auth()->user()->hasRole('estudiante') && ! $gestiona;
         $total = $unidades->sum(fn ($u) => $u->recursos->count());

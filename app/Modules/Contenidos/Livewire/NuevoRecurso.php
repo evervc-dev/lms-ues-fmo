@@ -65,13 +65,32 @@ class NuevoRecurso extends Component
             [
                 'titulo' => __('Contenido'),
                 'descripcion' => __('El archivo, el texto o el enlace.'),
-                'reglas' => ['archivo' => 'nullable|file|max:51200', 'texto' => 'nullable|string|max:20000', 'url' => 'nullable|url|max:2000'],
+                'reglas' => [
+                    'archivo' => 'nullable|'.ContenidoService::reglaDeArchivo(),
+                    'texto' => 'nullable|string|max:20000',
+                    'url' => 'nullable|url:http,https|max:2000',
+                ],
                 'atributos' => ['archivo' => __('archivo'), 'texto' => __('contenido'), 'url' => __('enlace')],
             ],
             [
                 'titulo' => __('Revisar y publicar'),
                 'descripcion' => __('Confirme antes de publicarlo en la unidad.'),
             ],
+        ];
+    }
+
+    /**
+     * Mensajes de los límites del archivo, en español y de usted.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'archivo.mimes' => __('Solo puede subir archivos :tipos.', ['tipos' => implode(', ', ContenidoService::EXTENSIONES)]),
+            'archivo.extensions' => __('Solo puede subir archivos :tipos.', ['tipos' => implode(', ', ContenidoService::EXTENSIONES)]),
+            'archivo.max' => __('El archivo no puede pasar de :mb MB.', ['mb' => intdiv(ContenidoService::MAXIMO_KB, 1024)]),
+            'url.url' => __('Escriba una dirección válida que empiece por https://.'),
         ];
     }
 
@@ -93,6 +112,10 @@ class NuevoRecurso extends Component
         return $this->paginaDeSeccion('modules.contenidos.nuevo-recurso', [
             'unidad' => $this->unidad($contenidos),
             'tipos' => ContenidoService::TIPOS,
+            'modosPdf' => ContenidoService::MODOS_PDF,
+            'accept' => ContenidoService::accept(),
+            'extensiones' => ContenidoService::EXTENSIONES,
+            'maximoMb' => intdiv(ContenidoService::MAXIMO_KB, 1024),
         ]);
     }
 

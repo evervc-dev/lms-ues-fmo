@@ -16,11 +16,11 @@ use function Pest\Laravel\actingAs;
 
 uses(RefreshDatabase::class);
 
-/** Una unidad con un recurso de lectura manual. */
-function unidadConRecurso(array $e, string $completion = 'manual'): array
+/** Una unidad con un recurso de lectura manual, en la sección del escenario o en la que se indique. */
+function unidadConRecurso(array $e, string $completion = 'manual', ?int $seccion = null): array
 {
-    return DbContext::system(function () use ($e, $completion) {
-        $unidad = DB::table('units')->insertGetId(['section_id' => $e['seccion'], 'title' => 'Unidad 1 · Fundamentos', 'position' => 1, 'created_at' => now(), 'updated_at' => now()]);
+    return DbContext::system(function () use ($e, $completion, $seccion) {
+        $unidad = DB::table('units')->insertGetId(['section_id' => $seccion ?? $e['seccion'], 'title' => 'Unidad 1 · Fundamentos', 'position' => 1, 'created_at' => now(), 'updated_at' => now()]);
         $ulid = (string) str()->ulid();
         $recurso = DB::table('resources')->insertGetId(['ulid' => $ulid, 'unit_id' => $unidad, 'resource_type' => 'page', 'title' => 'Lectura guiada', 'html_content' => '<p>Hola</p>',
             'completion_mode' => $completion, 'position' => 1, 'created_at' => now(), 'updated_at' => now()]);
@@ -29,7 +29,7 @@ function unidadConRecurso(array $e, string $completion = 'manual'): array
     });
 }
 
-it('shows the units to the enrolled student and records manual progress', function () {
+it('CP-RF18-01 muestra las unidades al estudiante matriculado y cuenta como completado lo que marca como leído', function () {
     $e = escenario();
     $c = unidadConRecurso($e);
     actingAs($e['estudiante']);
@@ -39,23 +39,31 @@ it('shows the units to the enrolled student and records manual progress', functi
     expect(DB::table('resource_progress')->where('enrollment_id', $e['matricula'])->where('resource_id', $c['recurso'])->value('origin'))->toBe('manual');
 });
 
-it('completes an automatic resource when the student opens it and logs the access', function () {
+it('CP-RF13-01 registra con fecha y hora la apertura del recurso y completa el automático', function () {
     $e = escenario();
     $c = unidadConRecurso($e, 'automatic');
 
     actingAs($e['estudiante'])->get(route('secciones.recurso', ['seccion' => $e['ulid'], 'recurso' => $c['ulid']]))->assertOk()->assertSeeText('Lectura guiada');
 
+    $apertura = DB::table('resource_access_logs')->where('enrollment_id', $e['matricula'])->sole();
     expect(DB::table('resource_access_logs')->where('enrollment_id', $e['matricula'])->count())->toBe(1)
+        ->and($apertura->resource_id)->toBe($c['recurso'])
+        ->and($apertura->event_type)->toBe('open')
+        ->and($apertura->occurred_at)->not->toBeNull()
         ->and(DB::table('resource_progress')->where('enrollment_id', $e['matricula'])->value('origin'))->toBe('rule');
 });
 
-it('forbids the contents of a section outside the student enrollments', function () {
+it('CP-RF11-01 rechaza al estudiante no matriculado los contenidos y el recurso de esa sección', function () {
     $e = escenario();
+    $ajeno = unidadConRecurso($e, 'manual', $e['otra']);
 
     actingAs($e['estudiante'])->get(route('secciones.contenidos', ['seccion' => $e['otraUlid']]))->assertForbidden();
+    actingAs($e['estudiante'])->get(route('secciones.recurso', ['seccion' => $e['otraUlid'], 'recurso' => $ajeno['ulid']]))->assertForbidden();
+
+    expect(DB::table('resource_access_logs')->count())->toBe(0);
 });
 
-it('lets the teacher publish a file and move it to the trash and back', function () {
+it('CP-RF11-08 mueve a la papelera el recurso que el docente elimina y lo lista durante 30 días', function () {
     Storage::fake();
     $e = escenario();
     $c = unidadConRecurso($e);
@@ -73,7 +81,7 @@ it('lets the teacher publish a file and move it to the trash and back', function
     actingAs($e['docente'])->get(route('secciones.papelera', ['seccion' => $e['ulid']]))->assertOk()->assertSeeText('Lectura guiada');
 });
 
-it('does not let a student manage contents', function () {
+it('CP-RF11-08 impide al estudiante abrir la papelera de la sección', function () {
     $e = escenario();
 
     actingAs($e['estudiante'])->get(route('secciones.papelera', ['seccion' => $e['ulid']]))->assertForbidden();

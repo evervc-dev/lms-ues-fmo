@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Asistencia\Jobs\PurgarTokensQr;
+use App\Modules\Contenidos\Jobs\PurgarPapelera;
 use App\Modules\Evaluaciones\Jobs\AvisarRevisionesDisponibles;
 use App\Modules\Evaluaciones\Jobs\CerrarIntentosVencidos;
 use Illuminate\Foundation\Inspiring;
@@ -19,3 +20,6 @@ Schedule::job(new AvisarRevisionesDisponibles)->everyMinute()->withoutOverlappin
 
 // Borra los tokens del QR de asistencia vencidos hace más de 7 días (RF20, ADR-028).
 Schedule::job(new PurgarTokensQr)->dailyAt('03:00')->withoutOverlapping();
+
+// Vacía la papelera de contenidos: lo eliminado hace más de 30 días y su archivo del disco (RF11).
+Schedule::job(new PurgarPapelera)->dailyAt('03:30')->withoutOverlapping();

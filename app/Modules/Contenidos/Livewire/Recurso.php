@@ -27,12 +27,27 @@ class Recurso extends Component
     {
         $this->recursoUlid = $recurso;
         $this->datos = $contenidos->abrir(auth()->user(), $this->seccionId(), $recurso);
+        $this->pdf = (string) ($this->datos['recurso']->pdf_mode ?? 'viewer');
     }
+
+    public string $pdf = '';
 
     public function marcarLeido(ContenidoService $contenidos): void
     {
         $contenidos->marcarLeido(auth()->user(), $this->seccionId(), (int) $this->datos()['recurso']->id);
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Recurso marcado como completado.'));
+    }
+
+    /**
+     * El docente cambia, ya publicado el archivo, si el PDF se ve incrustado o solo se descarga (RF11).
+     */
+    public function cambiarModoPdf(ContenidoService $contenidos): void
+    {
+        $this->validate(['pdf' => 'required|in:'.implode(',', array_keys(ContenidoService::MODOS_PDF))], [], ['pdf' => __('modo')]);
+
+        $contenidos->cambiarModoPdf(auth()->user(), $this->seccionId(), (int) $this->datos()['recurso']->id, $this->pdf);
+        $this->datos = [];
+        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Se actualizó cómo se abre el archivo.'));
     }
 
     /**
@@ -47,29 +62,23 @@ class Recurso extends Component
         return $this->datos;
     }
 
-    /** Enlace embebible de YouTube o Drive, o null (RF12). */
+    /**
+     * Enlace embebible de YouTube o Drive, o null (RF12). La lógica vive en el Service; aquí solo se delega.
+     */
     public static function embebido(?string $url): ?string
     {
-        if (! $url) {
-            return null;
-        }
-        if (preg_match('~(?:youtube\.com/watch\?v=|youtu\.be/)([\w-]{11})~', $url, $m)) {
-            return 'https://www.youtube-nocookie.com/embed/'.$m[1];
-        }
-        if (preg_match('~drive\.google\.com/file/d/([\w-]+)~', $url, $m)) {
-            return 'https://drive.google.com/file/d/'.$m[1].'/preview';
-        }
-
-        return null;
+        return ContenidoService::embebido($url);
     }
 
-    public function render(): View
+    public function render(ContenidoService $contenidos): View
     {
         $datos = $this->datos();
 
         return $this->paginaDeSeccion('modules.contenidos.recurso', $datos + [
-            'video' => $datos['recurso']->resource_type === 'video' ? self::embebido($datos['recurso']->url) : null,
+            'video' => $datos['recurso']->resource_type === 'video' ? ContenidoService::embebido($datos['recurso']->url) : null,
             'esEstudiante' => auth()->user()->hasRole('estudiante'),
+            'gestiona' => $contenidos->puedeGestionar(auth()->user(), $this->seccionId()),
+            'modosPdf' => ContenidoService::MODOS_PDF,
         ]);
     }
 }
