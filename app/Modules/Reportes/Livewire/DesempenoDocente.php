@@ -21,9 +21,13 @@ class DesempenoDocente extends Component
     #[Url(except: 'last_name')]
     public string $orden = 'last_name';
 
+    /** Período consultado (RF33); vacío es el período en curso. */
+    #[Url(except: null)]
+    public ?int $periodo = null;
+
     public function exportar(DesempenoService $desempeno): StreamedResponse
     {
-        $filas = $desempeno->indicadores(auth()->user());
+        $filas = $desempeno->indicadores(auth()->user(), $this->periodoElegido($desempeno));
 
         return response()->streamDownload(function () use ($filas) {
             $salida = fopen('php://output', 'w');
@@ -35,14 +39,23 @@ class DesempenoDocente extends Component
         }, 'desempeno-docente-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    /**
+     * El período de la URL solo vale si es uno de los consultables; si no, el período en curso.
+     */
+    private function periodoElegido(DesempenoService $desempeno): ?int
+    {
+        return $desempeno->periodos()->contains('id', $this->periodo) ? $this->periodo : null;
+    }
+
     public function render(DesempenoService $desempeno): View
     {
-        $filas = $desempeno->indicadores(auth()->user());
+        $filas = $desempeno->indicadores(auth()->user(), $this->periodoElegido($desempeno));
         $filas = in_array($this->orden, ['puntualidad', 'recursos', 'publicadas'], true) ? $filas->sortByDesc($this->orden)->values()
             : ($this->orden === 'revisionHoras' ? $filas->sortBy(fn ($f) => $f->revisionHoras ?? INF)->values() : $filas);
 
         return $this->pagina('modules.reportes.desempeno', [
             'filas' => $filas,
+            'periodos' => $desempeno->periodos(),
             'promedios' => [
                 'puntualidad' => $filas->whereNotNull('puntualidad')->avg('puntualidad'),
                 'recursos' => $filas->avg('recursos'),

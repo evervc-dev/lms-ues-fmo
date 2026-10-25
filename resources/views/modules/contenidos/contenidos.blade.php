@@ -32,6 +32,12 @@
         <x-ui.accordion>
             @foreach ($unidades as $u)
                 <x-ui.accordion.item :titulo="$u->title" :abierto="$loop->first || $buscar !== ''" wire:key="unidad-{{ $u->id }}">
+                    @if ($esEstudiante && $u->recursos->isNotEmpty())
+                        {{-- Avance de la unidad (RF18): recursos completados sobre los publicados. --}}
+                        <x-slot:resumen>
+                            <x-ui.progress :valor="100 * $u->recursos->where('completado', true)->count() / $u->recursos->count()" :etiqueta="__('Avance de :u', ['u' => $u->title])" />
+                        </x-slot:resumen>
+                    @endif
                     <ul class="flex flex-col divide-y divide-borde">
                         @forelse ($u->recursos as $r)
                             <li class="flex items-center gap-3 py-2.5" wire:key="recurso-{{ $r->id }}">

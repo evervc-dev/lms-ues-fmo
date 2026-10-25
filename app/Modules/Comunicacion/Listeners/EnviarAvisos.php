@@ -4,7 +4,9 @@ namespace App\Modules\Comunicacion\Listeners;
 
 use App\Modules\Academica\Events\HorarioCambiado;
 use App\Modules\Academica\Events\MatriculaCambiada;
+use App\Modules\Asistencia\Events\AlertaAsistenciaAbierta;
 use App\Modules\Asistencia\Events\ClaseCancelada;
+use App\Modules\Asistencia\Services\AsistenciaService;
 use App\Modules\Calificaciones\Events\ActaDevuelta;
 use App\Modules\Calificaciones\Events\ActaPublicada;
 use App\Modules\Calificaciones\Events\NotasPublicadas;
@@ -176,11 +178,7 @@ class EnviarAvisos
     {
         $c = DB::table('class_cancellations as c')->leftJoin('careers', 'careers.id', '=', 'c.career_id')->where('c.id', $evento->cancelacionId)
             ->first(['c.scope', 'c.section_id', 'c.career_id', 'c.date', 'c.kind', 'c.new_modality', 'c.reason', 'careers.name as carrera']);
-        $secciones = DB::table('sections')->join('academic_periods as p', 'p.id', '=', 'sections.period_id')->where('p.status', 'active')
-            ->when($c->scope === 'section', fn ($q) => $q->where('sections.id', $c->section_id))
-            ->when($c->scope === 'career', fn ($q) => $q->whereIn('sections.subject_id', DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
-                ->where('study_plans.career_id', $c->career_id)->select('career_subjects.subject_id')))
-            ->pluck('sections.id');
+        $secciones = AsistenciaService::seccionesDeCancelacion($c);
         $usuarios = DB::table('enrollments')->whereIn('section_id', $secciones)->where('status', 'active')->pluck('student_id')
             ->concat(DB::table('teaching_assignments')->whereIn('section_id', $secciones)->whereNull('ended_at')->pluck('teacher_id'))->unique()->values();
 
@@ -196,6 +194,30 @@ class EnviarAvisos
             : [__('Clase cancelada: :d', ['d' => $donde]), __('El :f no hay clases en :d. Motivo: :r', ['f' => $fecha, 'd' => $donde, 'r' => $c->reason])];
 
         $this->enviar($usuarios->all(), new Aviso('class.cancelled', $titulo, $cuerpo, null, 'class.cancelled:'.$evento->cancelacionId));
+    }
+
+    /**
+     * Avisa al estudiante, en la plataforma y por correo, que su asistencia del cómputo bajó del umbral preventivo
+     * o del crítico (RF22). Sale una sola vez por umbral y cómputo: lo decide AsistenciaService::evaluarAlertas().
+     */
+    public function alertaAsistencia(AlertaAsistenciaAbierta $evento): void
+    {
+        $a = DB::table('academic_alerts as a')->join('enrollments as e', 'e.id', '=', 'a.enrollment_id')->join('sections', 'sections.id', '=', 'e.section_id')
+            ->join('subjects', 'subjects.id', '=', 'sections.subject_id')->leftJoin('grading_components as c', 'c.id', '=', 'a.grading_component_id')
+            ->where('a.id', $evento->alertaId)->first(['a.alert_type', 'e.student_id', 'sections.ulid', 'subjects.code', 'subjects.name', 'c.name as computo']);
+        $umbrales = AsistenciaService::umbralesDeAlerta();
+        $datos = [
+            'a' => $a->name, 'c' => $a->computo ?? __('la materia'), 'p' => rtrim(rtrim(number_format($evento->porcentaje, 1, '.', ''), '0'), '.'),
+            'u' => rtrim(rtrim(number_format($umbrales[$a->alert_type], 1, '.', ''), '0'), '.'),
+            'm' => rtrim(rtrim(number_format($umbrales['attendance_75'], 1, '.', ''), '0'), '.'),
+        ];
+
+        [$titulo, $cuerpo] = $a->alert_type === 'attendance_78'
+            ? [__('Asistencia crítica: :c', ['c' => $a->code]), __('Su asistencia en :a (:c) bajó de :u %: lleva :p %. Con menos de :m % puede reprobar por inasistencia.', $datos)]
+            : [__('Aviso de asistencia: :c', ['c' => $a->code]), __('Su asistencia en :a (:c) bajó de :u %: lleva :p %. Cuide no bajar de :m %.', $datos)];
+
+        $this->enviar([$a->student_id], new Aviso('academic_alert.opened', $titulo, $cuerpo, route('secciones.asistencia', ['seccion' => $a->ulid]),
+            'academic_alert.opened:'.$evento->alertaId));
     }
 
     private function seccionConActa(int $seccionId): object

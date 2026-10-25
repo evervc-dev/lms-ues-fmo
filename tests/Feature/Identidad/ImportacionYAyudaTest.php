@@ -95,14 +95,14 @@ it('keeps integration secrets encrypted and never shows them back', function () 
     actingAs($e['administrador'])->get(route('integraciones'))->assertOk()->assertDontSee('super-secreto');
 });
 
-it('limits a teacher report to their own sections and exports it as CSV', function () {
+it('CP-RF25-01 limits a teacher report to their own sections and exports it as CSV', function () {
     $e = escenario();
     actingAs($e['docente']);
 
     Livewire::test(Reportes::class)->assertSee('PRN115')->assertDontSee('MAT115')->call('exportar')->assertFileDownloaded('reporte-asistencia-'.now()->format('Y-m-d').'.csv');
 });
 
-it('shows the department head the teacher performance of their department', function () {
+it('CP-RF33-01 shows the department head the teacher performance of their department', function () {
     $e = escenario();
 
     actingAs($e['jefe'])->get(route('desempeno-docente'))->assertOk()->assertSeeText([$e['docente']->last_name, 'Puntualidad']);
