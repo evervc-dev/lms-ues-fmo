@@ -78,6 +78,30 @@ class CargaAcademica extends Component
         $this->terminar('horario', __('Horario agregado.'));
     }
 
+    /**
+     * Quita un bloque del horario de la sección abierta en el modal (RF08).
+     */
+    public function quitarHorario(int $bloque, CargaAcademicaService $carga): void
+    {
+        $carga->quitarHorario(auth()->user(), (int) $this->seccionId, $bloque);
+        unset($this->secciones);
+        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Horario quitado. Se avisó a los estudiantes y docentes de la sección.'));
+    }
+
+    /**
+     * Cambia el aula de un bloque; vacío es «virtual / sin aula» (RF08).
+     */
+    public function cambiarAula(int $bloque, string $aula, CargaAcademicaService $carga): void
+    {
+        try {
+            $carga->cambiarAula(auth()->user(), (int) $this->seccionId, $bloque, $aula === '' ? null : (int) $aula);
+            $this->dispatch('aviso', tipo: 'exito', mensaje: __('Aula cambiada. Se avisó a los estudiantes y docentes de la sección.'));
+        } catch (ValidationException $e) {
+            $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
+        }
+        unset($this->secciones);
+    }
+
     public function asignarDocente(CargaAcademicaService $carga): void
     {
         $this->validate(['docenteId' => 'required|integer'], [], ['docenteId' => 'docente']);

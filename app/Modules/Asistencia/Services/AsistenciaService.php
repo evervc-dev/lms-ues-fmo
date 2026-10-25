@@ -5,6 +5,7 @@ namespace App\Modules\Asistencia\Services;
 use App\Models\User;
 use App\Support\Alcance;
 use App\Support\DbContext;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -40,7 +41,7 @@ class AsistenciaService
      */
     public function sesiones(User $usuario, int $seccionId): Collection
     {
-        abort_unless($this->alcance->puedeEnSeccion($usuario, 'asistencia.ver', $seccionId), 403);
+        $this->exigirEnSeccion($usuario, 'asistencia.ver', $seccionId);
 
         return DB::table('attendance_sessions as s')->where('s.section_id', $seccionId)->orderByDesc('s.session_date')->orderByDesc('s.opened_at')
             ->select('s.id', 's.ulid', 's.session_date', 's.modality', 's.status', 's.opened_at',
@@ -58,7 +59,7 @@ class AsistenciaService
      */
     public function historial(User $estudiante, int $seccionId): array
     {
-        $matricula = $this->matricula($estudiante, $seccionId) ?? abort(403);
+        $matricula = $this->matricula($estudiante, $seccionId) ?? throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
         $registros = DB::table('attendance_records as r')->join('attendance_sessions as s', 's.id', '=', 'r.session_id')
             ->leftJoin('attendance_justifications as j', 'j.record_id', '=', 'r.id')
             ->where('r.enrollment_id', $matricula)->orderByDesc('s.session_date')
@@ -95,7 +96,7 @@ class AsistenciaService
 
     public function abrir(User $docente, int $seccionId, int $minutos, string $modalidad = 'in_person'): string
     {
-        abort_unless($this->alcance->puedeEnSeccion($docente, 'asistencia.sesion.abrir', $seccionId), 403);
+        $this->exigirEnSeccion($docente, 'asistencia.sesion.abrir', $seccionId);
         if ($minutos < 5 || $minutos > 15) {
             throw ValidationException::withMessages(['minutos' => __('La sesión dura entre 5 y 15 minutos.')]);
         }
@@ -128,7 +129,7 @@ class AsistenciaService
      */
     public function sesion(User $docente, int $seccionId, string $ulid): array
     {
-        abort_unless($this->alcance->puedeEnSeccion($docente, 'asistencia.sesion.abrir', $seccionId), 403);
+        $this->exigirEnSeccion($docente, 'asistencia.sesion.abrir', $seccionId);
         $sesion = DB::table('attendance_sessions')->where('section_id', $seccionId)->where('ulid', $ulid)->first() ?? abort(404);
         if ($sesion->status === 'open' && now()->gt(Carbon::parse($sesion->opened_at)->addMinutes((int) $sesion->qr_validity_minutes))) {
             $this->cerrar($docente, $seccionId, $ulid);
@@ -155,8 +156,10 @@ class AsistenciaService
      */
     public function marcar(User $docente, int $seccionId, string $ulid, int $matriculaId, string $estado, ?string $motivo = null): void
     {
-        abort_unless($this->alcance->puedeEnSeccion($docente, 'asistencia.corregir', $seccionId), 403);
-        abort_unless(array_key_exists($estado, self::ESTADOS), 422);
+        $this->exigirEnSeccion($docente, 'asistencia.corregir', $seccionId);
+        if (! array_key_exists($estado, self::ESTADOS)) {
+            throw ValidationException::withMessages(['estado' => __('El estado de asistencia no es válido.')]);
+        }
         $sesion = DB::table('attendance_sessions')->where('section_id', $seccionId)->where('ulid', $ulid)->first() ?? abort(404);
         DB::table('enrollments')->where('id', $matriculaId)->where('section_id', $seccionId)->where('status', 'active')->exists() || abort(404);
         $existente = DB::table('attendance_records')->where('session_id', $sesion->id)->where('enrollment_id', $matriculaId)->first();
@@ -179,7 +182,7 @@ class AsistenciaService
      */
     public function generarCodigo(User $docente, int $seccionId, string $ulid, int $matriculaId): string
     {
-        abort_unless($this->alcance->puedeEnSeccion($docente, 'asistencia.codigo-temporal.generar', $seccionId), 403);
+        $this->exigirEnSeccion($docente, 'asistencia.codigo-temporal.generar', $seccionId);
         $sesion = DB::table('attendance_sessions')->where('section_id', $seccionId)->where('ulid', $ulid)->first() ?? abort(404);
         if ($sesion->status !== 'open') {
             throw ValidationException::withMessages(['codigo' => __('La sesión ya cerró.')]);
@@ -229,7 +232,7 @@ class AsistenciaService
      */
     public function cerrar(User $docente, int $seccionId, string $ulid): void
     {
-        abort_unless($this->alcance->puedeEnSeccion($docente, 'asistencia.sesion.abrir', $seccionId), 403);
+        $this->exigirEnSeccion($docente, 'asistencia.sesion.abrir', $seccionId);
         $sesion = DB::table('attendance_sessions')->where('section_id', $seccionId)->where('ulid', $ulid)->where('status', 'open')->first();
         if (! $sesion) {
             return;
@@ -268,7 +271,7 @@ class AsistenciaService
      */
     public function justificacionesPendientes(User $docente, int $seccionId): Collection
     {
-        abort_unless($this->alcance->puedeEnSeccion($docente, 'asistencia.corregir', $seccionId), 403);
+        $this->exigirEnSeccion($docente, 'asistencia.corregir', $seccionId);
 
         return DB::table('attendance_justifications as j')->join('attendance_records as r', 'r.id', '=', 'j.record_id')->join('attendance_sessions as s', 's.id', '=', 'r.session_id')
             ->join('enrollments as e', 'e.id', '=', 'r.enrollment_id')->join('users as u', 'u.id', '=', 'e.student_id')
@@ -278,7 +281,7 @@ class AsistenciaService
 
     public function revisarJustificacion(User $docente, int $seccionId, int $justificacionId, bool $aceptar): void
     {
-        abort_unless($this->alcance->puedeEnSeccion($docente, 'asistencia.corregir', $seccionId), 403);
+        $this->exigirEnSeccion($docente, 'asistencia.corregir', $seccionId);
         $j = DB::table('attendance_justifications as j')->join('attendance_records as r', 'r.id', '=', 'j.record_id')
             ->where('j.id', $justificacionId)->where('r.section_id', $seccionId)->where('j.status', 'pending')->first(['j.id', 'j.record_id', 'j.reason']) ?? abort(404);
 
@@ -295,7 +298,7 @@ class AsistenciaService
      */
     public function solicitarCancelacion(User $docente, int $seccionId, string $fecha, string $tipo, string $motivo, ?string $modalidad = null): void
     {
-        abort_unless($this->alcance->puedeEnSeccion($docente, 'clases.solicitar-cancelacion', $seccionId), 403);
+        $this->exigirEnSeccion($docente, 'clases.solicitar-cancelacion', $seccionId);
         DbContext::run(fn () => DB::table('class_cancellations')->insert(['scope' => 'section', 'section_id' => $seccionId, 'date' => $fecha, 'kind' => $tipo,
             'new_modality' => $tipo === 'modality_change' ? $modalidad : null, 'reason' => $motivo, 'status' => 'requested', 'requested_by' => $docente->id,
             'created_at' => now(), 'updated_at' => now()]), 'class_cancellation.requested');
@@ -336,7 +339,7 @@ class AsistenciaService
     public function cancelarDirecto(User $actor, string $fecha, string $motivo): void
     {
         $alcance = $this->alcance->exigir($actor, 'clases.cancelar');
-        $carrera = $alcance === 'C' ? ($this->alcance->carreras($actor)[0] ?? abort(403)) : null;
+        $carrera = $alcance === 'C' ? ($this->alcance->carreras($actor)[0] ?? throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'))) : null;
         DbContext::run(fn () => DB::table('class_cancellations')->insert(['scope' => $carrera ? 'career' : 'faculty', 'career_id' => $carrera, 'date' => $fecha, 'kind' => 'cancellation',
             'reason' => $motivo, 'status' => 'approved', 'requested_by' => $actor->id, 'approved_by' => $actor->id, 'created_at' => now(), 'updated_at' => now()]), 'class_cancellation.created');
     }
@@ -380,6 +383,18 @@ class AsistenciaService
         });
 
         return round(100 * $puntos / $registros->count(), 1);
+    }
+
+    /**
+     * Permiso con alcance sobre la sección; sin él, 403 (ADR-026).
+     *
+     * @throws AuthorizationException
+     */
+    private function exigirEnSeccion(User $usuario, string $permiso, int $seccionId): void
+    {
+        if (! $this->alcance->puedeEnSeccion($usuario, $permiso, $seccionId)) {
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+        }
     }
 
     private function matricula(User $usuario, int $seccionId): ?int

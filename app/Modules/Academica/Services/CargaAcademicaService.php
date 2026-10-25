@@ -3,6 +3,7 @@
 namespace App\Modules\Academica\Services;
 
 use App\Models\User;
+use App\Modules\Academica\Events\HorarioCambiado;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -13,7 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Carga académica (RF08, maquetas 23 y 24): secciones del período con horario, aula y docentes.
- * Coordinador (C, su carrera) y Administrador (G). Se rechazan los choques de aula y de docente.
+ * Coordinador (C, su carrera) y Administrador (G). Se rechazan los choques de aula y de docente, y cada cambio de
+ * horario o aula avisa a los estudiantes matriculados y a los docentes de la sección (evento HorarioCambiado).
  */
 class CargaAcademicaService
 {
@@ -52,11 +54,13 @@ class CargaAcademicaService
             ->whereIn('section_id', $ids)->whereNull('ended_at')->orderByDesc('is_responsible')
             ->get(['section_id', 'users.id', 'users.first_name', 'users.last_name', 'is_responsible'])->groupBy('section_id');
         $bloques = DB::table('section_schedules')->leftJoin('classrooms', 'classrooms.id', '=', 'section_schedules.classroom_id')
-            ->whereIn('section_id', $ids)->orderBy('weekday')->get(['section_id', 'weekday', 'start_time', 'end_time', 'classrooms.code as aula', 'classroom_id', 'period_id'])->groupBy('section_id');
+            ->whereIn('section_id', $ids)->orderBy('weekday')->orderBy('start_time')
+            ->get(['section_schedules.id', 'section_id', 'weekday', 'start_time', 'end_time', 'classrooms.code as aula', 'classroom_id', 'period_id'])->groupBy('section_id');
 
         $resultado = $secciones->map(function ($s) use ($docentes, $bloques, $periodoId) {
             $s->docentes = ($docentes[$s->id] ?? collect())->values();
-            $s->horario = ($bloques[$s->id] ?? collect())->map(fn ($b) => self::DIAS[$b->weekday].' '.substr($b->start_time, 0, 5).'–'.substr($b->end_time, 0, 5).($b->aula ? ' · '.$b->aula : ''))->all();
+            $s->horario = ($bloques[$s->id] ?? collect())->map(fn ($b) => self::etiquetaBloque($b))->all();
+            $s->bloques = ($bloques[$s->id] ?? collect())->map(fn ($b) => (object) ['id' => (int) $b->id, 'etiqueta' => self::etiquetaBloque($b), 'aulaId' => $b->classroom_id ? (int) $b->classroom_id : null])->values();
             $s->choque = ($bloques[$s->id] ?? collect())->map(fn ($b) => $this->horarios->chocaAula((int) $periodoId, $b->classroom_id ? (int) $b->classroom_id : null, (int) $b->weekday, substr($b->start_time, 0, 5), substr($b->end_time, 0, 5), (int) $s->id))->filter()->first();
             $s->estado = $s->choque ? 'choque' : ($s->docentes->isEmpty() ? 'sin_docente' : ((int) $s->inscritos >= (int) $s->max_capacity ? 'llena' : 'ok'));
 
@@ -119,6 +123,48 @@ class CargaAcademicaService
             'section_id' => $seccionId, 'period_id' => $periodo, 'classroom_id' => $aulaId, 'weekday' => $dia, 'start_time' => $inicio, 'end_time' => $fin,
             'created_at' => now(), 'updated_at' => now(),
         ]), 'section.schedule_added');
+
+        $bloque = (object) ['weekday' => $dia, 'start_time' => $inicio, 'end_time' => $fin, 'aula' => $aulaId ? DB::table('classrooms')->where('id', $aulaId)->value('code') : null];
+        $this->avisarCambio($seccionId, __('Se agregó el horario :h.', ['h' => self::etiquetaBloque($bloque)]));
+    }
+
+    /**
+     * Quita un bloque del horario de la sección (RF08) y avisa a sus estudiantes y docentes.
+     */
+    public function quitarHorario(User $actor, int $seccionId, int $bloqueId): void
+    {
+        $this->exigirSeccion($actor, $seccionId);
+        $bloque = $this->bloque($seccionId, $bloqueId);
+
+        DbContext::run(fn () => DB::table('section_schedules')->where('id', $bloqueId)->where('section_id', $seccionId)->delete(), 'section.schedule_removed');
+
+        $this->avisarCambio($seccionId, __('Se quitó el horario :h.', ['h' => self::etiquetaBloque($bloque)]));
+    }
+
+    /**
+     * Cambia el aula de un bloque del horario (RF08), sin choques de aula, y avisa a sus estudiantes y docentes.
+     *
+     * @throws ValidationException
+     */
+    public function cambiarAula(User $actor, int $seccionId, int $bloqueId, ?int $aulaId): void
+    {
+        $this->exigirSeccion($actor, $seccionId);
+        $bloque = $this->bloque($seccionId, $bloqueId);
+        if ($aulaId === ($bloque->classroom_id === null ? null : (int) $bloque->classroom_id)) {
+            throw ValidationException::withMessages(['aula' => __('El bloque ya está en esa aula.')]);
+        }
+        if ($choque = $this->horarios->chocaAula((int) $bloque->period_id, $aulaId, (int) $bloque->weekday, substr($bloque->start_time, 0, 5), substr($bloque->end_time, 0, 5), $seccionId)) {
+            throw ValidationException::withMessages(['aula' => __('El aula ya está ocupada en ese horario por :seccion.', ['seccion' => $choque])]);
+        }
+
+        DbContext::run(fn () => DB::table('section_schedules')->where('id', $bloqueId)->where('section_id', $seccionId)
+            ->update(['classroom_id' => $aulaId, 'updated_at' => now()]), 'section.classroom_changed');
+
+        $nueva = $aulaId ? DB::table('classrooms')->where('id', $aulaId)->value('code') : null;
+        $this->avisarCambio($seccionId, __('El horario :h cambió de aula: ahora es :a.', [
+            'h' => self::etiquetaBloque((object) ['weekday' => $bloque->weekday, 'start_time' => $bloque->start_time, 'end_time' => $bloque->end_time, 'aula' => $bloque->aula]),
+            'a' => $nueva ?? __('virtual, sin aula'),
+        ]));
     }
 
     /**
@@ -234,6 +280,29 @@ class CargaAcademicaService
         if (! $this->asignaturas($actor)->contains('id', $asignaturaId)) {
             abort(403);
         }
+    }
+
+    /**
+     * «Lun 07:00–08:40 · B21»: día, horas y aula de un bloque del horario.
+     */
+    private static function etiquetaBloque(object $bloque): string
+    {
+        return self::DIAS[(int) $bloque->weekday].' '.substr($bloque->start_time, 0, 5).'–'.substr($bloque->end_time, 0, 5).(($bloque->aula ?? null) ? ' · '.$bloque->aula : '');
+    }
+
+    private function bloque(int $seccionId, int $bloqueId): object
+    {
+        return DB::table('section_schedules')->leftJoin('classrooms', 'classrooms.id', '=', 'section_schedules.classroom_id')
+            ->where('section_schedules.id', $bloqueId)->where('section_schedules.section_id', $seccionId)
+            ->first(['section_schedules.id', 'period_id', 'weekday', 'start_time', 'end_time', 'classroom_id', 'classrooms.code as aula']) ?? abort(404);
+    }
+
+    /**
+     * Se dispara después de confirmar la transacción: si el cambio falla, nadie recibe el aviso.
+     */
+    private function avisarCambio(int $seccionId, string $detalle): void
+    {
+        HorarioCambiado::dispatch($seccionId, $detalle, (string) str()->ulid());
     }
 
     /**

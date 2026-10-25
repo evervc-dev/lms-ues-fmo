@@ -76,7 +76,24 @@
             </x-slot:pie>
         </x-ui.modal>
 
-        <x-ui.modal nombre="horario" :titulo="__('Agregar horario').($actual ? ' · '.$actual->code.' · '.$actual->grupo : '')">
+        <x-ui.modal nombre="horario" :titulo="__('Horario').($actual ? ' · '.$actual->code.' · '.$actual->grupo : '')">
+            @if ($actual && $actual->bloques->isNotEmpty())
+                {{-- Cada cambio avisa a los estudiantes matriculados y a los docentes de la sección (RF08). --}}
+                <ul class="mb-4 divide-y divide-borde rounded-lg border border-borde text-sm">
+                    @foreach ($actual->bloques as $b)
+                        <li wire:key="bloque-{{ $b->id }}" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                            <span>{{ $b->etiqueta }}</span>
+                            <div class="flex items-center gap-2">
+                                <div class="w-44"><x-ui.select :aria-label="__('Aula de :b', ['b' => $b->etiqueta])" wire:change="cambiarAula({{ $b->id }}, $event.target.value)">
+                                    <option value="" @selected($b->aulaId === null)>{{ __('Virtual / sin aula') }}</option>
+                                    @foreach ($aulas as $a)<option value="{{ $a->id }}" @selected($b->aulaId === (int) $a->id)>{{ $a->code }} ({{ $a->capacity }})</option>@endforeach
+                                </x-ui.select></div>
+                                <x-ui.button tamano="sm" variante="fantasma" wire:click="quitarHorario({{ $b->id }})" wire:confirm="{{ __('¿Quitar este horario? Se avisará a los estudiantes y docentes de la sección.') }}">{{ __('Quitar') }}</x-ui.button>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
             <form wire:submit="agregarHorario" id="form-horario" class="flex flex-col gap-4">
                 <div class="grid gap-4 sm:grid-cols-3">
                     <x-ui.field :etiqueta="__('Día')" para="dia" error="dia"><x-ui.select id="dia" wire:model="dia">@foreach ($dias as $n => $d)<option value="{{ $n }}">{{ $d }}</option>@endforeach</x-ui.select></x-ui.field>
