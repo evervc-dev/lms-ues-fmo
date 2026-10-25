@@ -3,8 +3,10 @@
 namespace App\Modules\Comunicacion\Services;
 
 use App\Models\User;
+use App\Modules\Comunicacion\Events\RespuestaPublicada;
 use App\Support\Alcance;
 use App\Support\DbContext;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -32,7 +34,7 @@ class ForoService
      */
     public function hilos(User $usuario, int $seccionId): Collection
     {
-        abort_unless($this->puedeParticipar($usuario, $seccionId), 403);
+        $this->exigir($this->puedeParticipar($usuario, $seccionId));
 
         return DB::table('forum_threads as t')->join('users as u', 'u.id', '=', 't.author_id')->where('t.section_id', $seccionId)
             ->select('t.*', DB::raw("u.first_name || ' ' || u.last_name as autor"),
@@ -43,7 +45,7 @@ class ForoService
 
     public function crearHilo(User $usuario, int $seccionId, string $titulo, string $mensaje): int
     {
-        abort_unless($this->puedeParticipar($usuario, $seccionId), 403);
+        $this->exigir($this->puedeParticipar($usuario, $seccionId));
 
         return DbContext::run(function () use ($usuario, $seccionId, $titulo, $mensaje) {
             $hilo = DB::table('forum_threads')->insertGetId(['section_id' => $seccionId, 'author_id' => $usuario->id, 'title' => $titulo, 'is_closed' => false, 'is_pinned' => false, 'created_at' => now(), 'updated_at' => now()]);
@@ -60,7 +62,7 @@ class ForoService
      */
     public function hilo(User $usuario, int $seccionId, int $hiloId): array
     {
-        abort_unless($this->puedeParticipar($usuario, $seccionId), 403);
+        $this->exigir($this->puedeParticipar($usuario, $seccionId));
         $hilo = DB::table('forum_threads')->where('id', $hiloId)->where('section_id', $seccionId)->first() ?? abort(404);
         $modera = $this->puedeModerar($usuario, $seccionId);
 
@@ -82,8 +84,10 @@ class ForoService
         if ($padre !== null && ! DB::table('forum_posts')->where('id', $padre)->where('thread_id', $hiloId)->exists()) {
             abort(404);
         }
-        DbContext::run(fn () => DB::table('forum_posts')->insert(['thread_id' => $hiloId, 'parent_post_id' => $padre, 'author_id' => $usuario->id,
+        $id = DbContext::run(fn () => DB::table('forum_posts')->insertGetId(['thread_id' => $hiloId, 'parent_post_id' => $padre, 'author_id' => $usuario->id,
             'body_html' => $mensaje, 'is_hidden' => false, 'created_at' => now(), 'updated_at' => now()]), 'forum.post_created');
+
+        RespuestaPublicada::dispatch((int) $id);
     }
 
     /**
@@ -91,7 +95,7 @@ class ForoService
      */
     public function moderar(User $usuario, int $seccionId, int $hiloId, string $accion, ?int $mensaje = null): void
     {
-        abort_unless($this->puedeModerar($usuario, $seccionId), 403);
+        $this->exigir($this->puedeModerar($usuario, $seccionId));
         DB::table('forum_threads')->where('id', $hiloId)->where('section_id', $seccionId)->exists() || abort(404);
 
         DbContext::run(fn () => match ($accion) {
@@ -100,5 +104,17 @@ class ForoService
             'ocultar' => DB::table('forum_posts')->where('id', $mensaje)->where('thread_id', $hiloId)->update(['is_hidden' => DB::raw('not is_hidden'), 'updated_at' => now()]),
             default => abort(400),
         }, 'forum.moderated');
+    }
+
+    /**
+     * Sin permiso o fuera del alcance de la sección, 403 (ADR-026).
+     *
+     * @throws AuthorizationException
+     */
+    private function exigir(bool $permitido): void
+    {
+        if (! $permitido) {
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+        }
     }
 }

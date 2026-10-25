@@ -3,11 +3,14 @@
 namespace App\Modules\Comunicacion\Listeners;
 
 use App\Modules\Academica\Events\HorarioCambiado;
+use App\Modules\Academica\Events\MatriculaCambiada;
+use App\Modules\Asistencia\Events\ClaseCancelada;
 use App\Modules\Calificaciones\Events\ActaDevuelta;
 use App\Modules\Calificaciones\Events\ActaPublicada;
 use App\Modules\Calificaciones\Events\NotasPublicadas;
 use App\Modules\Calificaciones\Events\RevisionResuelta;
 use App\Modules\Calificaciones\Events\RevisionSolicitada;
+use App\Modules\Comunicacion\Events\RespuestaPublicada;
 use App\Modules\Comunicacion\Notifications\Aviso;
 use App\Modules\Comunicacion\Services\NotificacionService;
 use App\Modules\Evaluaciones\Events\ProrrogaConcedida;
@@ -16,7 +19,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Convierte los eventos de Académica, Calificaciones y Evaluaciones en avisos (RF23). Cada aviso lleva su dedup_key, así
+ * Convierte los eventos de Académica, Asistencia, Calificaciones, Evaluaciones y del foro en avisos (RF23). Cada aviso lleva su dedup_key, así
  * que un evento repetido no duplica el aviso; NotificacionService decide además si se agrupa o si va por correo.
  */
 class EnviarAvisos
@@ -124,6 +127,75 @@ class EnviarAvisos
         $this->enviar($estudiantes->concat($docentes)->unique()->all(), new Aviso('schedule.changed', __('Cambio de horario: :c', ['c' => $s->code.'-'.$s->grupo]),
             __(':a. :d', ['a' => $s->name, 'd' => $evento->detalle]),
             route('secciones.contenidos', ['seccion' => $s->ulid]), 'schedule.changed:section:'.$s->id.':'.$evento->cambio));
+    }
+
+    /**
+     * Avisa al estudiante de su matrícula: inscripción, retiro, cambio de grupo aprobado o rechazado (RF09, RF29).
+     */
+    public function matriculaCambiada(MatriculaCambiada $evento): void
+    {
+        $m = DB::table('enrollments as e')->join('sections', 'sections.id', '=', 'e.section_id')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
+            ->where('e.id', $evento->matriculaId)->first(['e.student_id', 'sections.ulid', 'sections.code as grupo', 'subjects.code', 'subjects.name']);
+        $datos = ['c' => $m->code.'-'.$m->grupo, 'a' => $m->name, 'g' => $m->grupo, 'm' => $evento->motivo];
+
+        [$titulo, $cuerpo, $url] = match ($evento->cambio) {
+            'inscrita' => [__('Matrícula: :c', $datos), __('Su matrícula en :a, grupo :g, quedó registrada.', $datos), route('secciones.contenidos', ['seccion' => $m->ulid])],
+            'retirada' => [__('Retiro de matrícula: :c', $datos), __('Se retiró su matrícula en :a, grupo :g. Motivo: :m', $datos), route('materias')],
+            'trasladada' => [__('Cambio de grupo: :c', $datos), __('Se aprobó su cambio: ahora está en el grupo :g de :a.', $datos), route('secciones.contenidos', ['seccion' => $m->ulid])],
+            'cambio_rechazado' => [__('Cambio de grupo rechazado: :c', $datos), __('No se aprobó su cambio de grupo en :a. Motivo: :m', $datos), route('materias')],
+        };
+
+        $this->enviar([$m->student_id], new Aviso('enrollment.changed', $titulo, $cuerpo, $url, 'enrollment.changed:'.$evento->matriculaId.':'.$evento->marca));
+    }
+
+    /**
+     * Avisa al autor del mensaje respondido, o al autor del hilo si la respuesta va al hilo (RF30). Nadie recibe
+     * aviso de su propia respuesta, ni de una respuesta que el docente ya ocultó.
+     */
+    public function respuestaPublicada(RespuestaPublicada $evento): void
+    {
+        $r = DB::table('forum_posts as p')->join('forum_threads as t', 't.id', '=', 'p.thread_id')->join('sections', 'sections.id', '=', 't.section_id')
+            ->join('users as u', 'u.id', '=', 'p.author_id')->leftJoin('forum_posts as padre', 'padre.id', '=', 'p.parent_post_id')
+            ->where('p.id', $evento->mensajeId)
+            ->first(['p.author_id', 'p.is_hidden', 't.id as hilo', 't.title', 't.author_id as autor_hilo', 'padre.author_id as autor_padre', 'sections.ulid', 'u.first_name', 'u.last_name']);
+        $destinatario = (int) ($r->autor_padre ?? $r->autor_hilo);
+        if ($r->is_hidden || $destinatario === (int) $r->author_id) {
+            return;
+        }
+
+        $this->enviar([$destinatario], new Aviso('forum.reply', __('Respuesta en el foro: :t', ['t' => $r->title]),
+            __(':n respondió en «:t».', ['n' => trim($r->first_name.' '.$r->last_name), 't' => $r->title]),
+            route('secciones.foro.hilo', ['seccion' => $r->ulid, 'hilo' => $r->hilo]), 'forum.reply:'.$evento->mensajeId));
+    }
+
+    /**
+     * Avisa a los estudiantes matriculados y a los docentes de las secciones afectadas por una cancelación o un
+     * cambio de modalidad aprobados (RF32): de una sección, de las carreras de una asignatura o de toda la facultad.
+     */
+    public function claseCancelada(ClaseCancelada $evento): void
+    {
+        $c = DB::table('class_cancellations as c')->leftJoin('careers', 'careers.id', '=', 'c.career_id')->where('c.id', $evento->cancelacionId)
+            ->first(['c.scope', 'c.section_id', 'c.career_id', 'c.date', 'c.kind', 'c.new_modality', 'c.reason', 'careers.name as carrera']);
+        $secciones = DB::table('sections')->join('academic_periods as p', 'p.id', '=', 'sections.period_id')->where('p.status', 'active')
+            ->when($c->scope === 'section', fn ($q) => $q->where('sections.id', $c->section_id))
+            ->when($c->scope === 'career', fn ($q) => $q->whereIn('sections.subject_id', DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
+                ->where('study_plans.career_id', $c->career_id)->select('career_subjects.subject_id')))
+            ->pluck('sections.id');
+        $usuarios = DB::table('enrollments')->whereIn('section_id', $secciones)->where('status', 'active')->pluck('student_id')
+            ->concat(DB::table('teaching_assignments')->whereIn('section_id', $secciones)->whereNull('ended_at')->pluck('teacher_id'))->unique()->values();
+
+        $fecha = Carbon::parse($c->date)->format('d/m/Y');
+        $donde = match ($c->scope) {
+            'section' => (string) DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')->where('sections.id', $c->section_id)
+                ->value(DB::raw("subjects.code || '-' || sections.code")),
+            'career' => __('la carrera :c', ['c' => $c->carrera]),
+            default => __('toda la facultad'),
+        };
+        [$titulo, $cuerpo] = $c->kind === 'modality_change'
+            ? [__('Cambio de modalidad: :d', ['d' => $donde]), __('El :f, la clase de :d será :m. Motivo: :r', ['f' => $fecha, 'd' => $donde, 'm' => $c->new_modality === 'virtual' ? __('virtual') : __('presencial'), 'r' => $c->reason])]
+            : [__('Clase cancelada: :d', ['d' => $donde]), __('El :f no hay clases en :d. Motivo: :r', ['f' => $fecha, 'd' => $donde, 'r' => $c->reason])];
+
+        $this->enviar($usuarios->all(), new Aviso('class.cancelled', $titulo, $cuerpo, null, 'class.cancelled:'.$evento->cancelacionId));
     }
 
     private function seccionConActa(int $seccionId): object

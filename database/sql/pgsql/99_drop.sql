@@ -9,6 +9,7 @@ DROP TRIGGER IF EXISTS grade_review_requests_audit ON grade_review_requests;
 DROP TRIGGER IF EXISTS grade_review_items_audit ON grade_review_items;
 DROP TRIGGER IF EXISTS assessment_extensions_audit ON assessment_extensions;
 DROP TRIGGER IF EXISTS quiz_attempts_audit ON quiz_attempts;
+DROP TRIGGER IF EXISTS class_cancellations_audit ON class_cancellations;
 DROP MATERIALIZED VIEW IF EXISTS mv_offer_stats;
 DROP VIEW IF EXISTS v_teacher_kpis;
 DROP FUNCTION IF EXISTS fn_ensure_month_partition(text, date);

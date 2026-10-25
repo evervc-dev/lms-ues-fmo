@@ -12,6 +12,7 @@ use App\Modules\Evaluaciones\Livewire\NuevaPregunta;
 use App\Modules\Evaluaciones\Livewire\NuevaTarea;
 use App\Modules\Evaluaciones\Livewire\NuevoCuestionario;
 use App\Modules\Evaluaciones\Livewire\Tarea;
+use App\Modules\Evaluaciones\Services\ActividadService;
 use App\Modules\Evaluaciones\Services\CuestionarioService;
 use App\Support\DbContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -116,7 +117,7 @@ it('CP-RF15-02 acepta la entrega dentro de la gracia, la marca tardía y aplica 
     expect((float) DB::table('grades')->value('score'))->toEqual(7.2);
 });
 
-it('CP-RF15-07 oculta los nombres en la calificación anónima hasta publicar las notas y luego los muestra en la boleta', function () {
+it('CP-RF15-07 CP-RF17-10 oculta los nombres en la calificación anónima hasta publicar las notas y luego los muestra en la boleta', function () {
     $e = escenario();
     $tarea = tareaDe($e, computos($e)[0], ['anonima' => true]);
     actingAs($e['estudiante']);
@@ -211,7 +212,7 @@ it('CP-RF16-05 muestra al docente el porcentaje de aciertos por pregunta al cerr
         ->assertSee('Aciertos por pregunta')->assertSee('PHP es interpretado')->assertSee('0 de 1 respuestas');
 });
 
-it('computes the weighted final grade with missing grades as zero', function () {
+it('CP-RF17-03 computes the weighted final grade with missing grades as zero', function () {
     $e = escenario();
     $c = computos($e);
     DbContext::system(function () use ($e, $c) {
@@ -224,6 +225,64 @@ it('computes the weighted final grade with missing grades as zero', function () 
 
     // 0.30 × 10 + 0.30 × 5 + 0.40 × 0 = 4.5
     expect(app(CalificacionService::class)->libro($e['docente'], $e['seccion'])['filas']->first()->final)->toEqual(4.5);
+});
+
+it('CP-RF17-02 calcula la nota final con la ponderación y redondea a 1 decimal, mitad hacia arriba', function () {
+    $e = escenario();
+    $c = computos($e);
+    DbContext::system(function () use ($e, $c) {
+        foreach ([[$c[0], 8.5], [$c[1], 7.0], [$c[2], 6.0]] as [$componente, $nota]) {
+            $item = DB::table('grade_items')->insertGetId(['component_id' => $componente, 'section_id' => $e['seccion'], 'item_type' => 'manual', 'title' => 'Item', 'weight_percent' => 100, 'is_published' => true, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('grades')->insert(['grade_item_id' => $item, 'enrollment_id' => $e['matricula'], 'section_id' => $e['seccion'], 'score' => $nota, 'status' => 'published', 'created_at' => now(), 'updated_at' => now()]);
+        }
+    });
+
+    // 0.30 × 8.5 + 0.30 × 7.0 + 0.40 × 6.0 = 7.05 → 7.1
+    expect(app(CalificacionService::class)->libro($e['docente'], $e['seccion'])['filas']->first()->final)->toEqual(7.1)
+        ->and(app(CalificacionService::class)->boleta($e['estudiante'], $e['seccion'])['final'])->toEqual(7.1);
+});
+
+it('CP-RF17-09 muestra al estudiante su boleta por cómputo y por unidad', function () {
+    $e = escenario();
+    $c = computos($e);
+    DbContext::system(function () use ($e, $c) {
+        $unidad = DB::table('units')->insertGetId(['section_id' => $e['seccion'], 'title' => 'Unidad 2 · Recursividad', 'position' => 2, 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([[8.0, $unidad], [6.0, $unidad], [9.0, null]] as [$nota, $unidadId]) {
+            $item = DB::table('grade_items')->insertGetId(['component_id' => $c[0], 'section_id' => $e['seccion'], 'unit_id' => $unidadId, 'item_type' => 'manual', 'title' => 'Item', 'weight_percent' => 30, 'is_published' => true, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('grades')->insert(['grade_item_id' => $item, 'enrollment_id' => $e['matricula'], 'section_id' => $e['seccion'], 'score' => $nota, 'status' => 'published', 'created_at' => now(), 'updated_at' => now()]);
+        }
+    });
+
+    $boleta = app(CalificacionService::class)->boleta($e['estudiante'], $e['seccion']);
+    expect($boleta['porUnidad']->all())->toEqual(['Unidad 2 · Recursividad' => 7.0])
+        ->and($boleta['computos']->pluck('name')->all())->toBe(['Cómputo 1', 'Cómputo 2', 'Cómputo 3']);
+
+    actingAs($e['estudiante']);
+    Livewire::test(NotasSeccion::class, ['seccion' => $e['ulid']])->assertSee('Por unidad')->assertSee('Unidad 2 · Recursividad')->assertSee('Cómputo 1');
+});
+
+it('CP-RF24-03 muestra al docente la bandeja de tareas y ensayos por calificar de sus secciones', function () {
+    $e = escenario();
+    $c = computos($e);
+    $tarea = tareaDe($e, $c[0]);
+    actingAs($e['estudiante']);
+    Livewire::test(Tarea::class, ['seccion' => $e['ulid'], 'tarea' => $tarea])->set('archivo', UploadedFile::fake()->create('informe.pdf', 50))->call('entregar');
+
+    actingAs($e['docente']);
+    $banco = app(CuestionarioService::class)->crearBanco($e['docente'], 'Banco PRN', $e['prn']);
+    Livewire::test(NuevaPregunta::class, ['banco' => $banco])->set('tipo', 'true_false')->set('enunciado', 'PHP es interpretado')->set('correcta', 0)->call('agregar');
+    Livewire::test(NuevoCuestionario::class, ['seccion' => $e['ulid']])->set('titulo', 'Parcial 1')->set('componente', $c[1])->set('banco', $banco)->set('cantidad', 1)
+        ->set('abre', now()->subHour()->format('Y-m-d\TH:i'))->set('cierra', now()->addHour()->format('Y-m-d\TH:i'))->call('guardar');
+    actingAs($e['estudiante']);
+    $intento = app(CuestionarioService::class)->iniciar($e['estudiante'], $e['seccion'], (string) DB::table('assessments')->where('title', 'Parcial 1')->value('ulid'));
+    // Un intento con un ensayo queda esperando la nota del docente.
+    DbContext::system(fn () => DB::table('quiz_attempts')->where('ulid', $intento)->update(['status' => 'pending_grading']));
+
+    $bandeja = app(ActividadService::class)->pendientes($e['docente']);
+    expect($bandeja->map(fn ($p) => $p->tipo.':'.$p->title)->all())->toEqualCanonicalizing(['tarea:Tarea 1', 'cuestionario:Parcial 1'])
+        ->and(app(ActividadService::class)->pendientes(docenteAjeno($e)))->toBeEmpty();
+
+    actingAs($e['docente'])->get(route('pendientes-de-calificar'))->assertOk()->assertSeeText(['Tarea 1', 'Parcial 1']);
 });
 
 it('CP-RF34-03 publishes the grade sheet and lets the coordinator validate it', function () {
@@ -259,7 +318,7 @@ it('CP-RF34-06 lets the head authorize the closing with date and author once the
         ->and($cierre->authorized_at)->not->toBeNull();
 });
 
-it('lets the coordinator correct a grade of a closed period with a reason', function () {
+it('CP-RF17-07 lets the coordinator correct a grade of a closed period with a reason', function () {
     $e = escenario();
     $c = computos($e);
     $nota = DbContext::system(function () use ($e, $c) {

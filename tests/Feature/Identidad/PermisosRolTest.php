@@ -131,7 +131,7 @@ it('CP-RF03-04 rechaza corregir la asistencia a quien no tiene el permiso de cor
     expect(DB::table('attendance_records')->where('id', $registro)->value('status'))->toBe('absent');
 })->with(['estudiante', 'coordinador', 'docente ajeno']);
 
-it('CP-RF03-05 la corrección de una nota queda en la auditoría con el valor anterior, el nuevo y el motivo', function () {
+it('CP-RF03-05 CP-RF17-06 la corrección de una nota queda en la auditoría con el valor anterior, el nuevo y el motivo', function () {
     $e = escenario();
     $nota = permisosNotaEnPeriodoCerrado($e);
     actingAs($e['coordinador']);

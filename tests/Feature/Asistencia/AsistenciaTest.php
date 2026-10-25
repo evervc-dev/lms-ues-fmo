@@ -6,10 +6,12 @@ use App\Modules\Asistencia\Livewire\ClasesCanceladas;
 use App\Modules\Asistencia\Livewire\EscanearQr;
 use App\Modules\Asistencia\Livewire\SesionAsistencia;
 use App\Modules\Asistencia\Services\AsistenciaService;
+use App\Modules\Comunicacion\Notifications\Aviso;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -191,3 +193,102 @@ it('rejects an unknown attendance status as a validation error', function () {
 
     expect(DB::table('attendance_records')->count())->toBe(0);
 });
+
+/**
+ * Dos clases del estudiante: el lunes 7 llega y el martes 8 falta. Sin cancelaciones, su asistencia es 50 %.
+ */
+function asistenciaDosClases(array $e): void
+{
+    $asistencia = app(AsistenciaService::class);
+    foreach (['2026-09-07' => 'present', '2026-09-08' => 'absent'] as $dia => $estado) {
+        test()->travelTo($dia.' 08:00');
+        $sesion = sesionAbierta($e);
+        $asistencia->marcar($e['docente'], $e['seccion'], $sesion, $e['matricula'], $estado);
+        $asistencia->cerrar($e['docente'], $e['seccion'], $sesion);
+    }
+    test()->travelBack();
+}
+
+it('CP-RF32-01 las clases de un día cancelado no cuentan en el porcentaje de asistencia', function (string $alcance) {
+    $e = escenario();
+    asistenciaDosClases($e);
+    $asistencia = app(AsistenciaService::class);
+    expect($asistencia->miAsistencia($e['estudiante'])->sole()->porcentaje)->toEqual(50.0);
+
+    if ($alcance === 'sección') {
+        actingAs($e['docente']);
+        $asistencia->solicitarCancelacion($e['docente'], $e['seccion'], '2026-09-08', 'cancellation', 'Fumigación del edificio.');
+        actingAs($e['coordinador']);
+        $asistencia->resolverCancelacion($e['coordinador'], (int) DB::table('class_cancellations')->value('id'), true);
+    } else {
+        // El Coordinador cancela su carrera y el Administrador, toda la facultad.
+        $actor = $alcance === 'carrera' ? $e['coordinador'] : $e['administrador'];
+        actingAs($actor);
+        $asistencia->cancelarDirecto($actor, '2026-09-08', 'Asueto.');
+    }
+
+    $materia = $asistencia->miAsistencia($e['estudiante'])->sole();
+    expect($materia->porcentaje)->toEqual(100.0)
+        ->and((int) $materia->clases)->toBe(1)
+        ->and((int) $materia->faltas)->toBe(0)
+        ->and($asistencia->historial($e['estudiante'], $e['seccion'])['porcentaje'])->toEqual(100.0);
+})->with(['sección', 'carrera', 'facultad']);
+
+it('CP-RF32-01 una solicitud sin aprobar o un cambio de modalidad no sacan la clase del porcentaje', function (string $tipo) {
+    $e = escenario();
+    asistenciaDosClases($e);
+    $asistencia = app(AsistenciaService::class);
+    actingAs($e['docente']);
+    $asistencia->solicitarCancelacion($e['docente'], $e['seccion'], '2026-09-08', $tipo, 'Motivo de prueba.', 'virtual');
+    if ($tipo === 'modality_change') {
+        actingAs($e['coordinador']);
+        $asistencia->resolverCancelacion($e['coordinador'], (int) DB::table('class_cancellations')->value('id'), true);
+    }
+
+    expect($asistencia->miAsistencia($e['estudiante'])->sole()->porcentaje)->toEqual(50.0);
+})->with(['cancelación pendiente' => 'cancellation', 'cambio de modalidad aprobado' => 'modality_change']);
+
+it('CP-RF32-01 avisa a los estudiantes y docentes de la sección cuando se aprueba la cancelación', function () {
+    Notification::fake();
+    $e = escenario();
+    $asistencia = app(AsistenciaService::class);
+    actingAs($e['docente']);
+    $asistencia->solicitarCancelacion($e['docente'], $e['seccion'], '2026-09-08', 'cancellation', 'Fumigación del edificio.');
+    Notification::assertNothingSent();
+
+    actingAs($e['coordinador']);
+    $asistencia->resolverCancelacion($e['coordinador'], (int) DB::table('class_cancellations')->value('id'), true);
+
+    foreach ([$e['estudiante'], $e['docente']] as $afectado) {
+        Notification::assertSentTo($afectado, Aviso::class, fn (Aviso $aviso) => $aviso->evento === 'class.cancelled'
+            && str_contains($aviso->titulo, 'PRN115-01') && str_contains($aviso->cuerpo, '08/09/2026') && str_contains($aviso->cuerpo, 'Fumigación del edificio.'));
+    }
+    Notification::assertNotSentTo($e['coordinador'], Aviso::class);
+});
+
+it('CP-RF32-01 la cancelación de toda la facultad avisa a todos los matriculados y docentes del período', function () {
+    Notification::fake();
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    app(AsistenciaService::class)->cancelarDirecto($e['administrador'], '2026-09-15', 'Asueto.');
+
+    foreach ([$e['estudiante'], $e['docente']] as $afectado) {
+        Notification::assertSentTo($afectado, Aviso::class, fn (Aviso $aviso) => $aviso->evento === 'class.cancelled' && str_contains($aviso->cuerpo, 'toda la facultad'));
+    }
+});
+
+it('CP-RF32-03 la cancelación queda en la auditoría con su motivo, desde la solicitud hasta la aprobación', function () {
+    $e = escenario();
+    $asistencia = app(AsistenciaService::class);
+    actingAs($e['docente']);
+    $asistencia->solicitarCancelacion($e['docente'], $e['seccion'], '2026-09-08', 'cancellation', 'Fumigación del edificio.');
+    actingAs($e['coordinador']);
+    $asistencia->resolverCancelacion($e['coordinador'], (int) DB::table('class_cancellations')->value('id'), true);
+
+    DbContext::auditScope(all: true);
+    $eventos = DB::table('audit_logs')->where('entity_type', 'class_cancellations')->orderBy('id')->get();
+    expect($eventos->pluck('event_type')->all())->toBe(['class_cancellation.requested', 'class_cancellation.approved'])
+        ->and($eventos->pluck('reason')->unique()->all())->toBe(['Fumigación del edificio.'])
+        ->and($eventos->pluck('actor_user_id')->map(fn ($id) => (int) $id)->all())->toBe([$e['docente']->id, $e['coordinador']->id]);
+})->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'La auditoría la escriben los triggers, solo en PostgreSQL (ADR-033).');
