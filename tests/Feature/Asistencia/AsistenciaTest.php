@@ -6,6 +6,7 @@ use App\Modules\Asistencia\Livewire\ClasesCanceladas;
 use App\Modules\Asistencia\Livewire\EscanearQr;
 use App\Modules\Asistencia\Livewire\SesionAsistencia;
 use App\Modules\Asistencia\Services\AsistenciaService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -128,4 +129,28 @@ it('renders my attendance for the student', function () {
     $e = escenario();
 
     actingAs($e['estudiante'])->get(route('mi-asistencia'))->assertOk()->assertSeeText(['Mi asistencia', 'PRN115']);
+});
+
+it('rejects attendance actions outside the teacher scope with an authorization error and writes nothing', function (string $quien) {
+    $e = escenario();
+    $sesion = sesionAbierta($e);
+    $actor = $quien === 'ajeno' ? usuarioCon('docente') : $e['estudiante'];
+    $asistencia = app(AsistenciaService::class);
+
+    expect(fn () => $asistencia->marcar($actor, $e['seccion'], $sesion, $e['matricula'], 'present'))->toThrow(AuthorizationException::class)
+        ->and(fn () => $asistencia->generarCodigo($actor, $e['seccion'], $sesion, $e['matricula']))->toThrow(AuthorizationException::class)
+        ->and(fn () => $asistencia->cerrar($actor, $e['seccion'], $sesion))->toThrow(AuthorizationException::class);
+
+    expect(DB::table('attendance_records')->count())->toBe(0)
+        ->and(DB::table('temporary_attendance_codes')->count())->toBe(0);
+})->with(['ajeno', 'estudiante']);
+
+it('rejects an unknown attendance status as a validation error', function () {
+    $e = escenario();
+    $sesion = sesionAbierta($e);
+
+    expect(fn () => app(AsistenciaService::class)->marcar($e['docente'], $e['seccion'], $sesion, $e['matricula'], 'excused_forever'))
+        ->toThrow(ValidationException::class);
+
+    expect(DB::table('attendance_records')->count())->toBe(0);
 });

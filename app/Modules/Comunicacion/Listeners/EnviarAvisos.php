@@ -2,6 +2,7 @@
 
 namespace App\Modules\Comunicacion\Listeners;
 
+use App\Modules\Academica\Events\HorarioCambiado;
 use App\Modules\Calificaciones\Events\ActaDevuelta;
 use App\Modules\Calificaciones\Events\ActaPublicada;
 use App\Modules\Calificaciones\Events\NotasPublicadas;
@@ -15,7 +16,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Convierte los eventos de Calificaciones y Evaluaciones en avisos (RF23). Cada aviso lleva su dedup_key, así
+ * Convierte los eventos de Académica, Calificaciones y Evaluaciones en avisos (RF23). Cada aviso lleva su dedup_key, así
  * que un evento repetido no duplica el aviso; NotificacionService decide además si se agrupa o si va por correo.
  */
 class EnviarAvisos
@@ -108,6 +109,21 @@ class EnviarAvisos
             $p->kind === 'submission' ? __('Puede entregar hasta el :f sin penalización.', ['f' => $hasta]) : __('Puede pedir revisión de su nota hasta el :f.', ['f' => $hasta]),
             route($quiz ? 'secciones.cuestionarios.show' : 'secciones.tareas.show', ['seccion' => $p->seccion, $quiz ? 'cuestionario' : 'tarea' => $p->ulid]),
             'extension.granted:'.$evento->prorrogaId.':'.Carbon::parse($p->updated_at)->timestamp));
+    }
+
+    /**
+     * Avisa a los estudiantes matriculados y a los docentes vigentes que cambió el horario o el aula de la sección (RF08).
+     */
+    public function horarioCambiado(HorarioCambiado $evento): void
+    {
+        $s = DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')->where('sections.id', $evento->seccionId)
+            ->first(['sections.id', 'sections.ulid', 'sections.code as grupo', 'subjects.code', 'subjects.name']);
+        $estudiantes = DB::table('enrollments')->where('section_id', $s->id)->where('status', 'active')->pluck('student_id');
+        $docentes = DB::table('teaching_assignments')->where('section_id', $s->id)->whereNull('ended_at')->pluck('teacher_id');
+
+        $this->enviar($estudiantes->concat($docentes)->unique()->all(), new Aviso('schedule.changed', __('Cambio de horario: :c', ['c' => $s->code.'-'.$s->grupo]),
+            __(':a. :d', ['a' => $s->name, 'd' => $evento->detalle]),
+            route('secciones.contenidos', ['seccion' => $s->ulid]), 'schedule.changed:section:'.$s->id.':'.$evento->cambio));
     }
 
     private function seccionConActa(int $seccionId): object

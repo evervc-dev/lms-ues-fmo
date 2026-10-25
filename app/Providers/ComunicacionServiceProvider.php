@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Modules\Academica\Events\HorarioCambiado;
 use App\Modules\Calificaciones\Events\ActaDevuelta;
 use App\Modules\Calificaciones\Events\ActaPublicada;
 use App\Modules\Calificaciones\Events\NotasPublicadas;
@@ -37,6 +38,7 @@ class ComunicacionServiceProvider extends ModuloServiceProvider
         Event::listen(RevisionSolicitada::class, [EnviarAvisos::class, 'revisionSolicitada']);
         Event::listen(RevisionResuelta::class, [EnviarAvisos::class, 'revisionResuelta']);
         Event::listen(ProrrogaConcedida::class, [EnviarAvisos::class, 'prorrogaConcedida']);
+        Event::listen(HorarioCambiado::class, [EnviarAvisos::class, 'horarioCambiado']);
 
         // Cuándo salió cada aviso por cada canal: la medición de RNF12.
         Event::listen(NotificationSent::class, [RegistrarEntregas::class, 'enviada']);

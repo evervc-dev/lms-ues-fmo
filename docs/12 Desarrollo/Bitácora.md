@@ -20,6 +20,18 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-24 · RF07, RF08 · Eliminar o desactivar asignaturas, filtro por créditos y avisos de horario
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#397 (RF07) y OP#401 (RF08), sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** Plan H1-b de la revisión de H1. Catálogo: eliminar una asignatura solo si nada la usa; si no, se ofrece desactivarla, y la inactiva deja de ofrecerse al crear secciones. Filtro por créditos en el catálogo. Carga académica: quitar un bloque del horario y cambiar su aula (sin choques); agregar, quitar o cambiar avisa a los estudiantes matriculados y a los docentes vigentes con el evento `schedule.changed` (`HorarioCambiado` → `EnviarAvisos`). `AsistenciaService` lanza `AuthorizationException` en lugar de `abort(403)`, como exige AGENTS.md.
+- **CP cubiertos:** CP-RF07-02 y 04; CP-RF08-03.
+- **Decisiones:**
+  - Una asignatura sin secciones tampoco se elimina si está en un plan de estudios, es prerrequisito de otra o tiene claves de matrícula o bancos de preguntas: el mensaje dice qué la usa y sugiere desactivarla. Sus propios prerrequisitos se borran con ella.
+  - Como antes solo se podía agregar bloques de horario, se agregaron quitar un bloque y cambiar su aula, que son los cambios que RF08 manda notificar.
+- **Pendiente:**
+  - **Defecto conocido:** `CargaAcademicaService` todavía usa `abort(403)` en `exigirSeccion()` y `exigirAsignaturaEnAlcance()`. Hay pruebas de CP-RF08-04 y 05 que esperan `HttpException`, así que corregirlo también implica actualizar esas pruebas.
+  - CP-RF07-01, CP-RF07-03, CP-RF08-01 y CP-RF08-02 tienen código, pero les faltan las pruebas con su ID (Plan H1-a).
+
 ### 2026-10-24 · RF11 · Editor de páginas y carpetas en .zip
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#413, sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
