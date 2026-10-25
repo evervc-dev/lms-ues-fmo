@@ -12,7 +12,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /**
- * Vista de sección › Asistencia (RF19, RF22): sesiones del docente o historial del estudiante.
+ * Vista de sección › Asistencia (RF19, RF21, RF22): sesiones del docente o historial del estudiante, y las clases virtuales.
  */
 #[Layout('layouts::app')]
 class AsistenciaSeccion extends Component
@@ -61,6 +61,7 @@ class AsistenciaSeccion extends Component
         $esEstudiante = $alcance->de($usuario, 'asistencia.ver') === 'P';
 
         return $this->paginaDeSeccion('modules.asistencia.asistencia-seccion', [
+            'seccionId' => $seccion,
             'esEstudiante' => $esEstudiante,
             'historial' => $esEstudiante ? $asistencia->historial($usuario, $seccion) : null,
             'sesiones' => $esEstudiante ? collect() : $asistencia->sesiones($usuario, $seccion),
