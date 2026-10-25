@@ -20,6 +20,17 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-25 · RF23 · Los avisos llevan a la pantalla del evento (todos los roles)
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** pendiente de registrar, igual que la entrada anterior
+- **Hecho:** abrir un aviso ahora lo marca leído y lleva al evento que avisa, con un botón **«Ir al evento»** visible. `NotificacionService::abrir()` concentra «marcar leído y devolver la pantalla», y la campana y la bandeja lo usan igual. En la bandeja la fila dejó de ser texto muerto con un enlace «Ver» diminuto: el bloque completo es pulsable y el botón queda a la derecha; en la campana, cada aviso con destino lo anuncia. El mapa de iconos cubre los 19 eventos, no 8.
+- **CP cubiertos:** CP-RF23-04, nuevo (`pasa`), y la prueba de RF32 comprueba el destino de la cancelación.
+- **Decisiones (usuario, 25/10/2026):**
+  - El destino vive en el aviso (`data.url`), que ya existía: no se agregó tabla ni columna. Vale para todos los roles porque la bandeja es la misma para todos.
+  - `class.cancelled` era el único evento sin destino: el de una **sección** lleva a esa sección. El de una carrera o de toda la facultad **se queda sin destino a propósito**: no hay una pantalla única y el texto ya trae fecha, alcance y motivo. La bandeja no le muestra el botón en vez de ofrecer un enlace que no explica nada.
+  - Un aviso sin destino igual se marca leído al pulsarlo: abrirlo es haberlo visto.
+- **Pendiente:** `assessment.created`, `resource.published`, `video_session.upcoming` y `deadline.upcoming` ya tienen destino previsto en su emisor, pero esos avisos todavía no se emiten (los RF correspondientes no llegaron a esa parte).
+
 ### 2026-10-25 · RF27, RF20, RF04, RF23 · Retroalimentación del rol Soporte Técnico
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** pendiente de registrar: la retroalimentación llegó fuera de una tarea

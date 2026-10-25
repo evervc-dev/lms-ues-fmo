@@ -59,7 +59,13 @@
                         @if (! empty($aviso->data['body']))
                             <span class="line-clamp-2 text-xs text-texto-suave">{{ $aviso->data['body'] }}</span>
                         @endif
-                        <span class="text-xs text-texto-desactivado">{{ $aviso->updated_at->diffForHumans() }}</span>
+                        <span class="flex items-center gap-1 text-xs text-texto-desactivado">
+                            {{ $aviso->updated_at->diffForHumans() }}
+                            @if (! empty($aviso->data['url']))
+                                <span class="font-medium text-marca-700">· {{ __('Ir al evento') }}</span>
+                                <x-ui.icon name="chevron-right" class="size-3 text-marca-700" />
+                            @endif
+                        </span>
                     </button>
                 </li>
             @empty

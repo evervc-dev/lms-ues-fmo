@@ -43,5 +43,6 @@ Abra la tarea, arrastre su archivo y pulse **Enviar entrega**. Revise antes la f
 | Ver mi asistencia | **Mi asistencia** |
 | Inscribirme con una clave | **Mis materias → Inscribirme con clave** |
 | Elegir mis avisos | **Mi perfil → Notificaciones** |
+| Ver de qué me avisan | Pulse el aviso en la **campana** o en **Notificaciones**: queda leído y lo lleva a la pantalla del evento |
 
 Manual completo: Manual Estudiante.

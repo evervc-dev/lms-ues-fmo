@@ -67,10 +67,8 @@ class Campana extends Component
 
     public function abrir(string $id, NotificacionService $notificaciones): void
     {
-        $aviso = auth()->user()->notifications()->whereKey($id)->first();
-        $notificaciones->marcarLeida(auth()->user(), $id);
+        $url = $notificaciones->abrir(auth()->user(), $id);
 
-        $url = $aviso?->data['url'] ?? null;
         if ($url !== null) {
             $this->redirect($url, navigate: str_starts_with($url, url('/')));
         }
