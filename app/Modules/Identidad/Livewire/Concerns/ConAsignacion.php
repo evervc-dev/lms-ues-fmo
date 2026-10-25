@@ -37,6 +37,43 @@ trait ConAsignacion
     public bool $carneFijo = false;
 
     /**
+     * Correo institucional de la cuenta: de él sale el carné (ll22017@ues.edu.sv → ll22017).
+     */
+    abstract protected function correoDeAsignacion(): string;
+
+    /**
+     * Cuenta a la que se asignan los roles; null si todavía no existe (alta).
+     */
+    abstract protected function usuarioDeAsignacion(): ?int;
+
+    /**
+     * Titulares que se reemplazarían al guardar: el coordinador vigente de la carrera elegida y el jefe
+     * vigente del departamento elegido. La vista lo avisa antes de confirmar.
+     *
+     * @return array<string, object>
+     */
+    #[Computed]
+    public function relevos(): array
+    {
+        $asignaciones = app(AsignacionService::class);
+
+        return array_filter([
+            'coordinador' => $asignaciones->titularARelevar('coordinador', $this->carreraCoordina, $this->usuarioDeAsignacion()),
+            'jefe_departamento' => $asignaciones->titularARelevar('jefe_departamento', $this->departamentoJefatura, $this->usuarioDeAsignacion()),
+        ]);
+    }
+
+    /**
+     * Carné que tomará la cuenta según su correo; null si ya tiene uno o si el correo no da uno válido
+     * (entonces se escribe a mano).
+     */
+    #[Computed]
+    public function carneDelCorreo(): ?string
+    {
+        return $this->carneFijo ? null : AsignacionService::carneDeCorreo($this->correoDeAsignacion());
+    }
+
+    /**
      * Si el plan elegido no es de la nueva carrera, se limpia para que elija otro.
      */
     public function updatedCarreraEstudiante(): void
@@ -142,7 +179,7 @@ trait ConAsignacion
             'docente' => ['departamento' => $this->departamentoDocente],
             'estudiante' => [
                 'carrera' => $this->carreraEstudiante, 'plan' => $this->planEstudiante,
-                'ciclo' => $this->cicloEstudiante, 'carne' => $this->carneFijo ? null : $this->carne,
+                'ciclo' => $this->cicloEstudiante, 'carne' => $this->carneFijo || $this->carneDelCorreo() !== null ? null : $this->carne,
             ],
         ];
     }

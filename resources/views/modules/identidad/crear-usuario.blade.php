@@ -11,8 +11,11 @@
         <x-ui.formulario.paso :numero="1">
             <x-ui.card :titulo="__('Datos de la cuenta')">
                 <div class="flex flex-col gap-4">
-                    <x-ui.field :etiqueta="__('Correo institucional')" para="correo" error="correo" :ayuda="__('Debe terminar en @ues.edu.sv.')" requerido>
-                        <x-ui.input id="correo" type="email" wire:model="correo" placeholder="gs21004@ues.edu.sv" />
+                    <x-ui.field :etiqueta="__('Correo institucional')" para="correo" error="correo" :ayuda="__('Escriba solo la parte antes de la @; el dominio :dominio se agrega solo.', ['dominio' => $dominio])" requerido>
+                        <div class="relative">
+                            <x-ui.input id="correo" wire:model.blur="correo" placeholder="gs21004" autocomplete="off" autocapitalize="none" spellcheck="false" class="pr-28" />
+                            <span class="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-zinc-500">{{ $dominio }}</span>
+                        </div>
                     </x-ui.field>
 
                     <div class="grid gap-4 sm:grid-cols-2">
@@ -49,7 +52,7 @@
                 <dl class="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
                     <div>
                         <dt class="text-xs font-semibold uppercase tracking-wide text-texto-suave">{{ __('Correo institucional') }}</dt>
-                        <dd class="mt-1 text-texto">{{ $correo }}</dd>
+                        <dd class="mt-1 text-texto">{{ $correo !== '' ? $correo.$dominio : '—' }}</dd>
                     </div>
                     <div>
                         <dt class="text-xs font-semibold uppercase tracking-wide text-texto-suave">{{ __('Nombre') }}</dt>
@@ -94,10 +97,14 @@
                             </div>
                             <div>
                                 <dt class="text-xs font-semibold uppercase tracking-wide text-texto-suave">{{ __('Carné') }}</dt>
-                                <dd class="mt-1 text-texto">{{ $carne ?: __('se asigna solo') }}</dd>
+                                <dd class="mt-1 text-texto">{{ $this->carneDelCorreo ?? ($carne ?: '—') }}</dd>
                             </div>
                     @endswitch
                 </dl>
+                @php($relevos = $this->relevos)
+                @isset($relevos[$rolNuevo])
+                    <div class="mt-4">@include('modules.identidad.partials.relevo', ['rol' => $rolNuevo, 'titular' => $relevos[$rolNuevo]])</div>
+                @endisset
 
                 <x-ui.alert class="mt-4" tipo="info">{{ __('La cuenta entra con Google y queda activa desde el primer ingreso.') }}</x-ui.alert>
             </x-ui.card>

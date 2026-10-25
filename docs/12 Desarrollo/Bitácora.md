@@ -20,6 +20,17 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-25 · RF04 · Carné y correo desde la parte antes de la @, y aviso de relevo
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#385, sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** el carné del estudiante sale del correo institucional (`AsignacionService::carneDeCorreo()`: `ll22017@ues.edu.sv` → `ll22017`), al dar el rol Estudiante y en la carga masiva. Al crear una cuenta se escribe solo la parte antes de la @ y el formulario agrega `@ues.edu.sv`. Antes de dar una jefatura o una coordinación que ya tiene titular, el formulario avisa a quién se reemplazará (pasos 2 y 3).
+- **CP cubiertos:** CP-RF04-02, 03 y 12 (pruebas nuevas y ajustadas).
+- **Decisiones (usuario, 25/10/2026):**
+  - El carné se guarda en minúsculas, igual que el correo; los ya guardados en mayúsculas no se tocan y la unicidad no distingue mayúsculas.
+  - Solo se escribe a mano si el correo no da un carné válido (más de 20 caracteres). Un carné distinto del correo se rechaza; en la carga masiva la columna `carnet` es opcional.
+  - Un correo de otro dominio pegado en el alta no se recorta: se rechaza.
+- **Pendiente:** nada.
+
 ### 2026-10-25 · RF21 · Asistencia virtual con el reporte de Meet (entrega 1 de 2)
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#453, sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno

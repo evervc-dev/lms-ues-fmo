@@ -8,6 +8,7 @@ use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -168,6 +169,33 @@ class AsignacionService
                 || ! DB::table('student_careers')->where('student_id', $usuarioId)->where('status', 'active')->exists(),
             default => false,
         };
+    }
+
+    /**
+     * Titular vigente que perdería la unidad si se asigna el rol (una coordinación por carrera, una jefatura
+     * por departamento), para avisarlo antes de guardar. Null si la unidad está libre o ya es del usuario.
+     *
+     * @return object{id: int, nombre: string, correo: string}|null
+     */
+    public function titularARelevar(string $rol, ?int $unidadId, ?int $usuarioId): ?object
+    {
+        [$tabla, $columna] = match ($rol) {
+            'coordinador' => ['career_coordinators', 'career_id'],
+            'jefe_departamento' => ['department_heads', 'department_id'],
+            default => [null, null],
+        };
+        if ($tabla === null || $unidadId === null) {
+            return null;
+        }
+
+        $titular = DB::table($tabla)->join('users', 'users.id', '=', "{$tabla}.user_id")
+            ->where("{$tabla}.{$columna}", $unidadId)->whereNull("{$tabla}.valid_to")
+            ->first(['users.id', 'users.first_name', 'users.last_name', 'users.institutional_email']);
+        if ($titular === null || (int) $titular->id === $usuarioId) {
+            return null;
+        }
+
+        return (object) ['id' => (int) $titular->id, 'nombre' => trim($titular->first_name.' '.$titular->last_name), 'correo' => $titular->institutional_email];
     }
 
     /**
@@ -391,17 +419,39 @@ class AsignacionService
         ]);
     }
 
+    /**
+     * Carné que corresponde al correo institucional: la parte antes de la @, en minúsculas
+     * (ll22017@ues.edu.sv → ll22017). Null si no cabe en los 20 caracteres del carné.
+     */
+    public static function carneDeCorreo(string $correo): ?string
+    {
+        $carne = mb_strtolower(trim(Str::before(trim($correo), '@')));
+
+        return $carne === '' || mb_strlen($carne) > 20 ? null : $carne;
+    }
+
+    /**
+     * El carné sale del correo; solo se escribe a mano si el correo no da uno válido.
+     */
     private function fijarCarne(int $usuarioId, mixed $carne): void
     {
-        $carne = mb_strtoupper(trim((string) $carne));
+        $carne = mb_strtolower(trim((string) $carne));
         $actual = DB::table('student_profiles')->where('user_id', $usuarioId)->value('student_code');
 
         if ($actual !== null) {
-            if ($carne !== '' && $carne !== mb_strtoupper((string) $actual)) {
+            if ($carne !== '' && $carne !== mb_strtolower((string) $actual)) {
                 throw ValidationException::withMessages(['carne' => __('El carné no se puede modificar.')]);
             }
 
             return;
+        }
+
+        $delCorreo = self::carneDeCorreo((string) DB::table('users')->where('id', $usuarioId)->value('institutional_email'));
+        if ($delCorreo !== null) {
+            if ($carne !== '' && $carne !== $delCorreo) {
+                throw ValidationException::withMessages(['carne' => __('El carné es el del correo institucional: :carne.', ['carne' => $delCorreo])]);
+            }
+            $carne = $delCorreo;
         }
 
         if ($carne === '') {
@@ -410,7 +460,7 @@ class AsignacionService
         if (mb_strlen($carne) > 20) {
             throw ValidationException::withMessages(['carne' => __('El carné no puede tener más de 20 caracteres.')]);
         }
-        if (DB::table('student_profiles')->whereRaw('upper(student_code) = ?', [$carne])->exists()) {
+        if (DB::table('student_profiles')->whereRaw('lower(student_code) = ?', [$carne])->exists()) {
             throw ValidationException::withMessages(['carne' => __('Ese carné ya pertenece a otro estudiante.')]);
         }
 

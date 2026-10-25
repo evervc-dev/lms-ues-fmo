@@ -7,6 +7,7 @@ use App\Modules\Identidad\Services\JerarquiaService;
 use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\Navegacion\FormularioPorPasos;
 use App\Support\Navegacion\PaginaLivewire;
+use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
@@ -27,6 +28,10 @@ class CrearUsuario extends Component
     use FormularioPorPasos;
     use PaginaLivewire;
 
+    /** Dominio fijo de las cuentas: el formulario pide solo la parte antes de la @. */
+    public const DOMINIO = '@ues.edu.sv';
+
+    /** Solo la parte antes de la @ (ll22017); el dominio lo pone el formulario. */
     public string $correo = '';
 
     public string $nombres = '';
@@ -46,7 +51,11 @@ class CrearUsuario extends Component
             [
                 'titulo' => __('Datos de la cuenta'),
                 'descripcion' => __('Correo institucional y nombre.'),
-                'reglas' => ['correo' => 'required|email|max:120', 'nombres' => 'required|string|max:80', 'apellidos' => 'required|string|max:80'],
+                'reglas' => ['correo' => ['required', 'string', 'max:60', function (string $atributo, mixed $valor, Closure $fallar): void {
+                    if (preg_match('/^[a-z0-9._%+-]+$/', (string) $valor) !== 1) {
+                        $fallar(__('Escriba solo la parte antes de :dominio, p. ej. ll22017.', ['dominio' => self::DOMINIO]));
+                    }
+                }], 'nombres' => 'required|string|max:80', 'apellidos' => 'required|string|max:80'],
                 'atributos' => ['correo' => __('correo'), 'nombres' => __('nombres'), 'apellidos' => __('apellidos')],
             ],
             [
@@ -60,6 +69,21 @@ class CrearUsuario extends Component
                 'descripcion' => __('Confirme antes de crear la cuenta.'),
             ],
         ];
+    }
+
+    /**
+     * Si se pega el correo completo, se queda solo la parte antes de @ues.edu.sv. Otro dominio se deja tal cual
+     * para que la validación lo rechace.
+     */
+    public function updatedCorreo(): void
+    {
+        $correo = mb_strtolower(trim($this->correo));
+        $this->correo = str_ends_with($correo, self::DOMINIO) ? mb_substr($correo, 0, -mb_strlen(self::DOMINIO)) : $correo;
+    }
+
+    protected function correoCompleto(): string
+    {
+        return $this->correo === '' ? '' : $this->correo.self::DOMINIO;
     }
 
     public function mount(JerarquiaService $jerarquia): void
@@ -88,7 +112,7 @@ class CrearUsuario extends Component
         $this->validarTodosLosPasos();
 
         $usuario = $usuarios->crear(auth()->user(), [
-            'correo' => $this->correo, 'nombres' => $this->nombres, 'apellidos' => $this->apellidos,
+            'correo' => $this->correoCompleto(), 'nombres' => $this->nombres, 'apellidos' => $this->apellidos,
             'rol' => $this->rolNuevo, 'asignacion' => $this->asignacionDe($this->rolNuevo),
         ]);
 
@@ -98,6 +122,16 @@ class CrearUsuario extends Component
 
     public function render(): View
     {
-        return $this->pagina('modules.identidad.crear-usuario');
+        return $this->pagina('modules.identidad.crear-usuario', ['dominio' => self::DOMINIO]);
+    }
+
+    protected function correoDeAsignacion(): string
+    {
+        return $this->correoCompleto();
+    }
+
+    protected function usuarioDeAsignacion(): ?int
+    {
+        return null;
     }
 }

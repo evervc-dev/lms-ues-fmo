@@ -64,6 +64,27 @@ it('creates an institutional account with its role', function () {
         ->and(DB::table('teacher_profiles')->where('user_id', $usuario->id)->value('department_id'))->toBe($e['dia']);
 });
 
+it('CP-RF04-03 pide solo la parte antes de la @ y completa el correo con @ues.edu.sv', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(CrearUsuario::class)
+        ->set('correo', 'Ll22017')->assertSet('correo', 'll22017')
+        ->set('nombres', 'Laura')->set('apellidos', 'López')->set('rolNuevo', 'estudiante')
+        ->set('carreraEstudiante', $e['isi'])->set('planEstudiante', $e['plan'])->set('cicloEstudiante', 1)
+        ->call('crear')
+        ->assertHasNoErrors()
+        ->assertRedirect();
+
+    $usuario = User::query()->where('institutional_email', 'll22017@ues.edu.sv')->first();
+    expect($usuario?->hasRole('estudiante'))->toBeTrue()
+        ->and(DB::table('student_profiles')->where('user_id', $usuario->id)->value('student_code'))->toBe('ll22017');
+
+    Livewire::test(CrearUsuario::class)->set('correo', 'ab12345@ues.edu.sv')->assertSet('correo', 'ab12345')
+        ->set('correo', 'ana@gmail.com')->set('nombres', 'Ana')->set('apellidos', 'Ruiz')
+        ->call('siguiente')->assertHasErrors(['correo'])->assertSee(__('Escriba solo la parte antes de :dominio, p. ej. ll22017.', ['dominio' => '@ues.edu.sv']));
+});
+
 it('CP-RF04-03 rechaza correos fuera del dominio institucional', function () {
     $e = escenario();
     actingAs($e['administrador']);
