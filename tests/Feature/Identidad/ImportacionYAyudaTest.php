@@ -102,6 +102,19 @@ it('shows each user only the help manuals of their roles', function () {
     actingAs($e['estudiante'])->get(route('ayuda', ['manual' => 'administrador']))->assertNotFound();
 });
 
+it('turns the vault mermaid diagrams and callouts into readable steps', function () {
+    $this->artisan('ayuda:sincronizar')->assertSuccessful();
+    $e = escenario();
+
+    $html = actingAs($e['estudiante'])->get(route('ayuda', ['manual' => 'bienvenida']))->assertOk()->getContent();
+
+    expect($html)->not->toContain('flowchart LR')
+        ->and($html)->not->toContain('sequenceDiagram')
+        ->and($html)->not->toContain('[!warning]')
+        ->and($html)->toContain('Registre su teléfono')
+        ->and($html)->toContain('Docente → Plataforma:');
+});
+
 it('keeps integration secrets encrypted and never shows them back', function () {
     $e = escenario();
     actingAs($e['administrador']);

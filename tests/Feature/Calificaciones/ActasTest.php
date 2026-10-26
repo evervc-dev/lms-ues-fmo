@@ -1005,3 +1005,12 @@ it('CP-RF34-09 la lista de actas por validar es solo del Coordinador: docente, j
 
     actingAs($e[$rol])->get(route('actas'))->assertForbidden();
 })->with(['docente', 'jefe', 'estudiante']);
+
+it('CP-RF34-10 avisa que la tabla está vacía en vez de dejar un cuerpo en blanco', function () {
+    // <x-ui.table> comprobaba el hueco con isEmpty(), y un @foreach sin elementos deja saltos de línea:
+    // el aviso no llegaba a salir nunca y una tabla que tardaba se confundía con una vacía.
+    $e = escenario();
+    actingAs($e['coordinador']);
+
+    Livewire::test(ActasPorValidar::class)->set('estado', 'validated')->assertSee('No hay actas en este estado.');
+});

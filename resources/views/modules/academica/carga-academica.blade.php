@@ -51,7 +51,7 @@
                             <x-ui.button tamano="sm" variante="fantasma" wire:click="abrirCupo({{ $s->id }})">{{ __('Cupo') }}</x-ui.button>
                         @endif
                         @if ($asignaDocentes)
-                            <x-ui.button tamano="sm" variante="secundario" wire:click="abrir('docente', {{ $s->id }})">{{ __('Asignar docente') }}</x-ui.button>
+                            <x-ui.button tamano="sm" variante="fantasma" wire:click="abrir('docente', {{ $s->id }})">{{ __('Asignar docente') }}</x-ui.button>
                         @endif
                     </td>
                 </tr>

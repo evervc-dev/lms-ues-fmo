@@ -4,7 +4,7 @@ namespace App\Modules\Auditoria\Livewire;
 
 use App\Modules\Auditoria\Services\AuditoriaService;
 use App\Support\Navegacion\PaginaLivewire;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -47,7 +47,7 @@ class Auditoria extends Component
     }
 
     #[Computed]
-    public function eventos(): LengthAwarePaginator
+    public function eventos(): Paginator
     {
         return app(AuditoriaService::class)->listar(auth()->user(), [
             'desde' => $this->desde, 'hasta' => $this->hasta, 'accion' => $this->accion, 'entidad' => $this->entidad, 'buscar' => $this->buscar,

@@ -10,9 +10,12 @@ use App\Modules\Comunicacion\Livewire\Notificaciones;
 use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 
 use function Pest\Laravel\actingAs;
@@ -157,4 +160,33 @@ it('marks notifications as read', function () {
     Livewire::test(Notificaciones::class)->assertSee('Notas publicadas: Parcial 1')->call('marcarTodas');
 
     expect($e['estudiante']->unreadNotifications()->count())->toBe(0);
+});
+
+it('CP-RF05-06 no cuenta las filas de la auditoría para paginar ni rehace la lista de entidades', function () {
+    // La pantalla no llegaba a cargar: el count(*) de paginate() y el distinct de las entidades recorrían
+    // entera la tabla particionada en cada render (revisión de diseño del 25/10/2026).
+    $e = escenario();
+
+    $consultas = 0;
+    DB::listen(function ($consulta) use (&$consultas) {
+        if (str_contains($consulta->sql, 'audit_logs')) {
+            $consultas++;
+        }
+    });
+
+    $pagina = app(AuditoriaService::class)->listar($e['administrador'], []);
+    expect($pagina)->not->toBeInstanceOf(LengthAwarePaginator::class)
+        ->and($pagina)->toBeInstanceOf(Paginator::class);
+
+    app(AuditoriaService::class)->entidades($e['administrador']);
+    $trasLaPrimera = $consultas;
+    app(AuditoriaService::class)->entidades($e['administrador']);
+
+    expect($consultas)->toBe($trasLaPrimera);
+});
+
+it('CP-RF05-07 la auditoría tiene índice por fecha, que es como la lee la pantalla', function () {
+    $indices = collect(Schema::getIndexes('audit_logs'))->pluck('columns')->map(fn ($c) => (array) $c);
+
+    expect($indices->contains(fn (array $columnas) => $columnas[0] === 'occurred_at'))->toBeTrue();
 });

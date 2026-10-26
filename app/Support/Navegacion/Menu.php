@@ -43,9 +43,33 @@ class Menu
             }
         }
 
+        $grupos = $this->soloLaMasPrecisa($grupos);
         $conTitulo = count(array_filter($grupos, fn (array $grupo) => $grupo['titulo'] !== null));
 
         return ['grupos' => $grupos, 'conTitulos' => $conTitulo >= 2];
+    }
+
+    /**
+     * Una opción se marca activa también en sus subrutas (`usuarios` cubre `usuarios.importar`), de modo
+     * que en «Importar estudiantes» quedaban resaltadas las dos. Gana la más precisa: la de nombre de
+     * ruta más largo entre las que coinciden.
+     *
+     * @param  array<int, array{titulo: ?string, opciones: array<int, Opcion>}>  $grupos
+     * @return array<int, array{titulo: ?string, opciones: array<int, Opcion>}>
+     */
+    private function soloLaMasPrecisa(array $grupos): array
+    {
+        $activas = collect($grupos)->pluck('opciones')->flatten()->filter(fn (Opcion $o) => $o->activa);
+        if ($activas->count() < 2) {
+            return $grupos;
+        }
+
+        $gana = $activas->sortByDesc(fn (Opcion $o) => mb_strlen($o->ruta))->first();
+
+        return collect($grupos)->map(fn (array $grupo) => [
+            'titulo' => $grupo['titulo'],
+            'opciones' => array_map(fn (Opcion $o) => $o->activa && $o !== $gana ? $o->inactiva() : $o, $grupo['opciones']),
+        ])->all();
     }
 
     private function permitida(User $usuario, ?string $permiso): bool
@@ -65,11 +89,14 @@ class Menu
             clave: $opcion['clave'],
             etiqueta: $opcion['etiqueta'],
             icono: $opcion['icono'],
+            ruta: $opcion['ruta'],
             url: $existe ? route($opcion['ruta'], $parametros) : null,
             activa: $existe && $this->request->routeIs($opcion['ruta'], $opcion['ruta'].'.*')
                 && collect($parametros)->every(fn ($valor, $clave) => $this->request->query($clave) === $valor),
             pendiente: $existe && Vistas::pendiente($opcion['ruta']),
             contador: $existe && isset($opcion['contador']) ? $this->contadores->para($opcion['contador'], $usuario) : 0,
+            secundaria: (bool) ($opcion['secundaria'] ?? false),
+            externa: (bool) ($opcion['externa'] ?? false),
         );
     }
 }

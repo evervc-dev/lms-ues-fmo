@@ -62,9 +62,11 @@
     --color-marca-950: #2e0507;
     --color-acento: #9d2235;
 
-    /* Neutros del sitio de la UES. */
-    --color-fondo: #f8f8f8;
-    --color-borde: #e2e2e2;
+    /* Neutros del sitio de la UES. El fondo es un gris algo más marcado que el #f8f8f8 original: con
+       aquel, una tarjeta blanca con borde de 1 px no se distinguía del lienzo y las pantallas se leían
+       como recuadros blancos sueltos (revisión de diseño del 25/10/2026). */
+    --color-fondo: #f1f1f2;
+    --color-borde: #dcdcde;
     --color-texto: #1a171b;
     --color-texto-suave: #696969;
     --color-texto-desactivado: #ababab;

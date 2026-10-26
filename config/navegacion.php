@@ -11,7 +11,9 @@
 | muestran deshabilitadas («Pronto»).
 |
 | «contador» es la clave de App\Support\Navegacion\Contadores con la que se
-| calcula el número de pendientes que acompaña a la opción.
+| calcula el número de pendientes que acompaña a la opción. «secundaria» la
+| dibuja con sangría bajo la opción anterior, de la que es una acción, y
+| «externa» la abre con una carga normal, sin wire:navigate.
 |
 */
 
@@ -72,7 +74,7 @@ return [
             'rol' => 'administrador',
             'opciones' => [
                 ['clave' => 'usuarios', 'etiqueta' => 'Usuarios', 'ruta' => 'usuarios', 'permiso' => 'usuarios.gestionar', 'icono' => 'users'],
-                ['clave' => 'importar-estudiantes', 'etiqueta' => 'Importar estudiantes', 'ruta' => 'usuarios.importar', 'permiso' => 'usuarios.importar', 'icono' => 'arrow-up-tray'],
+                ['clave' => 'importar-estudiantes', 'etiqueta' => 'Importar estudiantes', 'ruta' => 'usuarios.importar', 'permiso' => 'usuarios.importar', 'icono' => 'arrow-up-tray', 'secundaria' => true],
                 ['clave' => 'roles', 'etiqueta' => 'Roles y permisos', 'ruta' => 'roles', 'permiso' => 'roles.gestionar', 'icono' => 'shield-check'],
                 ['clave' => 'periodos', 'etiqueta' => 'Períodos', 'ruta' => 'periodos', 'permiso' => 'periodos.gestionar', 'icono' => 'calendar-days'],
                 ['clave' => 'catalogo', 'etiqueta' => 'Catálogo', 'ruta' => 'catalogo', 'permiso' => 'asignaturas.gestionar', 'icono' => 'squares-2x2'],
@@ -81,7 +83,7 @@ return [
                 ['clave' => 'areas-asistencia', 'etiqueta' => 'Áreas de asistencia', 'ruta' => 'areas-asistencia', 'permiso' => 'areas-asistencia.gestionar', 'icono' => 'map-pin'],
                 ['clave' => 'clases-canceladas', 'etiqueta' => 'Clases canceladas', 'ruta' => 'clases-canceladas', 'permiso' => 'clases.cancelar', 'icono' => 'x-circle'],
                 ['clave' => 'integraciones', 'etiqueta' => 'Integraciones', 'ruta' => 'integraciones', 'permiso' => 'integraciones.gestionar', 'icono' => 'puzzle-piece'],
-                ['clave' => 'colas', 'etiqueta' => 'Colas', 'ruta' => 'horizon.index', 'permiso' => 'horizon.ver', 'icono' => 'queue-list'],
+                ['clave' => 'colas', 'etiqueta' => 'Colas', 'ruta' => 'horizon.index', 'permiso' => 'horizon.ver', 'icono' => 'queue-list', 'externa' => true],
             ],
         ],
         [
@@ -91,7 +93,7 @@ return [
                 ['clave' => 'solicitudes-de-dispositivo', 'etiqueta' => 'Solicitudes de dispositivo', 'ruta' => 'dispositivos', 'permiso' => 'dispositivos.gestionar', 'icono' => 'device-phone-mobile', 'contador' => 'dispositivos-pendientes'],
                 ['clave' => 'diagnostico-de-asistencia', 'etiqueta' => 'Diagnóstico de asistencia', 'ruta' => 'asistencia.diagnostico', 'permiso' => 'asistencia.diagnostico.ver', 'icono' => 'signal'],
                 ['clave' => 'usuarios', 'etiqueta' => 'Usuarios', 'ruta' => 'usuarios', 'permiso' => 'usuarios.ver', 'icono' => 'users'],
-                ['clave' => 'importar-estudiantes', 'etiqueta' => 'Importar estudiantes', 'ruta' => 'usuarios.importar', 'permiso' => 'usuarios.importar', 'icono' => 'arrow-up-tray'],
+                ['clave' => 'importar-estudiantes', 'etiqueta' => 'Importar estudiantes', 'ruta' => 'usuarios.importar', 'permiso' => 'usuarios.importar', 'icono' => 'arrow-up-tray', 'secundaria' => true],
             ],
         ],
         [

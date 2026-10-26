@@ -96,8 +96,8 @@
                                                 <option value="">{{ __('Elija…') }}</option>
                                                 @foreach ($previa['presentes']->concat($previa['ausentes'])->sortBy('nombre') as $e)<option value="{{ $e->matricula }}">{{ $e->nombre }}</option>@endforeach
                                             </x-ui.select>
-                                            <x-ui.button tamano="sm" variante="secundario" wire:click="asignar({{ $f->id }})">{{ __('Asignar') }}</x-ui.button>
-                                            <x-ui.button tamano="sm" variante="fantasma" wire:click="descartar({{ $f->id }})">{{ __('Descartar') }}</x-ui.button>
+                                            <x-ui.button tamano="sm" variante="fantasma" wire:click="asignar({{ $f->id }})">{{ __('Asignar') }}</x-ui.button>
+                                            <x-ui.button tamano="sm" variante="peligro" wire:click="descartar({{ $f->id }})" wire:confirm="{{ __('¿Descartar esta fila del reporte? No se contará para la asistencia.') }}">{{ __('Descartar') }}</x-ui.button>
                                         </div>
                                         @error('asignaciones.'.$f->id)<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror
                                     @endif

@@ -4,7 +4,7 @@ rf: "[[RF05]]"
 nombre: Auditoría y trazabilidad de acciones
 prioridad: Alta
 nivel: feature
-casos: 5
+casos: 7
 estado: automatizado
 ---
 
@@ -19,5 +19,7 @@ Casos derivados de los criterios de aceptación de [[RF05]]. Nivel: **feature**.
 | CP-RF05-03 | **Dado** el Jefe de Departamento, **cuando** consulta la auditoría, **entonces** solo ve los eventos de su departamento, aunque intente filtrar por otro (RLS). | automatizado |
 | CP-RF05-04 | **Dado** cualquier otro rol, **cuando** intenta abrir la auditoría, **entonces** se rechaza. | automatizado |
 | CP-RF05-05 | **Dado** un registro de auditoría, **entonces** nadie puede editarlo ni eliminarlo, tampoco el Administrador ([[RNF02]]). | automatizado |
+| CP-RF05-06 | **Dado** la pantalla de Auditoría, **entonces** la consulta no cuenta las filas para paginar (`simplePaginate`) y la lista de entidades del filtro no se vuelve a calcular en cada render. | pasa |
+| CP-RF05-07 | **Dado** la tabla `audit_logs`, **entonces** existe un índice por `occurred_at`, que es el orden con el que la lee la pantalla. | pasa |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF05-01 …')`.

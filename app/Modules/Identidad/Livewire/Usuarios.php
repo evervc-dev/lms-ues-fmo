@@ -53,6 +53,13 @@ class Usuarios extends Component
         return app(UsuarioService::class)->listar(auth()->user(), ['buscar' => $this->buscar, 'rol' => $this->rol, 'estado' => $this->estado, 'telefono' => $this->telefono]);
     }
 
+    /** Deja la lista sin filtros de una vez: quitarlos uno por uno era molesto. */
+    public function limpiar(): void
+    {
+        $this->reset('buscar', 'rol', 'estado', 'telefono');
+        $this->resetPage();
+    }
+
     public function confirmarDesactivar(int $usuario): void
     {
         $this->desactivarId = $usuario;

@@ -4,7 +4,7 @@ rf: "[[RF09]]"
 nombre: Gestión de matrícula en grupos
 prioridad: Media-Alta
 nivel: feature
-casos: 11
+casos: 12
 estado: pendiente
 ---
 
@@ -25,5 +25,6 @@ Casos derivados de los criterios de aceptación de [[RF09]]. Nivel: **feature**.
 | CP-RF09-09 | **Dado** dos inscripciones simultáneas al último cupo, **entonces** solo una se acepta. | automatizado |
 | CP-RF09-10 | **Dado** una matrícula o un cambio, **entonces** el estudiante recibe una notificación ([[RF23]]). | automatizado |
 | CP-RF09-11 | **Dado** Soporte, **cuando** inscribe a un estudiante en cualquier sección, **entonces** la matrícula se crea con su `enrolled_by` ([[ADR-037 Jerarquía de creación y asignación de roles]]). | pasa |
+| CP-RF09-12 | **Dado** una matrícula activa en la lista, **cuando** el Coordinador la retira con su motivo, **entonces** la fila pasa a «Retirada» en la misma pantalla, sin recargar. | pasa |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF09-01 …')`.

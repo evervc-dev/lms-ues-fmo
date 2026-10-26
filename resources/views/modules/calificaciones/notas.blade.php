@@ -51,7 +51,7 @@
                         <tr>@foreach ($libro['computos'] as $c)
                                 @forelse ($c->items as $i)
                                     <th class="border-l border-borde p-2 font-normal"><span class="block max-w-28 truncate" title="{{ $i->title }}">{{ $i->title }}</span>
-                                        @if ($gestiona && ! $i->is_published)<button type="button" wire:click="publicar({{ $i->id }})" class="text-marca-700 hover:underline">{{ __('Publicar') }}</button>@elseif ($i->is_published)<span class="text-emerald-700">✓</span>@endif</th>
+                                        @if ($gestiona && ! $i->is_published)<button type="button" wire:click="publicar({{ $i->id }})" wire:confirm="{{ __('¿Publicar las notas de :t? Los estudiantes las verán de inmediato.', ['t' => $i->title]) }}" class="text-marca-700 hover:underline">{{ __('Publicar') }}</button>@elseif ($i->is_published)<span class="text-emerald-700">✓</span>@endif</th>
                                 @empty<th class="border-l border-borde p-2 font-normal">—</th>@endforelse
                             @endforeach</tr>
                     </thead>

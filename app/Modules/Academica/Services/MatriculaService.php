@@ -5,6 +5,7 @@ namespace App\Modules\Academica\Services;
 use App\Models\User;
 use App\Modules\Academica\Events\MatriculaCambiada;
 use App\Support\Alcance;
+use App\Support\Busqueda;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -147,12 +148,15 @@ class MatriculaService
      *
      * @return Collection<int, object>
      */
-    public function claves(User $actor): Collection
+    public function claves(User $actor, string $buscar = ''): Collection
     {
         $this->alcance->exigir($actor, 'matricula.claves.gestionar');
         $periodo = PeriodoService::activoId();
+        $buscar = Busqueda::fragmento($buscar);
 
         return DB::table('subjects')
+            ->when($buscar !== '%%', fn ($q) => $q->where(fn ($q) => $q->whereRaw("lower(subjects.code) like ? escape '\\'", [$buscar])
+                ->orWhereRaw("lower(subjects.name) like ? escape '\\'", [$buscar])))
             ->whereIn('subjects.id', DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
                 ->whereIn('study_plans.career_id', $this->alcance->carreras($actor))->select('career_subjects.subject_id'))
             ->leftJoin('enrollment_keys as k', fn ($j) => $j->on('k.subject_id', '=', 'subjects.id')->where('k.period_id', $periodo)->where('k.is_active', true))

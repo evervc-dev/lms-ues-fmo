@@ -19,7 +19,7 @@
                         <td><x-ui.badge :color="$colores[$r->status]">{{ __($estados[$r->status]) }}</x-ui.badge></td>
                         <td>{{ __($metodos[$r->method] ?? $r->method) }}</td>
                         <td class="text-right">
-                            @if ($r->status === 'absent' && ! $r->justificacion)<x-ui.button tamano="sm" variante="secundario" wire:click="pedirJustificacion({{ $r->id }})">{{ __('Justificar') }}</x-ui.button>
+                            @if ($r->status === 'absent' && ! $r->justificacion)<x-ui.button tamano="sm" variante="fantasma" wire:click="pedirJustificacion({{ $r->id }})">{{ __('Justificar') }}</x-ui.button>
                             @elseif ($r->justificacion === 'pending')<x-ui.badge color="ambar">{{ __('Justificación en revisión') }}</x-ui.badge>
                             @elseif ($r->justificacion === 'rejected')<x-ui.badge color="rojo">{{ __('Justificación rechazada') }}</x-ui.badge>@endif
                         </td>

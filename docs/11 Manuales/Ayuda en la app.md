@@ -19,11 +19,15 @@ Decidido el 10/10/2026: los manuales del vault se publican dentro del LMS en la 
 |---|---|
 | `[[RF20]]` y otros enlaces internos | Se quitan, porque el usuario final no ve requisitos |
 | `> [!example] Captura pendiente` | Se reemplaza por la imagen de `public/ayuda/` |
-| Bloques ` ```mermaid ` | Se renderizan con mermaid.js, o se exportan a SVG |
+| Bloques ` ```mermaid ` | Se vuelven una **lista numerada**: los pasos de un `flowchart`, los mensajes de un `sequenceDiagram` |
+| Avisos `> [!warning]` | Se vuelven una cita con el título en negrita y su emoji |
 | Propiedades | Se ignoran, excepto `ayuda_ruta` |
 
 > [!todo] Script de sincronización
-> Un comando `php artisan ayuda:sincronizar` (módulo Comunicacion) copia y transforma los manuales. Mermaid se renderiza con mermaid.js en la página de ayuda.
+> Un comando `php artisan ayuda:sincronizar` (módulo Comunicacion) copia los manuales a `resources/ayuda`. La traducción de los diagramas y los avisos la hace la pantalla al dibujar el manual (`Comunicacion\Livewire\Ayuda`), así que el vault conserva el Mermaid que Obsidian sí sabe dibujar.
+
+> [!note] Por qué no se carga mermaid.js
+> Decidido el 25/10/2026: los bloques salían como código crudo en medio del texto. Cargar mermaid.js son unos 2 MB de JavaScript para dos diagramas de dos manuales, y la lista numerada se lee igual de bien, se imprime y la leen los lectores de pantalla.
 
 | Manual | Ruta |
 |---|---|
