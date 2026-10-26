@@ -18,7 +18,7 @@
             @if ($editaDatos || $cambiaRoles || $concedeCrearDocente)
                 <x-slot:acciones>
                     @if ($concedeCrearDocente)
-                        <x-ui.button variante="secundario" icono="academic-cap" wire:click="permitirCrearDocentes({{ $creaDocentes ? 'false' : 'true' }})">
+                        <x-ui.button variante="secundario" icono="academic-cap" wire:click="permitirCrearDocentes({{ $creaDocentes ? 'false' : 'true' }})" wire:confirm="{{ $creaDocentes ? __('¿Retirar el permiso de crear docentes? El cambio queda en la auditoría.') : __('¿Permitir que esta persona cree cuentas de docente? El cambio queda en la auditoría.') }}">
                             {{ $creaDocentes ? __('Retirar «crear docentes»') : __('Permitir crear docentes') }}
                         </x-ui.button>
                     @endif

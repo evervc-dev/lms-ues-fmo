@@ -36,11 +36,13 @@ Los colores salen del sitio oficial [ues.edu.sv](https://www.ues.edu.sv). El **r
 | `acento` | `#9D2235` | Vino institucional: detalles, separadores, gráficos |
 
 ### Neutros
+> El fondo y el borde se oscurecieron un punto el 25/10/2026. Con `#F8F8F8` y `#E2E2E2`, una tarjeta blanca de 1 px de borde no se distinguía del lienzo y las pantallas se leían como recuadros blancos sueltos.
+
 | Token | Hex | Uso |
 |---|---|---|
-| `fondo` | `#F8F8F8` | Fondo de la aplicación |
+| `fondo` | `#F1F1F2` | Fondo de la aplicación |
 | `superficie` | `#FFFFFF` | Tarjetas, tablas, menú, cabecera |
-| `borde` | `#E2E2E2` | Bordes y divisores |
+| `borde` | `#DCDCDE` | Bordes y divisores |
 | `texto-suave` | `#696969` | Texto secundario, etiquetas |
 | `texto-desactivado` | `#ABABAB` | Opciones «Pronto», placeholders |
 | `texto` | `#1A171B` | Texto principal y títulos |
@@ -95,7 +97,7 @@ Los colores salen del sitio oficial [ues.edu.sv](https://www.ues.edu.sv). El **r
 │ Mi perfil     │                                  [aviso flotante]│
 │ Cerrar sesión │                                                  │
 └───────────────┴──────────────────────────────────────────────────┘
- menú 256 px (contraído: 64 px, solo íconos)        fondo #F8F8F8
+ menú 256 px (contraído: 64 px, solo íconos)        fondo #F1F1F2
 ```
 - **Cabecera:**
   - ☰ abre el menú.

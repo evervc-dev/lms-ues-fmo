@@ -2,6 +2,8 @@
 
 use App\Models\User;
 use App\Modules\Academica\Events\MatriculaCambiada;
+use App\Modules\Academica\Livewire\ClavesMatricula;
+use App\Modules\Academica\Livewire\Matricula;
 use App\Modules\Academica\Services\MatriculaService;
 use App\Modules\Comunicacion\Notifications\Aviso;
 use App\Support\DbContext;
@@ -11,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 
 use function Pest\Laravel\actingAs;
 
@@ -258,3 +261,33 @@ it('CP-RF09-09 bloquea la sección antes de contar el cupo, para que dos inscrip
         ->and($bloqueo)->toBeLessThan($cuenta)
         ->and($cuenta)->toBeLessThan($alta);
 })->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'SQLite no tiene SELECT … FOR UPDATE; el bloqueo solo existe en PostgreSQL.');
+
+it('CP-RF09-12 deja la fila como Retirada en la misma pantalla, sin recargar', function () {
+    $e = escenario();
+    actingAs($e['coordinador']);
+    $matricula = DB::table('enrollments')->where('student_id', $e['estudiante']->id)->where('status', 'active')->value('id');
+
+    Livewire::test(Matricula::class)
+        ->assertSee('Activa')
+        ->call('confirmarRetiro', $matricula)
+        ->set('motivo', 'Cambio de carrera')
+        ->call('retirar')
+        ->assertHasNoErrors()
+        ->assertSee('Retirada');
+});
+
+it('CP-RF29-07 busca una asignatura en las claves y limpia el filtro', function () {
+    $e = escenario();
+    actingAs($e['coordinador']);
+    $asignatura = DB::table('subjects')->where('id', $e['prn'])->first();
+
+    Livewire::test(ClavesMatricula::class)
+        ->assertSee($asignatura->code)
+        ->set('buscar', 'zzz-no-existe')
+        ->assertDontSee($asignatura->code)
+        ->assertSee('Ninguna asignatura de su carrera coincide con esa búsqueda.')
+        ->set('buscar', $asignatura->code)
+        ->assertSee($asignatura->code)
+        ->call('limpiar')
+        ->assertSet('buscar', '');
+});

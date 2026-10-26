@@ -86,3 +86,21 @@ it('shows group titles only when there are at least two titled groups', function
     $sinRol = DbContext::system(fn () => User::factory()->create());
     expect(app(Menu::class)->para($sinRol)['conTitulos'])->toBeFalse();
 });
+
+it('marks only the most precise option when one route is a prefix of another', function () {
+    // «usuarios» cubre también «usuarios.*», así que en Importar estudiantes se resaltaban las dos.
+    $html = $this->actingAs(usuarioCon('administrador'))->get(route('usuarios.importar'))->assertOk()->getContent();
+
+    preg_match_all('/<a\s[^>]*href="([^"]+)"[^>]*aria-current="page"/', $html, $marcadas);
+
+    expect(array_unique($marcadas[1]))->toBe([route('usuarios.importar')]);
+});
+
+it('indents an option declared as secondary and opens an external one without wire:navigate', function () {
+    $opciones = collect(app(Menu::class)->para(usuarioCon('administrador'))['grupos'])->pluck('opciones')->flatten()->keyBy('clave');
+
+    expect($opciones['importar-estudiantes']->secundaria)->toBeTrue()
+        ->and($opciones['usuarios']->secundaria)->toBeFalse()
+        ->and($opciones['colas']->externa)->toBeTrue()
+        ->and($opciones['usuarios']->externa)->toBeFalse();
+});

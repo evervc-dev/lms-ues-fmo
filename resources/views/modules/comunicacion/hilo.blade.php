@@ -7,7 +7,7 @@
             @if ($hilo->is_closed)<x-ui.badge>{{ __('Cerrado') }}</x-ui.badge>@endif
             @if ($modera)
                 <x-ui.button tamano="sm" variante="fantasma" wire:click="moderar('fijar', null)">{{ $hilo->is_pinned ? __('Desfijar') : __('Fijar') }}</x-ui.button>
-                <x-ui.button tamano="sm" variante="secundario" wire:click="moderar('cerrar', null)">{{ $hilo->is_closed ? __('Reabrir') : __('Cerrar hilo') }}</x-ui.button>
+                <x-ui.button tamano="sm" variante="secundario" wire:click="moderar('cerrar', null)" wire:confirm="{{ $hilo->is_closed ? __('¿Reabrir el hilo? Volverán a poder responder.') : __('¿Cerrar el hilo? Nadie más podrá responder.') }}">{{ $hilo->is_closed ? __('Reabrir') : __('Cerrar hilo') }}</x-ui.button>
             @endif
         </x-slot:acciones>
         <ul class="flex flex-col gap-3">

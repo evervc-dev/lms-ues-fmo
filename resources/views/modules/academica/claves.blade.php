@@ -4,8 +4,16 @@
     <x-ui.tabs :pestanas="$pestanas" />
 
     <x-ui.card ajustar :titulo="__('Claves de las asignaturas de su carrera')">
-        <div class="mb-4 max-w-xs"><x-ui.field :etiqueta="__('Vencimiento para las claves nuevas (opcional)')" para="vence" error="vence"><x-ui.input id="vence" type="date" wire:model="vence" /></x-ui.field></div>
-        <x-ui.table ajustar :vacio="__('No hay asignaturas en su carrera.')">
+        <div class="mb-4 flex flex-wrap items-end gap-3">
+            <x-ui.field class="min-w-64 flex-1" :etiqueta="__('Buscar asignatura')" para="buscarClave">
+                <x-ui.search id="buscarClave" wire:model.live.debounce.300ms="buscar" :placeholder="__('Código o nombre de la asignatura…')" />
+            </x-ui.field>
+            <x-ui.field class="max-w-xs" :etiqueta="__('Vencimiento para las claves nuevas (opcional)')" para="vence" error="vence"><x-ui.input id="vence" type="date" wire:model="vence" /></x-ui.field>
+            @if ($buscar !== '')
+                <x-ui.button tamano="sm" variante="fantasma" icono="x-mark" wire:click="limpiar">{{ __('Limpiar filtros') }}</x-ui.button>
+            @endif
+        </div>
+        <x-ui.table ajustar :vacio="__('Ninguna asignatura de su carrera coincide con esa búsqueda.')">
             <x-slot:cabecera><th>{{ __('Asignatura') }}</th><th class="text-right">{{ __('Secciones') }}</th><th>{{ __('Clave') }}</th><th class="text-right">{{ __('Inscritos con clave') }}</th><th class="text-right">{{ __('Acciones') }}</th></x-slot:cabecera>
             @foreach ($claves as $c)
                 <tr wire:key="clave-{{ $c->id }}">
@@ -14,8 +22,8 @@
                     <td>@if ($c->clave_id)<x-ui.badge color="verde">{{ __('Activa') }}</x-ui.badge> <span class="text-xs text-texto-suave">{{ $c->valid_until ? __('vence :f', ['f' => \Illuminate\Support\Carbon::parse($c->valid_until)->format('d/m/Y')]) : __('sin vencimiento') }}</span>@else<x-ui.badge>{{ __('Sin clave') }}</x-ui.badge>@endif</td>
                     <td class="text-right">{{ $c->por_clave }}</td>
                     <td class="text-right whitespace-nowrap">
-                        <x-ui.button tamano="sm" variante="secundario" wire:click="generar({{ $c->id }})" :wire:confirm="$c->clave_id ? __('La clave actual dejará de funcionar. ¿Generar una nueva?') : null">{{ $c->clave_id ? __('Cambiar clave') : __('Generar clave') }}</x-ui.button>
-                        @if ($c->clave_id)<x-ui.button tamano="sm" variante="fantasma" wire:click="desactivar({{ $c->id }})">{{ __('Desactivar') }}</x-ui.button>@endif
+                        <x-ui.button tamano="sm" variante="fantasma" wire:click="generar({{ $c->id }})" :wire:confirm="$c->clave_id ? __('La clave actual dejará de funcionar. ¿Generar una nueva?') : null">{{ $c->clave_id ? __('Cambiar clave') : __('Generar clave') }}</x-ui.button>
+                        @if ($c->clave_id)<x-ui.button tamano="sm" variante="peligro" wire:click="desactivar({{ $c->id }})" wire:confirm="{{ __('¿Desactivar la clave de :a? Los estudiantes ya no podrán matricularse con ella.', ['a' => $c->code]) }}">{{ __('Desactivar') }}</x-ui.button>@endif
                     </td>
                 </tr>
             @endforeach

@@ -2,13 +2,25 @@
     Menú unificado (ADR-034). Recibe $menu de App\Support\Navegacion\Menu.
     $compacto = true en el menú fijo (se contrae a íconos con $store.menu.contraido); false en el panel móvil.
     La opción activa la marca wire:current, porque el menú fijo persiste entre páginas (ADR-035).
+
+    Las opciones «secundarias» (una acción de la anterior, como Importar estudiantes bajo Usuarios) van con
+    sangría y una guía vertical, para que se vea de qué opción cuelgan. Al navegar, la opción activa se trae
+    a la vista: antes, al abrir una del final el menú aparecía desplazado hasta arriba
+    (revisión de diseño del 25/10/2026).
 --}}
 @php
     $contraido = $compacto ? '$store.menu.contraido' : 'false';
     $clasesActiva = 'bg-marca-50 text-marca-700 font-semibold before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-r before:bg-marca-600 [&_[data-slot=icon]]:text-marca-600';
 @endphp
 
-<nav aria-label="{{ __('Menú principal') }}" class="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+<nav
+    aria-label="{{ __('Menú principal') }}"
+    class="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4"
+    x-data
+    x-on:livewire:navigated.window="$nextTick(() => (
+        $el.querySelector(`a[href='${location.href}']`) ?? $el.querySelector(`a[href='${location.origin + location.pathname}']`)
+    )?.scrollIntoView({ block: 'nearest' }))"
+>
     @foreach ($menu['grupos'] as $grupo)
         <div class="flex flex-col gap-0.5">
             @if ($menu['conTitulos'] && $grupo['titulo'])
@@ -19,14 +31,15 @@
                 @if ($opcion->disponible())
                     <a
                         href="{{ $opcion->url }}"
-                        wire:navigate
-                        wire:current="{{ $clasesActiva }}"
+                        @if (! $opcion->externa) wire:navigate wire:current="{{ $clasesActiva }}" @endif
                         @if ($opcion->activa) aria-current="page" @endif
                         :title="{{ $contraido }} ? @js($opcion->etiqueta) : null"
                         @class([
                             'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-texto transition hover:bg-zinc-100',
+                            'ml-3 border-l border-borde pl-4' => $opcion->secundaria,
                             $clasesActiva => $opcion->activa,
                         ])
+                        :class="{{ $contraido }} && @js($opcion->secundaria) ? '!ml-0 !border-l-0 !pl-3' : null"
                     >
                         <x-ui.icon :name="$opcion->icono" class="text-texto-suave group-hover:text-texto" />
                         <span x-show="! {{ $contraido }}" class="flex-1 truncate">{{ $opcion->etiqueta }}</span>

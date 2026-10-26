@@ -21,7 +21,7 @@
                     @foreach ($previa['errores'] as $e)<tr><td>{{ $e['fila'] }}</td><td>{{ $e['campo'] }}</td><td>{{ $e['mensaje'] }}</td></tr>@endforeach
                 </x-ui.table>
             @endif
-            <div class="mt-4 flex justify-end"><x-ui.button :disabled="$previa['validas'] === 0" wire:click="importar">{{ trans_choice('{1} Crear 1 cuenta|[0,*] Crear :count cuentas', $previa['validas']) }}</x-ui.button></div>
+            <div class="mt-4 flex justify-end"><x-ui.button :disabled="$previa['validas'] === 0" wire:click="importar" wire:confirm="{{ trans_choice('{1} ¿Crear 1 cuenta con este archivo?|[0,*] ¿Crear :count cuentas con este archivo?', $previa['validas']) }}">{{ trans_choice('{1} Crear 1 cuenta|[0,*] Crear :count cuentas', $previa['validas']) }}</x-ui.button></div>
         </x-ui.card>
     @endif
 

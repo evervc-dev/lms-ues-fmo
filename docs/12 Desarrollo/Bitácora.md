@@ -20,6 +20,22 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-25 · — · Revisión de diseño de las pantallas (todos los roles)
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** pendiente de registrar
+- **Hecho:** se aplicó la revisión visual de las pantallas de Administrador, Coordinador, Docente, Soporte y Estudiante («Porbando diseño», 25/10/2026). Lo transversal se corrigió en los componentes, no pantalla por pantalla: el fondo y el borde del tema, el alto mínimo de tarjetas y tablas, la alineación de los indicadores, el estado de carga y el aviso de tabla vacía, los botones de fila, la sangría y el resaltado del menú. Lo propio de cada pantalla: filtros que se limpian, buscadores que faltaban, el panel de Soporte, la ayuda y el rendimiento de Auditoría.
+- **CP cubiertos:** CP-RF03-06, CP-RF04-07, CP-RF05-05, CP-RF05-06, CP-RF09-10, CP-RF29-04 y CP-RF34-07, todos nuevos.
+- **Decisiones (usuario, 25/10/2026):**
+  - **El fondo del tema pasa de `#F8F8F8` a `#F1F1F2` y el borde de `#E2E2E2` a `#DCDCDE`.** Era la queja que más se repitió («el div contenedor blanco», en cuatro pantallas distintas): una tarjeta blanca con 1 px de borde sobre un lienzo casi blanco no se leía como tarjeta. Se cambia el token, no las pantallas.
+  - **La tarjeta y la tabla con `ajustar` tienen alto mínimo** (36 rem y 26 rem). El alto fijo seguía siendo lo correcto —el título y los indicadores deben quedar a la vista—, pero sin tope se encogía hasta dejar dos filas («tabla re pequeña», «visión limitada»). Cuando la ventana no da, se desplaza `<main>`.
+  - **Dentro de una tabla hay un solo juego de botones:** fantasma para lo neutro, peligro para lo destructivo. La acción principal de la pantalla se queda en el encabezado. Antes el mismo tipo de acción cambiaba de color entre tablas.
+  - **`/ayuda` no carga mermaid.js.** Los diagramas del vault se traducen a una lista numerada al dibujar el manual. Son 2 MB de JavaScript para dos diagramas de dos manuales, y la lista se lee igual, se imprime y la leen los lectores de pantalla. El vault conserva el Mermaid, que Obsidian sí dibuja.
+  - **Colas (Horizon) se abre sin `wire:navigate`.** Con él, el navegador se quedaba con los estilos oscuros del panel y al volver la pantalla salía en negro. Se agregó la marca `externa` al menú para cualquier pantalla fuera de la aplicación Livewire.
+  - **Auditoría pagina sin contar** (`simplePaginate`) y guarda media hora la lista de entidades del filtro. La tabla es particionada y de varios millones de filas: el `count(*)` y el `distinct` la recorrían entera en cada render y la pantalla no llegaba a cargar. Se agregó además el índice `audit_logs (occurred_at desc)`, que era el que pedía el orden de la pantalla y no existía.
+- **Defecto encontrado fuera de la revisión:** `<x-ui.table vacio="…">` comprobaba el hueco con `isEmpty()`, que cuenta los saltos de línea de un `@foreach` sin elementos como contenido. **El aviso de tabla vacía no salía en ninguna pantalla**; por eso «Actas por validar» parecía trabada en blanco. Ahora usa `hasActualContent()`.
+- **Pendiente:** confirmar en producción que el menú ya no salta al navegar (el arreglo trae a la vista la opción activa; en local el `@persist` ya conservaba el desplazamiento) y revisar si la cuenta de emergencia con 2FA de [[ADR-007 Cuenta de emergencia]] entra en el alcance de noviembre.
+
+
 ### 2026-10-25 · RF23 · Los avisos llevan a la pantalla del evento (todos los roles)
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** pendiente de registrar, igual que la entrada anterior

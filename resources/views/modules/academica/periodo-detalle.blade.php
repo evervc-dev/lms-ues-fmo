@@ -9,7 +9,7 @@
         <div class="mt-2"><x-ui.badge :color="['active' => 'verde', 'planned' => 'azul', 'closed' => 'gris'][$periodo->status]">{{ __($estados[$periodo->status]) }}</x-ui.badge></div>
         <x-slot:acciones>
             @if ($periodo->status === 'planned' && $periodo->preparation_stage !== 'ready')
-                <x-ui.button variante="secundario" wire:click="avanzar">{{ __('Pasar a :etapa', ['etapa' => __($etapas[$orden[$actual + 1]])]) }}</x-ui.button>
+                <x-ui.button variante="secundario" wire:click="avanzar" wire:confirm="{{ __('¿Pasar el período a :etapa? La etapa no se devuelve desde aquí.', ['etapa' => __($etapas[$orden[$actual + 1]])]) }}">{{ __('Pasar a :etapa', ['etapa' => __($etapas[$orden[$actual + 1]])]) }}</x-ui.button>
             @endif
             @if ($periodo->status === 'planned' && $periodo->preparation_stage === 'ready')
                 <x-ui.button wire:click="activar" wire:confirm="{{ __('El período quedará en curso. ¿Continuar?') }}">{{ __('Poner en curso') }}</x-ui.button>

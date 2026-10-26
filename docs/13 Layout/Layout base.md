@@ -85,6 +85,22 @@ Si la tabla no está dentro de una tarjeta, basta con los puntos 1 y 3. **Por de
 
 Solo se aplica a las pantallas cuyo bloque principal es **una sola tabla**. Las de detalle que la llevan dentro de una rejilla de dos columnas (sección, período, tarea, usuario) se quedan con el desplazamiento de siempre.
 
+**Alto mínimo.** La tarjeta no baja de **36 rem** y la tabla, de **26 rem**. Antes podían encogerse sin tope: en un portátil con la barra de marcadores abierta, después del título, los indicadores y los filtros quedaban dos filas a la vista y el listado parecía roto. Cuando la ventana no da para el mínimo, el contenido crece y se desplaza `<main>`, que es el comportamiento de siempre por debajo de 1024 px.
+
+**Mientras el componente responde**, la tabla se atenúa y muestra «Cargando…». Una tabla que tarda ya no se confunde con una tabla vacía.
+
+**Estado vacío.** `<x-ui.table vacio="…">` escribe el aviso cuando no hay filas. La comprobación mira el contenido real del hueco (`hasActualContent()`), no si está vacío: un `@foreach` sin elementos deja saltos de línea y sangría, que cuentan como contenido.
+
+### Botones dentro de una tabla
+Una fila usa un solo juego de botones, para que todas las tablas se lean igual:
+
+| Acción | Botón |
+|---|---|
+| Neutra (Horario, Cupo, Asignar docente, Ver, Validar, Restaurar) | `tamano="sm" variante="fantasma"` |
+| Destructiva o que quita algo (Retirar, Desactivar, Descartar, Cancelar) | `tamano="sm" variante="peligro"` |
+
+La acción principal de la pantalla (Nueva sección, Inscribir estudiante) **no va en la fila**: vive en el encabezado, con `variante="primario"`. Toda acción que cambie algo y no abra un formulario lleva `wire:confirm`.
+
 ### Ancho mínimo y accesibilidad
 - Usable desde **360 px** ([[RNF05]]). Las tablas se convierten en tarjetas en móvil.
 - WCAG 2.1 AA: foco visible, `aria-current` en el menú, modales con foco atrapado, contraste AA.
@@ -101,7 +117,7 @@ Un usuario puede tener **varios roles** (el Coordinador de ISI también es docen
 | 4 | **Coordinación** | Coordinador | Supervisión de aulas · Carga académica · Matrícula · Importar estudiantes · Actas por validar · Clases canceladas |
 | 5 | **Jefatura** | Jefe de Departamento | Secciones del departamento · Cierre del período · Desempeño docente |
 | 6 | **Administración** | Administrador | Usuarios · Roles y permisos · Períodos · Catálogo · Carga académica · Matrícula · Áreas de asistencia · Clases canceladas · Integraciones · Colas |
-| 7 | **Soporte** | Soporte Técnico | Solicitudes de dispositivo · Diagnóstico de asistencia · Usuarios (consulta) |
+| 7 | **Soporte** | Soporte Técnico | Solicitudes de dispositivo · Diagnóstico de asistencia · Usuarios · Importar estudiantes |
 | 8 | **Consultas** | Según permiso | Reportes · Estadísticas de oferta · Auditoría |
 | 9 | **Cuenta** | Todos | Mi perfil · Ayuda · Cerrar sesión |
 
@@ -109,6 +125,10 @@ Reglas:
 - Cada opción se muestra con `@can('<permiso>')` de spatie (no se crean Gates; [[ADR-026 Autorización sin Policies]]). **Ocultar una opción no reemplaza la verificación**: la ruta tiene el middleware `permission:` y el Service aplica el alcance.
 - Los títulos de grupo solo aparecen si el usuario tiene **dos o más** grupos; con un solo rol el menú es una lista simple.
 - Si dos grupos dan la misma opción (p. ej. Carga académica al Administrador y al Coordinador), aparece **una vez**, en el primer grupo.
+- Una opción con `secundaria` es una acción de la anterior (Importar estudiantes bajo Usuarios): va con sangría y una guía vertical, para que se vea de qué opción cuelga. Contraído el menú, la sangría desaparece.
+- Una opción con `externa` sale de la aplicación Livewire (Colas, el panel de Horizon): se abre con una carga normal, **sin `wire:navigate`**. Con `wire:navigate` el navegador se quedaba con los estilos oscuros del panel y, al volver, la pantalla salía en negro.
+- Una opción se marca activa también en sus subrutas, así que `usuarios` cubre `usuarios.importar`. Cuando coinciden dos, **gana la más precisa**: solo se resalta una.
+- Al navegar, la opción activa se trae a la vista. El menú ya no aparece desplazado hasta arriba cuando se abre una opción del final.
 
 ## Vistas comunes a todos los roles
 ```

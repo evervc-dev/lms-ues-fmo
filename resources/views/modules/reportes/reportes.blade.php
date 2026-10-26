@@ -27,7 +27,7 @@
                 @foreach ($programados as $p)
                     <tr wire:key="prog-{{ $p->id }}"><td>{{ __($tipos[$p->report_type] ?? $p->report_type) }}</td><td>{{ $p->frequency === 'weekly' ? __('Semanal') : __('Mensual') }}</td>
                         <td>{{ \Illuminate\Support\Carbon::parse($p->next_run_at)->format('d/m/Y H:i') }}</td>
-                        <td class="text-right"><x-ui.button tamano="sm" variante="fantasma" wire:click="cancelar({{ $p->id }})">{{ __('Cancelar') }}</x-ui.button></td></tr>
+                        <td class="text-right"><x-ui.button tamano="sm" variante="peligro" wire:click="cancelar({{ $p->id }})" wire:confirm="{{ __('¿Cancelar este envío programado? Dejará de llegarle por correo.') }}">{{ __('Cancelar') }}</x-ui.button></td></tr>
                 @endforeach
             </x-ui.table>
         </x-ui.card>

@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Modules\Identidad\Livewire\CrearUsuario;
 use App\Modules\Identidad\Livewire\EntrarComo;
+use App\Modules\Identidad\Livewire\RolesPermisos;
 use App\Modules\Identidad\Livewire\Usuarios;
 use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\DbContext;
@@ -195,4 +196,30 @@ it('CP-RF04-02 lleva el alta por pasos y no deja avanzar con el paso incompleto'
 
     // Al enviar se valida todo de nuevo, aunque el formulario llegue sin pasar por los pasos.
     Livewire::test(CrearUsuario::class)->call('crear')->assertHasErrors(['correo'])->assertSet('paso', 1);
+});
+
+it('CP-RF04-19 limpia todos los filtros de la lista de una sola vez', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(Usuarios::class)
+        ->set('buscar', 'ruiz')->set('rol', 'docente')->set('estado', 'inactivos')->set('telefono', 'sin')
+        ->assertSee('Limpiar filtros')
+        ->call('limpiar')
+        ->assertSet('buscar', '')->assertSet('rol', '')->assertSet('estado', '')->assertSet('telefono', '')
+        ->assertDontSee('Limpiar filtros');
+});
+
+it('CP-RF03-06 filtra la matriz de permisos por nombre y la limpia', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(RolesPermisos::class)
+        ->assertSee('asistencia.marcar')->assertSee('roles.gestionar')
+        ->set('buscar', 'asistencia.marcar')
+        ->assertSee('asistencia.marcar')->assertDontSee('roles.gestionar')
+        ->set('buscar', 'no-existe-este-permiso')
+        ->assertSee('Ningún permiso coincide con esa búsqueda.')
+        ->call('limpiar')
+        ->assertSee('roles.gestionar');
 });
