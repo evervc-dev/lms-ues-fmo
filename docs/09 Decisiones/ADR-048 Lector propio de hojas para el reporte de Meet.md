@@ -1,16 +1,19 @@
 ---
 tipo: adr
 id: ADR-048
-estado: pendiente
+estado: aceptada
 fecha: 2026-10-24
+aceptada: 2026-10-25
 afecta: ["[[RF21]]", "[[RF04]]", "[[ADR-016 Paquetes]]", "[[ADR-003 Asistencia virtual por reporte de Meet]]", "[[Flujo Asistencia virtual con reporte de Meet]]"]
 fuentes: ["Decisión del usuario (24/10/2026)"]
 ---
 
-# ADR-048 · Lector propio de CSV y Excel para el reporte de Meet
+# ADR-048 · Lector propio de CSV y Excel
 
-> [!warning] Pendiente de aceptar
-> Se aparta de [[ADR-016 Paquetes]], que está **aceptada** y elige `maatwebsite/excel` para Excel. No la aplique como definitiva hasta que el equipo la acepte.
+> [!success] Aceptada el 25/10/2026
+> **Supera a [[ADR-016 Paquetes]] en la lectura de hojas de cálculo:** el proyecto **no instala `maatwebsite/excel`** para leer. Lo que ADR-016 decide sobre PDF y sobre los demás paquetes sigue vigente.
+>
+> Alcance ampliado el mismo día: el lector no es solo del reporte de Meet. Vale para **cualquier** entrada de hoja de cálculo, y la primera que lo usa además de [[RF21]] es la importación de estudiantes de [[RF04]].
 
 ## Contexto
 [[RF21]] pide leer el reporte de asistencia de Meet en **CSV o Excel** (la hoja de Google Sheets exportada). [[ADR-016 Paquetes]] eligió `maatwebsite/excel`, pero no está instalado: hoy el proyecto no tiene ninguna librería de hojas de cálculo. El reporte de Meet es una tabla simple: encabezados y filas de texto, sin fórmulas ni varias hojas.
@@ -28,10 +31,8 @@ fuentes: ["Decisión del usuario (24/10/2026)"]
 - Las exportaciones a Excel pendientes ([[RF17]], [[RF33]], [[RF06]]) no quedan resueltas por este ADR: si necesitan Excel con formato, se vuelve a evaluar `maatwebsite/excel`.
 - Si se acepta, [[ADR-016 Paquetes]] debe indicar que la **lectura** de Excel no usa `maatwebsite/excel`.
 
-## Pendiente de decidir: la importación de estudiantes ([[RF04]])
-*Anotado el 25/10/2026.* La pantalla de importación todavía dice que el `.xlsx` «se habilita cuando se apruebe su librería», y eso ya no describe la situación: `App\Support\HojaCalculo` lee `.xlsx` desde el 24/10 y está en uso en [[RF21]]. Habilitarlo en [[RF04]] es **un cambio de dos líneas** (`ImportacionService::leer()` pasa a `HojaCalculo::leer()` y la regla `mimes:csv,txt` admite `xlsx`), pero amplía el alcance de esta ADR más allá del reporte de Meet, así que **lo decide el equipo al aceptarla**, no la implementación.
+## La importación de estudiantes ([[RF04]])
+*Resuelto el 25/10/2026, al aceptar esta ADR.* `ImportacionService::leer()` usa `HojaCalculo::leer()` y la pantalla admite `.csv` y `.xlsx`: el Coordinador sube el libro tal como lo guarda Excel, sin convertirlo a mano ([[CP-RF04]]-21). La plantilla descargable sigue siendo **CSV**, porque `HojaCalculo` solo lee y la pantalla acepta las dos cosas de todos modos ([[CP-RF04]]-20).
 
-Mientras tanto la pantalla ofrece **descargar la plantilla en CSV**, ya llena con una carrera y un plan reales del alcance de quien la descarga ([[CP-RF04]]-20). Se descarta escribir un `.xlsx` de verdad: `HojaCalculo` solo lee, y un escritor propio sí necesitaría librería.
-
-> [!note] Tres nombres distintos en el vault
-> [[ADR-016 Paquetes]] y [[Stack y paquetes]] dicen `maatwebsite/excel`; [[Plan de implementación]] dice `openspout/openspout`; esta ADR propone no usar ninguna para **leer**. Al aceptarla hay que dejar un solo nombre, y separar **leer** de **escribir**: las exportaciones con formato de [[RF17]], [[RF33]] y [[RF06]] siguen sin librería elegida.
+## Escribir es otro problema
+Esta ADR decide **leer**. Para **escribir** `.xlsx` y PDF ([[RF17]], [[RF33]], [[RF06]]) ver [[ADR-049 Exportación a Excel y PDF]].

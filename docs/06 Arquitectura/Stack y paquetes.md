@@ -28,7 +28,8 @@ adr: ["[[ADR-015 Plataforma base]]", "[[ADR-016 Paquetes]]"]
 | Auditoría | **Triggers de PostgreSQL** + `App\Support\DbContext` (sin paquete) | [[RF05]], [[RNF02]], [[ADR-027 Base de datos híbrida]] |
 | Extensiones de PostgreSQL | `citext`, `btree_gist` | [[Modelo entidad-relación]] |
 | 2FA de la cuenta de emergencia | `pragmarx/google2fa` | [[ADR-007 Inicio de sesión con Google]] |
-| Excel (importar y exportar) | `maatwebsite/excel` | [[RF04]], [[RF19]], [[RF21]], [[RF25]] |
+| Excel (leer) | `App\Support\HojaCalculo`, sin dependencias ([[ADR-048 Lector propio de hojas para el reporte de Meet]]) | [[RF04]], [[RF21]] |
+| Excel (escribir) y PDF | `openspout/openspout` + `barryvdh/laravel-dompdf` ([[ADR-049 Exportación a Excel y PDF]]) | [[RF17]], [[RF33]], [[RF06]], [[RF25]] |
 | PDF | `barryvdh/laravel-dompdf` | [[RF17]], [[RF25]] |
 | Respaldos | `spatie/laravel-backup` | [[RNF04]] |
 | Sanitizar HTML | `mews/purifier` (HTMLPurifier) | [[RF11]], [[RF30]] |

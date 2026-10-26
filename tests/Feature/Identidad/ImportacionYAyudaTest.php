@@ -13,6 +13,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
+use Tests\Support\HojaXlsx;
 
 use function Pest\Laravel\actingAs;
 
@@ -100,6 +101,25 @@ it('shows each user only the help manuals of their roles', function () {
     Livewire::test(Ayuda::class)->assertSee('Manual del Estudiante')->assertDontSee('Manual del Docente');
     actingAs($e['estudiante'])->get(route('ayuda', ['manual' => 'estudiante']))->assertOk()->assertSee('id="3-inscribirse-en-una-materia-con-clave"', false);
     actingAs($e['estudiante'])->get(route('ayuda', ['manual' => 'administrador']))->assertNotFound();
+});
+
+it('CP-RF04-21 importa el libro de Excel tal como se guarda, sin pasarlo antes a CSV', function () {
+    $e = escenario();
+    actingAs($e['soporte']);
+
+    $hoja = [ImportacionService::COLUMNAS];
+    $hoja[] = ['', 'Luisa', 'Linares', 'll22017@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1'];
+    $hoja[] = ['', 'Marcos', 'Mena', 'mm22018@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '2'];
+    $ruta = HojaXlsx::crear([$hoja]);
+    $archivo = UploadedFile::fake()->createWithContent('nuevo_ingreso.xlsx', (string) file_get_contents($ruta));
+    unlink($ruta);
+
+    $c = Livewire::test(ImportarUsuarios::class)->set('archivo', $archivo)->assertHasNoErrors();
+    expect($c->get('previa')['validas'])->toBe(2)->and($c->get('previa')['errores'])->toBeEmpty();
+
+    $c->call('importar')->assertRedirect();
+    expect(DB::table('users')->whereIn('institutional_email', ['ll22017@ues.edu.sv', 'mm22018@ues.edu.sv'])->count())->toBe(2)
+        ->and(DB::table('import_batches')->latest('id')->value('file_name'))->toBe('nuevo_ingreso.xlsx');
 });
 
 it('CP-RF04-20 ofrece la plantilla con los encabezados y un ejemplo que pasa la validación', function () {

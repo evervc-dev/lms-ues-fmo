@@ -28,10 +28,19 @@ class ImportarUsuarios extends Component
 
     public function updatedArchivo(ImportacionService $importacion): void
     {
-        $this->validate(['archivo' => 'required|file|mimes:csv,txt|max:5120'], [], ['archivo' => 'archivo']);
-        $resultado = $importacion->vistaPrevia(auth()->user(), $this->archivo->getRealPath());
+        $this->validate(['archivo' => 'required|file|mimes:csv,txt,xlsx|max:5120'], [], ['archivo' => 'archivo']);
+        $resultado = $importacion->vistaPrevia(auth()->user(), $this->archivo->getRealPath(), $this->extension());
         $this->previa = ['validas' => $resultado['validas']->count(), 'duplicados' => $resultado['duplicados'], 'errores' => $resultado['errores']->take(50)->all(),
             'muestra' => $resultado['validas']->take(10)->map(fn ($f) => [$f['_correo'], trim($f['nombres'].' '.$f['apellidos']), $f['_rol']])->all()];
+    }
+
+    /**
+     * El archivo subido se guarda con un nombre temporal sin extensión útil: el formato lo da el nombre
+     * original que puso el navegador.
+     */
+    private function extension(): string
+    {
+        return pathinfo((string) $this->archivo->getClientOriginalName(), PATHINFO_EXTENSION) ?: 'csv';
     }
 
     /**
@@ -56,7 +65,7 @@ class ImportarUsuarios extends Component
 
     public function importar(ImportacionService $importacion): void
     {
-        $this->validate(['archivo' => 'required|file|mimes:csv,txt|max:5120'], [], ['archivo' => 'archivo']);
+        $this->validate(['archivo' => 'required|file|mimes:csv,txt,xlsx|max:5120'], [], ['archivo' => 'archivo']);
         $lote = $importacion->importar(auth()->user(), $this->archivo->getRealPath(), $this->archivo->getClientOriginalName());
         $this->redirectRoute('usuarios.lote', ['lote' => $lote], navigate: true);
     }

@@ -20,6 +20,17 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-25 · RF04 · ADR-048 aceptada: la importación lee Excel
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** pendiente de registrar
+- **Hecho:** `ImportacionService::leer()` pasa a `App\Support\HojaCalculo`, y la pantalla admite `.csv` y `.xlsx`. El Coordinador sube el libro tal como lo guarda Excel, sin convertirlo a mano. La plantilla descargable sigue en CSV, porque `HojaCalculo` solo lee y la pantalla acepta las dos cosas igual.
+- **CP cubiertos:** CP-RF04-21, nuevo.
+- **Decisiones (usuario, 25/10/2026):**
+  - **[[ADR-048 Lector propio de hojas para el reporte de Meet]] queda aceptada**, con el alcance ampliado: el lector no es solo del reporte de Meet, vale para cualquier entrada de hoja de cálculo.
+  - **[[ADR-016 Paquetes]] queda marcada como superada en casi todo.** Es el hallazgo de fondo: de sus cinco elecciones solo seguía viva la de la interfaz. WebAuthn lo superó ADR-045, la auditoría ADR-027, la lectura de Excel ADR-048 y la escritura ADR-049; `spatie/laravel-backup` sigue sin instalar y sin ADR que lo supere. Nadie la había contradicho de frente: simplemente se fue por otro lado cuatro veces, y por eso el vault nombraba tres librerías distintas para hojas de cálculo.
+- **Pendiente:** decidir qué pasa con `spatie/laravel-backup`, que es lo último de ADR-016 sin resolver.
+
+
 ### 2026-10-25 · RF04 · Plantilla descargable para la importación de estudiantes
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** pendiente de registrar

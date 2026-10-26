@@ -4,7 +4,7 @@ rf: "[[RF04]]"
 nombre: Gestión de usuarios
 prioridad: Alta
 nivel: feature
-casos: 20
+casos: 21
 estado: pasa
 ---
 
@@ -34,6 +34,7 @@ Casos derivados de los criterios de aceptación de [[RF04]]. Nivel: **feature**.
 | CP-RF04-14 | **Dado** PostgreSQL, **cuando** cambia un perfil docente o de estudiante, una carrera del estudiante, una coordinación o una jefatura, **entonces** queda en `audit_logs` ([[ADR-036 Auditoría de asignaciones académicas]]). | pasa |
 | CP-RF04-19 | **Dado** la lista de Usuarios con búsqueda, rol, estado y teléfono puestos, **cuando** se pulsa «Limpiar filtros», **entonces** se quitan los cuatro de una vez y el botón desaparece. | pasa |
 | CP-RF04-20 | **Dado** la pantalla de importación, **cuando** se descarga la plantilla, **entonces** trae los encabezados en orden y una fila de ejemplo con una carrera y un plan del alcance de quien la descarga, que la vista previa acepta sin errores. | pasa |
+| CP-RF04-21 | **Dado** un libro de Excel (`.xlsx`) con las columnas de la plantilla, **cuando** se sube sin convertirlo a CSV, **entonces** la vista previa lo lee y la importación crea las cuentas ([[ADR-048 Lector propio de hojas para el reporte de Meet]]). | pasa |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF04-01 …')`.
 >
