@@ -13,14 +13,47 @@ use Illuminate\Validation\ValidationException;
  * Carga masiva de usuarios (RF04, Flujo Carga masiva de usuarios). Columnas: carnet, nombres, apellidos,
  * correo, rol, carrera, plan, ciclo. El carné del estudiante sale del correo; la columna carnet es opcional y, si viene, debe
  * coincidir. El Coordinador solo importa estudiantes de su carrera; Soporte, estudiantes
- * de cualquier carrera (ADR-037); el Administrador, cualquier rol. Hoy lee CSV; el Excel llega con su librería (y el proceso, a la cola
- * «importaciones»).
+ * de cualquier carrera (ADR-037); el Administrador, cualquier rol. Hoy lee CSV, y la pantalla ofrece la
+ * plantilla ya llena con una carrera y un plan reales. La lectura directa de .xlsx y el paso a la cola
+ * «importaciones» están pendientes (ver ADR-048).
  */
 class ImportacionService
 {
     public const COLUMNAS = ['carnet', 'nombres', 'apellidos', 'correo', 'rol', 'carrera', 'plan', 'ciclo'];
 
     public function __construct(private Alcance $alcance, private JerarquiaService $jerarquia) {}
+
+    /**
+     * Plantilla del archivo a llenar: los encabezados y una fila de ejemplo **con una carrera y un plan reales
+     * del alcance de quien la descarga**, para que el ejemplo pase la validación en vez de ser un relleno.
+     * Si no alcanza ninguna carrera, la fila va con los marcadores entre llaves.
+     *
+     * @return array{columnas: array<int, string>, filas: array<int, array<int, string>>}
+     */
+    public function plantilla(User $actor): array
+    {
+        $alcance = $this->alcance->exigir($actor, 'usuarios.importar');
+
+        $carrera = DB::table('careers')
+            ->when($alcance === 'C', fn ($q) => $q->whereIn('careers.id', $this->alcance->carreras($actor)))
+            ->join('study_plans', 'study_plans.career_id', '=', 'careers.id')
+            ->orderBy('careers.code')->orderByDesc('study_plans.name')
+            ->first(['careers.code', 'study_plans.name as plan']);
+
+        return [
+            'columnas' => self::COLUMNAS,
+            'filas' => [[
+                'll22017',
+                'Luis Alberto',
+                'López Ramírez',
+                'll22017@ues.edu.sv',
+                'estudiante',
+                $carrera?->code ?? '{código de la carrera}',
+                $carrera?->plan ?? '{nombre del plan}',
+                '1',
+            ]],
+        ];
+    }
 
     /**
      * Lee y valida el archivo sin guardar nada.

@@ -20,6 +20,17 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-25 · RF04 · Plantilla descargable para la importación de estudiantes
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** pendiente de registrar
+- **Hecho:** la pantalla de importación abre con un paso **1. Plantilla** y un botón que descarga `plantilla-importacion-estudiantes.csv`: los ocho encabezados en orden y una fila de ejemplo con una **carrera y un plan reales del alcance de quien la descarga**, de modo que el ejemplo pasa la validación en vez de ser relleno. Con BOM, para que Excel la abra con los acentos bien.
+- **CP cubiertos:** CP-RF04-20, nuevo.
+- **Decisiones (usuario, 25/10/2026):**
+  - La plantilla es **CSV, no `.xlsx`**. `App\Support\HojaCalculo` solo lee; escribir un `.xlsx` de verdad sí necesitaría librería, y CSV es justo el formato que la pantalla pide subir.
+  - **Habilitar la lectura de `.xlsx` en RF04 queda anotado en [[ADR-048 Lector propio de hojas para el reporte de Meet]], no implementado.** El lector ya existe y el cambio es de dos líneas, pero amplía el alcance de una ADR que sigue **pendiente** y que se aparta de [[ADR-016 Paquetes]], que está aceptada.
+- **Pendiente:** aceptar o rechazar ADR-048. El vault nombra tres librerías distintas para hojas de cálculo (`maatwebsite/excel` en ADR-016 y Stack, `openspout/openspout` en el Plan de implementación, ninguna en ADR-048): al aceptarla hay que dejar un solo nombre y separar leer de escribir.
+
+
 ### 2026-10-25 · — · Revisión de diseño de las pantallas (todos los roles)
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** pendiente de registrar

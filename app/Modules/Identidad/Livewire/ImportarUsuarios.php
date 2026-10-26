@@ -9,6 +9,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Importar usuarios (RF04): archivo → vista previa → confirmar → informe del lote.
@@ -31,6 +32,26 @@ class ImportarUsuarios extends Component
         $resultado = $importacion->vistaPrevia(auth()->user(), $this->archivo->getRealPath());
         $this->previa = ['validas' => $resultado['validas']->count(), 'duplicados' => $resultado['duplicados'], 'errores' => $resultado['errores']->take(50)->all(),
             'muestra' => $resultado['validas']->take(10)->map(fn ($f) => [$f['_correo'], trim($f['nombres'].' '.$f['apellidos']), $f['_rol']])->all()];
+    }
+
+    /**
+     * Plantilla del archivo, en el mismo CSV que pide la pantalla: encabezados y una fila de ejemplo con una
+     * carrera y un plan reales. Con BOM, para que Excel la abra con los acentos bien y sin el asistente de
+     * importación de texto.
+     */
+    public function plantilla(ImportacionService $importacion): StreamedResponse
+    {
+        $plantilla = $importacion->plantilla(auth()->user());
+
+        return response()->streamDownload(function () use ($plantilla) {
+            $salida = fopen('php://output', 'w');
+            fwrite($salida, "\xEF\xBB\xBF");
+            fputcsv($salida, $plantilla['columnas']);
+            foreach ($plantilla['filas'] as $fila) {
+                fputcsv($salida, $fila);
+            }
+            fclose($salida);
+        }, 'plantilla-importacion-estudiantes.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function importar(ImportacionService $importacion): void

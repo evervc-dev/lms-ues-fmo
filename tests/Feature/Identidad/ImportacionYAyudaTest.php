@@ -102,6 +102,32 @@ it('shows each user only the help manuals of their roles', function () {
     actingAs($e['estudiante'])->get(route('ayuda', ['manual' => 'administrador']))->assertNotFound();
 });
 
+it('CP-RF04-20 ofrece la plantilla con los encabezados y un ejemplo que pasa la validación', function () {
+    $e = escenario();
+    actingAs($e['soporte']);
+
+    Livewire::test(ImportarUsuarios::class)->call('plantilla')->assertFileDownloaded('plantilla-importacion-estudiantes.csv');
+
+    $plantilla = app(ImportacionService::class)->plantilla($e['soporte']);
+    expect($plantilla['columnas'])->toBe(ImportacionService::COLUMNAS)
+        ->and($plantilla['filas'])->toHaveCount(1)
+        ->and($plantilla['filas'][0])->toHaveCount(count(ImportacionService::COLUMNAS));
+
+    $filas = $plantilla['filas'];
+
+    // El ejemplo se importa tal cual: la carrera y el plan salen del alcance de quien la descarga.
+    $ruta = tempnam(sys_get_temp_dir(), 'plantilla').'.csv';
+    $manejador = fopen($ruta, 'w');
+    fputcsv($manejador, $plantilla['columnas']);
+    fputcsv($manejador, $filas[0]);
+    fclose($manejador);
+
+    $previa = app(ImportacionService::class)->vistaPrevia($e['soporte'], $ruta);
+    unlink($ruta);
+
+    expect($previa['errores'])->toBeEmpty()->and($previa['validas'])->toHaveCount(1);
+});
+
 it('turns the vault mermaid diagrams and callouts into readable steps', function () {
     $this->artisan('ayuda:sincronizar')->assertSuccessful();
     $e = escenario();
