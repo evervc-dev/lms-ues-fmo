@@ -1,15 +1,20 @@
 {{-- Importar usuarios (RF04). --}}
 <div class="flex flex-col gap-5">
     <x-ui.encabezado :titulo="__('Importar estudiantes')" :subtitulo="__('Suba un archivo CSV con las columnas: :c. Solo correos @ues.edu.sv.', ['c' => implode(', ', $columnas)])" />
-    <x-ui.alert tipo="info">{{ __('Por ahora se acepta CSV (en Excel: Guardar como → CSV UTF-8). La importación directa de .xlsx se habilita cuando se apruebe su librería.') }}</x-ui.alert>
 
-    <x-ui.card :titulo="__('1. Archivo')">
+    <x-ui.card :titulo="__('1. Plantilla')" :descripcion="__('Empiece por aquí si es su primera importación.')">
+        <p class="text-sm text-texto-suave">{{ __('La plantilla trae los encabezados en el orden correcto y una fila de ejemplo con una carrera y un plan que ya existen, para que vea qué se espera en cada columna. Ábrala en Excel, reemplace la fila de ejemplo por sus estudiantes y guárdela con «Guardar como → CSV UTF-8».') }}</p>
+        <p class="mt-2 text-sm text-texto-suave">{{ __('El carné sale del correo (ll22017@ues.edu.sv → ll22017): la columna carnet solo hace falta cuando el correo no lo lleva.') }}</p>
+        <x-ui.button class="mt-4" variante="secundario" icono="arrow-down-tray" wire:click="plantilla">{{ __('Descargar plantilla (CSV)') }}</x-ui.button>
+    </x-ui.card>
+
+    <x-ui.card :titulo="__('2. Archivo')">
         <x-ui.field :etiqueta="__('Archivo CSV')" para="archivoImport" error="archivo"><input id="archivoImport" type="file" wire:model="archivo" accept=".csv,text/csv" class="text-sm"></x-ui.field>
         <div wire:loading wire:target="archivo" class="mt-2 text-xs text-texto-suave">{{ __('Leyendo el archivo…') }}</div>
     </x-ui.card>
 
     @if ($previa)
-        <x-ui.card :titulo="__('2. Vista previa')">
+        <x-ui.card :titulo="__('3. Vista previa')">
             <div class="mb-4 grid gap-3 sm:grid-cols-3">
                 <x-ui.stat :etiqueta="__('Se crearán')" :valor="$previa['validas']" icono="user-plus" tono="exito" />
                 <x-ui.stat :etiqueta="__('Duplicados (se omiten)')" :valor="$previa['duplicados']" icono="users" tono="aviso" />

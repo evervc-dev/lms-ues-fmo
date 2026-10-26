@@ -4,7 +4,7 @@ rf: "[[RF04]]"
 nombre: Gestión de usuarios
 prioridad: Alta
 nivel: feature
-casos: 19
+casos: 20
 estado: pasa
 ---
 
@@ -33,6 +33,7 @@ Casos derivados de los criterios de aceptación de [[RF04]]. Nivel: **feature**.
 | CP-RF04-17 | **Dado** un Jefe, **cuando** da Docente (perfil en su departamento) y Coordinador (carrera de su departamento) a un usuario existente, **entonces** se aplica; fuera de su departamento, al crear cuentas, editar datos, dar otros roles o desactivar recibe 403. Ve solo su personal (más la cuenta cuyo correo escribe completo) y no ve accesos ni dispositivo. | pasa |
 | CP-RF04-14 | **Dado** PostgreSQL, **cuando** cambia un perfil docente o de estudiante, una carrera del estudiante, una coordinación o una jefatura, **entonces** queda en `audit_logs` ([[ADR-036 Auditoría de asignaciones académicas]]). | pasa |
 | CP-RF04-19 | **Dado** la lista de Usuarios con búsqueda, rol, estado y teléfono puestos, **cuando** se pulsa «Limpiar filtros», **entonces** se quitan los cuatro de una vez y el botón desaparece. | pasa |
+| CP-RF04-20 | **Dado** la pantalla de importación, **cuando** se descarga la plantilla, **entonces** trae los encabezados en orden y una fila de ejemplo con una carrera y un plan del alcance de quien la descarga, que la vista previa acepta sin errores. | pasa |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF04-01 …')`.
 >
