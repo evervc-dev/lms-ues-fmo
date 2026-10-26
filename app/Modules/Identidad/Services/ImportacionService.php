@@ -5,17 +5,19 @@ namespace App\Modules\Identidad\Services;
 use App\Models\User;
 use App\Support\Alcance;
 use App\Support\DbContext;
+use App\Support\HojaCalculo;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * Carga masiva de usuarios (RF04, Flujo Carga masiva de usuarios). Columnas: carnet, nombres, apellidos,
  * correo, rol, carrera, plan, ciclo. El carné del estudiante sale del correo; la columna carnet es opcional y, si viene, debe
  * coincidir. El Coordinador solo importa estudiantes de su carrera; Soporte, estudiantes
- * de cualquier carrera (ADR-037); el Administrador, cualquier rol. Hoy lee CSV, y la pantalla ofrece la
- * plantilla ya llena con una carrera y un plan reales. La lectura directa de .xlsx y el paso a la cola
- * «importaciones» están pendientes (ver ADR-048).
+ * de cualquier carrera (ADR-037); el Administrador, cualquier rol. Lee CSV y .xlsx con App\Support\HojaCalculo
+ * (ADR-048), y la pantalla ofrece la plantilla ya llena con una carrera y un plan reales. El paso a la cola
+ * «importaciones» sigue pendiente.
  */
 class ImportacionService
 {
@@ -60,11 +62,11 @@ class ImportacionService
      *
      * @return array{validas: Collection<int, array<string, mixed>>, errores: Collection<int, array<string, mixed>>, duplicados: int}
      */
-    public function vistaPrevia(User $actor, string $ruta): array
+    public function vistaPrevia(User $actor, string $ruta, string $extension = 'csv'): array
     {
         $alcance = $this->alcance->exigir($actor, 'usuarios.importar');
         $controlTotal = $this->jerarquia->controlTotal($actor);
-        $filas = $this->leer($ruta);
+        $filas = $this->leer($ruta, $extension);
         $carreras = DB::table('careers')->when($alcance === 'C', fn ($q) => $q->whereIn('id', $this->alcance->carreras($actor)))->pluck('id', 'code')->mapWithKeys(fn ($id, $c) => [mb_strtoupper($c) => (int) $id]);
         $existentes = DB::table('users')->pluck('institutional_email')->map(fn ($c) => mb_strtolower($c))->flip();
         $carnesExistentes = DB::table('student_profiles')->pluck('student_code')->map(fn ($c) => mb_strtolower($c))->flip();
@@ -117,7 +119,7 @@ class ImportacionService
      */
     public function importar(User $actor, string $ruta, string $nombre): int
     {
-        $previa = $this->vistaPrevia($actor, $ruta);
+        $previa = $this->vistaPrevia($actor, $ruta, pathinfo($nombre, PATHINFO_EXTENSION) ?: 'csv');
 
         return DbContext::run(function () use ($actor, $previa, $nombre) {
             $lote = DB::table('import_batches')->insertGetId(['kind' => 'users', 'file_name' => $nombre, 'uploaded_by' => $actor->id,
@@ -168,25 +170,23 @@ class ImportacionService
     /**
      * @return array<int, array<string, string>>
      */
-    private function leer(string $ruta): array
+    private function leer(string $ruta, string $extension): array
     {
-        $manejador = fopen($ruta, 'r') ?: throw ValidationException::withMessages(['archivo' => __('No se pudo leer el archivo.')]);
-        $primera = (string) fgets($manejador);
-        $separador = substr_count($primera, ';') > substr_count($primera, ',') ? ';' : ',';
-        $encabezado = array_map(fn ($c) => mb_strtolower(trim(str_replace("\xEF\xBB\xBF", '', $c))), str_getcsv($primera, $separador));
+        try {
+            $filas = HojaCalculo::leer($ruta, $extension);
+        } catch (RuntimeException $e) {
+            throw ValidationException::withMessages(['archivo' => __('No se pudo leer el archivo.')]);
+        }
+
+        $primera = array_shift($filas) ?? [];
+        $encabezado = array_map(fn (string $c) => mb_strtolower(trim(str_replace("\xEF\xBB\xBF", '', $c))), $primera);
         if (array_diff(['correo', 'nombres', 'apellidos'], $encabezado)) {
-            fclose($manejador);
             throw ValidationException::withMessages(['archivo' => __('Faltan columnas. Use: :c.', ['c' => implode(', ', self::COLUMNAS)])]);
         }
-        $filas = [];
-        while (($linea = fgetcsv($manejador, null, $separador)) !== false) {
-            if (count(array_filter($linea, fn ($v) => trim((string) $v) !== '')) === 0) {
-                continue;
-            }
-            $filas[] = array_combine($encabezado, array_pad(array_slice($linea, 0, count($encabezado)), count($encabezado), ''));
-        }
-        fclose($manejador);
 
-        return $filas;
+        return array_map(
+            fn (array $linea) => array_combine($encabezado, array_pad(array_slice($linea, 0, count($encabezado)), count($encabezado), '')),
+            $filas,
+        );
     }
 }
