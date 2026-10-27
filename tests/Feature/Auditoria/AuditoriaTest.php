@@ -56,7 +56,7 @@ it('CP-RF05-02 exporta a CSV los eventos filtrados dentro de su alcance', functi
         ->and($delJefe['columnas'])->toContain('Antes', 'Después');
 
     actingAs($e['administrador']);
-    Livewire::test(Auditoria::class)->call('exportar')->assertFileDownloaded('auditoria-'.now()->format('Y-m-d').'.csv');
+    Livewire::test(Auditoria::class)->call('exportar', 'csv')->assertFileDownloaded('auditoria-'.now()->format('Y-m-d').'.csv');
 });
 
 it('CP-RF05-03 no deja al Jefe ver eventos de otro departamento aunque los busque', function () {

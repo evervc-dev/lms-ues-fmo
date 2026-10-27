@@ -738,7 +738,7 @@ it('CP-RF20-13 exporta los intentos del filtro en CSV sin coordenadas', function
     actingAs($e['soporte']);
 
     $reporte = app(DiagnosticoService::class)->exportar($e['soporte'], []);
-    $csv = Livewire::test(DiagnosticoAsistencia::class)->call('exportar');
+    $csv = Livewire::test(DiagnosticoAsistencia::class)->call('exportar', 'csv');
 
     expect($reporte['columnas'])->not->toContain('Latitud')->not->toContain('Longitud')
         ->and($reporte['filas'])->toHaveCount(1)

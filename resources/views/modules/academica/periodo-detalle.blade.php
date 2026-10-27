@@ -8,6 +8,7 @@
         :subtitulo="\Illuminate\Support\Carbon::parse($periodo->start_date)->format('d/m/Y').' – '.\Illuminate\Support\Carbon::parse($periodo->end_date)->format('d/m/Y')">
         <div class="mt-2"><x-ui.badge :color="['active' => 'verde', 'planned' => 'azul', 'closed' => 'gris'][$periodo->status]">{{ __($estados[$periodo->status]) }}</x-ui.badge></div>
         <x-slot:acciones>
+            <x-ui.exportar />
             @if ($periodo->status === 'planned' && $periodo->preparation_stage !== 'ready')
                 <x-ui.button variante="secundario" wire:click="avanzar" wire:confirm="{{ __('¿Pasar el período a :etapa? La etapa no se devuelve desde aquí.', ['etapa' => __($etapas[$orden[$actual + 1]])]) }}">{{ __('Pasar a :etapa', ['etapa' => __($etapas[$orden[$actual + 1]])]) }}</x-ui.button>
             @endif

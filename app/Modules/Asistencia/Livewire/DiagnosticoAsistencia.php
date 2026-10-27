@@ -3,6 +3,7 @@
 namespace App\Modules\Asistencia\Livewire;
 
 use App\Modules\Asistencia\Services\DiagnosticoService;
+use App\Support\Exportacion;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -48,19 +49,18 @@ class DiagnosticoAsistencia extends Component
         $this->reset('buscar', 'desde', 'hasta', 'motivo');
     }
 
-    public function exportar(DiagnosticoService $diagnostico): StreamedResponse
+    /**
+     * Los intentos filtrados a Excel o CSV (ADR-049). Sin PDF: la exportación llega a 10 000 filas y los dos
+     * formatos se escriben en streaming, mientras que dompdf las armaría todas en memoria.
+     */
+    public function exportar(string $formato, DiagnosticoService $diagnostico): StreamedResponse
     {
         $reporte = $diagnostico->exportar(auth()->user(), $this->filtros());
+        $nombre = 'diagnostico-asistencia-'.now()->format('Y-m-d');
 
-        return response()->streamDownload(function () use ($reporte) {
-            $salida = fopen('php://output', 'w');
-            fwrite($salida, "\xEF\xBB\xBF"); // BOM: Excel abre bien los acentos.
-            fputcsv($salida, $reporte['columnas']);
-            foreach ($reporte['filas'] as $fila) {
-                fputcsv($salida, $fila);
-            }
-            fclose($salida);
-        }, 'diagnostico-asistencia-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return $formato === 'xlsx'
+            ? Exportacion::xlsx($nombre.'.xlsx', $reporte['columnas'], $reporte['filas'], titulo: __('Diagnóstico de asistencia'))
+            : Exportacion::csv($nombre.'.csv', $reporte['columnas'], $reporte['filas']);
     }
 
     public function render(DiagnosticoService $diagnostico): View
