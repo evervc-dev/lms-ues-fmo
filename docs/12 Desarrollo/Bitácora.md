@@ -22,7 +22,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ### 2026-10-27 · RF29 · Fecha límite de inscripción y prórrogas
 - **Autor:** IA (Claude Code), a pedido del equipo
-- **OpenProject:** OP#493
+- **OpenProject:** OP#493 · **PR:** #66 → test
 - **Hecho:** la matrícula tiene **fecha límite por período y departamento** (`enrollment_deadlines`) y **prórrogas por estudiante** (`enrollment_extensions`), ambas auditadas con triggers. «Matrícula · Plazos» (`/matricula/plazos`) fija la fecha, prorroga el departamento y otorga prórrogas. El control vive en el camino común de `MatriculaService`, así que vencido el plazo no inscribe nadie —ni con clave ni manualmente— sin prórroga; la página de inscripción y la de matrícula muestran la fecha que rige.
 - **CP cubiertos:** CP-RF29-14 a 20, todos nuevos (37 pruebas en `tests/Feature/Academica/PlazoMatriculaTest.php`).
 - **Decisiones (usuario, 26/10/2026):** [[ADR-051 Fecha límite de inscripción por departamento]], **aceptada el 27/10/2026**.
