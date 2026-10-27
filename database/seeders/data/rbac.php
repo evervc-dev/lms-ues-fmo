@@ -25,7 +25,7 @@ return [
         'secciones.asignar-docente' => ['administrador' => 'G', 'jefe_departamento' => 'D', 'coordinador' => 'C'],
         'secciones.cupo' => ['administrador' => 'G', 'jefe_departamento' => 'D'],
         'matricula.gestionar' => ['administrador' => 'G', 'jefe_departamento' => 'D', 'coordinador' => 'C', 'docente' => 'S', 'soporte_tecnico' => 'G'],
-        'matricula.claves.gestionar' => ['coordinador' => 'C'],
+        'matricula.claves.gestionar' => ['jefe_departamento' => 'D', 'coordinador' => 'C'],
         'matricula.automatricular' => ['estudiante' => 'P'],
         'matricula.solicitar-cambio' => ['estudiante' => 'P'],
         'oferta.estadisticas.ver' => ['administrador' => 'G', 'jefe_departamento' => 'D', 'coordinador' => 'C'],

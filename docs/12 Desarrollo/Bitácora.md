@@ -20,6 +20,17 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-26 · RF29 · Inscripción de materias por catálogo y claves compartidas
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#493
+- **Hecho:** «Inscripción de materias» (`/inscripcion`) lista las materias de la carrera del estudiante del ciclo en curso; el detalle (`/inscripcion/{asignatura}`) muestra la descripción, los grupos y «Inscribirme con clave». «Mis materias» pierde su modal. El docente edita la descripción desde Contenidos. El Coordinador y el Jefe escriben o generan la clave, o aplican una misma a todas las materias de su ámbito.
+- **CP cubiertos:** CP-RF29-01 a 13 (03 y 08 a 13, nuevos o hasta ahora sin prueba).
+- **Decisiones (usuario, 26/10/2026):** [[ADR-050 Inscripción por catálogo y claves compartidas]], **pendiente de aceptar**.
+  - **Ciclo del período por el mes central** contra `ciclo_ii_mes_inicio` (8): el ciclo II suele empezar a finales de julio. Ciclo I lista los ciclos impares del plan; ciclo II, los pares.
+  - **Descripción en `subjects.description`**, editable por el docente con un grupo de la asignatura (`contenidos.gestionar`, S).
+  - **El Jefe gestiona claves (D)**; la clave común guarda un solo hash repetido por asignatura.
+- **Pendiente:** la «fecha límite de inscripción» de [[RF29]] contra [[ADR-037 Jerarquía de creación y asignación de roles]]. `larastan/larastan` no está en `require-dev`, así que `composer check` no puede correr Larastan.
+
 ### 2026-10-25 · RF17, RF33, RF06, RF25 · Exportación a Excel y PDF
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** pendiente de registrar

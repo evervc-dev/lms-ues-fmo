@@ -7,6 +7,8 @@ use App\Modules\Academica\Livewire\Catalogo;
 use App\Modules\Academica\Livewire\ClavesMatricula;
 use App\Modules\Academica\Livewire\Estructura;
 use App\Modules\Academica\Livewire\EstudiantesSeccion;
+use App\Modules\Academica\Livewire\Inscripcion;
+use App\Modules\Academica\Livewire\InscripcionDetalle;
 use App\Modules\Academica\Livewire\Matricula;
 use App\Modules\Academica\Livewire\MisMaterias;
 use App\Modules\Academica\Livewire\Oferta;
@@ -32,6 +34,9 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/matricula/claves', ClavesMatricula::class)->middleware('permission:matricula.claves.gestionar')->name('matricula.claves');
     Route::livewire('/matricula/solicitudes', SolicitudesCambio::class)->middleware('permission:matricula.gestionar')->name('matricula.solicitudes');
     Route::livewire('/materias', MisMaterias::class)->middleware('permission:matricula.automatricular')->name('materias');
+    // Estudiante (RF29, ADR-050): materias de su carrera y ciclo, y su detalle con «Inscribirme con clave».
+    Route::livewire('/inscripcion', Inscripcion::class)->middleware('permission:matricula.automatricular')->name('inscripcion');
+    Route::livewire('/inscripcion/{asignatura}', InscripcionDetalle::class)->middleware('permission:matricula.automatricular')->whereNumber('asignatura')->name('inscripcion.show');
     Route::livewire('/secciones/{seccion}/estudiantes', EstudiantesSeccion::class)->middleware('permission:matricula.gestionar')->name('secciones.estudiantes');
     Route::livewire('/oferta', Oferta::class)->middleware('permission:oferta.estadisticas.ver')->name('oferta');
 });

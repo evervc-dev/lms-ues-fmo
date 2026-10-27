@@ -14,6 +14,7 @@
         <div class="flex flex-wrap gap-2">
             @if ($gestiona)
                 <x-ui.button variante="fantasma" icono="x-circle" :href="route('secciones.papelera', ['seccion' => $seccion])">{{ __('Papelera') }}</x-ui.button>
+                <x-ui.button variante="secundario" icono="book-open" wire:click="abrirDescripcion">{{ __('Descripción de la materia') }}</x-ui.button>
                 <x-ui.button variante="secundario" icono="arrow-up-tray" :href="route('secciones.importar', ['seccion' => $seccion])">{{ __('Importar de un período anterior') }}</x-ui.button>
                 <x-ui.button icono="plus" x-on:click="$dispatch('abrir-modal', 'nueva-unidad')">{{ __('Nueva unidad') }}</x-ui.button>
             @endif
@@ -81,5 +82,16 @@
             </x-slot:pie>
         </x-ui.modal>
 
+        <x-ui.modal nombre="descripcion-materia" :titulo="__('Descripción de la materia')">
+            <form wire:submit="guardarDescripcion" id="form-descripcion">
+                <x-ui.field :etiqueta="__('Descripción')" para="descripcion" error="descripcion" :ayuda="__('La ven los estudiantes al elegir la materia en «Inscripción de materias». Texto plano, hasta 2000 caracteres. Si otros docentes dictan la materia, la comparten.')">
+                    <x-ui.textarea id="descripcion" rows="8" maxlength="2000" wire:model="descripcion" />
+                </x-ui.field>
+            </form>
+            <x-slot:pie>
+                <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'descripcion-materia')">{{ __('Cancelar') }}</x-ui.button>
+                <x-ui.button type="submit" form="form-descripcion">{{ __('Guardar') }}</x-ui.button>
+            </x-slot:pie>
+        </x-ui.modal>
     @endif
 </div>

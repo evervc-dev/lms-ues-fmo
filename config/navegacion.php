@@ -32,6 +32,7 @@ return [
             'rol' => 'estudiante',
             'opciones' => [
                 ['clave' => 'escanear-qr', 'etiqueta' => 'Escanear QR', 'ruta' => 'asistencia.escanear', 'permiso' => 'asistencia.marcar', 'icono' => 'qr-code'],
+                ['clave' => 'inscripcion', 'etiqueta' => 'Inscripción de materias', 'ruta' => 'inscripcion', 'permiso' => 'matricula.automatricular', 'icono' => 'user-plus'],
                 ['clave' => 'mis-materias', 'etiqueta' => 'Mis materias', 'ruta' => 'materias', 'permiso' => 'contenidos.ver', 'icono' => 'book-open'],
                 ['clave' => 'mis-notas', 'etiqueta' => 'Mis notas', 'ruta' => 'mis-notas', 'permiso' => 'calificaciones.ver', 'icono' => 'chart-bar'],
                 ['clave' => 'mi-asistencia', 'etiqueta' => 'Mi asistencia', 'ruta' => 'mi-asistencia', 'permiso' => 'asistencia.ver', 'icono' => 'clipboard-document-check'],
@@ -65,6 +66,7 @@ return [
             'opciones' => [
                 ['clave' => 'carreras', 'etiqueta' => 'Carreras', 'ruta' => 'carreras', 'permiso' => 'carreras.ver', 'icono' => 'academic-cap'],
                 ['clave' => 'secciones-del-departamento', 'etiqueta' => 'Secciones del departamento', 'ruta' => 'secciones', 'parametros' => ['ambito' => 'departamento'], 'permiso' => 'matricula.gestionar', 'icono' => 'building-library'],
+                ['clave' => 'claves-matricula', 'etiqueta' => 'Claves de matrícula', 'ruta' => 'matricula.claves', 'permiso' => 'matricula.claves.gestionar', 'icono' => 'user-plus'],
                 ['clave' => 'cierre', 'etiqueta' => 'Cierre del período', 'ruta' => 'cierre', 'permiso' => 'cierre.autorizar', 'icono' => 'lock-closed'],
                 ['clave' => 'desempeno-docente', 'etiqueta' => 'Desempeño docente', 'ruta' => 'desempeno-docente', 'permiso' => 'desempeno-docente.ver', 'icono' => 'chart-pie'],
             ],

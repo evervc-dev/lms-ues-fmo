@@ -41,11 +41,13 @@ Layout Aplicación · Estudiante
 │   ├── Lector del QR proyectado → resultado: registrado · tarde · rechazo con motivo
 │   ├── Intentos restantes (máximo 3 por sesión)
 │   └── Ingresar código temporal (6 dígitos, 30 s) ....................... RF28
+├── Inscripción de materias ............... /inscripcion ..................... RF29
+│   ├── Materias de su carrera del ciclo en curso (I: ciclos impares del plan; II: pares)
+│   └── Materia ........................... /inscripcion/{asignatura}
+│       ├── Descripción (la escriben sus docentes) y grupos con docente, horario y cupo
+│       └── Inscribirme con clave (modal): elegir grupo con cupo y sin choque + clave
 ├── Mis materias .......................... /materias
 │   ├── Tarjetas de las materias del período, con avance
-│   ├── Inscribirme con clave (modal) .................................... RF29
-│   │   ├── 1. Escribir la clave de la asignatura
-│   │   └── 2. Elegir sección: solo las que tienen cupo y no chocan con su horario
 │   ├── Períodos anteriores (solo lectura)
 │   └── Materia → Vista de sección ..... /secciones/{seccion}
 │       ├── Contenidos · Actividades · Notas · Asistencia · Foro

@@ -12,20 +12,13 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 /**
- * Mis materias (RF29, RF18, RF09, maqueta 05): tarjetas con avance, «Inscribirme con clave» en dos pasos
- * y la solicitud de cambio de grupo dentro del plazo.
+ * Mis materias (RF29, RF18, RF09, maqueta 05): las materias inscritas, con su avance y la solicitud de cambio
+ * de grupo dentro del plazo. La inscripción con clave está en «Inscripción de materias» (ADR-050).
  */
 #[Layout('layouts::app')]
 class MisMaterias extends Component
 {
     use PaginaLivewire;
-
-    public string $clave = '';
-
-    public ?int $seccionElegida = null;
-
-    /** @var array<string, mixed>|null */
-    public ?array $opciones = null;
 
     public ?int $matriculaCambio = null;
 
@@ -65,34 +58,6 @@ class MisMaterias extends Component
         $this->reset('matriculaCambio', 'cambio', 'destino', 'justificacion');
         $this->dispatch('cerrar-modal', 'cambio-grupo');
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Solicitud enviada: la revisará su coordinador.'));
-    }
-
-    public function buscarClave(MatriculaService $matricula): void
-    {
-        $this->validate(['clave' => 'required|string|max:40'], [], ['clave' => 'clave']);
-        $resultado = $matricula->seccionesPorClave(auth()->user(), $this->clave);
-        $this->opciones = [
-            'asignatura' => (array) $resultado['asignatura'],
-            'secciones' => $resultado['secciones']->map(fn ($s) => [
-                'id' => $s->id, 'grupo' => $s->code, 'cupo' => $s->max_capacity - $s->inscritos, 'llena' => $s->llena, 'choque' => $s->choque,
-                'horario' => $s->horario->map(fn ($h) => [1 => 'Lun', 2 => 'Mar', 3 => 'Mié', 4 => 'Jue', 5 => 'Vie', 6 => 'Sáb'][$h->weekday].' '.substr($h->start_time, 0, 5).'–'.substr($h->end_time, 0, 5).($h->aula ? ' · '.$h->aula : ''))->implode(' · '),
-            ])->all(),
-        ];
-    }
-
-    public function inscribirme(MatriculaService $matricula): void
-    {
-        $this->validate(['seccionElegida' => 'required|integer'], [], ['seccionElegida' => 'sección']);
-        try {
-            $matricula->automatricular(auth()->user(), $this->clave, (int) $this->seccionElegida);
-        } catch (ValidationException $e) {
-            $this->addError('seccionElegida', collect($e->errors())->flatten()->first());
-
-            return;
-        }
-        $this->reset('clave', 'seccionElegida', 'opciones');
-        $this->dispatch('cerrar-modal', 'inscribirme');
-        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Quedó inscrito en la materia.'));
     }
 
     public function render(): View

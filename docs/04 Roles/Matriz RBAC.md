@@ -38,7 +38,7 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 | `secciones.asignar-docente` | G | D | C | | | | [[RF08]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `secciones.cupo` | G | D | | | | | [[RF08]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `matricula.gestionar` | G | D | C | S | | G | [[RF09]], [[ADR-030 Matrícula ampliada]], [[ADR-032 Ajustes por el documento de roles]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
-| `matricula.claves.gestionar` | | | C | | | | [[RF29]] |
+| `matricula.claves.gestionar` | | D | C | | | | [[RF29]], [[ADR-050 Inscripción por catálogo y claves compartidas]] |
 | `matricula.automatricular` | | | | | P | | [[RF29]] |
 | `matricula.solicitar-cambio` | | | | | P | | [[RF09]] |
 | `oferta.estadisticas.ver` | G | D | C | | | | [[RF10]] |

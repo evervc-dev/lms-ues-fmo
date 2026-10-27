@@ -9,6 +9,7 @@ use App\Support\Busqueda;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -18,9 +19,10 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Matrícula (RF09, RF29, ADR-030, ADR-032; Flujo Matrícula y cambio de grupo).
+ * Matrícula (RF09, RF29, ADR-030, ADR-032, ADR-050; Flujo Matrícula y cambio de grupo).
  * Valida cupo, duplicado y choque de horario; NO los prerrequisitos. Docente (S), Coordinador (C),
- * Jefe (D) y Administrador (G) inscriben; el estudiante se automatricula con la clave de la asignatura.
+ * Jefe (D) y Administrador (G) inscriben; el estudiante elige una materia de su carrera y ciclo y se
+ * automatricula con la clave de esa asignatura, que ponen el Coordinador (C) y el Jefe (D).
  * Retirar exige motivo y lo hacen Coordinador, Jefe y Administrador.
  */
 class MatriculaService
@@ -91,52 +93,86 @@ class MatriculaService
     }
 
     /**
-     * Asignaturas de la clave: la clave se compara con las vigentes del período (se guardan con hash).
+     * Asignaturas que el estudiante puede inscribir (RF29, ADR-050): las del plan de su carrera activa con la
+     * paridad del ciclo en curso (ciclo I: ciclos impares del plan; ciclo II: pares). Cada fila trae cuántos grupos
+     * abiertos tiene en el período, si tiene clave vigente y si ya está inscrito.
      *
-     * @return array{asignatura: object, secciones: Collection<int, object>}
+     * @return Collection<int, object>
      */
-    public function seccionesPorClave(User $estudiante, string $clave): array
+    public function materiasInscribibles(User $estudiante): Collection
+    {
+        $this->alcance->exigir($estudiante, 'matricula.automatricular');
+        $periodo = PeriodoService::activoId();
+        $plan = DB::table('student_careers')->where('student_id', $estudiante->id)->where('status', 'active')->value('study_plan_id');
+        if ($periodo === null || $plan === null) {
+            return collect();
+        }
+        $paridad = PeriodoService::ciclo($periodo) === 2 ? 0 : 1;
+
+        $abiertas = DB::table('sections')->where('period_id', $periodo)->where('status', 'open')
+            ->groupBy('subject_id')->selectRaw('subject_id, count(*) as total')->pluck('total', 'subject_id');
+        $conClave = $this->clavesVigentes($periodo)->pluck('subject_id')->map(fn ($id) => (int) $id)->all();
+        $inscritas = DB::table('enrollments')->where('student_id', $estudiante->id)->where('period_id', $periodo)->where('status', 'active')
+            ->pluck('subject_id')->map(fn ($id) => (int) $id)->all();
+
+        return DB::table('career_subjects')->join('subjects', 'subjects.id', '=', 'career_subjects.subject_id')
+            ->where('career_subjects.study_plan_id', $plan)->where('subjects.is_active', true)
+            ->whereRaw('career_subjects.cycle % 2 = ?', [$paridad])
+            ->orderBy('career_subjects.cycle')->orderBy('subjects.code')
+            ->get(['subjects.id', 'subjects.code', 'subjects.name', 'subjects.credits', 'career_subjects.cycle'])
+            ->each(function (object $m) use ($abiertas, $conClave, $inscritas): void {
+                $m->id = (int) $m->id;
+                $m->cycle = (int) $m->cycle;
+                $m->secciones = (int) ($abiertas[$m->id] ?? 0);
+                $m->tiene_clave = in_array($m->id, $conClave, true);
+                $m->inscrito = in_array($m->id, $inscritas, true);
+            });
+    }
+
+    /**
+     * Detalle de una materia inscribible: descripción y grupos abiertos con su cupo, choque, horario y docente.
+     * Una asignatura fuera de su carrera y ciclo da 404.
+     *
+     * @return array{asignatura: object, secciones: Collection<int, object>, inscrito: bool, tiene_clave: bool}
+     */
+    public function detalleMateria(User $estudiante, int $asignaturaId): array
+    {
+        $materia = $this->materiasInscribibles($estudiante)->firstWhere('id', $asignaturaId) ?? abort(404);
+        $asignatura = DB::table('subjects')->where('id', $asignaturaId)->first(['id', 'code', 'name', 'credits', 'description']);
+        $asignatura->cycle = $materia->cycle;
+
+        return [
+            'asignatura' => $asignatura,
+            'secciones' => $this->seccionesAbiertas($estudiante, $asignaturaId, (int) PeriodoService::activoId()),
+            'inscrito' => $materia->inscrito,
+            'tiene_clave' => $materia->tiene_clave,
+        ];
+    }
+
+    /**
+     * El estudiante se inscribe en una materia de su carrera y ciclo con la clave de esa asignatura y elige el grupo.
+     * La clave se compara solo con la vigente de la asignatura (se guarda con hash); 5 fallos bloquean 15 minutos.
+     */
+    public function automatricular(User $estudiante, int $asignaturaId, string $clave, int $seccionId): int
     {
         $this->alcance->exigir($estudiante, 'matricula.automatricular');
         $limite = 'automatricula:'.$estudiante->id;
         if (RateLimiter::tooManyAttempts($limite, self::CLAVES_FALLIDAS)) {
             throw ValidationException::withMessages(['clave' => __('Demasiados intentos con claves no válidas. Intente de nuevo en :min minutos.', ['min' => (int) ceil(RateLimiter::availableIn($limite) / 60)])]);
         }
-        $periodo = PeriodoService::activoId();
-        $plan = DB::table('student_careers')->where('student_id', $estudiante->id)->where('status', 'active')->value('study_plan_id');
+        if (! $this->materiasInscribibles($estudiante)->contains('id', $asignaturaId)) {
+            throw ValidationException::withMessages(['clave' => __('La materia no corresponde a su carrera y ciclo.')]);
+        }
+        $periodo = (int) PeriodoService::activoId();
 
-        $candidatas = DB::table('enrollment_keys')->join('subjects', 'subjects.id', '=', 'enrollment_keys.subject_id')
-            ->join('career_subjects', fn ($j) => $j->on('career_subjects.subject_id', '=', 'subjects.id')->where('career_subjects.study_plan_id', $plan))
-            ->where('enrollment_keys.period_id', $periodo)->where('enrollment_keys.is_active', true)
-            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', now()))
-            ->get(['enrollment_keys.key_hash', 'subjects.id', 'subjects.code', 'subjects.name']);
-        $asignatura = $candidatas->first(fn ($k) => Hash::check(trim($clave), $k->key_hash));
-
-        if ($asignatura === null) {
+        $vigente = $this->clavesVigentes($periodo)->where('subject_id', $asignaturaId)->first(['key_hash']);
+        if ($vigente === null || ! Hash::check(trim($clave), $vigente->key_hash)) {
             RateLimiter::hit($limite, self::BLOQUEO_SEGUNDOS);
-            throw ValidationException::withMessages(['clave' => __('La clave no es válida, venció o no corresponde a una materia de su carrera.')]);
+            throw ValidationException::withMessages(['clave' => __('La clave no es válida o venció.')]);
         }
         RateLimiter::clear($limite);
 
-        $secciones = DB::table('sections')->where('period_id', $periodo)->where('subject_id', $asignatura->id)->where('status', 'open')
-            ->select('id', 'code', 'max_capacity', DB::raw("(select count(*) from enrollments e where e.section_id = sections.id and e.status = 'active') as inscritos"))
-            ->orderBy('code')->get()
-            ->map(function ($s) use ($estudiante) {
-                $s->llena = (int) $s->inscritos >= (int) $s->max_capacity;
-                $s->choque = $this->horarios->chocaEstudiante($estudiante->id, (int) $s->id);
-                $s->horario = DB::table('section_schedules')->leftJoin('classrooms', 'classrooms.id', '=', 'section_schedules.classroom_id')
-                    ->where('section_id', $s->id)->orderBy('weekday')->get(['weekday', 'start_time', 'end_time', 'classrooms.code as aula']);
-
-                return $s;
-            });
-
-        return ['asignatura' => $asignatura, 'secciones' => $secciones];
-    }
-
-    public function automatricular(User $estudiante, string $clave, int $seccionId): int
-    {
-        $opciones = $this->seccionesPorClave($estudiante, $clave);
-        if (! $opciones['secciones']->contains('id', $seccionId)) {
+        if (! DB::table('sections')->where('id', $seccionId)->where('period_id', $periodo)->where('subject_id', $asignaturaId)->where('status', 'open')->exists()) {
             throw ValidationException::withMessages(['seccion' => __('Elija una de las secciones de la materia.')]);
         }
 
@@ -144,21 +180,24 @@ class MatriculaService
     }
 
     /**
-     * Claves vigentes por asignatura del período (Coordinador, su carrera).
+     * Claves vigentes por asignatura del período (Coordinador, sus carreras; Jefe, su departamento).
      *
      * @return Collection<int, object>
      */
     public function claves(User $actor, string $buscar = ''): Collection
     {
-        $this->alcance->exigir($actor, 'matricula.claves.gestionar');
+        $alcance = $this->alcance->exigir($actor, 'matricula.claves.gestionar');
         $periodo = PeriodoService::activoId();
         $buscar = Busqueda::fragmento($buscar);
+        $ambito = $alcance === 'D'
+            ? DB::table('subjects')->whereIn('department_id', $this->alcance->departamentos($actor))->select('id')
+            : DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
+                ->whereIn('study_plans.career_id', $this->alcance->carreras($actor))->select('career_subjects.subject_id');
 
         return DB::table('subjects')
             ->when($buscar !== '%%', fn ($q) => $q->where(fn ($q) => $q->whereRaw("lower(subjects.code) like ? escape '\\'", [$buscar])
                 ->orWhereRaw("lower(subjects.name) like ? escape '\\'", [$buscar])))
-            ->whereIn('subjects.id', DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
-                ->whereIn('study_plans.career_id', $this->alcance->carreras($actor))->select('career_subjects.subject_id'))
+            ->whereIn('subjects.id', $ambito)
             ->leftJoin('enrollment_keys as k', fn ($j) => $j->on('k.subject_id', '=', 'subjects.id')->where('k.period_id', $periodo)->where('k.is_active', true))
             ->select('subjects.id', 'subjects.code', 'subjects.name', 'k.id as clave_id', 'k.valid_until', 'k.updated_at as generada',
                 DB::raw('(select count(*) from enrollments e where e.subject_id = subjects.id and e.period_id = '.(int) $periodo." and e.status = 'active' and e.enrolled_via = 'key') as por_clave"),
@@ -167,25 +206,47 @@ class MatriculaService
     }
 
     /**
-     * Genera (o cambia) la clave de una asignatura. Devuelve la clave en claro una sola vez: se guarda con hash.
+     * Pone (o cambia) la clave de una asignatura: la escrita a mano o una generada. La anterior deja de funcionar.
+     * Devuelve la clave en claro una sola vez: se guarda con hash.
      */
-    public function generarClave(User $actor, int $asignaturaId, ?string $vence = null): string
+    public function generarClave(User $actor, int $asignaturaId, ?string $vence = null, ?string $clave = null): string
     {
         $this->alcance->exigir($actor, 'matricula.claves.gestionar');
         if (! $this->claves($actor)->contains('id', $asignaturaId)) {
             throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
         }
-        $periodo = PeriodoService::activoId();
-        $codigo = DB::table('subjects')->where('id', $asignaturaId)->value('code');
-        $clave = $codigo.'-'.Str::upper(Str::random(5));
+        $periodo = (int) PeriodoService::activoId();
+        $clave = $clave !== null && trim($clave) !== ''
+            ? trim($clave)
+            : DB::table('subjects')->where('id', $asignaturaId)->value('code').'-'.Str::upper(Str::random(5));
 
-        DbContext::run(function () use ($asignaturaId, $periodo, $clave, $vence) {
-            DB::table('enrollment_keys')->where('subject_id', $asignaturaId)->where('period_id', $periodo)->where('is_active', true)->update(['is_active' => false, 'updated_at' => now()]);
-            DB::table('enrollment_keys')->insert(['subject_id' => $asignaturaId, 'period_id' => $periodo, 'key_hash' => Hash::make($clave),
-                'valid_until' => $vence ? $vence.' 23:59:59' : null, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
-        }, 'enrollment_key.generated');
+        DbContext::run(fn () => $this->guardarClave($asignaturaId, $periodo, Hash::make($clave), $vence), 'enrollment_key.generated');
 
         return $clave;
+    }
+
+    /**
+     * Pone la misma clave en todas las asignaturas del ámbito (ADR-050). Se calcula un solo hash y se repite por
+     * asignatura, así se mantiene una clave activa por asignatura y período. Devuelve cuántas asignaturas cambió.
+     */
+    public function aplicarClaveATodas(User $actor, string $clave, ?string $vence = null): int
+    {
+        $this->alcance->exigir($actor, 'matricula.claves.gestionar');
+        $clave = trim($clave);
+        if ($clave === '') {
+            throw ValidationException::withMessages(['clave' => __('Escriba la clave que se aplicará a todas las asignaturas.')]);
+        }
+        $asignaturas = $this->claves($actor)->pluck('id')->map(fn ($id) => (int) $id);
+        $periodo = (int) PeriodoService::activoId();
+        $hash = Hash::make($clave);
+
+        DbContext::run(function () use ($asignaturas, $periodo, $hash, $vence): void {
+            foreach ($asignaturas as $asignaturaId) {
+                $this->guardarClave($asignaturaId, $periodo, $hash, $vence);
+            }
+        }, 'enrollment_key.generated');
+
+        return $asignaturas->count();
     }
 
     public function desactivarClave(User $actor, int $asignaturaId): void
@@ -357,6 +418,44 @@ class MatriculaService
         MatriculaCambiada::dispatch($id, 'inscrita', (string) Str::ulid());
 
         return $id;
+    }
+
+    /**
+     * Claves activas y vigentes del período (sin vencer).
+     */
+    private function clavesVigentes(int $periodoId): Builder
+    {
+        return DB::table('enrollment_keys')->where('period_id', $periodoId)->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', now()));
+    }
+
+    /**
+     * Grupos abiertos de la asignatura en el período, con cupo, choque con el horario del estudiante, horario y docente.
+     *
+     * @return Collection<int, object>
+     */
+    private function seccionesAbiertas(User $estudiante, int $asignaturaId, int $periodoId): Collection
+    {
+        return DB::table('sections')->where('period_id', $periodoId)->where('subject_id', $asignaturaId)->where('status', 'open')
+            ->select('id', 'code', 'max_capacity', DB::raw("(select count(*) from enrollments e where e.section_id = sections.id and e.status = 'active') as inscritos"),
+                DB::raw("(select users.first_name || ' ' || users.last_name from teaching_assignments t join users on users.id = t.teacher_id where t.section_id = sections.id and t.is_responsible = true and t.ended_at is null limit 1) as docente"))
+            ->orderBy('code')->get()
+            ->each(function (object $s) use ($estudiante): void {
+                $s->llena = (int) $s->inscritos >= (int) $s->max_capacity;
+                $s->choque = $this->horarios->chocaEstudiante($estudiante->id, (int) $s->id);
+                $s->horario = DB::table('section_schedules')->leftJoin('classrooms', 'classrooms.id', '=', 'section_schedules.classroom_id')
+                    ->where('section_id', $s->id)->orderBy('weekday')->get(['weekday', 'start_time', 'end_time', 'classrooms.code as aula']);
+            });
+    }
+
+    /**
+     * Desactiva la clave activa de la asignatura en el período y guarda la nueva (ya con hash). Va dentro de DbContext::run().
+     */
+    private function guardarClave(int $asignaturaId, int $periodoId, string $hash, ?string $vence): void
+    {
+        DB::table('enrollment_keys')->where('subject_id', $asignaturaId)->where('period_id', $periodoId)->where('is_active', true)->update(['is_active' => false, 'updated_at' => now()]);
+        DB::table('enrollment_keys')->insert(['subject_id' => $asignaturaId, 'period_id' => $periodoId, 'key_hash' => $hash,
+            'valid_until' => $vence ? $vence.' 23:59:59' : null, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
     }
 
     private function matriculaPropia(User $estudiante, int $matriculaId): object

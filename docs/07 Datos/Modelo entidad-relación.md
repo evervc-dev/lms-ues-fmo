@@ -243,6 +243,7 @@ erDiagram
     bigint id PK
     citext code UK
     varchar name
+    text description "written by its teachers (ADR-050)"
     smallint credits
     bigint department_id FK
     boolean is_active

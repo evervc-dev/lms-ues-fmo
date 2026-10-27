@@ -3,6 +3,7 @@
 use App\Modules\Academica\Livewire\CargaAcademica;
 use App\Modules\Academica\Livewire\Catalogo;
 use App\Modules\Academica\Livewire\ClavesMatricula;
+use App\Modules\Academica\Livewire\InscripcionDetalle;
 use App\Modules\Academica\Livewire\Matricula;
 use App\Modules\Academica\Livewire\MisMaterias;
 use App\Modules\Academica\Livewire\PeriodoDetalle;
@@ -28,6 +29,18 @@ function grupoDos(array $e, string $inicio = '13:00', string $fin = '14:40'): in
         DB::table('section_schedules')->insert(['section_id' => $id, 'period_id' => $e['periodo'], 'weekday' => 1, 'start_time' => $inicio, 'end_time' => $fin, 'created_at' => now(), 'updated_at' => now()]);
 
         return $id;
+    });
+}
+
+/**
+ * PRN115 pasa al ciclo 2 del plan y el estudiante del escenario queda retirado de ella: así la puede inscribir con clave
+ * en 2026-II (ciclo II, solo ciclos pares; ADR-050).
+ */
+function prnInscribible(array $e): void
+{
+    DbContext::system(function () use ($e): void {
+        DB::table('career_subjects')->where('study_plan_id', $e['plan'])->where('subject_id', $e['prn'])->update(['cycle' => 2]);
+        DB::table('enrollments')->where('id', $e['matricula'])->update(['status' => 'withdrawn']);
     });
 }
 
@@ -154,32 +167,35 @@ describe('matrícula (RF09, RF29)', function () {
 
     it('lets a student enroll with the subject key', function () {
         $e = escenario();
-        DbContext::system(fn () => DB::table('enrollments')->where('id', $e['matricula'])->update(['status' => 'withdrawn']));
+        prnInscribible($e);
         actingAs($e['coordinador']);
         $clave = Livewire::test(ClavesMatricula::class)->call('generar', $e['prn'])->get('claveNueva');
 
         actingAs($e['estudiante']);
-        Livewire::test(MisMaterias::class)->set('clave', 'CLAVE-FALSA')->call('buscarClave')->assertHasErrors(['clave']);
-        Livewire::test(MisMaterias::class)->set('clave', $clave)->call('buscarClave')->assertHasNoErrors()
-            ->set('seccionElegida', $e['seccion'])->call('inscribirme')->assertHasNoErrors();
+        Livewire::test(InscripcionDetalle::class, ['asignatura' => $e['prn']])
+            ->set('seccionElegida', $e['seccion'])->set('clave', 'CLAVE-FALSA')->call('inscribirme')->assertHasErrors(['clave'])
+            ->set('clave', $clave)->call('inscribirme')->assertHasNoErrors();
 
         expect(DB::table('enrollments')->where('student_id', $e['estudiante']->id)->where('status', 'active')->value('enrolled_via'))->toBe('key');
     });
 
     it('CP-RF29-05 bloquea la auto-matrícula 15 minutos tras 5 claves fallidas', function () {
         $e = escenario();
+        prnInscribible($e);
         actingAs($e['coordinador']);
         $clave = Livewire::test(ClavesMatricula::class)->call('generar', $e['prn'])->get('claveNueva');
         actingAs($e['estudiante']);
         $matricula = app(MatriculaService::class);
 
         foreach (range(1, 5) as $intento) {
-            expect(fn () => $matricula->seccionesPorClave($e['estudiante'], 'CLAVE-FALSA'))->toThrow(ValidationException::class, 'no es válida');
+            expect(fn () => $matricula->automatricular($e['estudiante'], $e['prn'], 'CLAVE-FALSA', $e['seccion']))->toThrow(ValidationException::class, 'no es válida');
         }
-        expect(fn () => $matricula->seccionesPorClave($e['estudiante'], $clave))->toThrow(ValidationException::class, 'Demasiados intentos');
+        expect(fn () => $matricula->automatricular($e['estudiante'], $e['prn'], $clave, $e['seccion']))->toThrow(ValidationException::class, 'Demasiados intentos');
 
         $this->travel(16)->minutes();
-        expect($matricula->seccionesPorClave($e['estudiante'], $clave)['asignatura']->code)->toBe('PRN115');
+        $matricula->automatricular($e['estudiante'], $e['prn'], $clave, $e['seccion']);
+
+        expect(DB::table('enrollments')->where('student_id', $e['estudiante']->id)->where('section_id', $e['seccion'])->where('status', 'active')->value('enrolled_via'))->toBe('key');
     });
 
     it('CP-RF09-07 recibe la solicitud de cambio de grupo dentro del plazo y la rechaza fuera de él', function () {
