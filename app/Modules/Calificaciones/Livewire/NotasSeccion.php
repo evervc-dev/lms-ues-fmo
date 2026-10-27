@@ -4,11 +4,13 @@ namespace App\Modules\Calificaciones\Livewire;
 
 use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Support\Alcance;
+use App\Support\Exportacion;
 use App\Support\Navegacion\PaginaDeSeccion;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Vista de sección › Notas (RF17, RF18, maqueta 20): libro de calificaciones del docente, lectura y
@@ -33,6 +35,28 @@ class NotasSeccion extends Component
         } catch (ValidationException $e) {
             $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
         }
+    }
+
+    /**
+     * El libro a Excel, PDF o CSV (RF17, ADR-049). El permiso y el alcance los exige `libroExportable()`:
+     * el estudiante, con alcance P, recibe 403 igual que en la pantalla.
+     */
+    public function exportar(string $formato, CalificacionService $calificaciones): StreamedResponse
+    {
+        $libro = $calificaciones->libroExportable(auth()->user(), $this->seccionId());
+        $nombre = 'notas-'.Exportacion::nombre($libro['titulo']);
+
+        return match ($formato) {
+            'xlsx' => Exportacion::xlsx($nombre.'.xlsx', $libro['columnas'], $libro['filas'], titulo: $libro['titulo']),
+            'pdf' => Exportacion::pdf($nombre.'.pdf', 'exportaciones.tabla', [
+                'titulo' => __('Libro de calificaciones'),
+                'subtitulo' => $libro['titulo'],
+                'columnas' => $libro['columnas'],
+                'filas' => $libro['filas'],
+                'desdeColumna' => 2,
+            ], orientacion: 'landscape'),
+            default => Exportacion::csv($nombre.'.csv', $libro['columnas'], $libro['filas']),
+        };
     }
 
     public function abrirCorreccion(int $nota): void

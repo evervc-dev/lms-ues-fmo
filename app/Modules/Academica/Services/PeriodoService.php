@@ -47,6 +47,45 @@ class PeriodoService
     /**
      * @return array<string, mixed>
      */
+    /**
+     * El histórico del período como tabla plana, para exportarlo (RF06, ADR-049): una fila por departamento
+     * con sus secciones, su matrícula y su autorización de cierre.
+     *
+     * @return array{columnas: array<int, string>, filas: array<int, array<int, string|int|null>>, titulo: string, subtitulo: string}
+     */
+    public function detalleExportable(User $actor, int $periodoId): array
+    {
+        $detalle = $this->detalle($actor, $periodoId);
+        $periodo = $detalle['periodo'];
+
+        $matriculaPorDepartamento = DB::table('enrollments as e')->join('sections as s', 's.id', '=', 'e.section_id')
+            ->join('subjects as su', 'su.id', '=', 's.subject_id')
+            ->where('e.period_id', $periodoId)->where('e.status', 'active')
+            ->groupBy('su.department_id')->selectRaw('su.department_id as department_id, count(*) as total')->pluck('total', 'department_id');
+
+        $fecha = fn (?string $f) => $f === null ? null : Carbon::parse($f)->timezone('America/El_Salvador')->format('d/m/Y H:i');
+
+        return [
+            'columnas' => [__('Código'), __('Departamento'), __('Secciones'), __('Matrículas'), __('Cierre autorizado'), __('Autorizó')],
+            'filas' => $detalle['cierres']->map(fn (object $c) => [
+                $c->code,
+                $c->name,
+                $c->secciones,
+                (int) ($matriculaPorDepartamento[$c->id] ?? 0),
+                $fecha($c->authorized_at) ?? __('Sin autorizar'),
+                $c->autorizo,
+            ])->values()->all(),
+            'titulo' => __('Período :nombre', ['nombre' => $periodo->name]),
+            'subtitulo' => __(':inicio – :fin · :estado · :s secciones · :m matrículas', [
+                'inicio' => Carbon::parse($periodo->start_date)->format('d/m/Y'),
+                'fin' => Carbon::parse($periodo->end_date)->format('d/m/Y'),
+                'estado' => __(self::ESTADOS[$periodo->status] ?? $periodo->status),
+                's' => $detalle['secciones'],
+                'm' => $detalle['matriculas'],
+            ]),
+        ];
+    }
+
     public function detalle(User $actor, int $periodoId): array
     {
         $this->alcance->exigir($actor, 'periodos.gestionar');

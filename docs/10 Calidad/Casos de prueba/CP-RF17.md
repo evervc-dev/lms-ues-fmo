@@ -4,7 +4,7 @@ rf: "[[RF17]]"
 nombre: Gestión de calificaciones y progreso académico
 prioridad: Alta
 nivel: feature
-casos: 11
+casos: 12
 estado: pendiente
 ---
 
@@ -25,5 +25,6 @@ Casos derivados de los criterios de aceptación de [[RF17]]. Nivel: **feature**.
 | CP-RF17-09 | **Dado** un estudiante, **cuando** consulta su boleta, **entonces** la ve por cómputo y también **por unidad** (actividades ligadas a una unidad). | automatizado |
 | CP-RF17-10 | **Dado** una evaluación con calificación anónima, **entonces** los nombres se revelan al publicar las notas. | automatizado |
 | CP-RF17-11 | **Dado** el cierre del período, **entonces** las notas pasan por el acta de la sección ([[RF34]]). | pendiente |
+| CP-RF17-12 | **Dado** el libro de calificaciones, **cuando** se exporta, **entonces** sale en Excel, PDF y CSV, con una columna por actividad y la nota final; el estudiante matriculado recibe 403 ([[ADR-049 Exportación a Excel y PDF]]). | pasa |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF17-01 …')`.

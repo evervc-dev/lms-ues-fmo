@@ -20,6 +20,19 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-25 · RF17, RF33, RF06, RF25 · Exportación a Excel y PDF
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** pendiente de registrar
+- **Hecho:** el libro de calificaciones, el panel de desempeño docente, el período y los reportes se exportan a **Excel, PDF y CSV**. `App\Support\Exportacion` concentra los tres formatos y `<x-ui.exportar>` es el botón único; los PDF usan una hoja común con el membrete de la facultad, la fecha, quién lo generó y el número de página. Auditoría y Diagnóstico pasan a Excel + CSV.
+- **CP cubiertos:** CP-RF17-12, CP-RF33-05, CP-RF06-06, CP-RF25-03 y CP-RF05-08, todos nuevos.
+- **Decisiones (usuario, 25/10/2026):** [[ADR-049 Exportación a Excel y PDF]], **pendiente de aceptar**.
+  - **`openspout/openspout` en vez de `maatwebsite/excel`:** escribe `.xlsx` en streaming y no arrastra PhpSpreadsheet, que es pesado para producir tablas sin fórmulas. Supera a [[ADR-016 Paquetes]] en la escritura de Excel.
+  - **`barryvdh/laravel-dompdf` se instala por fin.** Ya estaba elegido en [[ADR-016 Paquetes]] desde el 10/10 y nunca se había usado; es, de hecho, lo que pidieron con nombre en [[Entrevista E3]] y [[Entrevista E7]] («descarga de calificaciones en PDF para publicarlas»). Nadie pidió `.xlsx`: se agrega porque lo nombran los RF.
+  - **El PDF no se ofrece donde la exportación puede traer miles de filas** (Auditoría, Diagnóstico: hasta 10 000). CSV y Excel se escriben en streaming; dompdf arma el documento entero en memoria. Un acta de cuarenta estudiantes es su caso; diez mil eventos de auditoría, no.
+- **Hallazgo de implementación:** Livewire solo reconoce como descarga un `StreamedResponse` o un `BinaryFileResponse`. Con la respuesta normal de dompdf intentaba meter el PDF dentro del JSON de la respuesta y fallaba con «Malformed UTF-8 characters». Las tres exportaciones devuelven `StreamedResponse`.
+- **Pendiente:** los «gráficos» que menciona [[RF25]] siguen sin resolver: se exporta la tabla, no la gráfica. Y `spatie/laravel-backup` es lo último de [[ADR-016 Paquetes]] sin instalar ni superar.
+
+
 ### 2026-10-25 · RF04 · ADR-048 aceptada: la importación lee Excel
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** pendiente de registrar

@@ -4,7 +4,7 @@ rf: "[[RF05]]"
 nombre: Auditoría y trazabilidad de acciones
 prioridad: Alta
 nivel: feature
-casos: 7
+casos: 8
 estado: automatizado
 ---
 
@@ -21,5 +21,6 @@ Casos derivados de los criterios de aceptación de [[RF05]]. Nivel: **feature**.
 | CP-RF05-05 | **Dado** un registro de auditoría, **entonces** nadie puede editarlo ni eliminarlo, tampoco el Administrador ([[RNF02]]). | automatizado |
 | CP-RF05-06 | **Dado** la pantalla de Auditoría, **entonces** la consulta no cuenta las filas para paginar (`simplePaginate`) y la lista de entidades del filtro no se vuelve a calcular en cada render. | pasa |
 | CP-RF05-07 | **Dado** la tabla `audit_logs`, **entonces** existe un índice por `occurred_at`, que es el orden con el que la lee la pantalla. | pasa |
+| CP-RF05-08 | **Dado** la auditoría, **cuando** se exporta, **entonces** sale en Excel y CSV; **no** se ofrece PDF, porque la exportación llega a 10 000 filas y dompdf las armaría todas en memoria ([[ADR-049 Exportación a Excel y PDF]]). | pasa |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF05-01 …')`.

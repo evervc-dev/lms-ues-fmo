@@ -75,6 +75,42 @@ class CalificacionService
     }
 
     /**
+     * El libro como tabla plana, para exportarlo a Excel, PDF o CSV (RF17, ADR-049). Una columna por
+     * actividad, agrupadas por cómputo, más la nota final; el mismo contenido que la pantalla.
+     *
+     * @return array{columnas: array<int, string>, filas: array<int, array<int, string|float|null>>, titulo: string}
+     */
+    public function libroExportable(User $usuario, int $seccionId): array
+    {
+        $libro = $this->libro($usuario, $seccionId);
+        $seccion = DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
+            ->where('sections.id', $seccionId)->first(['subjects.code', 'subjects.name', 'sections.code as grupo']) ?? abort(404);
+
+        $items = $libro['computos']->flatMap(fn (object $computo) => $computo->items->map(fn (object $item) => [
+            'id' => (int) $item->id,
+            'encabezado' => $computo->name.' · '.$item->title,
+        ]));
+
+        $columnas = array_merge(
+            [__('Carné'), __('Estudiante')],
+            $items->pluck('encabezado')->all(),
+            [__('Nota final')],
+        );
+
+        $filas = $libro['filas']->map(fn (object $f) => array_merge(
+            [$f->student_code ?? '', trim($f->last_name.', '.$f->first_name)],
+            $items->map(fn (array $item) => ($nota = $f->notas->get($item['id'])) ? (float) $nota->score : null)->all(),
+            [$f->final],
+        ))->values()->all();
+
+        return [
+            'columnas' => $columnas,
+            'filas' => $filas,
+            'titulo' => $seccion->code.' · '.$seccion->grupo.' — '.$seccion->name,
+        ];
+    }
+
+    /**
      * Boleta del estudiante en una sección (RF17): por cómputo y por unidad, solo con notas publicadas.
      *
      * @return array{computos: Collection<int, object>, notas: Collection<int, object>, final: float, porUnidad: Collection<string, float>}

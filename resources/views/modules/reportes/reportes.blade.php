@@ -1,7 +1,7 @@
 {{-- Reportes (RF25, maqueta 47). --}}
 <div class="flex flex-col gap-5">
     <x-ui.encabezado :titulo="__('Reportes')" :subtitulo="__('Datos del período en curso dentro de su alcance. Exporte a CSV (se abre en Excel); Excel nativo y PDF llegan con sus librerías.')">
-        <x-slot:acciones><x-ui.button variante="secundario" icono="arrow-up-tray" wire:click="exportar">{{ __('Exportar CSV') }}</x-ui.button></x-slot:acciones>
+        <x-slot:acciones><x-ui.exportar /></x-slot:acciones>
     </x-ui.encabezado>
 
     <x-ui.tabs :pestanas="collect($tipos)->map(fn ($t, $k) => ['etiqueta' => __($t), 'url' => route('reportes', ['tipo' => $k]), 'activa' => $k === $tipo])->values()->all()" />

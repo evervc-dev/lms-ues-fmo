@@ -41,6 +41,7 @@
                     <x-ui.button tamano="sm" variante="secundario" icono="inbox-stack" :href="route('secciones.mensajes.crear', ['seccion' => $seccion])">{{ __('Mensajear a estudiantes que…') }}</x-ui.button>
                 @endif
                 @if ($gestiona)<x-ui.button tamano="sm" variante="secundario" :href="route('secciones.acta', ['seccion' => $seccion])">{{ __('Acta') }}</x-ui.button>@endif
+                <x-ui.exportar tamano="sm" />
             </x-slot:acciones>
             <div class="overflow-x-auto">
                 <table class="min-w-full text-sm">

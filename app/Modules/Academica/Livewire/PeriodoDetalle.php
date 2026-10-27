@@ -3,11 +3,13 @@
 namespace App\Modules\Academica\Livewire;
 
 use App\Modules\Academica\Services\PeriodoService;
+use App\Support\Exportacion;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Detalle del período (RF06, RF34): etapas, cómputos y cierres departamentales.
@@ -22,6 +24,21 @@ class PeriodoDetalle extends Component
     public function mount(int $periodo): void
     {
         $this->periodoId = $periodo;
+    }
+
+    /**
+     * El histórico del período a Excel, PDF o CSV (RF06, ADR-049). El permiso lo exige `detalle()`.
+     */
+    public function exportar(string $formato, PeriodoService $periodos): StreamedResponse
+    {
+        $detalle = $periodos->detalleExportable(auth()->user(), $this->periodoId);
+        $nombre = 'periodo-'.Exportacion::nombre($detalle['titulo']);
+
+        return match ($formato) {
+            'xlsx' => Exportacion::xlsx($nombre.'.xlsx', $detalle['columnas'], $detalle['filas'], titulo: $detalle['titulo']),
+            'pdf' => Exportacion::pdf($nombre.'.pdf', 'exportaciones.tabla', $detalle + ['desdeColumna' => 2]),
+            default => Exportacion::csv($nombre.'.csv', $detalle['columnas'], $detalle['filas']),
+        };
     }
 
     public function avanzar(PeriodoService $periodos): void

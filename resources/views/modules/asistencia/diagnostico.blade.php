@@ -1,7 +1,7 @@
 {{-- Diagnóstico de asistencia (RF20, maqueta 31). --}}
 <div class="flex flex-col gap-5 lg:h-full">
     <x-ui.encabezado :titulo="__('Diagnóstico de asistencia')" :subtitulo="__('Cada intento de marcación con su motivo exacto y la distancia al área. Solo lectura: no se puede cambiar la asistencia desde aquí.')">
-        <x-slot:acciones><x-ui.button variante="secundario" icono="arrow-up-tray" wire:click="exportar">{{ __('Exportar CSV') }}</x-ui.button></x-slot:acciones>
+        <x-slot:acciones><x-ui.exportar :pdf="false" /></x-slot:acciones>
     </x-ui.encabezado>
 
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

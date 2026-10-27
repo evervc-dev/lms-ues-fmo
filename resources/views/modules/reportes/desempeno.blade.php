@@ -12,7 +12,7 @@
                 <option value="last_name">{{ __('Ordenar por nombre') }}</option><option value="puntualidad">{{ __('Puntualidad') }}</option><option value="recursos">{{ __('Recursos') }}</option>
                 <option value="revisionHoras">{{ __('Tiempo de revisión') }}</option><option value="publicadas">{{ __('Notas publicadas') }}</option>
             </x-ui.select>
-            <x-ui.button variante="secundario" icono="arrow-up-tray" wire:click="exportar">{{ __('Exportar CSV') }}</x-ui.button>
+            <x-ui.exportar />
         </x-slot:acciones>
     </x-ui.encabezado>
 

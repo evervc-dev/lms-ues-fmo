@@ -179,7 +179,7 @@ it('CP-RF25-01 limits a teacher report to their own sections and exports it as C
     $e = escenario();
     actingAs($e['docente']);
 
-    Livewire::test(Reportes::class)->assertSee('PRN115')->assertDontSee('MAT115')->call('exportar')->assertFileDownloaded('reporte-asistencia-'.now()->format('Y-m-d').'.csv');
+    Livewire::test(Reportes::class)->assertSee('PRN115')->assertDontSee('MAT115')->call('exportar', 'csv')->assertFileDownloaded('reporte-asistencia-'.now()->format('Y-m-d').'.csv');
 });
 
 it('CP-RF33-01 shows the department head the teacher performance of their department', function () {
