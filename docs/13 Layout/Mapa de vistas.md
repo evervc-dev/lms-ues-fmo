@@ -36,7 +36,8 @@ Referencia para desarrollo: cada vista con su **ruta**, **layout**, **componente
 |---|---|---|---|---|---|---|
 | Escanear QR | `/asistencia/escanear` | App | `asistencia.escanear` | `asistencia.marcar` | Est (M) | [[RF20]], [[RF28]] |
 | Mis materias | `/materias` | App | `academica.mis-materias` | `contenidos.ver` | Est (M) | [[RF18]], [[RF24]] |
-| Inscribirme con clave (modal) | `/materias` | App | `academica.inscribirme-con-clave` | `matricula.automatricular` | Est (P) | [[RF29]] |
+| Inscripción de materias | `/inscripcion` | App | `academica.inscripcion` | `matricula.automatricular` | Est (P) | [[RF29]], [[ADR-050 Inscripción por catálogo y claves compartidas]] |
+| Materia (descripción, grupos e «Inscribirme con clave») | `/inscripcion/{asignatura}` | App | `academica.inscripcion-detalle` | `matricula.automatricular` | Est (P) | [[RF29]] |
 | Solicitar cambio de grupo (modal) | `/secciones/{seccion}` | App | `academica.solicitar-cambio-grupo` | `matricula.solicitar-cambio` | Est (P) | [[RF09]] |
 | Mis notas | `/mis-notas` | App | `calificaciones.mis-notas` | `calificaciones.ver` | Est (P) | [[RF17]] |
 | Mi asistencia | `/mi-asistencia` | App | `asistencia.mi-asistencia` | `asistencia.ver` | Est (P) | [[RF22]] |

@@ -32,6 +32,25 @@ class PeriodoService
     }
 
     /**
+     * Ciclo del año del período (ADR-050): 1 o 2. Toma el mes central entre el inicio y el fin (2026-II empieza el
+     * 27/07 pero es ciclo II); si ese mes es igual o posterior a `ciclo_ii_mes_inicio` (8 por defecto) es el ciclo II.
+     * Sin período (por defecto, el activo) devuelve 1.
+     */
+    public static function ciclo(?int $periodoId = null): int
+    {
+        $periodoId ??= self::activoId();
+        $periodo = $periodoId === null ? null : DB::table('academic_periods')->where('id', $periodoId)->first(['start_date', 'end_date']);
+        if ($periodo === null) {
+            return 1;
+        }
+        $inicio = Carbon::parse($periodo->start_date)->startOfDay();
+        $medio = $inicio->copy()->addDays(intdiv((int) abs($inicio->diffInDays(Carbon::parse($periodo->end_date)->startOfDay())), 2));
+        $mesCicloII = (int) (json_decode((string) DB::table('system_settings')->where('key', 'ciclo_ii_mes_inicio')->value('value'), true) ?? 8);
+
+        return $medio->month >= $mesCicloII ? 2 : 1;
+    }
+
+    /**
      * @return Collection<int, object>
      */
     public function listar(User $actor): Collection

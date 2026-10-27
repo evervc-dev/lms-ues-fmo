@@ -65,6 +65,7 @@ class BaseSystemSeeder extends Seeder
             'trash_retention_days' => [30, 'Días en la papelera antes de purgar'],
             'qr_token_retention_days' => [7, 'Días que se conservan los tokens QR vencidos'],
             'group_change_weeks_default' => [3, 'Semanas para solicitar cambio de grupo'],
+            'ciclo_ii_mes_inicio' => [8, 'Mes en que empieza el ciclo II del año; los meses anteriores son del ciclo I'],
             'grade_review_days' => [5, 'Días para solicitar la revisión de una nota publicada (RF35)'],
             'quiz_review_delay_minutes' => [10, 'Minutos tras el cierre de un cuestionario para mostrar la corrección y aceptar solicitudes de revisión (RF16, RF35)'],
         ];

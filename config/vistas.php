@@ -29,6 +29,8 @@ return [
 
     // Estudiante
     'asistencia.escanear' => ['uri' => '/asistencia/escanear', 'permiso' => 'asistencia.marcar', 'titulo' => 'Escanear QR', 'modulo' => 'Asistencia', 'rf' => ['RF20', 'RF28'], 'op' => 451, 'maqueta' => '04 Escanear QR (móvil)'],
+    'inscripcion' => ['uri' => '/inscripcion', 'permiso' => 'matricula.automatricular', 'titulo' => 'Inscripción de materias', 'modulo' => 'Academica', 'rf' => ['RF29'], 'op' => 495],
+    'inscripcion.show' => ['uri' => '/inscripcion/{asignatura}', 'permiso' => 'matricula.automatricular', 'titulo' => 'Materia', 'modulo' => 'Academica', 'rf' => ['RF29'], 'op' => 495, 'migas' => ['inscripcion']],
     'materias' => ['uri' => '/materias', 'permiso' => 'matricula.automatricular', 'titulo' => 'Mis materias', 'modulo' => 'Academica', 'rf' => ['RF18', 'RF29'], 'op' => 495, 'maqueta' => '05 Mis materias'],
     'mis-notas' => ['uri' => '/mis-notas', 'permiso' => 'calificaciones.ver', 'titulo' => 'Mis notas', 'modulo' => 'Calificaciones', 'rf' => ['RF17'], 'op' => 439, 'maqueta' => '11 Mis notas'],
     'mi-asistencia' => ['uri' => '/mi-asistencia', 'permiso' => 'asistencia.marcar', 'titulo' => 'Mi asistencia', 'modulo' => 'Asistencia', 'rf' => ['RF22'], 'op' => 459, 'maqueta' => '13 Mi asistencia'],

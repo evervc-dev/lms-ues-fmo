@@ -40,15 +40,16 @@ function matriculaEstudianteNuevo(array $e): int
 }
 
 /**
- * Una asignatura de ISI (Plan 25) con una sección abierta los lunes a la hora indicada.
+ * Una asignatura de ISI (Plan 25) con una sección abierta los lunes a la hora indicada. Va en el ciclo 2 del plan
+ * por defecto: el período del escenario (2026-II) es ciclo II, y solo se inscriben las de ciclo par (ADR-050).
  *
  * @return array{asignatura: int, seccion: int}
  */
-function matriculaOtraMateria(array $e, string $codigo, string $inicio, string $fin, int $cupo = 40): array
+function matriculaOtraMateria(array $e, string $codigo, string $inicio, string $fin, int $cupo = 40, int $ciclo = 2): array
 {
-    return DbContext::system(function () use ($e, $codigo, $inicio, $fin, $cupo) {
+    return DbContext::system(function () use ($e, $codigo, $inicio, $fin, $cupo, $ciclo) {
         $asignatura = DB::table('subjects')->insertGetId(['code' => $codigo, 'name' => 'Materia '.$codigo, 'credits' => 4, 'department_id' => $e['dia'], 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('career_subjects')->insert(['study_plan_id' => $e['plan'], 'subject_id' => $asignatura, 'cycle' => 1]);
+        DB::table('career_subjects')->insert(['study_plan_id' => $e['plan'], 'subject_id' => $asignatura, 'cycle' => $ciclo]);
         $seccion = DB::table('sections')->insertGetId(['ulid' => (string) str()->ulid(), 'period_id' => $e['periodo'], 'subject_id' => $asignatura, 'code' => '01',
             'max_capacity' => $cupo, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('section_schedules')->insert(['section_id' => $seccion, 'period_id' => $e['periodo'], 'weekday' => 1, 'start_time' => $inicio, 'end_time' => $fin,
@@ -58,12 +59,22 @@ function matriculaOtraMateria(array $e, string $codigo, string $inicio, string $
     });
 }
 
-/** Clave vigente de una asignatura, generada por el Coordinador. */
-function matriculaClave(array $e, int $asignatura): string
+/** Clave vigente de una asignatura, generada por el Coordinador (o por quien se indique). */
+function matriculaClave(array $e, int $asignatura, string $rol = 'coordinador'): string
 {
-    actingAs($e['coordinador']);
+    actingAs($e[$rol]);
 
-    return matricula()->generarClave($e['coordinador'], $asignatura);
+    return matricula()->generarClave($e[$rol], $asignatura);
+}
+
+/** Un Jefe del departamento indicado (p. ej. DCNM, ajeno a las asignaturas de ISI). */
+function matriculaJefeDe(int $departamento): User
+{
+    $jefe = usuarioCon('jefe_departamento');
+    DbContext::system(fn () => DB::table('department_heads')->insert(['user_id' => $jefe->id, 'department_id' => $departamento, 'valid_from' => '2025-01-01',
+        'created_at' => now(), 'updated_at' => now()]));
+
+    return $jefe;
 }
 
 it('CP-RF09-02 rechaza la sección que choca en horario con otra matrícula activa del estudiante', function () {
@@ -125,11 +136,12 @@ it('CP-RF29-02 informa que ninguna sección tiene cupo o que chocan, y no matric
     $clave = matriculaClave($e, $llena['asignatura']);
     actingAs($e['estudiante']);
 
-    $opciones = matricula()->seccionesPorClave($e['estudiante'], $clave)['secciones']->keyBy('id');
+    $opciones = matricula()->detalleMateria($e['estudiante'], $llena['asignatura'])['secciones']->keyBy('id');
 
     expect($opciones[$llena['seccion']]->llena)->toBeTrue()
         ->and($opciones[$choca]->choque)->toBe('PRN115 · 01')
-        ->and(fn () => matricula()->automatricular($e['estudiante'], $clave, $choca))->toThrow(ValidationException::class, 'Choca con el horario');
+        ->and(fn () => matricula()->automatricular($e['estudiante'], $llena['asignatura'], $clave, $llena['seccion']))->toThrow(ValidationException::class, 'La sección está llena.')
+        ->and(fn () => matricula()->automatricular($e['estudiante'], $llena['asignatura'], $clave, $choca))->toThrow(ValidationException::class, 'Choca con el horario');
 
     expect(DB::table('enrollments')->where('student_id', $e['estudiante']->id)->where('subject_id', $llena['asignatura'])->exists())->toBeFalse();
 });
@@ -142,36 +154,42 @@ it('CP-RF29-04 rechaza la sección llena aunque la clave sea correcta', function
     $clave = matriculaClave($e, $materia['asignatura']);
     actingAs($e['estudiante']);
 
-    expect(fn () => matricula()->automatricular($e['estudiante'], $clave, $materia['seccion']))->toThrow(ValidationException::class, 'La sección está llena.');
+    expect(fn () => matricula()->automatricular($e['estudiante'], $materia['asignatura'], $clave, $materia['seccion']))->toThrow(ValidationException::class, 'La sección está llena.');
 
     expect(DB::table('enrollments')->where('section_id', $materia['seccion'])->count())->toBe(1);
 });
 
-it('CP-RF29-06 la clave anterior deja de funcionar cuando el Coordinador la cambia o la desactiva', function () {
+it('CP-RF29-06 la clave anterior deja de funcionar cuando el Coordinador o el Jefe la cambia o la desactiva', function (string $rol) {
     $e = escenario();
     $materia = matriculaOtraMateria($e, 'BDD115', '13:00', '14:40');
-    $anterior = matriculaClave($e, $materia['asignatura']);
-    $nueva = matriculaClave($e, $materia['asignatura']);
+    $anterior = matriculaClave($e, $materia['asignatura'], $rol);
+    $nueva = matriculaClave($e, $materia['asignatura'], $rol);
     actingAs($e['estudiante']);
 
-    expect(fn () => matricula()->seccionesPorClave($e['estudiante'], $anterior))->toThrow(ValidationException::class, 'no es válida')
-        ->and(matricula()->seccionesPorClave($e['estudiante'], $nueva)['asignatura']->code)->toBe('BDD115');
+    // Con una clave válida y un grupo de otra materia, la clave se acepta y solo se rechaza el grupo: no matricula.
+    expect(fn () => matricula()->automatricular($e['estudiante'], $materia['asignatura'], $anterior, $materia['seccion']))->toThrow(ValidationException::class, 'La clave no es válida o venció.')
+        ->and(fn () => matricula()->automatricular($e['estudiante'], $materia['asignatura'], $nueva, $e['otra']))->toThrow(ValidationException::class, 'Elija una de las secciones de la materia.');
 
-    actingAs($e['coordinador']);
-    matricula()->desactivarClave($e['coordinador'], $materia['asignatura']);
+    actingAs($e[$rol]);
+    matricula()->desactivarClave($e[$rol], $materia['asignatura']);
     actingAs($e['estudiante']);
 
-    expect(fn () => matricula()->seccionesPorClave($e['estudiante'], $nueva))->toThrow(ValidationException::class, 'no es válida');
-});
+    expect(fn () => matricula()->automatricular($e['estudiante'], $materia['asignatura'], $nueva, $materia['seccion']))->toThrow(ValidationException::class, 'La clave no es válida o venció.');
 
-it('CP-RF29-06 solo el Coordinador de la carrera gestiona las claves', function (string $rol) {
+    expect(DB::table('enrollments')->where('subject_id', $materia['asignatura'])->exists())->toBeFalse();
+})->with(['coordinador', 'jefe']);
+
+it('CP-RF29-06 el Docente, el Estudiante y el Jefe de otro departamento no gestionan las claves', function (string $rol) {
     $e = escenario();
     $materia = matriculaOtraMateria($e, 'BDD115', '13:00', '14:40');
+    $actor = $rol === 'jefe ajeno' ? matriculaJefeDe($e['dcnm']) : $e[$rol];
+    actingAs($actor);
 
-    expect(fn () => matricula()->generarClave($e[$rol], $materia['asignatura']))->toThrow(AuthorizationException::class);
+    expect(fn () => matricula()->generarClave($actor, $materia['asignatura']))->toThrow(AuthorizationException::class)
+        ->and(fn () => matricula()->desactivarClave($actor, $materia['asignatura']))->toThrow(AuthorizationException::class);
 
     expect(DB::table('enrollment_keys')->count())->toBe(0);
-})->with(['docente', 'estudiante']);
+})->with(['docente', 'estudiante', 'jefe ajeno']);
 
 /**
  * Comprueba que al estudiante le llegó el aviso enrollment.changed con ese texto y que a nadie más del escenario.
@@ -233,10 +251,10 @@ it('CP-RF29-01 con la clave ve las secciones con cupo y sin choque, elige una y 
     $clave = matriculaClave($e, $materia['asignatura']);
     actingAs($e['estudiante']);
 
-    $opcion = matricula()->seccionesPorClave($e['estudiante'], $clave)['secciones']->sole();
+    $opcion = matricula()->detalleMateria($e['estudiante'], $materia['asignatura'])['secciones']->sole();
     expect($opcion->id)->toBe($materia['seccion'])->and($opcion->llena)->toBeFalse()->and($opcion->choque)->toBeNull();
 
-    matricula()->automatricular($e['estudiante'], $clave, $materia['seccion']);
+    matricula()->automatricular($e['estudiante'], $materia['asignatura'], $clave, $materia['seccion']);
 
     expect(DB::table('enrollments')->where('student_id', $e['estudiante']->id)->where('section_id', $materia['seccion'])->value('enrolled_via'))->toBe('key');
     matriculaAvisoA($e, $e['estudiante']->id, 'Matrícula: BDD115-01', 'quedó registrada');
@@ -285,7 +303,7 @@ it('CP-RF29-07 busca una asignatura en las claves y limpia el filtro', function 
         ->assertSee($asignatura->code)
         ->set('buscar', 'zzz-no-existe')
         ->assertDontSee($asignatura->code)
-        ->assertSee('Ninguna asignatura de su carrera coincide con esa búsqueda.')
+        ->assertSee('Ninguna asignatura de su ámbito coincide con esa búsqueda.')
         ->set('buscar', $asignatura->code)
         ->assertSee($asignatura->code)
         ->call('limpiar')

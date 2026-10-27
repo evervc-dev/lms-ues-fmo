@@ -5,6 +5,7 @@ namespace App\Modules\Academica\Services;
 use App\Models\User;
 use App\Support\Alcance;
 use App\Support\DbContext;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -135,6 +136,34 @@ class CatalogoService
 
         DbContext::run(fn () => DB::table('subjects')->where('id', $id)->update(['is_active' => $activa, 'updated_at' => now()]),
             $activa ? 'subject.activated' : 'subject.deactivated');
+    }
+
+    /**
+     * Descripción de la materia que ve el estudiante al inscribirse (RF29, ADR-050), en texto plano.
+     * La edita el Administrador (asignaturas.gestionar, G) o el docente (contenidos.gestionar, S) que tiene un grupo
+     * vigente de la asignatura en el período activo. Si varios docentes la dictan, la comparten.
+     *
+     * @throws AuthorizationException
+     */
+    public function editarDescripcion(User $actor, int $asignaturaId, ?string $descripcion): void
+    {
+        $esAdministrador = $this->alcance->de($actor, 'asignaturas.gestionar') === 'G';
+        $esSuDocente = $this->alcance->de($actor, 'contenidos.gestionar') !== null
+            && DB::table('teaching_assignments')->join('sections', 'sections.id', '=', 'teaching_assignments.section_id')
+                ->where('teaching_assignments.teacher_id', $actor->id)->whereNull('teaching_assignments.ended_at')
+                ->where('sections.subject_id', $asignaturaId)->where('sections.period_id', PeriodoService::activoId())->exists();
+        if (! $esAdministrador && ! $esSuDocente) {
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+        }
+        DB::table('subjects')->where('id', $asignaturaId)->exists() || abort(404);
+
+        $descripcion = trim((string) $descripcion);
+        if (mb_strlen($descripcion) > 2000) {
+            throw ValidationException::withMessages(['descripcion' => __('La descripción admite como máximo 2000 caracteres.')]);
+        }
+
+        DbContext::run(fn () => DB::table('subjects')->where('id', $asignaturaId)
+            ->update(['description' => $descripcion === '' ? null : $descripcion, 'updated_at' => now()]), 'subject.description_updated');
     }
 
     public function guardarAula(User $actor, string $codigo, int $capacidad): void
