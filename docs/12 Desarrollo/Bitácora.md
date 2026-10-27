@@ -20,6 +20,17 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-27 · RF29 · Fecha límite de inscripción y prórrogas
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#493
+- **Hecho:** la matrícula tiene **fecha límite por período y departamento** (`enrollment_deadlines`) y **prórrogas por estudiante** (`enrollment_extensions`), ambas auditadas con triggers. «Matrícula · Plazos» (`/matricula/plazos`) fija la fecha, prorroga el departamento y otorga prórrogas. El control vive en el camino común de `MatriculaService`, así que vencido el plazo no inscribe nadie —ni con clave ni manualmente— sin prórroga; la página de inscripción y la de matrícula muestran la fecha que rige.
+- **CP cubiertos:** CP-RF29-14 a 20, todos nuevos (37 pruebas en `tests/Feature/Academica/PlazoMatriculaTest.php`).
+- **Decisiones (usuario, 26/10/2026):** [[ADR-051 Fecha límite de inscripción por departamento]], **aceptada el 27/10/2026**.
+  - **Manda el departamento de la carrera del estudiante**, no el de la asignatura, para que todas sus materias cierren el mismo día.
+  - **Sin fecha fijada** rige el inicio del período + `enrollment_deadline_weeks_default` (2 semanas), como ya hacía `group_change_weeks`.
+  - **La prórroga del departamento es solo del Jefe** y conserva la fecha original en `deadline`; la prórroga por estudiante la dan el Jefe y el Coordinador. Las dos exigen motivo.
+- **Pendiente:** la auditoría de `enrollment_extensions` queda con `department_id` NULL porque `fn_audit_department` no la resuelve, así que por ahora solo la ve el Administrador. `larastan/larastan` sigue sin estar en `require-dev`, así que `composer check` no puede correr Larastan.
+
 ### 2026-10-26 · RF29 · Inscripción de materias por catálogo y claves compartidas
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#493

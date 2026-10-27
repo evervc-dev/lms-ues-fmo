@@ -280,6 +280,24 @@ erDiagram
     timestamptz valid_until
     boolean is_active
   }
+  enrollment_deadlines {
+    bigint id PK
+    bigint period_id FK
+    bigint department_id FK "student's career department (ADR-051)"
+    date deadline
+    date extended_until "department extension"
+    text extension_reason
+    bigint set_by FK
+    bigint extended_by FK
+  }
+  enrollment_extensions {
+    bigint id PK
+    bigint period_id FK
+    bigint student_id FK
+    date until "per-student extension"
+    text reason
+    bigint granted_by FK
+  }
   section_schedules {
     bigint id PK
     bigint section_id FK
@@ -349,6 +367,10 @@ erDiagram
   subjects ||--o{ sections : "taught as"
   subjects ||--o{ enrollment_keys : "key per period"
   academic_periods ||--o{ enrollment_keys : scopes
+  academic_periods ||--o{ enrollment_deadlines : "deadline per department"
+  departments ||--o{ enrollment_deadlines : sets
+  academic_periods ||--o{ enrollment_extensions : scopes
+  users ||--o{ enrollment_extensions : "extension for student"
   sections ||--o{ section_schedules : has
   classrooms ||--o{ section_schedules : hosts
   sections ||--o{ teaching_assignments : "taught by"
@@ -967,6 +989,8 @@ erDiagram
 | Sin choques de **aula** | `EXCLUDE USING gist (period_id WITH =, classroom_id WITH =, weekday WITH =, tsrange(...) WITH &&)` con `btree_gist` | [[RF08]] |
 | Sin choques de **docente** | En el Service, dentro de la transacción de asignación (cruza tablas) | [[RF08]] |
 | Una clave activa por asignatura y período | `UNIQUE (subject_id, period_id) WHERE is_active` en `enrollment_keys` | [[RF29]] |
+| Una fecha límite por período y departamento; la prórroga es posterior a la fecha | `UNIQUE (period_id, department_id)` y `CHECK (extended_until IS NULL OR extended_until > deadline)` en `enrollment_deadlines` | [[RF29]], [[ADR-051 Fecha límite de inscripción por departamento]] |
+| Una prórroga por período y estudiante | `UNIQUE (period_id, student_id)` en `enrollment_extensions` | [[RF29]], [[ADR-051 Fecha límite de inscripción por departamento]] |
 | Un acta por sección; un cierre por departamento y período | `UNIQUE (section_id)` en `grade_sheets`; `UNIQUE (period_id, department_id)` en `department_closures` | [[RF34]] |
 | Cerrar el período | El Service exige que todos los departamentos con secciones tengan `department_closures` | [[RF34]] |
 | Una matrícula activa por estudiante, materia y período | `UNIQUE (student_id, period_id, subject_id) WHERE status = 'active'` | [[RF09]] |

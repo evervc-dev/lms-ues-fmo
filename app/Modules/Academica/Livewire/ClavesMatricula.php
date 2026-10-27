@@ -78,11 +78,12 @@ class ClavesMatricula extends Component
     {
         return $this->pagina('modules.academica.claves', [
             'claves' => $matricula->claves(auth()->user(), $this->buscar),
-            'pestanas' => [
+            'pestanas' => array_values(array_filter([
                 ['etiqueta' => __('Estudiantes'), 'url' => route('matricula'), 'activa' => false],
                 ['etiqueta' => __('Claves por asignatura'), 'url' => route('matricula.claves'), 'activa' => true],
                 ['etiqueta' => __('Solicitudes de cambio de grupo'), 'url' => route('matricula.solicitudes'), 'activa' => false],
-            ],
+                auth()->user()->hasAnyPermission(['matricula.plazo.gestionar', 'matricula.prorroga.otorgar']) ? ['etiqueta' => __('Plazos'), 'url' => route('matricula.plazos'), 'activa' => false] : null,
+            ])),
         ]);
     }
 }

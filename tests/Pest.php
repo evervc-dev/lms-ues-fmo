@@ -73,6 +73,7 @@ function usuarioCon(string ...$roles): User
  * Escenario académico mínimo y coherente para probar vistas con alcance:
  * DIA → ISI (Plan 25) → PRN115 en 2026-II activo → sección 01 con docente, coordinador de ISI,
  * jefe de DIA y un estudiante matriculado. Otra sección (MAT115 · DCNM) queda fuera del alcance de todos.
+ * DIA y DCNM tienen la fecha límite de inscripción (RF29) en el fin del período, el 11/12/2026.
  *
  * @return array<string, mixed>
  */
@@ -112,6 +113,10 @@ function escenario(): array
         $db::table('student_profiles')->insert($t(['user_id' => $estudiante->id, 'student_code' => 'GS21004']));
         $db::table('student_careers')->insert($t(['student_id' => $estudiante->id, 'career_id' => $isi, 'study_plan_id' => $plan, 'current_cycle' => 1, 'status' => 'active']));
         $matricula = $db::table('enrollments')->insertGetId($t(['student_id' => $estudiante->id, 'section_id' => $seccion, 'period_id' => $periodo, 'subject_id' => $prn, 'status' => 'active', 'enrolled_via' => 'key', 'enrolled_by' => $estudiante->id]));
+        // RF29 (ADR-051): el plazo por defecto (inicio + 2 semanas) ya venció; se fija una fecha lejana para que las pruebas no caduquen.
+        foreach ([$dia, $dcnm] as $departamento) {
+            $db::table('enrollment_deadlines')->insert($t(['period_id' => $periodo, 'department_id' => $departamento, 'deadline' => '2099-12-31', 'set_by' => $administrador->id]));
+        }
 
         return compact('docente', 'coordinador', 'jefe', 'estudiante', 'administrador', 'soporte', 'dia', 'dcnm', 'isi', 'plan', 'periodo', 'prn', 'mat', 'aula', 'seccion', 'ulid', 'otra', 'otraUlid', 'matricula');
     });

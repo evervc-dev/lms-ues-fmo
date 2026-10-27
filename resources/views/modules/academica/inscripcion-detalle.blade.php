@@ -9,9 +9,15 @@
             @if ($inscrito)<x-ui.badge color="verde">{{ __('Inscrito') }}</x-ui.badge>@endif
         </div>
         <x-slot:acciones>
-            <x-ui.button icono="user-plus" x-on:click="$dispatch('abrir-modal', 'inscribirme')" :disabled="$inscrito || ! $tiene_clave || $secciones->isEmpty()">{{ __('Inscribirme con clave') }}</x-ui.button>
+            <x-ui.button icono="user-plus" x-on:click="$dispatch('abrir-modal', 'inscribirme')" :disabled="$inscrito || ! $tiene_clave || $secciones->isEmpty() || $plazo['vencido']">{{ __('Inscribirme con clave') }}</x-ui.button>
         </x-slot:acciones>
     </x-ui.encabezado>
+
+    @if ($plazo['vencido'])
+        <x-ui.alert tipo="aviso">{{ __('El plazo de inscripción terminó el :fecha. Si necesita inscribirse, pida una prórroga a su coordinador.', ['fecha' => $plazo['fecha']->format('d/m/Y')]) }}</x-ui.alert>
+    @else
+        <x-ui.alert tipo="info">{{ __('Inscripción abierta hasta el :fecha.', ['fecha' => $plazo['fecha']->format('d/m/Y')]) }}</x-ui.alert>
+    @endif
 
     @if ($inscrito)
         <x-ui.alert tipo="info">{{ __('Ya está inscrito en esta materia en el período en curso. La encuentra en «Mis materias».') }}</x-ui.alert>
@@ -58,7 +64,7 @@
         </x-ui.table>
     </x-ui.card>
 
-    @if (! $inscrito && $tiene_clave && $secciones->isNotEmpty())
+    @if (! $inscrito && $tiene_clave && $secciones->isNotEmpty() && ! $plazo['vencido'])
         <x-ui.modal nombre="inscribirme" :titulo="__('Inscribirme con clave')">
             <form wire:submit="inscribirme" id="form-inscribirme" class="flex flex-col gap-4">
                 <div>

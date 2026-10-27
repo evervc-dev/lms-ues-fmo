@@ -24,6 +24,7 @@ use Illuminate\Validation\ValidationException;
  * Jefe (D) y Administrador (G) inscriben; el estudiante elige una materia de su carrera y ciclo y se
  * automatricula con la clave de esa asignatura, que ponen el Coordinador (C) y el Jefe (D).
  * Retirar exige motivo y lo hacen Coordinador, Jefe y Administrador.
+ * Toda inscripción nueva respeta la fecha límite del departamento de la carrera del estudiante (ADR-051).
  */
 class MatriculaService
 {
@@ -33,6 +34,9 @@ class MatriculaService
     public const BLOQUEO_SEGUNDOS = 900;
 
     private const VIA = ['G' => 'admin', 'D' => 'head', 'C' => 'coordinator', 'S' => 'teacher'];
+
+    /** Semanas desde el inicio del período si falta system_settings.enrollment_deadline_weeks_default (ADR-051). */
+    public const SEMANAS_PLAZO = 2;
 
     public function __construct(private Alcance $alcance, private HorarioService $horarios) {}
 
@@ -260,6 +264,183 @@ class MatriculaService
     }
 
     /**
+     * Plazo efectivo de inscripción del estudiante (RF29, ADR-051): la mayor entre la fecha del departamento de su
+     * carrera activa (o, sin ella, inicio del período + N semanas), la prórroga del Jefe a ese departamento y la
+     * prórroga personal. Vale hasta el final de ese día. Sin período en curso no hay plazo que vencer.
+     *
+     * @return array{fecha: Carbon, vencido: bool, origen: string}
+     */
+    public function plazoDe(int $estudianteId, ?int $periodoId = null): array
+    {
+        $periodoId ??= PeriodoService::activoId();
+        if ($periodoId === null) {
+            return ['fecha' => now()->endOfDay(), 'vencido' => false, 'origen' => 'defecto'];
+        }
+        $departamento = DB::table('student_careers')->join('careers', 'careers.id', '=', 'student_careers.career_id')
+            ->where('student_careers.student_id', $estudianteId)->where('student_careers.status', 'active')
+            ->orderBy('student_careers.id')->value('careers.department_id');
+        $plazo = $this->reglaDepartamento($periodoId, $departamento === null ? null : (int) $departamento);
+
+        $personal = DB::table('enrollment_extensions')->where('period_id', $periodoId)->where('student_id', $estudianteId)->value('until');
+        if ($personal !== null && Carbon::parse($personal)->endOfDay()->gt($plazo['fecha'])) {
+            $plazo = ['fecha' => Carbon::parse($personal)->endOfDay(), 'origen' => 'prorroga-estudiante'];
+        }
+
+        return $plazo + ['vencido' => now()->gt($plazo['fecha'])];
+    }
+
+    /**
+     * Fecha límite de cada departamento del ámbito en el período en curso: la fijada (o null), la de por defecto,
+     * la prórroga del Jefe y la que rige hoy (Administrador G, Jefe D, Coordinador C: departamentos de sus carreras).
+     *
+     * @return Collection<int, object>
+     */
+    public function plazos(User $actor): Collection
+    {
+        $departamentos = $this->departamentosDelAmbito($actor, 'matricula.plazo.gestionar');
+        $periodo = PeriodoService::activoId();
+        if ($periodo === null) {
+            return collect();
+        }
+        $porDefecto = $this->plazoPorDefecto($periodo);
+        $filas = DB::table('enrollment_deadlines')->where('period_id', $periodo)->get()->keyBy('department_id');
+
+        return DB::table('departments')->when($departamentos !== null, fn ($q) => $q->whereIn('id', $departamentos))
+            ->orderBy('name')->get(['id', 'name'])
+            ->map(function (object $d) use ($periodo, $porDefecto, $filas): object {
+                $fila = $filas[$d->id] ?? null;
+                $rige = $this->reglaDepartamento($periodo, (int) $d->id)['fecha'];
+
+                return (object) [
+                    'id' => (int) $d->id,
+                    'name' => $d->name,
+                    'deadline' => $fila ? Carbon::parse($fila->deadline) : null,
+                    'por_defecto' => $porDefecto,
+                    'extended_until' => $fila?->extended_until ? Carbon::parse($fila->extended_until) : null,
+                    'extension_reason' => $fila?->extension_reason,
+                    'rige' => $rige,
+                    'vencido' => now()->gt($rige),
+                ];
+            });
+    }
+
+    /**
+     * Fija (o cambia) la fecha límite del departamento en el período en curso. Si hay una prórroga, la fecha debe
+     * quedar antes de ella (CHECK enrollment_deadlines_extension).
+     */
+    public function fijarPlazo(User $actor, int $departamentoId, string $fecha): void
+    {
+        $this->exigirDepartamento($actor, 'matricula.plazo.gestionar', $departamentoId);
+        $periodo = $this->periodoEnCurso('fecha');
+        $fecha = Carbon::parse($fecha)->toDateString();
+        $fila = DB::table('enrollment_deadlines')->where('period_id', $periodo)->where('department_id', $departamentoId)->first();
+        if ($fila?->extended_until !== null && $fecha >= Carbon::parse($fila->extended_until)->toDateString()) {
+            throw ValidationException::withMessages(['fecha' => __('La fecha debe ser anterior a la prórroga vigente, que termina el :fecha.', ['fecha' => Carbon::parse($fila->extended_until)->format('d/m/Y')])]);
+        }
+
+        DbContext::run(function () use ($fila, $periodo, $departamentoId, $fecha, $actor): void {
+            if ($fila !== null) {
+                DB::table('enrollment_deadlines')->where('id', $fila->id)->update(['deadline' => $fecha, 'set_by' => $actor->id, 'updated_at' => now()]);
+
+                return;
+            }
+            DB::table('enrollment_deadlines')->insert(['period_id' => $periodo, 'department_id' => $departamentoId, 'deadline' => $fecha,
+                'set_by' => $actor->id, 'created_at' => now(), 'updated_at' => now()]);
+        }, 'enrollment_deadline.set');
+    }
+
+    /**
+     * Prórroga del Jefe a todo su departamento, con motivo: guarda la nueva fecha y conserva la original. Debe ser
+     * posterior a la que rige hoy; sin fila del departamento se crea con la fecha por defecto.
+     */
+    public function prorrogarDepartamento(User $actor, int $departamentoId, string $hasta, string $motivo): void
+    {
+        $this->exigirDepartamento($actor, 'matricula.plazo.prorrogar', $departamentoId);
+        $periodo = $this->periodoEnCurso('hasta');
+        if (trim($motivo) === '') {
+            throw ValidationException::withMessages(['motivo' => __('Indique el motivo de la prórroga.')]);
+        }
+        $rige = $this->reglaDepartamento($periodo, $departamentoId)['fecha'];
+        $hasta = Carbon::parse($hasta)->endOfDay();
+        if (! $hasta->gt($rige)) {
+            throw ValidationException::withMessages(['hasta' => __('La prórroga debe terminar después del :fecha, la fecha que rige hoy.', ['fecha' => $rige->format('d/m/Y')])]);
+        }
+        $fila = DB::table('enrollment_deadlines')->where('period_id', $periodo)->where('department_id', $departamentoId)->first();
+        $cambios = ['extended_until' => $hasta->toDateString(), 'extension_reason' => trim($motivo), 'extended_by' => $actor->id, 'updated_at' => now()];
+
+        DbContext::run(function () use ($fila, $periodo, $departamentoId, $cambios, $actor): void {
+            if ($fila !== null) {
+                DB::table('enrollment_deadlines')->where('id', $fila->id)->update($cambios);
+
+                return;
+            }
+            DB::table('enrollment_deadlines')->insert($cambios + ['period_id' => $periodo, 'department_id' => $departamentoId,
+                'deadline' => $this->plazoPorDefecto($periodo)->toDateString(), 'set_by' => $actor->id, 'created_at' => now()]);
+        }, 'enrollment_deadline.extended', trim($motivo));
+    }
+
+    /**
+     * Prórrogas por estudiante del período en curso, de los estudiantes de su ámbito (Jefe D, Coordinador C).
+     *
+     * @return Collection<int, object>
+     */
+    public function prorrogas(User $actor, string $buscar = ''): Collection
+    {
+        $this->alcance->exigir($actor, 'matricula.prorroga.otorgar');
+        $periodo = PeriodoService::activoId();
+        if ($periodo === null) {
+            return collect();
+        }
+        $buscar = Busqueda::fragmento($buscar);
+        $consulta = DB::table('enrollment_extensions as x')->join('users', 'users.id', '=', 'x.student_id')
+            ->join('users as otorgante', 'otorgante.id', '=', 'x.granted_by')
+            ->where('x.period_id', $periodo)
+            ->when($buscar !== '%%', fn ($q) => $q->where(fn ($q) => $q->whereRaw("lower(users.institutional_email) like ? escape '\\'", [$buscar])
+                ->orWhereRaw("lower(users.first_name || ' ' || users.last_name) like ? escape '\\'", [$buscar])))
+            ->orderBy('users.last_name')->orderBy('users.first_name')
+            ->select('x.id', 'x.student_id', 'x.until', 'x.reason', 'x.updated_at', 'users.first_name', 'users.last_name', 'users.institutional_email',
+                DB::raw("otorgante.first_name || ' ' || otorgante.last_name as otorgada_por"));
+
+        return $this->alcance->estudiantes($consulta, $actor, 'matricula.prorroga.otorgar', 'x.student_id')->get()
+            ->each(function (object $p): void {
+                $p->until = Carbon::parse($p->until);
+                $p->vigente = now()->lte($p->until->copy()->endOfDay());
+            });
+    }
+
+    /**
+     * Prórroga personal de inscripción, con motivo: una por período y estudiante (si ya existe, se actualiza).
+     */
+    public function prorrogarEstudiante(User $actor, int $estudianteId, string $hasta, string $motivo): void
+    {
+        $this->alcance->exigir($actor, 'matricula.prorroga.otorgar');
+        $enAmbito = $this->alcance->estudiantes(DB::table('users')->join('student_careers', 'student_careers.student_id', '=', 'users.id')
+            ->where('users.id', $estudianteId)->where('student_careers.status', 'active'), $actor, 'matricula.prorroga.otorgar')->exists();
+        if (! $enAmbito) {
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+        }
+        $periodo = $this->periodoEnCurso('hasta');
+        if (trim($motivo) === '') {
+            throw ValidationException::withMessages(['motivo' => __('Indique el motivo de la prórroga.')]);
+        }
+        $hasta = Carbon::parse($hasta)->startOfDay();
+        if ($hasta->lt(today())) {
+            throw ValidationException::withMessages(['hasta' => __('La prórroga no puede terminar antes de hoy.')]);
+        }
+        $cambios = ['until' => $hasta->toDateString(), 'reason' => trim($motivo), 'granted_by' => $actor->id, 'updated_at' => now()];
+
+        DbContext::run(function () use ($periodo, $estudianteId, $cambios): void {
+            $existe = DB::table('enrollment_extensions')->where('period_id', $periodo)->where('student_id', $estudianteId);
+            if ($existe->exists()) {
+                $existe->update($cambios);
+
+                return;
+            }
+            DB::table('enrollment_extensions')->insert($cambios + ['period_id' => $periodo, 'student_id' => $estudianteId, 'created_at' => now()]);
+        }, 'enrollment_extension.granted', trim($motivo));
+    }
+
+    /**
      * Solicitudes de cambio de grupo de la carrera (o todas).
      *
      * @return Collection<int, object>
@@ -398,6 +579,11 @@ class MatriculaService
     {
         DB::table('sections')->where('id', $seccionId)->exists() || abort(404);
 
+        $plazo = $this->plazoDe($estudianteId);
+        if ($plazo['vencido']) {
+            throw ValidationException::withMessages(['plazo' => __('El plazo de inscripción terminó el :fecha.', ['fecha' => $plazo['fecha']->format('d/m/Y')])]);
+        }
+
         // La sección queda bloqueada mientras se revisan el cupo y los choques: dos inscripciones al último cupo
         // esperan en fila y la segunda ya la encuentra llena (RF09).
         $id = (int) DbContext::run(function () use ($estudianteId, $seccionId, $via, $actorId) {
@@ -418,6 +604,67 @@ class MatriculaService
         MatriculaCambiada::dispatch($id, 'inscrita', (string) Str::ulid());
 
         return $id;
+    }
+
+    /**
+     * Fecha que rige para el departamento en el período, sin la prórroga personal: la fijada (o, sin fila, la de
+     * por defecto) o la prórroga del Jefe si es posterior.
+     *
+     * @return array{fecha: Carbon, origen: string}
+     */
+    private function reglaDepartamento(int $periodoId, ?int $departamentoId): array
+    {
+        $fila = $departamentoId === null ? null
+            : DB::table('enrollment_deadlines')->where('period_id', $periodoId)->where('department_id', $departamentoId)->first(['deadline', 'extended_until']);
+        $plazo = $fila === null
+            ? ['fecha' => $this->plazoPorDefecto($periodoId), 'origen' => 'defecto']
+            : ['fecha' => Carbon::parse($fila->deadline)->endOfDay(), 'origen' => 'departamento'];
+        if ($fila?->extended_until !== null && Carbon::parse($fila->extended_until)->endOfDay()->gt($plazo['fecha'])) {
+            $plazo = ['fecha' => Carbon::parse($fila->extended_until)->endOfDay(), 'origen' => 'prorroga-departamento'];
+        }
+
+        return $plazo;
+    }
+
+    /**
+     * Inicio del período + system_settings.enrollment_deadline_weeks_default semanas (2 si falta), hasta el final del día.
+     */
+    private function plazoPorDefecto(int $periodoId): Carbon
+    {
+        $inicio = DB::table('academic_periods')->where('id', $periodoId)->value('start_date') ?? abort(404);
+        $semanas = json_decode((string) DB::table('system_settings')->where('key', 'enrollment_deadline_weeks_default')->value('value'), true);
+
+        return Carbon::parse($inicio)->addWeeks(is_numeric($semanas) ? (int) $semanas : self::SEMANAS_PLAZO)->endOfDay();
+    }
+
+    /**
+     * Departamentos sobre los que el usuario actúa con el permiso: null = todos (G); Jefe, los que dirige (D);
+     * Coordinador, los de las carreras que coordina (C).
+     *
+     * @return array<int, int>|null
+     */
+    private function departamentosDelAmbito(User $actor, string $permiso): ?array
+    {
+        return match ($this->alcance->exigir($actor, $permiso)) {
+            'G' => null,
+            'D' => $this->alcance->departamentos($actor),
+            'C' => DB::table('careers')->whereIn('id', $this->alcance->carreras($actor))->distinct()->pluck('department_id')->map(fn ($id) => (int) $id)->all(),
+            default => [],
+        };
+    }
+
+    private function exigirDepartamento(User $actor, string $permiso, int $departamentoId): void
+    {
+        $departamentos = $this->departamentosDelAmbito($actor, $permiso);
+        if ($departamentos !== null && ! in_array($departamentoId, $departamentos, true)) {
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+        }
+        DB::table('departments')->where('id', $departamentoId)->exists() || abort(404);
+    }
+
+    private function periodoEnCurso(string $campo): int
+    {
+        return PeriodoService::activoId() ?? throw ValidationException::withMessages([$campo => __('No hay un período en curso.')]);
     }
 
     /**

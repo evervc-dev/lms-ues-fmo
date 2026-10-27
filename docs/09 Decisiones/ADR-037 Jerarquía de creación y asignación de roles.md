@@ -40,7 +40,7 @@ Hasta ahora solo el Administrador creaba usuarios y asignaba roles. El Coordinad
 5. **Carga académica:**
    - **Jefe:** asigna docentes a secciones de las materias de su departamento (`secciones.asignar-docente` D) y cambia su cupo (`secciones.cupo` D, permiso nuevo). No crea secciones ni horarios.
    - **Cupo:** entre 1 y 200; no puede quedar por debajo de los inscritos activos ni del cupo mínimo de la sección. Se valida con la sección bloqueada, dentro de la transacción.
-6. **Soporte matricula** en cualquier sección (`matricula.gestionar` G), con el mismo control de choque de horario y de cupo. Lo «extemporáneo» es de procedimiento: el período no tiene una ventana de matrícula. La matrícula queda con `enrolled_via = 'admin'` y el `enrolled_by` de Soporte.
+6. **Soporte matricula** en cualquier sección (`matricula.gestionar` G), con el mismo control de choque de horario y de cupo. Lo «extemporáneo» es de procedimiento: el período no tiene una ventana de matrícula. *(Superado por [[ADR-051 Fecha límite de inscripción por departamento]]: hay fecha límite por departamento y, vencida, tampoco Soporte inscribe sin prórroga.)* La matrícula queda con `enrolled_via = 'admin'` y el `enrolled_by` de Soporte.
 
 ## Consecuencias
 - Conceder o retirar `usuarios.crear-docente` queda en `audit_logs`: trigger `model_has_permissions_audit` (`database/sql/pgsql/07_audit_permissions.sql`, migración `2026_10_17_000000_audit_direct_permissions`).

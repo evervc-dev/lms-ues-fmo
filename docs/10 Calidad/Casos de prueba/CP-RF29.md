@@ -4,7 +4,7 @@ rf: "[[RF29]]"
 nombre: Auto-matriculación con clave
 prioridad: Media-Alta
 nivel: feature
-casos: 13
+casos: 20
 estado: pasa
 ---
 
@@ -27,5 +27,12 @@ Casos derivados de los criterios de aceptación de [[RF29]]. Nivel: **feature**.
 | CP-RF29-11 | **Dado** el Coordinador o el Jefe, **cuando** usa «Aplicar a todas», **entonces** la misma clave queda en todas las asignaturas de su ámbito y en ninguna fuera de él. | pasa |
 | CP-RF29-12 | **Dado** el Jefe de departamento, **entonces** gestiona las claves de las asignaturas de su departamento y no las de otro. | pasa |
 | CP-RF29-13 | **Dado** un docente con un grupo de la asignatura en el período, **cuando** edita la descripción de la materia, **entonces** se guarda; un docente sin grupo de esa asignatura recibe 403. | pasa |
+| CP-RF29-14 | **Dado** un departamento sin fecha límite, **entonces** el plazo es el inicio del período más las semanas del parámetro `enrollment_deadline_weeks_default` ([[ADR-051 Fecha límite de inscripción por departamento]]). | pasa |
+| CP-RF29-15 | **Dado** el Jefe, el Coordinador o el Administrador, **cuando** fija la fecha límite de un departamento de su ámbito, **entonces** se guarda; fuera de su ámbito o con otro rol, 403. | pasa |
+| CP-RF29-16 | **Dado** el plazo vencido, **cuando** el estudiante intenta inscribirse con clave, **entonces** se rechaza y la página le informa la fecha. | pasa |
+| CP-RF29-17 | **Dado** el plazo vencido, **cuando** el docente, el Coordinador, el Jefe, Soporte o el Administrador inscriben manualmente, **entonces** también se rechaza. | pasa |
+| CP-RF29-18 | **Dado** el Jefe, **cuando** prorroga el plazo de su departamento con motivo, **entonces** se vuelve a inscribir y la fecha original se conserva; sin motivo, o si lo intenta el Coordinador, se rechaza. | pasa |
+| CP-RF29-19 | **Dado** una prórroga para un estudiante (Coordinador o Jefe, con motivo), **entonces** solo ese estudiante puede inscribirse, con clave o manualmente; los demás siguen bloqueados. | pasa |
+| CP-RF29-20 | **Dado** una materia de otro departamento, **entonces** rige la fecha del departamento de la carrera del estudiante, no la del que ofrece la materia. | pasa |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF29-01 …')`.

@@ -54,6 +54,7 @@ class DemoAcademicSeeder extends Seeder
 
         $sections = $this->seedSections();
         $this->seedEnrollmentKeys();
+        $this->seedEnrollmentDeadlines();
         $enrollments = $this->seedEnrollments($sections);
         $content = $this->seedContent($sections, $enrollments);
         $this->seedAssessmentsAndGrades($sections, $enrollments, $content);
@@ -154,6 +155,22 @@ class DemoAcademicSeeder extends Seeder
                 'valid_until' => '2026-08-14 23:59:00', 'is_active' => true] + $this->stamps(now()->parse('2026-07-20'));
         }
         $this->insertRows('enrollment_keys', $rows);
+    }
+
+    /**
+     * Fecha límite de inscripción del período activo (RF29, ADR-051): una por departamento, hasta el fin del período,
+     * para que el entorno de desarrollo pueda inscribir hoy. Va aquí y no en InstitutionSeeder porque set_by exige un
+     * usuario y las cuentas se crean en DemoPeopleSeeder.
+     */
+    private function seedEnrollmentDeadlines(): void
+    {
+        $end = DB::table('academic_periods')->where('id', $this->period)->value('end_date');
+        $rows = [];
+        foreach (DB::table('departments')->pluck('id') as $departmentId) {
+            $rows[] = ['period_id' => $this->period, 'department_id' => $departmentId, 'deadline' => $end, 'set_by' => $this->dev['admin']]
+                + $this->stamps(now()->parse('2026-07-20'));
+        }
+        $this->insertRows('enrollment_deadlines', $rows);
     }
 
     /**

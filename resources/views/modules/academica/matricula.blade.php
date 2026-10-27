@@ -25,6 +25,7 @@
 
     <x-ui.modal nombre="inscribir" :titulo="__('Inscribir estudiante')">
         <form wire:submit="inscribir" id="form-inscribir" class="flex flex-col gap-4">
+            @error('plazo')<x-ui.alert tipo="error">{{ $message }}</x-ui.alert>@enderror
             <x-ui.field :etiqueta="__('Estudiante')" para="estudianteBuscar" error="estudianteId" :ayuda="__('Busque por carné, correo o nombre.')" requerido>
                 <x-ui.search id="estudianteBuscar" wire:model.live.debounce.300ms="estudianteBuscar" :placeholder="__('gs21004')" />
             </x-ui.field>

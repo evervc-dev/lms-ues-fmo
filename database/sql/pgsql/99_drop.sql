@@ -12,6 +12,8 @@ DROP TRIGGER IF EXISTS quiz_attempts_audit ON quiz_attempts;
 DROP TRIGGER IF EXISTS class_cancellations_audit ON class_cancellations;
 DROP TRIGGER IF EXISTS video_sessions_audit ON video_sessions;
 DROP TRIGGER IF EXISTS meet_reports_audit ON meet_reports;
+DROP TRIGGER IF EXISTS enrollment_deadlines_audit ON enrollment_deadlines;
+DROP TRIGGER IF EXISTS enrollment_extensions_audit ON enrollment_extensions;
 DROP MATERIALIZED VIEW IF EXISTS mv_offer_stats;
 DROP VIEW IF EXISTS v_teacher_kpis;
 DROP FUNCTION IF EXISTS fn_ensure_month_partition(text, date);

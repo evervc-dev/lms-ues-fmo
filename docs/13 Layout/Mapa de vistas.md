@@ -85,7 +85,8 @@ Referencia para desarrollo: cada vista con su **ruta**, **layout**, **componente
 | Vista | Ruta | Layout | Componente | Permiso | Roles | RF |
 |---|---|---|---|---|---|---|
 | Carga académica | `/carga-academica` | App | `academica.carga-academica` | `secciones.gestionar` | Adm (G) · Coord (C) | [[RF08]] |
-| Matrícula · Claves | `/matricula/claves` | App | `academica.claves` | `matricula.claves.gestionar` | Coord (C) | [[RF29]] |
+| Matrícula · Claves | `/matricula/claves` | App | `academica.claves` | `matricula.claves.gestionar` | Jefe (D), Coord (C) | [[RF29]] |
+| Matrícula · Plazos | `/matricula/plazos` | App | `academica.plazos` | `matricula.plazo.gestionar` \| `matricula.prorroga.otorgar` | Adm (G), Jefe (D), Coord (C) | [[RF29]], [[ADR-051 Fecha límite de inscripción por departamento]] |
 | Matrícula · Estudiantes | `/matricula/estudiantes` | App | `academica.matricula` | `matricula.gestionar` | Adm (G) · Coord (C) | [[RF09]] |
 | Matrícula · Solicitudes | `/matricula/solicitudes` | App | `academica.solicitudes-cambio` | `matricula.gestionar` | Coord (C) | [[RF09]] |
 | Importar usuarios | `/usuarios/importar` | App | `identidad.importar` | `usuarios.importar` | Adm (G) · Coord (C) | [[RF04]] |

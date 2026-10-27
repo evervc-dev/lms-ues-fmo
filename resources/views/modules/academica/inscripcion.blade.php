@@ -3,6 +3,12 @@
     <x-ui.encabezado :titulo="__('Inscripción de materias')"
         :subtitulo="__('Ciclo :ciclo · materias de su carrera para este ciclo.', ['ciclo' => $ciclo === 2 ? 'II' : 'I'])" />
 
+    @if ($plazo['vencido'])
+        <x-ui.alert tipo="aviso">{{ __('El plazo de inscripción terminó el :fecha. Si necesita inscribirse, pida una prórroga a su coordinador.', ['fecha' => $plazo['fecha']->format('d/m/Y')]) }}</x-ui.alert>
+    @else
+        <x-ui.alert tipo="info">{{ __('Inscripción abierta hasta el :fecha.', ['fecha' => $plazo['fecha']->format('d/m/Y')]) }}</x-ui.alert>
+    @endif
+
     @if ($materias->isEmpty())
         <x-ui.card><x-ui.empty-state icono="book-open" :titulo="__('No hay materias para inscribir')">{{ __('Su carrera no tiene materias de este ciclo o no hay un período en curso. Si cree que es un error, consulte a su coordinador.') }}</x-ui.empty-state></x-ui.card>
     @else

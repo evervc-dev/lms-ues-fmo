@@ -40,6 +40,9 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 | `matricula.gestionar` | G | D | C | S | | G | [[RF09]], [[ADR-030 Matrícula ampliada]], [[ADR-032 Ajustes por el documento de roles]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `matricula.claves.gestionar` | | D | C | | | | [[RF29]], [[ADR-050 Inscripción por catálogo y claves compartidas]] |
 | `matricula.automatricular` | | | | | P | | [[RF29]] |
+| `matricula.plazo.gestionar` | G | D | C | | | | [[RF29]], [[ADR-051 Fecha límite de inscripción por departamento]] (el Coordinador, en los departamentos de sus carreras) |
+| `matricula.plazo.prorrogar` | | D | | | | | [[RF29]], [[ADR-051 Fecha límite de inscripción por departamento]] |
+| `matricula.prorroga.otorgar` | | D | C | | | | [[RF29]], [[ADR-051 Fecha límite de inscripción por departamento]] |
 | `matricula.solicitar-cambio` | | | | | P | | [[RF09]] |
 | `oferta.estadisticas.ver` | G | D | C | | | | [[RF10]] |
 | `areas-asistencia.gestionar` | G | | | | | | [[RF26]] |

@@ -14,6 +14,7 @@ use App\Modules\Academica\Livewire\MisMaterias;
 use App\Modules\Academica\Livewire\Oferta;
 use App\Modules\Academica\Livewire\PeriodoDetalle;
 use App\Modules\Academica\Livewire\Periodos;
+use App\Modules\Academica\Livewire\PlazosMatricula;
 use App\Modules\Academica\Livewire\Secciones;
 use App\Modules\Academica\Livewire\SolicitudesCambio;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +34,8 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/matricula', Matricula::class)->middleware('permission:matricula.gestionar')->name('matricula');
     Route::livewire('/matricula/claves', ClavesMatricula::class)->middleware('permission:matricula.claves.gestionar')->name('matricula.claves');
     Route::livewire('/matricula/solicitudes', SolicitudesCambio::class)->middleware('permission:matricula.gestionar')->name('matricula.solicitudes');
+    // RF29 (ADR-051): fecha límite por departamento (Administrador G, Jefe D, Coordinador C) y prórrogas (Jefe D, Coordinador C).
+    Route::livewire('/matricula/plazos', PlazosMatricula::class)->middleware('permission:matricula.plazo.gestionar|matricula.prorroga.otorgar')->name('matricula.plazos');
     Route::livewire('/materias', MisMaterias::class)->middleware('permission:matricula.automatricular')->name('materias');
     // Estudiante (RF29, ADR-050): materias de su carrera y ciclo, y su detalle con «Inscribirme con clave».
     Route::livewire('/inscripcion', Inscripcion::class)->middleware('permission:matricula.automatricular')->name('inscripcion');
