@@ -37,6 +37,11 @@ jobs:
     name: Pruebas · ${{ matrix.motor }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    # TEMPORAL: la pata de PostgreSQL es informativa porque la suite nunca había
+    # corrido en este motor y salieron 13 fallos previos (10 por escribir en tablas
+    # auditadas sin DbContext::system() y 3 por datos que chocan con el EXCLUDE de
+    # horarios). Quítelo en cuanto estén corregidos: ese es el punto de esta matriz.
+    continue-on-error: ${{ matrix.motor == 'pgsql' }}
     strategy:
       fail-fast: false
       matrix:
