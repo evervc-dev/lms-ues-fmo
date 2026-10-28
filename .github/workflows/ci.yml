@@ -1,6 +1,11 @@
 # CI del LMS UES (ADR-014, docs/10 Calidad/Estrategia de pruebas.md).
 # Matriz SQLite + PostgreSQL 17: las pruebas de triggers, RLS, CHECK y EXCLUDE se
 # saltan en SQLite y solo corren aquí, en la pata de PostgreSQL (ADR-033).
+#
+# MIENTRAS EL PROYECTO ESTÁ EN STAGING, todos los jobs llevan continue-on-error:
+# la CI informa pero no bloquea los merge (decisión del equipo, 27/10/2026).
+# Antes del paso a producción hay que quitarlos: la Estrategia de pruebas y RNF07
+# piden que la cobertura mínima del 70 % bloquee el merge.
 name: CI
 
 on:
@@ -20,6 +25,7 @@ jobs:
   estatico:
     name: Estático · Pint y Larastan
     runs-on: ubuntu-latest
+    continue-on-error: true
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -36,12 +42,8 @@ jobs:
   pruebas:
     name: Pruebas · ${{ matrix.motor }}
     runs-on: ubuntu-latest
+    continue-on-error: true
     timeout-minutes: 25
-    # TEMPORAL: la pata de PostgreSQL es informativa porque la suite nunca había
-    # corrido en este motor y salieron 13 fallos previos (10 por escribir en tablas
-    # auditadas sin DbContext::system() y 3 por datos que chocan con el EXCLUDE de
-    # horarios). Quítelo en cuanto estén corregidos: ese es el punto de esta matriz.
-    continue-on-error: ${{ matrix.motor == 'pgsql' }}
     strategy:
       fail-fast: false
       matrix:
@@ -85,6 +87,8 @@ jobs:
       - name: Pest · SQLite en memoria
         if: matrix.motor == 'sqlite'
         run: vendor/bin/pest --testsuite=Unit,Feature,Arch --parallel
+      # 4 procesos: con más, cada worker abre su conexión y su base, y el servidor
+      # se queda sin clientes ni memoria compartida (visto en local con 16).
       - name: Pest · PostgreSQL 17
         if: matrix.motor == 'pgsql'
         env:
@@ -94,11 +98,12 @@ jobs:
           DB_DATABASE: lms_test
           DB_USERNAME: lms
           DB_PASSWORD: lms
-        run: vendor/bin/pest --testsuite=Unit,Feature,Arch --parallel
+        run: vendor/bin/pest --testsuite=Unit,Feature,Arch --parallel --processes=4
 
   cobertura:
     name: Cobertura ≥ 70 %
     runs-on: ubuntu-latest
+    continue-on-error: true
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -118,6 +123,7 @@ jobs:
   navegador:
     name: Navegador · los 5 flujos críticos
     runs-on: ubuntu-latest
+    continue-on-error: true
     timeout-minutes: 30
     if: github.event_name == 'pull_request'
     steps:

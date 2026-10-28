@@ -486,6 +486,7 @@ it('actualiza y guarda el estado de cada clase según la hora al listarlas', fun
     $finalizada = claseVirtual($e, ['starts_at' => '2026-10-23 07:00:00', 'duration_minutes' => 100, 'status' => 'scheduled']);
     $enCurso = claseVirtual($e, ['starts_at' => '2026-10-23 09:30:00', 'duration_minutes' => 60, 'status' => 'scheduled']);
     $programada = claseVirtual($e, ['starts_at' => '2026-10-24 07:00:00', 'duration_minutes' => 60, 'status' => 'scheduled']);
+    actingAs($e['docente']);
 
     $estados = servicioMeet()->clases($e['docente'], $e['seccion'])->mapWithKeys(fn ($c) => [(int) $c->id => $c->status])->all();
 

@@ -60,9 +60,10 @@ it('CP-RF08-05 lets the head change the capacity of a section of their departmen
 
 it('CP-RF08-05 rejects a capacity below the active enrollments or the section minimum', function () {
     $e = escenario();
-    DbContext::system(function () use ($e) {
+    $estudiantes = [usuarioCon('estudiante'), usuarioCon('estudiante')];
+    DbContext::system(function () use ($e, $estudiantes) {
         DB::table('sections')->where('id', $e['seccion'])->update(['min_capacity' => 5]);
-        foreach ([usuarioCon('estudiante'), usuarioCon('estudiante')] as $estudiante) {
+        foreach ($estudiantes as $estudiante) {
             DB::table('enrollments')->insert(['student_id' => $estudiante->id, 'section_id' => $e['seccion'], 'period_id' => $e['periodo'], 'subject_id' => $e['prn'],
                 'status' => 'active', 'enrolled_via' => 'admin', 'enrolled_by' => $e['administrador']->id, 'created_at' => now(), 'updated_at' => now()]);
         }
