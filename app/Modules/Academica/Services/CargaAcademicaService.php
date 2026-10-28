@@ -8,6 +8,7 @@ use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -26,6 +27,11 @@ class CargaAcademicaService
 
     /** Cupo máximo de una sección. */
     public const CUPO_MAXIMO = 200;
+
+    /** Topes por omisión si faltan en system_settings (ADR-054, provisionales hasta que los fije la Jefatura). */
+    public const MAX_DOCENTES_POR_SECCION = 2;
+
+    public const MAX_HORAS_SEMANALES_POR_SECCION = 10;
 
     public function __construct(private Alcance $alcance, private HorarioService $horarios) {}
 
@@ -106,6 +112,7 @@ class CargaAcademicaService
         if ($fin <= $inicio) {
             throw ValidationException::withMessages(['fin' => __('La hora de fin debe ser posterior a la de inicio.')]);
         }
+        $this->exigirTopeDeHoras($seccionId, $inicio, $fin);
         $periodo = (int) DB::table('sections')->where('id', $seccionId)->value('period_id');
         if ($choque = $this->horarios->chocaAula($periodo, $aulaId, $dia, $inicio, $fin, $seccionId)) {
             throw ValidationException::withMessages(['aula' => __('El aula ya está ocupada en ese horario por :seccion.', ['seccion' => $choque])]);
@@ -188,6 +195,11 @@ class CargaAcademicaService
         }
         if ($choque = $this->horarios->chocaDocente($docenteId, $seccionId)) {
             throw ValidationException::withMessages(['docente' => __('El docente tiene un choque de horario con :seccion.', ['seccion' => $choque])]);
+        }
+        $tope = $this->tope('max_teachers_per_section', self::MAX_DOCENTES_POR_SECCION);
+        $asignados = DB::table('teaching_assignments')->where('section_id', $seccionId)->whereNull('ended_at')->count();
+        if ($asignados >= $tope) {
+            throw ValidationException::withMessages(['docente' => __('La sección ya tiene :actual docentes y el máximo es :tope.', ['actual' => $asignados, 'tope' => $tope])]);
         }
 
         DbContext::run(function () use ($seccionId, $docenteId, $responsable) {
@@ -294,6 +306,30 @@ class CargaAcademicaService
     /**
      * «Lun 07:00–08:40 · B21»: día, horas y aula de un bloque del horario.
      */
+    /**
+     * Tope de horas semanales de la sección (ADR-054): la suma de sus bloques más el nuevo. Solo se comprueba al
+     * agregar un bloque, así que las secciones que ya lo pasan siguen como están.
+     */
+    private function exigirTopeDeHoras(int $seccionId, string $inicio, string $fin): void
+    {
+        $minutos = fn (string $desde, string $hasta) => (int) Carbon::parse($desde)->diffInMinutes(Carbon::parse($hasta));
+        $actual = DB::table('section_schedules')->where('section_id', $seccionId)->get(['start_time', 'end_time'])
+            ->sum(fn (object $b) => $minutos((string) $b->start_time, (string) $b->end_time));
+        $tope = $this->tope('max_weekly_hours_per_section', self::MAX_HORAS_SEMANALES_POR_SECCION);
+
+        if ($actual + $minutos($inicio, $fin) > $tope * 60) {
+            throw ValidationException::withMessages(['fin' => __('La sección ya suma :actual h semanales y con este bloque pasaría el máximo de :tope h.', [
+                'actual' => rtrim(rtrim(number_format($actual / 60, 1, '.', ''), '0'), '.'), 'tope' => $tope,
+            ])]);
+        }
+    }
+
+    /** Tope de la carga académica en system_settings (ADR-054), con su valor por omisión. */
+    private function tope(string $clave, int $porDefecto): int
+    {
+        return (int) (json_decode((string) DB::table('system_settings')->where('key', $clave)->value('value'), true) ?? $porDefecto);
+    }
+
     private static function etiquetaBloque(object $bloque): string
     {
         return self::DIAS[(int) $bloque->weekday].' '.substr($bloque->start_time, 0, 5).'–'.substr($bloque->end_time, 0, 5).(($bloque->aula ?? null) ? ' · '.$bloque->aula : '');

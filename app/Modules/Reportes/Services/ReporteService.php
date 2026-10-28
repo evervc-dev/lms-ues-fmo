@@ -9,6 +9,7 @@ use App\Modules\Reportes\Notifications\ReporteProgramado;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +67,7 @@ class ReporteService
                     ->get(['u.first_name', 'u.last_name', 'p.student_code', 'subjects.code', 'sections.code as grupo', 'a.alert_type', 'a.opened_at'])
                     ->map(fn ($a) => [$a->last_name.', '.$a->first_name, $a->student_code, $a->code.' · '.$a->grupo,
                         ['attendance_85' => __('Asistencia < 85 %'), 'attendance_78' => __('Asistencia < 78 %'), 'attendance_75' => __('Asistencia < 75 %'), 'grade_risk' => __('Riesgo de reprobar')][$a->alert_type],
-                        substr((string) $a->opened_at, 0, 10)]),
+                        Carbon::parse($a->opened_at)->format('d/m/Y')]),
             ],
             'carga_docente' => [
                 'columnas' => [__('Docente'), __('Secciones'), __('Estudiantes')],
@@ -87,6 +88,12 @@ class ReporteService
         return DB::table('scheduled_reports')->where('user_id', $usuario->id)->orderBy('next_run_at')->get();
     }
 
+    /**
+     * Programa el envío por correo. Cada usuario tiene un solo envío de cada reporte con cada frecuencia
+     * (índice único `scheduled_reports_user_id_report_type_frequency_unique`): si ya lo tiene, se le avisa
+     * en vez de repetirlo, porque antes se podía programar el mismo reporte tantas veces como clics
+     * (revisión de QA del 27/10/2026).
+     */
     public function programar(User $usuario, string $tipo, string $frecuencia): void
     {
         $this->alcance->exigir($usuario, 'reportes.programar');
@@ -94,8 +101,23 @@ class ReporteService
             throw ValidationException::withMessages(['tipo' => __('Elija un reporte y una frecuencia válidos.')]);
         }
         $siguiente = $frecuencia === 'weekly' ? now()->next('Monday')->setTime(7, 0) : now()->addMonth()->startOfMonth()->setTime(7, 0);
-        DbContext::run(fn () => DB::table('scheduled_reports')->insert(['user_id' => $usuario->id, 'report_type' => $tipo, 'filters' => json_encode([]), 'frequency' => $frecuencia,
-            'next_run_at' => $siguiente, 'created_at' => now(), 'updated_at' => now()]), 'report.scheduled');
+        $repetido = ValidationException::withMessages(['tipo' => __('Ya tiene programado «:reporte» con esa frecuencia. Cancele el envío de la lista si quiere cambiarlo.', ['reporte' => __(self::TIPOS[$tipo])])]);
+
+        DbContext::run(function () use ($usuario, $tipo, $frecuencia, $siguiente, $repetido) {
+            $yaLoTiene = DB::table('scheduled_reports')->where('user_id', $usuario->id)->where('report_type', $tipo)
+                ->where('frequency', $frecuencia)->lockForUpdate()->exists();
+            if ($yaLoTiene) {
+                throw $repetido;
+            }
+
+            try {
+                DB::table('scheduled_reports')->insert(['user_id' => $usuario->id, 'report_type' => $tipo, 'filters' => json_encode([]), 'frequency' => $frecuencia,
+                    'next_run_at' => $siguiente, 'created_at' => now(), 'updated_at' => now()]);
+            } catch (UniqueConstraintViolationException) {
+                // Dos clics a la vez: el índice único es la última palabra.
+                throw $repetido;
+            }
+        }, 'report.scheduled');
     }
 
     /**

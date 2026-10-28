@@ -68,6 +68,8 @@ class BaseSystemSeeder extends Seeder
             'enrollment_deadline_weeks_default' => [2, 'Semanas desde el inicio del período para inscribir materias, si el departamento no fijó la fecha (ADR-051)'],
             'ciclo_ii_mes_inicio' => [8, 'Mes en que empieza el ciclo II del año; los meses anteriores son del ciclo I'],
             'grade_review_days' => [5, 'Días para solicitar la revisión de una nota publicada (RF35)'],
+            'max_teachers_per_section' => [2, 'Máximo de docentes asignados a una sección (ADR-054, provisional hasta que lo fije la Jefatura)'],
+            'max_weekly_hours_per_section' => [10, 'Máximo de horas semanales del horario de una sección (ADR-054, provisional hasta que lo fije la Jefatura)'],
             'quiz_review_delay_minutes' => [10, 'Minutos tras el cierre de un cuestionario para mostrar la corrección y aceptar solicitudes de revisión (RF16, RF35)'],
         ];
 

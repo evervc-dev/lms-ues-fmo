@@ -143,6 +143,16 @@ class PeriodoService
         if (Carbon::parse($fin)->lte(Carbon::parse($inicio))) {
             throw ValidationException::withMessages(['fin' => __('La fecha de fin debe ser posterior a la de inicio.')]);
         }
+        // H-03 (QA 27/10): dos períodos no cruzan sus fechas, en ningún estado. Mismo criterio semiabierto
+        // «[inicio, fin)» que el EXCLUDE de 13_period_no_overlap.sql: compartir el día del borde no es cruzarse.
+        $choca = DB::table('academic_periods')->where('start_date', '<', $fin)->where('end_date', '>', $inicio)->orderBy('start_date')->first(['name', 'start_date', 'end_date']);
+        if ($choca !== null) {
+            throw ValidationException::withMessages(['inicio' => __('Las fechas se cruzan con el período :nombre (:desde – :hasta).', [
+                'nombre' => $choca->name,
+                'desde' => Carbon::parse($choca->start_date)->format('d/m/Y'),
+                'hasta' => Carbon::parse($choca->end_date)->format('d/m/Y'),
+            ])]);
+        }
 
         return DbContext::run(function () use ($nombre, $inicio, $fin) {
             $id = DB::table('academic_periods')->insertGetId(['name' => $nombre, 'start_date' => $inicio, 'end_date' => $fin,

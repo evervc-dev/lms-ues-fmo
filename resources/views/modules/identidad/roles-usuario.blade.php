@@ -17,6 +17,8 @@
                     @if (count($rolesAsignables) < count($rolesDisponibles))
                         <p class="mb-2 text-xs text-texto-suave">{{ __('Solo puede cambiar los roles que tiene habilitados; los demás se muestran sin edición.') }}</p>
                     @endif
+                    {{-- ADR-053: el alcance de sus secciones y el de sus matrículas no pueden recaer en la misma persona. --}}
+                    <p class="mb-2 text-xs text-texto-suave">{{ __('El rol Estudiante no se combina con el de Docente ni con el de Soporte Técnico.') }}</p>
                     <div class="grid gap-2 sm:grid-cols-2">
                         @foreach ($rolesDisponibles as $opcion)
                             <label class="flex items-center gap-2 text-sm" wire:key="rol-{{ $opcion }}">

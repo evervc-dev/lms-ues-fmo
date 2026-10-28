@@ -288,9 +288,10 @@ it('CP-RF04-11 no quita el rol Docente a quien tiene secciones abiertas en un pe
 it('CP-RF04-12 exige carrera, plan de esa carrera, ciclo de 1 a 12 y carné único al conceder Estudiante', function () {
     $e = escenario();
     $otra = carreraAdicionalDeAsignacion($e);
-    $nuevo = usuarioCon('soporte_tecnico');
+    // Una cuenta sin rol (ADR-038): Soporte Técnico y Estudiante ya no coexisten (ADR-053).
+    $nuevo = User::factory()->create();
     $usuarios = app(UsuarioService::class);
-    $roles = ['soporte_tecnico', 'estudiante'];
+    $roles = ['estudiante'];
     $datos = ['carrera' => $e['isi'], 'plan' => $e['plan'], 'ciclo' => 12];
     actingAs($e['administrador']);
 

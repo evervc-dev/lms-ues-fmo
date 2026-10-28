@@ -20,8 +20,8 @@ use function Pest\Laravel\actingAs;
 uses(RefreshDatabase::class);
 
 /*
-| Matrícula (RF09) y auto-matrícula con clave (RF29). Se valida el choque de horario y el cupo, no los
-| prerrequisitos (ADR-030), y cada rol inscribe solo en su ámbito (ADR-037, Matriz RBAC).
+| Matrícula (RF09) y auto-matrícula con clave (RF29). Se validan el choque de horario, el cupo, el plan de la
+| carrera y los prerrequisitos (ADR-052), y cada rol inscribe solo en su ámbito (ADR-037, Matriz RBAC).
 */
 
 function matricula(): MatriculaService
@@ -88,15 +88,55 @@ it('CP-RF09-02 rechaza la sección que choca en horario con otra matrícula acti
     expect(DB::table('enrollments')->where('section_id', $choca['seccion'])->exists())->toBeFalse();
 });
 
-it('CP-RF09-03 matricula aunque el estudiante no tenga aprobado el prerrequisito', function () {
+it('CP-RF09-13 rechaza matricular sin el prerrequisito aprobado, nombrándolo, también a Soporte', function () {
     $e = escenario();
     $materia = matriculaOtraMateria($e, 'BDD115', '13:00', '14:40');
     DbContext::system(fn () => DB::table('subject_prerequisites')->insert(['subject_id' => $materia['asignatura'], 'prerequisite_id' => $e['mat']]));
+
+    foreach (['coordinador', 'soporte'] as $rol) {
+        actingAs($e[$rol]);
+        expect(fn () => matricula()->inscribir($e[$rol], $e['estudiante']->id, $materia['seccion']))
+            ->toThrow(ValidationException::class, 'Le falta aprobar MAT115 · Matemática I.');
+    }
+
+    expect(DB::table('enrollments')->where('section_id', $materia['seccion'])->exists())->toBeFalse();
+});
+
+it('CP-RF09-13 matricula cuando el prerrequisito está aprobado en un período cerrado', function () {
+    $e = escenario();
+    $materia = matriculaOtraMateria($e, 'BDD115', '13:00', '14:40');
+    DbContext::system(function () use ($e, $materia) {
+        DB::table('subject_prerequisites')->insert(['subject_id' => $materia['asignatura'], 'prerequisite_id' => $e['mat']]);
+        $cerrado = DB::table('academic_periods')->insertGetId(['name' => '2026-I', 'start_date' => '2026-02-02', 'end_date' => '2026-06-19', 'status' => 'closed', 'created_at' => now(), 'updated_at' => now()]);
+        $seccion = DB::table('sections')->insertGetId(['ulid' => (string) str()->ulid(), 'period_id' => $cerrado, 'subject_id' => $e['mat'], 'code' => '01', 'max_capacity' => 40, 'created_at' => now(), 'updated_at' => now()]);
+        $previa = DB::table('enrollments')->insertGetId(['student_id' => $e['estudiante']->id, 'section_id' => $seccion, 'period_id' => $cerrado, 'subject_id' => $e['mat'],
+            'status' => 'active', 'enrolled_via' => 'admin', 'enrolled_by' => $e['administrador']->id, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('enrollment_results')->insert(['enrollment_id' => $previa, 'final_score' => 7.5, 'result' => 'passed', 'policy_snapshot' => json_encode([])]);
+    });
     actingAs($e['coordinador']);
 
     matricula()->inscribir($e['coordinador'], $e['estudiante']->id, $materia['seccion']);
 
     expect(DB::table('enrollments')->where('student_id', $e['estudiante']->id)->where('section_id', $materia['seccion'])->value('status'))->toBe('active');
+});
+
+it('CP-RF09-14 rechaza una asignatura fuera del plan de la carrera y no la ofrece en el formulario', function () {
+    $e = escenario();
+    $ajena = DbContext::system(function () use ($e) {
+        $asignatura = DB::table('subjects')->insertGetId(['code' => 'ADM115', 'name' => 'Administración I', 'credits' => 4, 'department_id' => $e['dia'], 'created_at' => now(), 'updated_at' => now()]);
+
+        return DB::table('sections')->insertGetId(['ulid' => (string) str()->ulid(), 'period_id' => $e['periodo'], 'subject_id' => $asignatura, 'code' => '01',
+            'max_capacity' => 40, 'created_at' => now(), 'updated_at' => now()]);
+    });
+    $estudiante = matriculaEstudianteNuevo($e);
+    actingAs($e['administrador']);
+
+    expect(fn () => matricula()->inscribir($e['administrador'], $estudiante, $ajena))
+        ->toThrow(ValidationException::class, 'La asignatura no pertenece al plan de estudios de la carrera del estudiante.');
+
+    $secciones = Livewire::test(Matricula::class)->set('estudianteId', $estudiante)->viewData('secciones')->pluck('id')->all();
+    expect($secciones)->toContain($e['seccion'])->not->toContain($ajena)
+        ->and(DB::table('enrollments')->where('section_id', $ajena)->exists())->toBeFalse();
 });
 
 it('CP-RF09-04 el docente y el jefe inscriben solo en su ámbito', function (string $rol) {

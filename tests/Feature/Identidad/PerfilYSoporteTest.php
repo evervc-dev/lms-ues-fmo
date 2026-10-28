@@ -121,7 +121,7 @@ it('cuenta las solicitudes pendientes junto a la opción del menú de Soporte', 
         ->assertDontSeeText('Usuarios (consulta)');
 });
 
-it('ofrece a cada rol solo las preferencias de aviso que le pueden llegar', function () {
+it('CP-RF23-05 ofrece a cada rol solo las preferencias de aviso que le pueden llegar y siempre la pestaña', function () {
     $e = escenario();
     $preferencias = fn (User $u) => app(PerfilService::class)->preferencias($u)->pluck('codigo')->all();
 
@@ -131,7 +131,8 @@ it('ofrece a cada rol solo las preferencias de aviso que le pueden llegar', func
         ->and($preferencias($e['soporte']))->toBe(['device_request.pending', 'device_request.resolved'])
         ->and($preferencias($e['administrador']))->toBe([]);
 
-    actingAs($e['administrador'])->get(route('perfil'))->assertOk()->assertDontSee(route('perfil.notificaciones'), false);
+    // H-13 (QA 27/10): la pestaña depende del permiso, no de que haya avisos; sin ellos, la pantalla lo explica.
+    actingAs($e['administrador'])->get(route('perfil'))->assertOk()->assertSee(route('perfil.notificaciones'), false);
     actingAs($e['estudiante'])->get(route('perfil'))->assertOk()->assertSee(route('perfil.notificaciones'), false);
     actingAs($e['administrador'])->get(route('perfil.notificaciones'))->assertOk()->assertSeeText('No hay avisos por correo que configurar');
 });

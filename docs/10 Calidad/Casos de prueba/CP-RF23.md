@@ -4,7 +4,7 @@ rf: "[[RF23]]"
 nombre: Notificaciones y comunicación centralizada
 prioridad: Media
 nivel: feature
-casos: 4
+casos: 5
 estado: automatizado
 ---
 
@@ -18,6 +18,7 @@ Casos derivados de los criterios de aceptación de [[RF23]]. Nivel: **feature**.
 | CP-RF23-02 | **Dado** que un usuario desactivó el correo para un tipo de evento, **entonces** solo lo recibe en la plataforma. | pasa |
 | CP-RF23-03 | **Dado** varios avisos del mismo tipo en poco tiempo, **entonces** se agrupan en uno. | pasa |
 | CP-RF23-04 | **Dado** un aviso con pantalla, **cuando** se abre desde la bandeja o la campana, **entonces** queda leído y lleva a esa pantalla; **dado** uno sin pantalla, solo queda leído y no muestra «Ir al evento». | pasa |
+| CP-RF23-05 | **Dado** un usuario con el permiso `notificaciones.preferencias`, **cuando** abre «Mi perfil», **entonces** ve la pestaña de notificaciones; si para su rol no hay ningún aviso configurable, la pantalla lo explica en lugar de desaparecer. | automatizado |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF23-01 …')`.
 

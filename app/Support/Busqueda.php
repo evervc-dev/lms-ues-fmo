@@ -49,6 +49,34 @@ final class Busqueda
         return '%'.addcslashes(mb_strtolower(trim($texto)), '%_\\').'%';
     }
 
+    /** Letras con tilde (y la eñe) y la letra sin tilde con la que se comparan. */
+    private const TILDES = ['á' => 'a', 'é' => 'e', 'í' => 'i', 'ó' => 'o', 'ú' => 'u', 'ü' => 'u', 'ñ' => 'n',
+        'Á' => 'a', 'É' => 'e', 'Í' => 'i', 'Ó' => 'o', 'Ú' => 'u', 'Ü' => 'u', 'Ñ' => 'n'];
+
+    /**
+     * Expresión SQL de la columna en minúsculas y sin tildes, para compararla con fragmentoSinTildes(): así
+     * «administracion» encuentra «Administración» (H-10, QA 27/10). Usa replace() anidados, que SQLite y
+     * PostgreSQL tienen igual (ADR-033); se cambian también las mayúsculas con tilde porque el lower() de
+     * SQLite solo convierte ASCII.
+     *
+     * @param  string  $columna  columna o expresión SQL del código (nunca texto del usuario)
+     */
+    public static function sinTildes(string $columna): string
+    {
+        $expresion = "lower({$columna})";
+        foreach (self::TILDES as $con => $sin) {
+            $expresion = "replace({$expresion}, '{$con}', '{$sin}')";
+        }
+
+        return $expresion;
+    }
+
+    /** Como fragmento(), pero sin tildes, para compararlo con sinTildes(). */
+    public static function fragmentoSinTildes(string $texto): string
+    {
+        return strtr(self::fragmento($texto), self::TILDES);
+    }
+
     /**
      * Palabras del texto en minúsculas, ya neutralizados los comodines de LIKE.
      *
