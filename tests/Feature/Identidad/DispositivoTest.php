@@ -305,3 +305,41 @@ it('no valida a otro estudiante con el token del dispositivo de un compañero', 
     expect(dispositivos()->validar($otro, 'token-de-a', 'token-de-a'))->toBeNull()
         ->and(dispositivos()->validar($otro, 'token-de-b', null)?->student_id)->toBe($otro->id);
 });
+
+it('CP-RF27-08 muestra el modal de alerta si el estudiante no tiene dispositivo registrado', function () {
+    $e = escenario();
+
+    actingAs($e['estudiante'])
+        ->get(route('inicio'))
+        ->assertOk()
+        ->assertSeeText(['Registre su dispositivo de asistencia', 'Aún no tiene un dispositivo móvil de confianza registrado en su cuenta.', 'Registrar dispositivo', 'Más tarde'])
+        ->assertSee(route('perfil.dispositivo'));
+});
+
+it('CP-RF27-08 no muestra el modal de alerta si el estudiante ya tiene un dispositivo activo', function () {
+    $e = escenario();
+    dispositivoActivo($e['estudiante'], 'token-existente');
+
+    actingAs($e['estudiante'])
+        ->get(route('inicio'))
+        ->assertOk()
+        ->assertDontSeeText('Registre su dispositivo de asistencia');
+});
+
+it('CP-RF27-08 no muestra el modal de alerta si el usuario no es estudiante', function () {
+    $e = escenario();
+
+    actingAs($e['docente'])
+        ->get(route('inicio'))
+        ->assertOk()
+        ->assertDontSeeText('Registre su dispositivo de asistencia');
+});
+
+it('CP-RF27-08 no muestra el modal de alerta en la vista de perfil dispositivo', function () {
+    $e = escenario();
+
+    actingAs($e['estudiante'])
+        ->get(route('perfil.dispositivo'))
+        ->assertOk()
+        ->assertDontSee('modal-alerta-dispositivo-titulo', false);
+});

@@ -4,7 +4,7 @@ rf: "[[RF27]]"
 nombre: Registro y gestión de dispositivo móvil
 prioridad: Alta
 nivel: feature
-casos: 7
+casos: 8
 estado: pasa
 ---
 
@@ -21,5 +21,6 @@ Casos derivados de los criterios de aceptación de [[RF27]]. Nivel: **feature**.
 | CP-RF27-05 | **Dado** Soporte, **cuando** aprueba, **entonces** revoca el dispositivo anterior, notifica al estudiante y queda en la auditoría; **cuando** rechaza, notifica con el motivo. | pasa |
 | CP-RF27-06 | **Dado** una solicitud rechazada, **cuando** Soporte la abre en «Resueltas», **entonces** ve el motivo del rechazo que escribió, además de quién la resolvió y cuándo. | pasa |
 | CP-RF27-07 | **Dado** un estudiante que solicita el cambio, **entonces** quienes atienden la bandeja reciben el aviso con el motivo; **cuando** uno de ellos la resuelve, el aviso de cierre le llega al resto del equipo y al estudiante, no a quien la resolvió. | pasa |
+| CP-RF27-08 | **Dado** un estudiante sin dispositivo de confianza registrado, **cuando** navega en la plataforma, **entonces** se le presenta un modal de alerta con opción para ir a registrar su dispositivo. | pasa |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF27-01 …')`.
