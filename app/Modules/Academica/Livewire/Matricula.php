@@ -4,6 +4,7 @@ namespace App\Modules\Academica\Livewire;
 
 use App\Modules\Academica\Services\MatriculaService;
 use App\Modules\Academica\Services\PeriodoService;
+use App\Modules\Identidad\Services\PerfilContextualService;
 use App\Support\Alcance;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
@@ -65,7 +66,7 @@ class Matricula extends Component
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('La matrícula quedó retirada.'));
     }
 
-    public function render(MatriculaService $matricula, Alcance $alcance): View
+    public function render(MatriculaService $matricula, Alcance $alcance, PerfilContextualService $perfiles): View
     {
         $usuario = auth()->user();
         $termino = mb_strtolower(trim($this->estudianteBuscar));
@@ -82,8 +83,13 @@ class Matricula extends Component
                 ->where('student_careers.student_id', $id)->where('student_careers.status', 'active')->select('career_subjects.subject_id'))), $usuario, 'matricula.gestionar')
             ->orderBy('subjects.code')->orderBy('sections.code')->get(['sections.id', 'subjects.code', 'subjects.name', 'sections.code as grupo']);
 
+        $matriculas = $matricula->matriculas($usuario, ['buscar' => $this->buscar]);
+
         return $this->pagina('modules.academica.matricula', [
-            'matriculas' => $matricula->matriculas($usuario, ['buscar' => $this->buscar]),
+            'matriculas' => $matriculas,
+            // RF36: el nombre enlaza al perfil solo donde hay vínculo (al Coordinador, los de su carrera).
+            'conPerfil' => $usuario->checkPermissionTo('perfiles.ver')
+                ? $perfiles->visibles($usuario, collect($matriculas->items())->pluck('estudiante_id')->map(fn ($id) => (int) $id)->unique()->values()->all()) : [],
             'candidatos' => $candidatos,
             'secciones' => $secciones,
             'puedeRetirar' => $alcance->de($usuario, 'matricula.gestionar') !== 'S',

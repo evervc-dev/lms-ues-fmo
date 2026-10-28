@@ -24,7 +24,7 @@ class UsuarioService
     /** Filtro de la lista: cuentas sin ningún rol, p. ej. las de un autorregistro (ADR-038). */
     public const SIN_ROL = 'sin_rol';
 
-    public function __construct(private Alcance $alcance, private AsignacionService $asignaciones, private JerarquiaService $jerarquia) {}
+    public function __construct(private Alcance $alcance, private AsignacionService $asignaciones, private JerarquiaService $jerarquia, private PerfilContextualService $perfiles) {}
 
     /**
      * El filtro «telefono» mira el teléfono de asistencia de los estudiantes con carrera activa (RF27): es el
@@ -119,6 +119,8 @@ class UsuarioService
             'accesos' => $global ? DB::table('login_history')->where('user_id', $usuarioId)->orderByDesc('occurred_at')->limit(10)
                 ->get(['occurred_at', 'ip_address', 'result', 'failure_reason']) : collect(),
             'verAccesos' => $global,
+            // RF36 (CP-RF36-08): carreras y ciclo de las materias del docente; año de ingreso y materias del estudiante.
+            'perfil' => $this->perfiles->bloques($usuarioId, $usuario->roles->pluck('name')->all(), true),
         ];
     }
 

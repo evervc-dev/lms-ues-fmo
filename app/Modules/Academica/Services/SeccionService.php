@@ -3,6 +3,7 @@
 namespace App\Modules\Academica\Services;
 
 use App\Models\User;
+use App\Modules\Identidad\Services\PerfilContextualService;
 use App\Support\Alcance;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ class SeccionService
     /** Ámbito del listado => permiso que define el alcance (docs/13 Layout/Mapa de vistas.md). */
     public const AMBITOS = ['propias' => 'contenidos.gestionar', 'carrera' => 'contenidos.ver', 'departamento' => 'matricula.gestionar'];
 
-    public function __construct(private Alcance $alcance) {}
+    public function __construct(private Alcance $alcance, private PerfilContextualService $perfiles) {}
 
     /**
      * Ámbito por defecto según los roles: docente → propias; coordinador → carrera; jefe → departamento.
@@ -87,6 +88,39 @@ class SeccionService
                 DB::raw("(select round(avg(g.score), 1) from grades g where g.enrollment_id = e.id and g.status = 'published') as promedio"),
                 DB::raw('(select count(*) from academic_alerts a where a.enrollment_id = e.id and a.closed_at is null) as alertas'))
             ->orderByRaw("case when e.status = 'active' then 0 else 1 end")->orderBy('u.last_name')->get();
+    }
+
+    /**
+     * Participantes de la sección (RF36, ADR-056): sus docentes vigentes, sus estudiantes activos y los coordinadores de
+     * las carreras cuyo plan incluye la asignatura. Solo nombre, rol y enlace al perfil, que va únicamente donde quien
+     * mira tiene vínculo (por ejemplo, un Coordinador no abre a un estudiante de otra carrera inscrito en la sección).
+     *
+     * @return array{docentes: Collection<int, \stdClass>, estudiantes: Collection<int, \stdClass>, coordinadores: Collection<int, \stdClass>}
+     */
+    public function participantes(User $usuario, int $seccionId): array
+    {
+        abort_unless($this->alcance->puedeEnSeccion($usuario, 'perfiles.ver', $seccionId), 403);
+
+        $docentes = DB::table('teaching_assignments as t')->join('users as u', 'u.id', '=', 't.teacher_id')
+            ->where('t.section_id', $seccionId)->whereNull('t.ended_at')
+            ->orderByDesc('t.is_responsible')->orderBy('u.last_name')->get(['u.id', 'u.first_name', 'u.last_name', 'u.avatar_url', 't.is_responsible']);
+        $estudiantes = DB::table('enrollments as e')->join('users as u', 'u.id', '=', 'e.student_id')
+            ->where('e.section_id', $seccionId)->where('e.status', 'active')
+            ->orderBy('u.last_name')->orderBy('u.first_name')->get(['u.id', 'u.first_name', 'u.last_name', 'u.avatar_url']);
+        $coordinadores = DB::table('career_coordinators as cc')->join('users as u', 'u.id', '=', 'cc.user_id')->join('careers as c', 'c.id', '=', 'cc.career_id')
+            ->whereNull('cc.valid_to')->whereIn('cc.career_id', DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
+            ->where('career_subjects.subject_id', DB::table('sections')->where('id', $seccionId)->select('subject_id'))->select('study_plans.career_id'))
+            ->orderBy('c.code')->get(['u.id', 'u.first_name', 'u.last_name', 'u.avatar_url', 'c.code as carrera']);
+
+        $visibles = $this->perfiles->visibles($usuario, [...$docentes->pluck('id'), ...$estudiantes->pluck('id'), ...$coordinadores->pluck('id')]);
+        foreach ([$docentes, $estudiantes, $coordinadores] as $lista) {
+            // Sin flecha: each() se detiene si la función devuelve false, y la asignación devolvería el booleano.
+            foreach ($lista as $p) {
+                $p->visible = in_array((int) $p->id, $visibles, true);
+            }
+        }
+
+        return ['docentes' => $docentes, 'estudiantes' => $estudiantes, 'coordinadores' => $coordinadores];
     }
 
     public function idPorUlid(string $ulid): int

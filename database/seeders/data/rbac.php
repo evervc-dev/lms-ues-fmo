@@ -7,6 +7,7 @@ return [
     'roles' => ['administrador', 'jefe_departamento', 'coordinador', 'docente', 'estudiante', 'soporte_tecnico'],
     'permissions' => [
         'usuarios.ver' => ['administrador' => 'G', 'jefe_departamento' => 'D', 'soporte_tecnico' => 'G'],
+        'perfiles.ver' => ['administrador' => 'G', 'jefe_departamento' => 'D', 'coordinador' => 'C', 'docente' => 'S', 'estudiante' => 'M', 'soporte_tecnico' => 'G'],
         'usuarios.gestionar' => ['administrador' => 'G', 'soporte_tecnico' => 'G*'],
         'usuarios.crear-docente' => [],
         'usuarios.roles.asignar' => ['jefe_departamento' => 'D'],

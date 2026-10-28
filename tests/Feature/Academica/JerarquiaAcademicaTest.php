@@ -85,6 +85,8 @@ it('CP-RF08-05 does not let the coordinator change the capacity', function () {
 
 it('CP-RF09-11 lets technical support enroll a student in any section', function () {
     $e = escenario();
+    // MAT115 entra al plan ISI: la matrícula solo acepta asignaturas del plan de la carrera (CP-RF09-14).
+    DbContext::system(fn () => DB::table('career_subjects')->insert(['study_plan_id' => $e['plan'], 'subject_id' => $e['mat'], 'cycle' => 1]));
     actingAs($e['soporte']);
 
     $matricula = app(MatriculaService::class)->inscribir($e['soporte'], $e['estudiante']->id, $e['otra']);

@@ -12,7 +12,14 @@
             <x-slot:cabecera><th>{{ __('Estudiante') }}</th><th>{{ __('Sección') }}</th><th>{{ __('Vía') }}</th><th>{{ __('Estado') }}</th><th class="text-right">{{ __('Acciones') }}</th></x-slot:cabecera>
             @foreach ($matriculas as $m)
                 <tr wire:key="mat-{{ $m->id }}">
-                    <td>{{ $m->first_name }} {{ $m->last_name }}<p class="text-xs text-texto-suave">{{ $m->student_code ?? $m->institutional_email }}</p></td>
+                    <td>
+                        @if (in_array((int) $m->estudiante_id, $conPerfil, true))
+                            <a href="{{ route('personas.show', ['usuario' => $m->estudiante_id]) }}" wire:navigate class="hover:text-marca-700 hover:underline">{{ $m->first_name }} {{ $m->last_name }}</a>
+                        @else
+                            {{ $m->first_name }} {{ $m->last_name }}
+                        @endif
+                        <p class="text-xs text-texto-suave">{{ $m->student_code ?? $m->institutional_email }}</p>
+                    </td>
                     <td><span class="font-semibold">{{ $m->code }}</span> · {{ $m->grupo }}</td>
                     <td>{{ $vias[$m->enrolled_via] ?? $m->enrolled_via }}</td>
                     <td><x-ui.badge :color="['active' => 'verde', 'withdrawn' => 'gris', 'transferred' => 'azul'][$m->status]">{{ ['active' => __('Activa'), 'withdrawn' => __('Retirada'), 'transferred' => __('Trasladada')][$m->status] }}</x-ui.badge></td>

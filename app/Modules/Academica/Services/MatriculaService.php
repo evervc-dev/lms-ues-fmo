@@ -56,7 +56,7 @@ class MatriculaService
                 ->orWhereRaw('lower(subjects.code) like ?', ["%{$buscar}%"])))
             ->when($filtros['seccion'] ?? null, fn ($q, $s) => $q->where('enrollments.section_id', $s))
             ->orderBy('subjects.code')->orderBy('users.last_name')
-            ->select('enrollments.id', 'enrollments.status', 'enrollments.enrolled_via', 'enrollments.created_at', 'users.first_name', 'users.last_name',
+            ->select('enrollments.id', 'enrollments.status', 'enrollments.enrolled_via', 'enrollments.created_at', 'users.id as estudiante_id', 'users.first_name', 'users.last_name',
                 'users.institutional_email', 'student_profiles.student_code', 'subjects.code', 'sections.code as grupo', 'sections.id as section_id');
 
         return $this->alcance->secciones($consulta, $actor, 'matricula.gestionar')->paginate($porPagina);

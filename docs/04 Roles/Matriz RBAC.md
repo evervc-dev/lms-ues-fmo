@@ -16,6 +16,7 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 | Permiso | Adm | Jefe | Coord | Doc | Est | Sop | RF |
 |---|---|---|---|---|---|---|---|
 | `usuarios.ver` | G | D | | | | G | [[RF04]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
+| `perfiles.ver` | G | D | C | S | M | G | [[RF36]], [[ADR-056 Visibilidad contextual de perfiles]]: ver el perfil de otra persona solo con vínculo académico o jerárquico en el período en curso |
 | `usuarios.gestionar` | G | | | | | G* | [[RF04]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `usuarios.crear-docente` | | | | | | (directo) | [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `usuarios.roles.asignar` | | D | | | | | [[ADR-037 Jerarquía de creación y asignación de roles]] |

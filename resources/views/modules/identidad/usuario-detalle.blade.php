@@ -15,8 +15,11 @@
                     <x-ui.badge color="ambar">{{ __('Puede crear docentes') }}</x-ui.badge>
                 @endif
             </div>
-            @if ($editaDatos || $cambiaRoles || $concedeCrearDocente)
+            @if ($verPerfil || $editaDatos || $cambiaRoles || $concedeCrearDocente)
                 <x-slot:acciones>
+                    @if ($verPerfil)
+                        <x-ui.button variante="fantasma" icono="eye" :href="route('personas.show', ['usuario' => $usuario->id])">{{ __('Ver perfil') }}</x-ui.button>
+                    @endif
                     @if ($concedeCrearDocente)
                         <x-ui.button variante="secundario" icono="academic-cap" wire:click="permitirCrearDocentes({{ $creaDocentes ? 'false' : 'true' }})" wire:confirm="{{ $creaDocentes ? __('¿Retirar el permiso de crear docentes? El cambio queda en la auditoría.') : __('¿Permitir que esta persona cree cuentas de docente? El cambio queda en la auditoría.') }}">
                             {{ $creaDocentes ? __('Retirar «crear docentes»') : __('Permitir crear docentes') }}
@@ -38,6 +41,19 @@
             <dl class="flex flex-col gap-3 text-sm">
                 @if ($estudiante)
                     <div><dt class="text-texto-suave">{{ __('Estudiante') }}</dt><dd>{{ $estudiante->carrera }} · {{ $estudiante->plan }} · {{ __('ciclo :ciclo', ['ciclo' => $estudiante->ciclo]) }} · {{ __('carné :carne', ['carne' => $estudiante->carne]) }}</dd></div>
+                    @isset($perfil['estudiante'])
+                        <div><dt class="text-texto-suave">{{ __('Año de ingreso') }}</dt><dd>{{ $perfil['estudiante']['ingreso'] ? $perfil['estudiante']['ingreso']['anio'].' ('.$perfil['estudiante']['ingreso']['periodo'].')' : '—' }}</dd></div>
+                        <div>
+                            <dt class="text-texto-suave">{{ __('Materias inscritas este período') }}</dt>
+                            <dd class="mt-1 flex flex-wrap gap-1">
+                                @forelse ($perfil['estudiante']['materias'] as $m)
+                                    <x-ui.badge>{{ $m->code }} · {{ $m->grupo }}</x-ui.badge>
+                                @empty
+                                    <span class="text-texto-suave">{{ __('Sin materias inscritas en el período en curso.') }}</span>
+                                @endforelse
+                            </dd>
+                        </div>
+                    @endisset
                 @endif
                 @if ($docenteEn && in_array('docente', $rolesActuales, true))
                     <div><dt class="text-texto-suave">{{ __('Docente del departamento') }}</dt><dd>{{ $docenteEn }}</dd></div>
@@ -49,11 +65,14 @@
                     <div><dt class="text-texto-suave">{{ __('Dirige') }}</dt><dd>{{ implode(', ', $dirige) }}</dd></div>
                 @endif
                 @if ($secciones->isNotEmpty())
+                    @if (($perfil['docente']['carreras'] ?? []) !== [])
+                        <div><dt class="text-texto-suave">{{ __('Carreras donde imparte') }}</dt><dd>{{ implode(', ', $perfil['docente']['carreras']) }}</dd></div>
+                    @endif
                     <div>
                         <dt class="text-texto-suave">{{ __('Secciones del período') }}</dt>
-                        <dd class="mt-1 flex flex-wrap gap-1">
-                            @foreach ($secciones as $s)
-                                <x-ui.badge>{{ $s->code }} · {{ $s->grupo }}{{ $s->is_responsible ? '' : ' ('.__('co-docente').')' }}</x-ui.badge>
+                        <dd class="mt-1 flex flex-col gap-1">
+                            @foreach ($perfil['docente']['materias'] ?? [] as $m)
+                                <p>{{ $m->code }} · {{ $m->grupo }} — {{ $m->name }}{{ $m->is_responsible ? '' : ' ('.__('co-docente').')' }}@if ($m->ciclos)<span class="text-texto-suave"> ({{ implode(', ', $m->ciclos) }})</span>@endif</p>
                             @endforeach
                         </dd>
                     </div>

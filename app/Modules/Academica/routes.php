@@ -12,6 +12,7 @@ use App\Modules\Academica\Livewire\InscripcionDetalle;
 use App\Modules\Academica\Livewire\Matricula;
 use App\Modules\Academica\Livewire\MisMaterias;
 use App\Modules\Academica\Livewire\Oferta;
+use App\Modules\Academica\Livewire\ParticipantesSeccion;
 use App\Modules\Academica\Livewire\PeriodoDetalle;
 use App\Modules\Academica\Livewire\Periodos;
 use App\Modules\Academica\Livewire\PlazosMatricula;
@@ -41,5 +42,7 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/inscripcion', Inscripcion::class)->middleware('permission:matricula.automatricular')->name('inscripcion');
     Route::livewire('/inscripcion/{asignatura}', InscripcionDetalle::class)->middleware('permission:matricula.automatricular')->whereNumber('asignatura')->name('inscripcion.show');
     Route::livewire('/secciones/{seccion}/estudiantes', EstudiantesSeccion::class)->middleware('permission:matricula.gestionar')->name('secciones.estudiantes');
+    // RF36 (ADR-056): participantes de la sección; quién entra lo decide SeccionService con el alcance de perfiles.ver.
+    Route::livewire('/secciones/{seccion}/participantes', ParticipantesSeccion::class)->middleware('permission:perfiles.ver')->name('secciones.participantes');
     Route::livewire('/oferta', Oferta::class)->middleware('permission:oferta.estadisticas.ver')->name('oferta');
 });
