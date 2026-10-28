@@ -1,0 +1,143 @@
+# CI del LMS UES (ADR-014, docs/10 Calidad/Estrategia de pruebas.md).
+# Matriz SQLite + PostgreSQL 17: las pruebas de triggers, RLS, CHECK y EXCLUDE se
+# saltan en SQLite y solo corren aquí, en la pata de PostgreSQL (ADR-033).
+name: CI
+
+on:
+  push:
+    branches: [test, main]
+  pull_request:
+    branches: [test, main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PHP_VERSION: '8.4'
+
+jobs:
+  estatico:
+    name: Estático · Pint y Larastan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: none
+      - uses: ramsey/composer-install@v3
+      - name: Pint (PSR-12)
+        run: vendor/bin/pint --test
+      - name: Larastan nivel 5
+        run: vendor/bin/phpstan analyse --level=5 --memory-limit=1G --no-progress
+
+  pruebas:
+    name: Pruebas · ${{ matrix.motor }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        motor: [sqlite, pgsql]
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: lms_test
+          POSTGRES_USER: lms
+          POSTGRES_PASSWORD: lms
+          TZ: UTC
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U lms -d lms_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_pgsql, pgsql, redis
+          coverage: none
+      - uses: ramsey/composer-install@v3
+      - name: Preparar el entorno
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      # Las extensiones del modelo v2 (ADR-031). En desarrollo las crea
+      # scripts/postgres-init.sql; el contenedor de servicio no lo ejecuta.
+      - name: Extensiones de PostgreSQL
+        if: matrix.motor == 'pgsql'
+        env:
+          PGPASSWORD: lms
+        run: |
+          psql -h 127.0.0.1 -U lms -d lms_test \
+            -c 'CREATE EXTENSION IF NOT EXISTS citext;' \
+            -c 'CREATE EXTENSION IF NOT EXISTS btree_gist;'
+      - name: Pest · SQLite en memoria
+        if: matrix.motor == 'sqlite'
+        run: vendor/bin/pest --testsuite=Unit,Feature,Arch --parallel
+      - name: Pest · PostgreSQL 17
+        if: matrix.motor == 'pgsql'
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: '5432'
+          DB_DATABASE: lms_test
+          DB_USERNAME: lms
+          DB_PASSWORD: lms
+        run: vendor/bin/pest --testsuite=Unit,Feature,Arch --parallel
+
+  cobertura:
+    name: Cobertura ≥ 70 %
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: pcov
+      - uses: ramsey/composer-install@v3
+      - name: Preparar el entorno
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      # RNF07: el mínimo bloquea el merge.
+      - name: Pest con cobertura
+        run: vendor/bin/pest --testsuite=Unit,Feature,Arch --parallel --coverage --min=70
+
+  navegador:
+    name: Navegador · los 5 flujos críticos
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: none
+      - uses: ramsey/composer-install@v3
+      - uses: oven-sh/setup-bun@v2
+      - name: Preparar el entorno
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      # BrowserTestCase carga el build real de Vite.
+      - name: Compilar los assets
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+      - name: Instalar Chromium
+        run: bunx playwright install --with-deps chromium
+      # tests/Browser/FlujoExamenTest.php queda fuera: se cuelga sin emitir
+      # salida (reproducido el 27/10/2026, 240 s). La Estrategia de pruebas ya
+      # registra un cuelgue de este archivo desde el 22/10. Defecto en OpenProject.
+      - name: Pest Browser · asistencia con QR (flujo crítico 2)
+        run: vendor/bin/pest tests/Browser/AsistenciaQrTest.php
+      - name: Pest Browser · cuestionario (flujo crítico 4, parcial)
+        run: vendor/bin/pest tests/Browser/ResolverExamenTest.php

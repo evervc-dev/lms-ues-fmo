@@ -161,7 +161,7 @@ it('shows the user record with current assignments', function () {
         ->assertSeeText(['Asignaciones vigentes', 'PRN115 · 01']);
 });
 
-it('CP-RF03-03 no deja desactivar al último Administrador activo', function () {
+it('CP-RF04-05 no deja desactivar al último Administrador activo', function () {
     // Con alcance G (ADR-036) el actor válido siempre es otro Administrador activo,
     // así que la regla solo se alcanza forzando un actor inactivo (defensa en profundidad del Service).
     $actor = usuarioCon('administrador');
