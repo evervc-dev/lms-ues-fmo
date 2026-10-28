@@ -32,11 +32,11 @@
             @if ($candidatos->isNotEmpty())
                 <div class="flex flex-col gap-1">
                     @foreach ($candidatos as $c)
-                        <label class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-zinc-50"><input type="radio" wire:model="estudianteId" value="{{ $c->id }}" class="text-marca-600 focus:ring-marca-600"> {{ $c->first_name }} {{ $c->last_name }} <span class="text-texto-suave">{{ $c->student_code }}</span></label>
+                        <label class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-zinc-50"><input type="radio" wire:model.live="estudianteId" value="{{ $c->id }}" class="text-marca-600 focus:ring-marca-600"> {{ $c->first_name }} {{ $c->last_name }} <span class="text-texto-suave">{{ $c->student_code }}</span></label>
                     @endforeach
                 </div>
             @endif
-            <x-ui.field :etiqueta="__('Sección')" para="seccionId" error="seccion" requerido>
+            <x-ui.field :etiqueta="__('Sección')" para="seccionId" error="seccion" :ayuda="__('Al elegir al estudiante, solo quedan las asignaturas del plan de su carrera.')" requerido>
                 <x-ui.select id="seccionId" wire:model="seccionId"><option value="">{{ __('Elija…') }}</option>@foreach ($secciones as $s)<option value="{{ $s->id }}">{{ $s->code }} · {{ $s->grupo }} — {{ $s->name }}</option>@endforeach</x-ui.select>
             </x-ui.field>
         </form>

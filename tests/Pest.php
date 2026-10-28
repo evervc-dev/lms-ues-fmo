@@ -98,7 +98,8 @@ function escenario(): array
         $periodo = $db::table('academic_periods')->insertGetId($t(['name' => '2026-II', 'start_date' => '2026-07-27', 'end_date' => '2026-12-11', 'status' => 'active']));
         $prn = $db::table('subjects')->insertGetId($t(['code' => 'PRN115', 'name' => 'Programación I', 'credits' => 4, 'department_id' => $dia]));
         $mat = $db::table('subjects')->insertGetId($t(['code' => 'MAT115', 'name' => 'Matemática I', 'credits' => 4, 'department_id' => $dcnm]));
-        $db::table('career_subjects')->insert(['study_plan_id' => $plan, 'subject_id' => $prn, 'cycle' => 1]);
+        // Las dos son del plan ISI: la matrícula solo acepta asignaturas del plan de la carrera (CP-RF09-14).
+        $db::table('career_subjects')->insert([['study_plan_id' => $plan, 'subject_id' => $prn, 'cycle' => 1], ['study_plan_id' => $plan, 'subject_id' => $mat, 'cycle' => 1]]);
         $aula = $db::table('classrooms')->insertGetId($t(['code' => 'A-101', 'capacity' => 45]));
 
         $ulid = (string) str()->ulid();

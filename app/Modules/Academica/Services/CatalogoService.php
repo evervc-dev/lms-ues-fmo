@@ -4,6 +4,7 @@ namespace App\Modules\Academica\Services;
 
 use App\Models\User;
 use App\Support\Alcance;
+use App\Support\Busqueda;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -14,7 +15,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Catálogo (RF07, ADR-034): asignaturas con prerrequisitos, y la estructura institucional
  * (departamentos, carreras, planes y aulas). Lo mantiene el Administrador.
- * Los prerrequisitos se registran pero no se validan al matricular (ADR-030).
+ * Los prerrequisitos se exigen al matricular (ADR-052, en MatriculaService).
  */
 class CatalogoService
 {
@@ -26,12 +27,14 @@ class CatalogoService
     public function asignaturas(User $actor, array $filtros): LengthAwarePaginator
     {
         $this->alcance->exigir($actor, 'asignaturas.gestionar');
-        $buscar = mb_strtolower(trim($filtros['buscar'] ?? ''));
+        $buscar = trim($filtros['buscar'] ?? '');
+        $patron = Busqueda::fragmentoSinTildes($buscar);
 
         return DB::table('subjects')->join('departments', 'departments.id', '=', 'subjects.department_id')
             ->select('subjects.*', 'departments.code as departamento',
                 DB::raw("(select count(*) from sections s join academic_periods p on p.id = s.period_id where s.subject_id = subjects.id and p.status = 'active') as secciones"))
-            ->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(subjects.code) like ?', ["%{$buscar}%"])->orWhereRaw('lower(subjects.name) like ?', ["%{$buscar}%"])))
+            ->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw("lower(subjects.code) like ? escape '\\'", [$patron])
+                ->orWhereRaw(Busqueda::sinTildes('subjects.name')." like ? escape '\\'", [$patron])))
             ->when($filtros['departamento'] ?? null, fn ($q, $d) => $q->where('subjects.department_id', $d))
             ->when($filtros['creditos'] ?? null, fn ($q, $c) => $q->where('subjects.credits', (int) $c))
             ->orderBy('subjects.code')

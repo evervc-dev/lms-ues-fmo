@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Alcance;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Quién crea a quién y qué roles asigna (ADR-037, docs/04 Roles/Matriz RBAC.md).
@@ -17,6 +18,9 @@ use Illuminate\Support\Facades\DB;
  * - Jefe: no crea cuentas; da o quita Docente y Coordinador, solo en su departamento y sobre su personal
  *   o la cuenta que encontró escribiendo su correo completo.
  * - Coordinador: no asigna roles (importa estudiantes de su carrera: ImportacionService).
+ *
+ * Además, ningún camino de asignación deja convivir el rol Estudiante con el de Docente o el de Soporte
+ * Técnico (ADR-053): exigirRolesCompatibles().
  */
 class JerarquiaService
 {
@@ -26,6 +30,15 @@ class JerarquiaService
         'soporte_tecnico' => ['estudiante'],
         'jefe_departamento' => ['docente', 'coordinador'],
     ];
+
+    /**
+     * Roles que no pueden coexistir con el de Estudiante (ADR-053): quien estudia no ejerce como docente
+     * ni atiende Soporte, porque el alcance S (sus secciones) y el M (sus matrículas) se cruzarían en la
+     * misma sección. Los demás roles sí coexisten entre sí y con Estudiante.
+     *
+     * @var array<int, string>
+     */
+    public const INCOMPATIBLES_CON_ESTUDIANTE = ['docente', 'soporte_tecnico'];
 
     /** Permiso directo (por usuario, nunca por rol) que el Administrador concede a un Soporte para crear docentes. */
     public const PERMISO_CREAR_DOCENTE = 'usuarios.crear-docente';
@@ -146,6 +159,34 @@ class JerarquiaService
         if (! in_array($rol, $quitar ? $this->rolesQueQuita($actor) : $this->rolesAsignables($actor), true)) {
             throw new AuthorizationException(__('No puede asignar ni quitar el rol :rol.', ['rol' => __('roles.'.$rol)]));
         }
+    }
+
+    /**
+     * Combinación de roles válida (ADR-053): Estudiante no convive con Docente ni con Soporte Técnico.
+     * Se exige en todo camino de asignación (crear, cambiar roles y carga masiva), así que vale igual para el
+     * Administrador, para Soporte y para el Jefe en su departamento. No se aplica hacia atrás: las cuentas que
+     * ya tengan la combinación quedan como están hasta que alguien les cambie los roles.
+     *
+     * @param  array<int, string>  $roles  Los roles que tendría la cuenta al terminar la operación.
+     * @param  string  $campo  Clave del mensaje de error (la pantalla de roles usa «roles»; la de creación, «rol»).
+     *
+     * @throws ValidationException
+     */
+    public function exigirRolesCompatibles(array $roles, string $campo = 'roles'): void
+    {
+        if (! in_array('estudiante', $roles, true)) {
+            return;
+        }
+
+        $choques = array_values(array_intersect(self::INCOMPATIBLES_CON_ESTUDIANTE, $roles));
+        if ($choques === []) {
+            return;
+        }
+
+        $nombres = array_map(fn (string $rol) => __('roles.'.$rol), $choques);
+        throw ValidationException::withMessages([$campo => count($nombres) === 1
+            ? __('Una cuenta con el rol Estudiante no puede tener además el rol :rol.', ['rol' => $nombres[0]])
+            : __('Una cuenta con el rol Estudiante no puede tener además los roles :roles.', ['roles' => implode(' y ', $nombres)])]);
     }
 
     /**

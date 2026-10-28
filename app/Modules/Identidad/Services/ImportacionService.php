@@ -128,6 +128,8 @@ class ImportacionService
             foreach ($previa['validas'] as $f) {
                 $usuario = User::query()->create(['institutional_email' => $f['_correo'], 'first_name' => trim($f['nombres']), 'last_name' => trim($f['apellidos']), 'is_active' => true]);
                 DB::table('users')->where('id', $usuario->id)->update(['import_batch_id' => $lote]);
+                // ADR-053: la carga masiva pasa por la misma comprobación de roles compatibles que la gestión manual.
+                $this->jerarquia->exigirRolesCompatibles([...$usuario->getRoleNames()->all(), $f['_rol']]);
                 $usuario->assignRole($f['_rol']);
                 if ($f['_rol'] === 'estudiante') {
                     DB::table('student_profiles')->insert(['user_id' => $usuario->id, 'student_code' => $f['_carne'], 'created_at' => now(), 'updated_at' => now()]);

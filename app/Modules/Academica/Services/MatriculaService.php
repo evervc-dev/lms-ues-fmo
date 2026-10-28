@@ -20,7 +20,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Matrícula (RF09, RF29, ADR-030, ADR-032, ADR-050; Flujo Matrícula y cambio de grupo).
- * Valida cupo, duplicado y choque de horario; NO los prerrequisitos. Docente (S), Coordinador (C),
+ * Valida cupo, duplicado, choque de horario, que la asignatura sea del plan de la carrera del estudiante y sus
+ * prerrequisitos aprobados (ADR-052, que supera en esto a ADR-030 y ADR-032). Docente (S), Coordinador (C),
  * Jefe (D) y Administrador (G) inscriben; el estudiante elige una materia de su carrera y ciclo y se
  * automatricula con la clave de esa asignatura, que ponen el Coordinador (C) y el Jefe (D).
  * Retirar exige motivo y lo hacen Coordinador, Jefe y Administrador.
@@ -592,6 +593,8 @@ class MatriculaService
                 ->where('subject_id', $seccion->subject_id)->where('status', 'active')->exists()) {
                 throw ValidationException::withMessages(['seccion' => __('El estudiante ya está inscrito en esta materia en el período.')]);
             }
+            $this->exigirPlanDeCarrera($estudianteId, (int) $seccion->subject_id);
+            $this->exigirPrerrequisitos($estudianteId, (int) $seccion->subject_id);
             $this->validarCupoYChoque($estudianteId, $seccionId);
 
             $id = DB::table('enrollments')->insertGetId(['student_id' => $estudianteId, 'section_id' => $seccion->id, 'period_id' => $seccion->period_id,
@@ -604,6 +607,41 @@ class MatriculaService
         MatriculaCambiada::dispatch($id, 'inscrita', (string) Str::ulid());
 
         return $id;
+    }
+
+    /**
+     * La asignatura es del plan de estudios de la carrera activa del estudiante (CP-RF09-14). Antes cualquier vía
+     * aceptaba cualquier asignatura y se inscribió a una estudiante de Administración en materias de Ingeniería
+     * (QA del rol Administrador, 27/10/2026, figuras 7 a 9).
+     */
+    private function exigirPlanDeCarrera(int $estudianteId, int $asignaturaId): void
+    {
+        $enSuPlan = DB::table('student_careers')->join('career_subjects', 'career_subjects.study_plan_id', '=', 'student_careers.study_plan_id')
+            ->where('student_careers.student_id', $estudianteId)->where('student_careers.status', 'active')
+            ->where('career_subjects.subject_id', $asignaturaId)->exists();
+        if (! $enSuPlan) {
+            throw ValidationException::withMessages(['seccion' => __('La asignatura no pertenece al plan de estudios de la carrera del estudiante.')]);
+        }
+    }
+
+    /**
+     * Prerrequisitos aprobados (ADR-052): cada uno con un resultado `passed` congelado en `enrollment_results`, que
+     * solo existe para períodos cerrados (PeriodoService::cerrar()). Vale igual para todas las vías y roles; una
+     * asignatura sin prerrequisitos declarados no bloquea a nadie, tampoco al estudiante sin histórico.
+     */
+    private function exigirPrerrequisitos(int $estudianteId, int $asignaturaId): void
+    {
+        $aprobadas = DB::table('enrollment_results')->join('enrollments', 'enrollments.id', '=', 'enrollment_results.enrollment_id')
+            ->where('enrollments.student_id', $estudianteId)->where('enrollment_results.result', 'passed')->select('enrollments.subject_id');
+
+        $faltan = DB::table('subject_prerequisites')->join('subjects', 'subjects.id', '=', 'subject_prerequisites.prerequisite_id')
+            ->where('subject_prerequisites.subject_id', $asignaturaId)->whereNotIn('subject_prerequisites.prerequisite_id', $aprobadas)
+            ->orderBy('subjects.code')->get(['subjects.code', 'subjects.name'])
+            ->map(fn (object $a) => "{$a->code} · {$a->name}");
+
+        if ($faltan->isNotEmpty()) {
+            throw ValidationException::withMessages(['seccion' => trans_choice('Le falta aprobar :lista.|Le faltan por aprobar: :lista.', $faltan->count(), ['lista' => $faltan->implode(', ')])]);
+        }
     }
 
     /**

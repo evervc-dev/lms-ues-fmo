@@ -146,6 +146,8 @@ class UsuarioService
             throw ValidationException::withMessages(['rol' => __('El rol elegido no existe.')]);
         }
         $this->jerarquia->exigirCrear($actor, $rol);
+        // ADR-053: la cuenta nace con un solo rol, pero el camino de asignación es el mismo para todos.
+        $this->jerarquia->exigirRolesCompatibles([$rol], 'rol');
         if (in_array($rol, AsignacionService::ROLES_CON_ASIGNACION, true) && ($asignacion === [] || ! $this->asignaciones->datosCompletos($rol, $asignacion))) {
             throw ValidationException::withMessages(['asignacion' => __('El rol :rol requiere su asignación.', ['rol' => __('roles.'.$rol)])]);
         }
@@ -217,7 +219,6 @@ class UsuarioService
         if ($usuario->is_emergency) {
             throw ValidationException::withMessages(['roles' => __('La cuenta de emergencia no admite cambios de roles.')]);
         }
-
         $actuales = $usuario->roles->pluck('name')->all();
         $quitados = array_values(array_diff($actuales, $roles));
         $nuevos = array_values(array_diff($roles, $actuales));
@@ -231,6 +232,9 @@ class UsuarioService
         foreach ([...$quitados, ...$nuevos] as $rol) {
             $this->jerarquia->exigirJurisdiccion($actor, $usuarioId, $rol);
         }
+        // ADR-053: Estudiante no convive con Docente ni con Soporte Técnico. Después de la autorización, para que
+        // quien no puede tocar la cuenta reciba 403 y no una pista sobre sus roles.
+        $this->jerarquia->exigirRolesCompatibles($roles);
 
         if (in_array('administrador', $quitados, true) && $this->esUltimoAdministrador($usuarioId)) {
             throw ValidationException::withMessages(['roles' => __('Es el último Administrador activo: asigne el rol a otra persona antes de quitárselo.')]);

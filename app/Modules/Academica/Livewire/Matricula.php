@@ -75,7 +75,11 @@ class Matricula extends Component
                 ->orWhereRaw("lower(users.first_name || ' ' || users.last_name) like ?", ["%{$termino}%"])), $usuario, 'matricula.gestionar')
             ->limit(8)->get(['users.id', 'users.first_name', 'users.last_name', 'student_profiles.student_code']);
         $secciones = $alcance->secciones(DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
-            ->where('sections.period_id', PeriodoService::activoId())->where('sections.status', 'open'), $usuario, 'matricula.gestionar')
+            ->where('sections.period_id', PeriodoService::activoId())->where('sections.status', 'open')
+            // CP-RF09-14: elegido el estudiante, solo las secciones de asignaturas del plan de su carrera.
+            ->when($this->estudianteId, fn ($q, $id) => $q->whereIn('sections.subject_id', DB::table('career_subjects')
+                ->join('student_careers', 'student_careers.study_plan_id', '=', 'career_subjects.study_plan_id')
+                ->where('student_careers.student_id', $id)->where('student_careers.status', 'active')->select('career_subjects.subject_id'))), $usuario, 'matricula.gestionar')
             ->orderBy('subjects.code')->orderBy('sections.code')->get(['sections.id', 'subjects.code', 'subjects.name', 'sections.code as grupo']);
 
         return $this->pagina('modules.academica.matricula', [

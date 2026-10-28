@@ -96,12 +96,13 @@ class Vistas
     }
 
     /**
-     * Migas de pan: Inicio › vistas padre › esta vista.
+     * Migas de pan: Inicio › vistas padre › esta vista. `$actual` cambia la última por lo que de verdad se
+     * muestra (el manual abierto en la Ayuda), para no repetir la de la vista (N-08, QA 27/10).
      *
      * @param  array<int, array{etiqueta: string, url?: string}>  $intermedias
      * @return array<int, array{etiqueta: string, url?: string}>
      */
-    public static function migas(string $nombre, array $intermedias = []): array
+    public static function migas(string $nombre, array $intermedias = [], ?string $actual = null): array
     {
         $vista = self::vista($nombre) ?? [];
         $migas = [['etiqueta' => __('Inicio'), 'url' => route('inicio')]];
@@ -110,7 +111,7 @@ class Vistas
             $migas[] = ['etiqueta' => __(self::vista($padre)['titulo'] ?? $padre), 'url' => Route::has($padre) ? route($padre) : null];
         }
 
-        return [...$migas, ...$intermedias, ['etiqueta' => __($vista['titulo'] ?? $nombre)]];
+        return [...$migas, ...$intermedias, ['etiqueta' => $actual ?? __($vista['titulo'] ?? $nombre)]];
     }
 
     /**

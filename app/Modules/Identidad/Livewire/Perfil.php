@@ -76,12 +76,15 @@ class Perfil extends Component
     public function render(PerfilService $perfil): View
     {
         $usuario = auth()->user();
-        // Las preferencias ya vienen filtradas por rol: a quien no le toca ningún aviso no se le ofrece la pestaña.
-        $preferencias = $usuario->checkPermissionTo('notificaciones.preferencias') ? $perfil->preferencias($usuario) : collect();
+        // Las preferencias vienen filtradas por rol. La pestaña depende del permiso y no de que la lista traiga algo:
+        // ocultarla cuando sale vacía la hacía desaparecer para el Administrador (H-13, QA 27/10), y la vista ya
+        // explica cuándo no hay avisos configurables.
+        $puedePreferencias = $usuario->checkPermissionTo('notificaciones.preferencias');
+        $preferencias = $puedePreferencias && $this->pestana === 'notificaciones' ? $perfil->preferencias($usuario) : collect();
         $pestanas = collect([
             ['clave' => 'datos', 'ruta' => 'perfil', 'etiqueta' => __('Datos personales'), 'visible' => true],
             ['clave' => 'dispositivo', 'ruta' => 'perfil.dispositivo', 'etiqueta' => __('Dispositivo de asistencia'), 'visible' => $usuario->checkPermissionTo('dispositivo.registrar')],
-            ['clave' => 'notificaciones', 'ruta' => 'perfil.notificaciones', 'etiqueta' => __('Notificaciones'), 'visible' => $preferencias->isNotEmpty()],
+            ['clave' => 'notificaciones', 'ruta' => 'perfil.notificaciones', 'etiqueta' => __('Notificaciones'), 'visible' => $puedePreferencias],
             ['clave' => 'sesiones', 'ruta' => 'perfil.sesiones', 'etiqueta' => __('Sesiones'), 'visible' => $usuario->checkPermissionTo('perfil.sesiones.cerrar')],
         ])->filter(fn ($p) => $p['visible'])
             ->map(fn ($p) => ['etiqueta' => $p['etiqueta'], 'url' => route($p['ruta']), 'activa' => $p['clave'] === $this->pestana])->values()->all();

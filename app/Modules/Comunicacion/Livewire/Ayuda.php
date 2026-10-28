@@ -93,7 +93,9 @@ class Ayuda extends Component
             return "<h2 id=\"{$id}\">{$m[1]}</h2>";
         }, $html);
 
+        $tituloManual = Str::of(strip_tags($html))->before("\n")->value();
+
         return $this->pagina('modules.comunicacion.ayuda', ['manuales' => collect(), 'html' => $html, 'indice' => $indice],
-            [['etiqueta' => __('Ayuda'), 'url' => route('ayuda')]], titulo: Str::of(strip_tags($html))->before("\n")->value());
+            [['etiqueta' => __('Ayuda'), 'url' => route('ayuda')]], titulo: $tituloManual, miga: $tituloManual);
     }
 }

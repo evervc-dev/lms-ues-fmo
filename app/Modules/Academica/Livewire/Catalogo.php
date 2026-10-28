@@ -65,7 +65,8 @@ class Catalogo extends Component
         $this->nombre = $a->name;
         $this->creditos = (int) $a->credits;
         $this->departamentoId = (int) $a->department_id;
-        $this->prerrequisitos = DB::table('subject_prerequisites')->where('subject_id', $id)->pluck('prerequisite_id')->map(fn ($p) => (int) $p)->all();
+        $this->prerrequisitos = DB::table('subject_prerequisites')->where('subject_id', $id)->pluck('prerequisite_id')
+            ->map(fn ($p) => (string) $p)->all(); // Texto, como el `value` de las casillas, para que salgan marcadas.
         $this->resetValidation();
         $this->dispatch('abrir-modal', 'asignatura');
     }

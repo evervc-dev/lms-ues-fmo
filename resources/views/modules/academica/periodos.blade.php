@@ -7,7 +7,7 @@
     </x-ui.encabezado>
 
     <x-ui.table ajustar :vacio="__('Aún no hay períodos.')">
-        <x-slot:cabecera><th>{{ __('Período') }}</th><th>{{ __('Fechas') }}</th><th>{{ __('Estado') }}</th><th>{{ __('Etapa') }}</th><th class="text-right">{{ __('Secciones') }}</th><th class="text-right">{{ __('Matrículas') }}</th></x-slot:cabecera>
+        <x-slot:cabecera><th>{{ __('Período') }}</th><th>{{ __('Fechas') }}</th><th>{{ __('Estado') }}</th><th>{{ __('Etapa') }}</th><th class="text-right">{{ __('Secciones') }}</th><th class="text-right">{{ __('Matrículas') }}</th><th class="text-right">{{ __('Acciones') }}</th></x-slot:cabecera>
         @foreach ($periodos as $p)
             <tr wire:key="periodo-{{ $p->id }}">
                 <td><a href="{{ route('periodos.show', $p->id) }}" wire:navigate class="font-semibold text-texto hover:text-marca-700 hover:underline">{{ $p->name }}</a></td>
@@ -16,6 +16,8 @@
                 <td>{{ $p->status === 'planned' ? __($etapas[$p->preparation_stage]) : '—' }}</td>
                 <td class="text-right">{{ $p->secciones }}</td>
                 <td class="text-right">{{ number_format($p->matriculas) }}</td>
+                {{-- P-01 (QA 27/10): la acción visible; antes solo el nombre llevaba al detalle. --}}
+                <td class="text-right"><x-ui.button tamano="sm" variante="secundario" :href="route('periodos.show', $p->id)">{{ $p->status === 'closed' ? __('Ver') : __('Gestionar') }}</x-ui.button></td>
             </tr>
         @endforeach
     </x-ui.table>
