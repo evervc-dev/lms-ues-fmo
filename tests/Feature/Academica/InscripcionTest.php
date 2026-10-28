@@ -48,7 +48,11 @@ function inscripcionMateria(array $e, string $codigo, int $ciclo = 2, ?int $plan
         DB::table('career_subjects')->insert(['study_plan_id' => $plan ?? $e['plan'], 'subject_id' => $asignatura, 'cycle' => $ciclo]);
         $seccion = DB::table('sections')->insertGetId(['ulid' => (string) str()->ulid(), 'period_id' => $e['periodo'], 'subject_id' => $asignatura, 'code' => '01',
             'max_capacity' => 40, 'created_at' => now(), 'updated_at' => now()]);
-        DB::table('section_schedules')->insert(['section_id' => $seccion, 'period_id' => $e['periodo'], 'classroom_id' => $e['aula'], 'weekday' => 1,
+        // Un aula por sección: el EXCLUDE section_schedules_classroom_no_overlap prohíbe dos clases
+        // en la misma aula a la misma hora. Así dos secciones pueden compartir horario (y chocar
+        // en el horario del estudiante) sin chocar en el aula, que es lo realista.
+        $aula = DB::table('classrooms')->insertGetId(['code' => 'A-'.$codigo, 'capacity' => 45, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('section_schedules')->insert(['section_id' => $seccion, 'period_id' => $e['periodo'], 'classroom_id' => $aula, 'weekday' => 1,
             'start_time' => $inicio, 'end_time' => $fin, 'created_at' => now(), 'updated_at' => now()]);
 
         return ['asignatura' => $asignatura, 'seccion' => $seccion];
@@ -187,7 +191,7 @@ it('CP-RF29-09 el detalle muestra la descripción y los grupos, y el estudiante 
     Livewire::test(InscripcionDetalle::class, ['asignatura' => $bdd['asignatura']])
         ->assertSeeHtml('Modelo relacional y SQL.<br />')
         ->assertDontSeeHtml('<script>alert(1)</script>')
-        ->assertSee([$e['docente']->first_name, '13:00', 'A-101', 'Inscribirme con clave'])
+        ->assertSee([$e['docente']->first_name, '13:00', 'A-BDD115', 'Inscribirme con clave'])
         ->set('seccionElegida', $bdd['seccion'])->set('clave', 'CLAVE-FALSA')->call('inscribirme')->assertHasErrors(['clave'])
         ->set('clave', $clave)->call('inscribirme')->assertHasNoErrors()->assertRedirect(route('materias'));
 

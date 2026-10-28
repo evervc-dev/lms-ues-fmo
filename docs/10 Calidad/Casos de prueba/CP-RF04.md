@@ -38,4 +38,6 @@ Casos derivados de los criterios de aceptación de [[RF04]]. Nivel: **feature**.
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF04-01 …')`.
 >
+> **27/10/2026:** la guardia «no se desactiva al último Administrador activo» se verifica en `tests/Feature/Identidad/UsuariosTest.php` bajo CP-RF04-05, que es el caso más cercano; antes llevaba por error el ID CP-RF03-03. **Pendiente de decidir:** si merece un caso propio, porque CP-RF04-05 habla de los efectos de la desactivación y CP-RF04-08 solo cubre la mitad de los roles.
+>
 > **13/10/2026:** los 14 casos están automatizados en `tests/Feature/Identidad/` y pasan en SQLite y en PostgreSQL 17. CP-RF04-06 y CP-RF04-14 solo corren en PostgreSQL. CP-RF04-05 prueba «no puede entrar» con el acceso de desarrollo, porque el inicio con Google ([[RF01]]) aún no existe.

@@ -7,6 +7,10 @@ use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Spatie\Permission\Exceptions\PermissionDoesNotExist;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 use function Pest\Laravel\actingAs;
@@ -15,9 +19,11 @@ uses(RefreshDatabase::class);
 
 /*
 | Roles y permisos (RF03): el cambio de un permiso aplica en la siguiente petición y se audita (CP-RF03-01),
-| el alcance por sección decide quién edita una asignatura (CP-RF03-02) y solo el rol con permiso de
-| corrección corrige notas o asistencia, que quedan en la auditoría con su valor anterior y el nuevo
-| (CP-RF03-04 y 05). Lo que dependen de los triggers de auditoría se prueba solo en PostgreSQL (ADR-033).
+| el alcance por sección decide quién edita una asignatura (CP-RF03-02), el rol Administrador no pierde
+| `roles.gestionar` (CP-RF03-03), no se crean permisos nuevos desde la pantalla (CP-RF03-07) y solo el rol
+| con permiso de corrección corrige notas o asistencia, que quedan en la auditoría con su valor anterior y
+| el nuevo (CP-RF03-04 y 05). La otra mitad de CP-RF03-03, «ni el rol», está en AsignacionesUsuarioTest.
+| Lo que depende de los triggers de auditoría se prueba solo en PostgreSQL (ADR-033).
 */
 
 /** Una nota publicada de 5 en un período ya cerrado: la que corrige el Coordinador (RF17). */
@@ -71,7 +77,15 @@ it('CP-RF03-01 solo quien gestiona roles cambia los permisos de un rol', functio
     $e = escenario();
 
     expect(fn () => app(RolService::class)->alternar($e[$rol], 'docente', 'reportes.ver'))->toThrow(AuthorizationException::class);
-})->with(['coordinador', 'jefe', 'soporte']);
+    // `roles.gestionar` es solo del Administrador, con alcance G (Matriz RBAC).
+})->with(['coordinador', 'jefe', 'soporte', 'docente', 'estudiante']);
+
+it('CP-RF03-01 solo el rol con roles.gestionar abre la pantalla de roles y permisos', function () {
+    $e = escenario();
+
+    actingAs($e['administrador'])->get(route('roles'))->assertOk()->assertSeeText('roles.gestionar');
+    actingAs($e['soporte'])->get(route('roles'))->assertForbidden();
+});
 
 it('CP-RF03-01 el cambio de permiso queda en la auditoría con quien lo hizo', function () {
     $e = escenario();
@@ -100,6 +114,29 @@ it('CP-RF03-02 el docente asignado edita el contenido de su asignatura y el no a
         ->toThrow(AuthorizationException::class);
 
     expect(DB::table('resources')->where('unit_id', $unidad)->pluck('title')->all())->toBe(['Guía']);
+});
+
+it('CP-RF03-03 rechaza quitarle roles.gestionar al rol Administrador', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    expect(fn () => app(RolService::class)->alternar($e['administrador'], 'administrador', 'roles.gestionar'))
+        ->toThrow(ValidationException::class, 'El rol Administrador no puede perder el control de roles y permisos.')
+        ->and(Role::findByName('administrador', 'web')->hasPermissionTo('roles.gestionar'))->toBeTrue()
+        ->and($e['administrador']->fresh()->can('roles.gestionar'))->toBeTrue();
+
+    // El resto de los permisos del rol sí se pueden quitar y devolver.
+    expect(app(RolService::class)->alternar($e['administrador'], 'administrador', 'reportes.ver'))->toBeFalse();
+});
+
+it('CP-RF03-07 no crea permisos nuevos desde la pantalla: solo alterna los del seeder', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    expect(fn () => app(RolService::class)->alternar($e['administrador'], 'docente', 'inventado.permiso'))
+        ->toThrow(PermissionDoesNotExist::class)
+        ->and(Permission::query()->where('name', 'inventado.permiso')->exists())->toBeFalse()
+        ->and(Role::findByName('docente', 'web')->hasPermissionTo('reportes.ver'))->toBeTrue();
 });
 
 it('CP-RF03-04 rechaza corregir una nota a quien no tiene el permiso de corrección', function (string $quien) {

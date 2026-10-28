@@ -196,3 +196,25 @@ function aceptarConfirmaciones(mixed $pagina): mixed
 
     return $pagina;
 }
+
+/**
+ * ¿Es imposible verificar la RLS con la conexión actual?
+ *
+ * La RLS solo existe en PostgreSQL (ADR-033), y además PostgreSQL deja que un rol
+ * `SUPERUSER` o con `BYPASSRLS` se salte las políticas incluso con `FORCE ROW LEVEL
+ * SECURITY`. El contenedor de desarrollo y la CI se conectan con `lms`, que es
+ * superusuario, así que la segunda barrera de ADR-029 no se puede comprobar con él:
+ * hace falta el rol `app_rw` de `docs/06 Arquitectura/Seguridad.md:40` y una conexión
+ * restringida. Mientras no exista, la prueba se salta diciendo por qué, en vez de
+ * fallar o de dar por verificada una política que no se ejerce.
+ */
+function rlsNoVerificable(): bool
+{
+    if (DB::connection()->getDriverName() !== 'pgsql') {
+        return true;
+    }
+
+    $rol = DB::selectOne('select rolsuper, rolbypassrls from pg_roles where rolname = current_user');
+
+    return (bool) ($rol->rolsuper || $rol->rolbypassrls);
+}

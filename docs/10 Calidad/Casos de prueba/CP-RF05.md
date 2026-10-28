@@ -24,3 +24,5 @@ Casos derivados de los criterios de aceptación de [[RF05]]. Nivel: **feature**.
 | CP-RF05-08 | **Dado** la auditoría, **cuando** se exporta, **entonces** sale en Excel y CSV; **no** se ofrece PDF, porque la exportación llega a 10 000 filas y dompdf las armaría todas en memoria ([[ADR-049 Exportación a Excel y PDF]]). | pasa |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF05-01 …')`.
+>
+> **27/10/2026:** CP-RF05-02 asserta los cuatro filtros (usuario, fecha, acción y entidad) y la exportación en `tests/Feature/Auditoria/AuditoriaTest.php`. Solo corre en SQLite: en PostgreSQL los eventos los escriben los triggers y `escenario()` ya deja los suyos, así que no se puede fijar el conjunto esperado.

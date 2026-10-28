@@ -122,8 +122,8 @@ it('CP-RF09-04 el estudiante no inscribe a otros', function () {
 it('CP-RF29-02 informa que ninguna sección tiene cupo o que chocan, y no matricula', function () {
     $e = escenario();
     $llena = matriculaOtraMateria($e, 'BDD115', '13:00', '14:40', cupo: 1);
-    $choca = DbContext::system(function () use ($e, $llena) {
-        $estudiante = matriculaEstudianteNuevo($e);
+    $estudiante = matriculaEstudianteNuevo($e);
+    $choca = DbContext::system(function () use ($e, $llena, $estudiante) {
         DB::table('enrollments')->insert(['student_id' => $estudiante, 'section_id' => $llena['seccion'], 'period_id' => $e['periodo'], 'subject_id' => $llena['asignatura'],
             'status' => 'active', 'enrolled_via' => 'admin', 'enrolled_by' => $e['coordinador']->id, 'created_at' => now(), 'updated_at' => now()]);
         $seccion = DB::table('sections')->insertGetId(['ulid' => (string) str()->ulid(), 'period_id' => $e['periodo'], 'subject_id' => $llena['asignatura'], 'code' => '02',
@@ -149,7 +149,8 @@ it('CP-RF29-02 informa que ninguna sección tiene cupo o que chocan, y no matric
 it('CP-RF29-04 rechaza la sección llena aunque la clave sea correcta', function () {
     $e = escenario();
     $materia = matriculaOtraMateria($e, 'BDD115', '13:00', '14:40', cupo: 1);
-    DbContext::system(fn () => DB::table('enrollments')->insert(['student_id' => matriculaEstudianteNuevo($e), 'section_id' => $materia['seccion'], 'period_id' => $e['periodo'],
+    $ocupante = matriculaEstudianteNuevo($e);
+    DbContext::system(fn () => DB::table('enrollments')->insert(['student_id' => $ocupante, 'section_id' => $materia['seccion'], 'period_id' => $e['periodo'],
         'subject_id' => $materia['asignatura'], 'status' => 'active', 'enrolled_via' => 'admin', 'enrolled_by' => $e['coordinador']->id, 'created_at' => now(), 'updated_at' => now()]));
     $clave = matriculaClave($e, $materia['asignatura']);
     actingAs($e['estudiante']);

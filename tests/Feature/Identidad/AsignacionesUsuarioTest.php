@@ -152,7 +152,7 @@ it('CP-RF04-08 permite quitar el rol Administrador a otro mientras quede un Admi
     expect($otro->fresh()->getRoleNames()->all())->toBe(['soporte_tecnico']);
 });
 
-it('CP-RF04-08 no quita el rol Administrador al último Administrador activo', function () {
+it('CP-RF04-08 CP-RF03-03 no quita el rol Administrador al último Administrador activo', function () {
     // Sin auto-edición y con alcance G, el actor válido siempre es otro Administrador activo, así que
     // la regla solo se alcanza forzando un actor inactivo (defensa en profundidad del Service).
     $actor = usuarioCon('administrador');
