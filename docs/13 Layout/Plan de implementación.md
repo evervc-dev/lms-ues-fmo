@@ -153,7 +153,7 @@ Algunas pantallas necesitan una librería. Cada una requiere aprobación antes d
 | Generar el QR | Proyectar QR (H2) | **Aprobada:** `chillerlan/php-qrcode` (PHP, SVG en el servidor), [[ADR-046 Lector QR en la página y rotación por polling]] |
 | Leer el QR con la cámara | Escanear QR (H2) | **Aprobada:** API `BarcodeDetector` del navegador, con `barcode-detector` de respaldo, [[ADR-046 Lector QR en la página y rotación por polling]] |
 | Gráficos | Paneles, Desempeño docente, Estadísticas (H2–H3) | Chart.js |
-| Mapa | Áreas de asistencia (H1) | Leaflet + OpenStreetMap |
+| Mapa | Áreas de asistencia (H1) | **Aprobada:** `leaflet` 1.9.4 + OpenStreetMap, [[ADR-055 Leaflet y OpenStreetMap para las áreas de asistencia]] |
 | Excel | Importar estudiantes, Reportes (H1–H3) | `openspout/openspout` |
 | PDF | Acta, Reportes (H3) | `barryvdh/laravel-dompdf` |
 | Token de dispositivo | Mi perfil › Dispositivo (H1) | Sin librería: cookie y `localStorage` ([[ADR-045 Token de dispositivo]]) |
