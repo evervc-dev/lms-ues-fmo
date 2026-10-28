@@ -40,7 +40,7 @@ class AsistenciaQrService
         'invalid_device' => 'Este teléfono no es su dispositivo registrado. Regístrelo en Mi perfil o solicite el cambio a Soporte.',
     ];
 
-    public function __construct(private Alcance $alcance, private DispositivoService $dispositivos) {}
+    public function __construct(private Alcance $alcance, private DispositivoService $dispositivos, private GeocercaService $geocerca) {}
 
     /**
      * QR que proyecta el docente y los datos de la pantalla de proyección (sin nombres de estudiantes).
@@ -243,6 +243,7 @@ class AsistenciaQrService
      * Distancia a la mejor área y si cae dentro de alguna: vale cualquier área activa (RF26) y la de la sesión, aunque
      * se haya desactivado después. Sin área en la sesión (virtual) o sin ubicación no hay distancia y queda fuera.
      * La mejor área es la que deja más margen dentro de su radio, o la más cercana si ninguna contiene el punto.
+     * En un círculo la distancia es al centro; en un polígono, al borde, y vale 0 si el punto está dentro.
      *
      * @return array{0: int|null, 1: bool}
      */
@@ -253,12 +254,22 @@ class AsistenciaQrService
         }
 
         $mejor = null;
-        $areas = DB::table('attendance_areas')->where('area_type', 'circle')
+        $areas = DB::table('attendance_areas')
             ->where(fn ($q) => $q->where('is_active', true)->orWhere('id', $sesion->area_id))
-            ->get(['center_lat', 'center_lng', 'radius_m']);
+            ->get(['area_type', 'center_lat', 'center_lng', 'radius_m', 'polygon']);
         foreach ($areas as $area) {
-            $distancia = (int) round($this->distanciaMetros($lat, $lng, (float) $area->center_lat, (float) $area->center_lng));
-            $margen = $distancia - (int) $area->radius_m;
+            if ($area->area_type === 'polygon') {
+                $vertices = json_decode((string) $area->polygon, true);
+                if (! is_array($vertices) || count($vertices) < 3) {
+                    continue;
+                }
+                // Sin redondear el margen: a 0,4 m del borde, por fuera, el punto sigue fuera.
+                $margen = $this->geocerca->distancia($lat, $lng, $vertices);
+                $distancia = (int) ceil($margen);
+            } else {
+                $distancia = (int) round($this->distanciaMetros($lat, $lng, (float) $area->center_lat, (float) $area->center_lng));
+                $margen = $distancia - (int) $area->radius_m;
+            }
             if ($mejor === null || $margen < $mejor['margen']) {
                 $mejor = ['distancia' => $distancia, 'margen' => $margen];
             }

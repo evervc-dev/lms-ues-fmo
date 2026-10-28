@@ -20,6 +20,16 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-28 · RF26 · Áreas de asistencia por polígono con Leaflet
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#481 · **PR:** → test
+- **Hecho:** el Administrador define un área por centro y radio **o por polígono**, dibujándola sobre un mapa (Leaflet + OpenStreetMap). El QR valida contra los polígonos como contra los círculos y guarda la distancia al borde. CHECK `attendance_areas_shape` en PostgreSQL.
+- **CP cubiertos:** CP-RF26-01 y CP-RF26-02 en `automatizado`; pasarán a `pasa` con una corrida de la CI, que no arranca desde el PR #67.
+- **Decisiones:**
+  - [[ADR-055 Leaflet y OpenStreetMap para las áreas de asistencia]] (pendiente de aceptar): Leaflet 1.9.4 sin plugins y el margen del GPS dentro del dibujo, sin columna nueva.
+  - **Restricciones nuevas sobre tablas con datos, `NOT VALID` cuando el motor lo permite.** El 28/10 el EXCLUDE de períodos tumbó el despliegue de staging porque ya había filas que lo violaban (PR #70); un CHECK admite `NOT VALID` y un EXCLUDE no, así que el EXCLUDE comprueba los datos antes de crearse.
+- **Pendiente:** RF26 sigue `en-desarrollo` hasta tener la corrida de la CI; revisión visual del mapa en staging.
+
 ### 2026-10-27 · RF03, RF05, RF20, RF34 · La CI que faltaba y la primera corrida en PostgreSQL
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#381, OP#389, OP#449, OP#513 · **PR:** #67 → test

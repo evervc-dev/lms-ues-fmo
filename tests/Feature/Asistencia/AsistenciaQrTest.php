@@ -745,3 +745,36 @@ it('CP-RF20-13 exporta los intentos del filtro en CSV sin coordenadas', function
         ->and($reporte['filas'][0])->toContain('Jan Carlos Pérez')->toContain('Fuera del área')
         ->and($csv->effects['download']['name'] ?? '')->toContain('diagnostico-asistencia-');
 });
+
+/** Cambia el área del escenario por un cuadrado de unos 200 m de lado con el mismo centro. */
+function areaQrPoligono(array $e): void
+{
+    DbContext::system(fn () => DB::table('attendance_areas')->where('id', $e['area'])->update([
+        'area_type' => 'polygon', 'radius_m' => null,
+        'polygon' => json_encode([[QR_LAT - 0.0009, QR_LNG - 0.0009], [QR_LAT - 0.0009, QR_LNG + 0.0009], [QR_LAT + 0.0009, QR_LNG + 0.0009], [QR_LAT + 0.0009, QR_LNG - 0.0009]]),
+    ]));
+}
+
+it('CP-RF26-02 acepta marcar con QR dentro de un área por polígono', function () {
+    $e = escenarioQr();
+    areaQrPoligono($e);
+
+    // Cerca de una esquina: fuera de un círculo de 100 m, pero dentro del cuadrado.
+    $respuesta = escanear($e, qrProyectado($e), QR_LAT + 0.0008, QR_LNG + 0.0008);
+
+    expect($respuesta['resultado'])->toBe('ok')
+        ->and((int) DB::table('attendance_records')->sole()->distance_m)->toBe(0);
+});
+
+it('CP-RF26-02 rechaza marcar fuera de un área por polígono y guarda la distancia al borde', function () {
+    $e = escenarioQr();
+    areaQrPoligono($e);
+
+    // 0,0018° al norte del centro: unos 100 m más allá del lado superior.
+    $respuesta = escanear($e, qrProyectado($e), QR_LAT + 0.0018, QR_LNG);
+
+    expect($respuesta['resultado'])->toBe('out_of_range')
+        ->and($respuesta['mensaje'])->toBe('Fuera del área de asistencia')
+        ->and((int) DB::table('attendance_scan_attempts')->sole()->distance_m)->toBeGreaterThan(98)->toBeLessThan(103)
+        ->and(DB::table('attendance_records')->count())->toBe(0);
+});
