@@ -20,6 +20,22 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-27 · RF03, RF05, RF20, RF34 · La CI que faltaba y la primera corrida en PostgreSQL
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#381, OP#389, OP#449, OP#513 · **PR:** #67 → test
+- **Hecho:** los cuatro RF estaban implementados pero no se podían cerrar, porque parte de su evidencia vivía en pruebas que se saltan fuera de PostgreSQL **y que no corrían en ninguna parte**: `.github/` no tenía `workflows/`. Se creó la CI con la matriz SQLite + PostgreSQL 17, se instaló Larastan con una línea base de 142 errores heredados, y se corrió la suite por primera vez contra el motor de producción: **843 pasan y 5 se saltan**, frente a 819 y 29 en SQLite. Se corrigieron los 13 fallos que salieron y los huecos de trazabilidad de los cuatro RF.
+- **CP cubiertos:** RF03 (7), RF20 (13) y RF34 (10) pasan a `pasa` y los tres RF a `implementado`. RF05 **no**: su criterio de RLS sigue sin evidencia.
+- **Decisiones:**
+  - **La CI informa y no bloquea mientras el proyecto está en staging** (`continue-on-error` en los cuatro jobs). Hay que quitarlo antes de producción: [[RNF07]] pide que la cobertura mínima del 70 % bloquee el merge.
+  - **Larastan entra con línea base**, no corrigiendo los 142 errores de tipado de golpe: así el nivel 5 queda en verde y cualquier error nuevo aparece. La deuda se paga por módulo.
+  - **La pata de PostgreSQL corre con `--processes=4`**: con 16, cada worker abre su conexión y su base y el servidor se queda sin clientes ni memoria compartida.
+  - **Un aula por sección en los datos de prueba**, porque el `EXCLUDE` prohíbe dos clases en la misma aula a la misma hora; así se sigue probando el choque de horario del estudiante sin chocar en el aula.
+- **Hallazgos de implementación:**
+  - **La RLS de `audit_logs` nunca se había verificado.** PostgreSQL deja que un rol `SUPERUSER` o con `BYPASSRLS` se salte las políticas incluso con `FORCE ROW LEVEL SECURITY`, y el entorno se conecta con `lms`, que lo es. La política está bien escrita y activa; falta el rol `app_rw` de [[Seguridad]] y una conexión restringida. La precondición quedó explícita en `tests/Pest.php::rlsNoVerificable()`.
+  - **`DbContext::within()` borra el contexto en vez de restaurarlo,** así que anidar dos `DbContext::run()` o `system()` rompe el externo. Falla ruidosamente con `AC900`, no corrompe la auditoría, pero es una trampa para cualquier Service que llame a otro dentro de su transacción.
+  - **`tests/Browser/FlujoExamenTest.php` se cuelga** y era lo que colgaba `php artisan test` entero.
+- **Pendiente:** RF05 espera el rol restringido para su RLS; la discrepancia del área de [[ADR-046 Lector QR en la página y rotación por polling]] §4 sigue sin decidir; siete defectos registrados en OpenProject.
+
 ### 2026-10-27 · RF29 · Fecha límite de inscripción y prórrogas
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#493 · **PR:** #66 → test
