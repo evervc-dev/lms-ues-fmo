@@ -111,7 +111,10 @@ class AuditoriaService
         return is_array($fila) ? $fila : [];
     }
 
-    /** Un valor en palabras: los estados con su nombre, los booleanos como Sí o No y el vacío como guion. */
+    /**
+     * Un valor en palabras: los estados con su nombre, los booleanos como Sí o No y el vacío como guion. Las
+     * columnas JSON (opciones, metadatos) salen como su JSON compacto, para no esconder nada.
+     */
     private static function valor(mixed $valor): string
     {
         if ($valor === null || $valor === '') {
@@ -119,6 +122,9 @@ class AuditoriaService
         }
         if (is_bool($valor)) {
             return $valor ? __('Sí') : __('No');
+        }
+        if (is_array($valor)) {
+            return (string) json_encode($valor, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         }
 
         $texto = (string) $valor;
