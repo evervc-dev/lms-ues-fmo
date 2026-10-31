@@ -20,6 +20,19 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-30 · RF06 · Reapertura del período y casos chicos
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#393 · **PR:** → test
+- **Hecho:**
+  - `PeriodoService::reabrir()`: solo el Administrador, motivo obligatorio (a la auditoría), período cerrado y sin otro en curso. Botón **Reabrir período** con modal en el detalle.
+  - Aviso `period.reopened` a los Coordinadores vigentes (evento `PeriodoReabierto`), con migración de datos para el catálogo.
+  - El cruce de fechas (H-03) y la acción visible en la lista (P-01) ya estaban hechos desde la sesión 3 de QA: solo faltaban sus pruebas.
+- **CP cubiertos:** CP-RF06-02, 05, 07 y 08 pasan a `automatizado`.
+- **Decisiones:** [[ADR-059 Reapertura de un período cerrado]] (pendiente de aceptar): reabrir conserva las autorizaciones de cierre y los resultados congelados, que se recalculan al volver a cerrar.
+- **Pendiente:** CP-RF06-04 (Google Calendar, con H3). RF06 sigue `en-desarrollo` hasta ese caso.
+
+---
+
 ### 2026-10-28 · RF17 · Pesos de los cómputos, riesgo académico y corrección de notas
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#437 · **PR:** → test

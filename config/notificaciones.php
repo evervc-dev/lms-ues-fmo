@@ -39,6 +39,7 @@ return [
         'grade_review.requested' => ['docente'],
         'grade_review.resolved' => ['estudiante'],
         'extension.granted' => ['estudiante'],
+        'period.reopened' => ['coordinador'],
     ],
 
 ];

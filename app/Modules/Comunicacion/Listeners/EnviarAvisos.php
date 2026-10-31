@@ -4,6 +4,7 @@ namespace App\Modules\Comunicacion\Listeners;
 
 use App\Modules\Academica\Events\HorarioCambiado;
 use App\Modules\Academica\Events\MatriculaCambiada;
+use App\Modules\Academica\Events\PeriodoReabierto;
 use App\Modules\Asistencia\Events\AlertaAsistenciaAbierta;
 use App\Modules\Asistencia\Events\ClaseCancelada;
 use App\Modules\Asistencia\Services\AsistenciaService;
@@ -131,6 +132,19 @@ class EnviarAvisos
         $this->enviar($estudiantes->concat($docentes)->unique()->all(), new Aviso('schedule.changed', __('Cambio de horario: :c', ['c' => $s->code.'-'.$s->grupo]),
             __(':a. :d', ['a' => $s->name, 'd' => $evento->detalle]),
             route('secciones.contenidos', ['seccion' => $s->ulid]), 'schedule.changed:section:'.$s->id.':'.$evento->cambio));
+    }
+
+    /**
+     * Avisa a los coordinadores vigentes que el Administrador reabrió un período cerrado, con el motivo (RF06).
+     */
+    public function periodoReabierto(PeriodoReabierto $evento): void
+    {
+        $periodo = DB::table('academic_periods')->where('id', $evento->periodoId)->value('name');
+        $coordinadores = DB::table('career_coordinators')->whereNull('valid_to')->pluck('user_id');
+
+        $this->enviar($coordinadores->unique()->all(), new Aviso('period.reopened', __('Período reabierto: :p', ['p' => $periodo]),
+            __('El Administrador reabrió el período :p. Motivo: :m', ['p' => $periodo, 'm' => $evento->motivo]),
+            route('actas'), 'period.reopened:period:'.$evento->periodoId.':'.$evento->cambio));
     }
 
     /**

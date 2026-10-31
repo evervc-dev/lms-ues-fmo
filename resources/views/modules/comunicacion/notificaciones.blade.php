@@ -10,6 +10,7 @@
         'grade_sheet.returned' => 'arrow-left', 'class.cancelled' => 'x-circle',
         'forum.reply' => 'rectangle-stack', 'mass_message.sent' => 'inbox-stack',
         'device_request.pending' => 'device-phone-mobile', 'device_request.resolved' => 'device-phone-mobile',
+        'period.reopened' => 'lock-closed',
     ];
 @endphp
 <div class="flex flex-col gap-5">
