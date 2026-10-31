@@ -45,7 +45,7 @@ class Reportes extends Component
         $subtitulo = $this->subtitulo($reporte);
 
         return match ($formato) {
-            'xlsx' => Exportacion::xlsx($nombre.'.xlsx', $reporte['columnas'], $reporte['filas'], titulo: $titulo),
+            'xlsx' => Exportacion::xlsx($nombre.'.xlsx', $reporte['columnas'], $reporte['filas'], titulo: $titulo, subtitulo: $subtitulo),
             'pdf' => Exportacion::pdf($nombre.'.pdf', 'exportaciones.tabla', [
                 'titulo' => $titulo,
                 'subtitulo' => $subtitulo,

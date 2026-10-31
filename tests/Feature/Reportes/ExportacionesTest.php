@@ -62,8 +62,9 @@ it('CP-RF17-08 CP-RF17-12 exporta el libro de calificaciones a Excel con una col
     $hoja = HojaCalculo::leer($ruta, 'xlsx');
     unlink($ruta);
 
-    expect($hoja[0])->toBe(array_map('strval', $libro['columnas']))
-        ->and($hoja)->toHaveCount(count($libro['filas']) + 1);
+    // Antes de los encabezados van las filas de cabecera comunes (facultad, reporte y fecha).
+    expect($hoja[Exportacion::FILAS_DE_CABECERA])->toBe(array_map('strval', $libro['columnas']))
+        ->and($hoja)->toHaveCount(Exportacion::FILAS_DE_CABECERA + count($libro['filas']) + 1);
 });
 
 it('CP-RF17-08 CP-RF17-12 exporta el libro de calificaciones a PDF', function () {
@@ -104,8 +105,8 @@ it('CP-RF06-06 exporta el período con sus cierres por departamento', function (
     $hoja = HojaCalculo::leer($ruta, 'xlsx');
     unlink($ruta);
 
-    expect($hoja[0])->toBe(['Código', 'Departamento', 'Secciones', 'Matrículas', 'Cierre autorizado', 'Autorizó'])
-        ->and(collect($hoja)->skip(1)->pluck(0))->toContain(DB::table('departments')->where('id', $e['dia'])->value('code'));
+    expect($hoja[Exportacion::FILAS_DE_CABECERA])->toBe(['Código', 'Departamento', 'Secciones', 'Matrículas', 'Cierre autorizado', 'Autorizó'])
+        ->and(collect($hoja)->skip(Exportacion::FILAS_DE_CABECERA + 1)->pluck(0))->toContain(DB::table('departments')->where('id', $e['dia'])->value('code'));
 
     Livewire::test(PeriodoDetalle::class, ['periodo' => $e['periodo']])->call('exportar', 'pdf')->assertFileDownloaded();
 });
@@ -145,7 +146,27 @@ it('escribe un .xlsx que el lector del propio sistema vuelve a leer', function (
     $hoja = HojaCalculo::leer($ruta, 'xlsx');
     unlink($ruta);
 
-    // El nombre de la hoja pierde los signos que Excel no admite; el contenido vuelve entero.
-    expect($hoja[0])->toBe(['Uno', 'Dos'])
-        ->and($hoja[1])->toBe(['a', '1']);
+    // El nombre de la hoja pierde los signos que Excel no admite; el contenido vuelve entero, tras la cabecera.
+    expect($hoja[Exportacion::FILAS_DE_CABECERA])->toBe(['Uno', 'Dos'])
+        ->and($hoja[Exportacion::FILAS_DE_CABECERA + 1])->toBe(['a', '1']);
+});
+
+it('CP-RF25-03 todo Excel abre con la facultad, el reporte con sus filtros y quién lo generó', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    $respuesta = Livewire::withQueryParams(['carrera' => $e['isi']])->test(Reportes::class)->call('exportar', 'xlsx');
+    $ruta = enArchivo(descargado($respuesta), 'xlsx');
+    $hoja = HojaCalculo::leer($ruta, 'xlsx');
+    unlink($ruta);
+
+    expect($hoja[0])->toBe(['Universidad de El Salvador · Facultad Multidisciplinaria Oriental'])
+        ->and($hoja[1])->toBe(['Asistencia por sección · Período 2026-II · Carrera ISI'])
+        ->and($hoja[2][0])->toBe('Generado el '.now()->format('d/m/Y H:i').' por '.$e['administrador']->fullName())
+        ->and($hoja[Exportacion::FILAS_DE_CABECERA])->toBe(['Sección', 'Asignatura', 'Carrera', 'Estudiantes', 'Clases', 'Asistencia %']);
+});
+
+it('CP-RF25-03 los filtros del Excel se escriben en palabras y con fechas DD/MM/AAAA', function () {
+    expect(Exportacion::filtros(['Desde' => '2026-10-01', 'Hasta' => '', 'Acción' => 'Cambio', 'Búsqueda' => null]))->toBe('Desde: 01/10/2026 · Acción: Cambio')
+        ->and(Exportacion::filtros(['Desde' => '', 'Búsqueda' => null]))->toBe('Sin filtros');
 });

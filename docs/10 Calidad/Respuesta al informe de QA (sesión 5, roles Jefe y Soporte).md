@@ -57,8 +57,13 @@ Las seis exportaciones del sistema ya pasan por el mismo `App\Support\Exportacio
 
 Lo que **no** tiene el Excel es una cabecera con la institución, el reporte, el período, los filtros y la fecha. Por eso un archivo exportado no dice de qué período es.
 
-> [!question] Por decidir
-> **Propuesta:** tres filas de cabecera comunes a todas las exportaciones de Excel (facultad, reporte y período con los filtros, y fecha de generación), antes de la fila de encabezados. Va en `Exportacion::xlsx()`, así que cambia todas a la vez. Falta confirmar con la QA que eso es lo que entiende por «formato estándar». El costo es que el archivo deja de abrir directo como tabla filtrable desde la primera fila.
+> [!success] Decisión: cabecera común en todo Excel (decidida por el usuario el 31/10/2026, implementada)
+> Las seis exportaciones a Excel abren con tres filas, antes de los encabezados de columna:
+> 1. «Universidad de El Salvador · Facultad Multidisciplinaria Oriental».
+> 2. El reporte con su período, su sección o sus filtros, en palabras y con fechas DD/MM/AAAA.
+> 3. «Generado el … por …».
+>
+> Va en `Exportacion::xlsx()`, así que cambian todas a la vez; queda anotado en [[ADR-049 Exportación a Excel y PDF]]. El CSV queda sin cabecera, para procesar los datos con otro programa. El costo: en Excel hay que seleccionar desde la fila 4 para filtrar como tabla. Prueba CP-RF25-03.
 
 ## 3. Jefe de Departamento: efecto de los datos de demostración
 
@@ -74,5 +79,4 @@ Lo que **no** tiene el Excel es una cabecera con la institución, el reporte, el
 ## 5. Pendiente
 
 - Aceptar o ajustar [[ADR-063 Reactivar una matrícula retirada por error]] y [[ADR-064 Duración del ciclo académico]].
-- Decidir el formato estándar del Excel (sección 2.2).
 - Que la QA repruebe en staging las correcciones de las secciones 1 y 2.

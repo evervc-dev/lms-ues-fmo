@@ -51,15 +51,16 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 ### 2026-10-31 · QA sesión 5 · Respuesta al informe de los roles Jefe y Soporte
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** #83, #84 y este → test
-- **Hecho:** auditoría en palabras, oferta con carrera y ciclo, aviso del cierre, etiquetas del panel, reportes con carrera, selector de período (R-12), gráficos con Chart.js (R-11) y Ayuda sin emojis. [[Respuesta al informe de QA (sesión 5, roles Jefe y Soporte)]].
+- **Hecho:** auditoría en palabras, oferta con carrera y ciclo, aviso del cierre, etiquetas del panel, reportes con carrera, selector de período (R-12), gráficos con Chart.js (R-11), Ayuda sin emojis y cabecera común en todo Excel. [[Respuesta al informe de QA (sesión 5, roles Jefe y Soporte)]].
 - **CP cubiertos:** CP-RF25-06, CP-RF25-07 y CP-RF25-08, nuevos, en `automatizado`; se ajustaron CP-RF05-02 y CP-RF25-04 a las columnas nuevas.
 - **Decisiones:**
   - **Chart.js** como dependencia de Vite (`devDependencies`, versión exacta), igual que Leaflet: funciona sin Internet y el proyecto sigue sin scripts externos.
   - Los gráficos son de **una sola serie** (la medida principal de cada reporte) y la tabla sigue debajo como vista accesible y completa.
   - Los **envíos programados** siguen con el período en curso y todas las carreras del alcance: no guardan los filtros de pantalla.
   - `Alcance::carrerasVisibles()` decide por qué carreras puede filtrar cada rol (G todas, D su departamento, C las que coordina); lo comparten Oferta y Reportes.
+  - **Formato estándar del Excel**, decidido por el usuario: tres filas de cabecera (facultad, reporte con período o filtros en palabras, quién y cuándo) en `Exportacion::xlsx()`, para las seis exportaciones; el CSV sin cabecera. Anotado en [[ADR-049 Exportación a Excel y PDF]].
   - [[ADR-063 Reactivar una matrícula retirada por error]] y [[ADR-064 Duración del ciclo académico]] quedan pendientes.
-- **Pendiente:** decidir el formato estándar del Excel (cabecera común); que la QA repruebe en staging.
+- **Pendiente:** que la QA repruebe en staging.
 
 ---
 

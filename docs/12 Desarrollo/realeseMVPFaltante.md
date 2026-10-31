@@ -70,7 +70,7 @@ El «Reporte de Pruebas» del 31/10 trae observaciones del **Jefe de Departament
 | De quién es la asistencia del panel | ✅ Etiquetas de estudiantes | #83 |
 | Emojis | ✅ La Ayuda dice «Atención:», «Consejo:»… en vez de ⚠️ 💡 | este PR |
 | Retirar por error no se puede deshacer | ⏳ [[ADR-063 Reactivar una matrícula retirada por error]], pendiente y sin implementar | — |
-| Formato estándar del Excel | ⏳ **Por decidir**: proponer una cabecera común (facultad, reporte, período y filtros, fecha) en `Exportacion::xlsx()` | — |
+| Formato estándar del Excel | ✅ Cabecera común en las seis exportaciones a Excel: facultad, reporte con período o filtros, quién y cuándo ([[ADR-049 Exportación a Excel y PDF]]) | este PR |
 | Carreras sin materias; Física I en oferta y no en secciones | Datos de demostración, no defecto: solo el plan de ISI tiene asignaturas y 2026-II solo abre ciclos impares | — |
 
 Además se cerraron **R-11** (gráficos con Chart.js, CP-RF25-08) y **R-12** (selector de período en Reportes, CP-RF25-07), los dos hallazgos de Reportes que quedaban de la QA del Administrador.

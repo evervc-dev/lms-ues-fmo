@@ -73,7 +73,11 @@ class Auditoria extends Component
         $nombre = 'auditoria-'.now()->format('Y-m-d');
 
         return $formato === 'xlsx'
-            ? Exportacion::xlsx($nombre.'.xlsx', $reporte['columnas'], $reporte['filas'], titulo: __('Auditoría'))
+            ? Exportacion::xlsx($nombre.'.xlsx', $reporte['columnas'], $reporte['filas'], titulo: __('Auditoría'), subtitulo: Exportacion::filtros([
+                __('Desde') => $this->desde, __('Hasta') => $this->hasta, __('Búsqueda') => $this->buscar,
+                __('Acción') => ['insert' => __('Creación'), 'update' => __('Cambio'), 'delete' => __('Eliminación')][$this->accion] ?? null,
+                __('Sobre') => $this->entidad === '' ? null : AuditoriaService::entidad($this->entidad),
+            ]))
             : Exportacion::csv($nombre.'.csv', $reporte['columnas'], $reporte['filas']);
     }
 
