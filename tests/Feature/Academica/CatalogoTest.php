@@ -138,3 +138,39 @@ it('CP-RF07-04 filtra por créditos desde la pantalla y lo guarda en la URL', fu
         ->assertSet('filtroCreditos', '3')
         ->assertViewHas('asignaturas', fn ($pagina) => collect($pagina->items())->pluck('code')->all() === ['ELE101']);
 });
+
+/* ------------------------------------------------------------------ CP-RF07-06 (auditoría sin duplicados) */
+
+it('CP-RF07-06 al editar solo agrega y quita los prerrequisitos que cambian', function () {
+    $e = escenario();
+    $otra = asignaturaSuelta($e['dia'], 'ELE102');
+    actingAs($e['administrador']);
+    $datos = ['codigo' => 'ELE200', 'nombre' => 'Electiva', 'creditos' => 3, 'departamento' => $e['dia']];
+
+    $id = catalogo()->guardarAsignatura($e['administrador'], null, $datos + ['prerrequisitos' => [$e['prn'], $e['mat']]]);
+    catalogo()->guardarAsignatura($e['administrador'], $id, $datos + ['prerrequisitos' => [$e['prn'], $otra]]);
+
+    expect(DB::table('subject_prerequisites')->where('subject_id', $id)->orderBy('prerequisite_id')->pluck('prerequisite_id')->map(fn ($p) => (int) $p)->all())
+        ->toBe(collect([$e['prn'], $otra])->sort()->values()->all())
+        ->and(DB::table('subjects')->where('id', $id)->value('name'))->toBe('Electiva');
+});
+
+it('CP-RF07-06 audita el alta, la edición y los prerrequisitos de la asignatura una sola vez', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+    $datos = ['codigo' => 'ELE200', 'nombre' => 'Electiva', 'creditos' => 3, 'departamento' => $e['dia'], 'prerrequisitos' => [$e['prn'], $e['mat']]];
+
+    $id = catalogo()->guardarAsignatura($e['administrador'], null, $datos);
+    catalogo()->guardarAsignatura($e['administrador'], $id, $datos);
+    catalogo()->guardarAsignatura($e['administrador'], $id, ['nombre' => 'Electiva técnica', 'prerrequisitos' => [$e['prn']]] + $datos);
+
+    DbContext::auditScope(all: true);
+    $materia = DB::table('audit_logs')->where('entity_type', 'subjects')->where('entity_id', $id)->where('actor_user_id', $e['administrador']->id)->orderBy('id')->get(['action', 'old_values', 'new_values']);
+    $prerrequisitos = DB::table('audit_logs')->where('entity_type', 'subject_prerequisites')->where('actor_user_id', $e['administrador']->id)->pluck('action');
+
+    // Alta: un insert. Guardar sin cambios: nada. Renombrar y quitar MAT115: un update y un delete.
+    expect($materia->pluck('action')->all())->toBe(['insert', 'update'])
+        ->and(json_decode($materia[1]->old_values, true)['name'])->toBe('Electiva')
+        ->and(json_decode($materia[1]->new_values, true)['name'])->toBe('Electiva técnica')
+        ->and($prerrequisitos->sort()->values()->all())->toBe(['delete', 'insert', 'insert']);
+})->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'Requiere PostgreSQL');

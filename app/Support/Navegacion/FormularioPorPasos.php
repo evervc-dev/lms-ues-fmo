@@ -91,6 +91,33 @@ trait FormularioPorPasos
     }
 
     /**
+     * Guarda con el Service y, si este rechaza un dato (ValidationException), lleva al paso del campo con el error.
+     * Si el campo no pertenece a ningún paso, lo avisa con un mensaje: el rechazo nunca queda oculto detrás del
+     * resumen (QA sesión 4: «Ya existe un usuario con ese correo» no se veía desde el paso final).
+     *
+     * @template T
+     *
+     * @param  callable(): T  $guardar
+     * @return T|null
+     */
+    protected function guardarPorPasos(callable $guardar): mixed
+    {
+        try {
+            return $guardar();
+        } catch (ValidationException $e) {
+            $paso = $this->pasoDelCampo((string) array_key_first($e->errors()));
+            if ($paso === null) {
+                $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
+
+                return null;
+            }
+            $this->paso = $paso;
+
+            throw $e;
+        }
+    }
+
+    /**
      * Paso al que pertenece un campo con error, para no dejar al usuario en el resumen sin ver qué falló.
      */
     private function pasoDelCampo(string $campo): ?int

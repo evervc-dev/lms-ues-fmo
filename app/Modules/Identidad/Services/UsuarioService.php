@@ -125,6 +125,23 @@ class UsuarioService
     }
 
     /**
+     * El correo es institucional y nadie lo usa todavía (sin distinguir mayúsculas). La usa crear() y el
+     * formulario de alta, para avisarlo en el primer paso y no recién al confirmar.
+     *
+     * @throws ValidationException
+     */
+    public function exigirCorreoDisponible(string $correo): void
+    {
+        $correo = mb_strtolower(trim($correo));
+        if (! str_ends_with($correo, '@ues.edu.sv')) {
+            throw ValidationException::withMessages(['correo' => __('Solo se aceptan correos institucionales @ues.edu.sv.')]);
+        }
+        if (User::query()->whereRaw('lower(institutional_email) = ?', [$correo])->exists()) {
+            throw ValidationException::withMessages(['correo' => __('Ya existe un usuario con ese correo.')]);
+        }
+    }
+
+    /**
      * Crea la cuenta con su rol y, si el rol la requiere, su asignación, en la misma transacción.
      *
      * @param  array{correo: string, nombres: string, apellidos: string, rol: string, asignacion?: array<string, mixed>}  $datos
@@ -138,12 +155,7 @@ class UsuarioService
         $rol = $datos['rol'];
         $asignacion = $datos['asignacion'] ?? [];
 
-        if (! str_ends_with($correo, '@ues.edu.sv')) {
-            throw ValidationException::withMessages(['correo' => __('Solo se aceptan correos institucionales @ues.edu.sv.')]);
-        }
-        if (User::query()->whereRaw('lower(institutional_email) = ?', [$correo])->exists()) {
-            throw ValidationException::withMessages(['correo' => __('Ya existe un usuario con ese correo.')]);
-        }
+        $this->exigirCorreoDisponible($correo);
         if (! in_array($rol, RolService::ROLES, true)) {
             throw ValidationException::withMessages(['rol' => __('El rol elegido no existe.')]);
         }
