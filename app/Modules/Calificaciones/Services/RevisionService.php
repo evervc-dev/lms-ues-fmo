@@ -5,6 +5,7 @@ namespace App\Modules\Calificaciones\Services;
 use App\Models\User;
 use App\Modules\Calificaciones\Events\RevisionResuelta;
 use App\Modules\Calificaciones\Events\RevisionSolicitada;
+use App\Modules\Calificaciones\Jobs\EvaluarRiesgoAcademico;
 use App\Modules\Evaluaciones\Services\ActividadService;
 use App\Modules\Evaluaciones\Services\CuestionarioService;
 use App\Modules\Evaluaciones\Services\ProrrogaService;
@@ -191,7 +192,7 @@ class RevisionService
 
         $cambios = $this->validarDecisiones($detalle['items'], $decisiones);
 
-        DbContext::run(function () use ($solicitud, $detalle, $decisiones, $cambios, $respuesta, $docente) {
+        $huboCambios = DbContext::run(function () use ($solicitud, $detalle, $decisiones, $cambios, $respuesta, $docente) {
             // La solicitud se bloquea: si otro docente la resolvió mientras tanto, no se aplica dos veces.
             if (DB::table('grade_review_requests')->where('id', $solicitud->id)->lockForUpdate()->value('status') !== 'pending') {
                 throw ValidationException::withMessages(['solicitud' => __('Esta solicitud ya fue resuelta.')]);
@@ -240,9 +241,15 @@ class RevisionService
                 'response' => $respuesta !== null && trim($respuesta) !== '' ? trim($respuesta) : null,
                 'score_after' => $notaFinal, 'resolved_by' => $docente->id, 'resolved_at' => now(), 'updated_at' => now(),
             ]);
+
+            return $huboCambios;
         }, 'grade_review.resolved');
 
         RevisionResuelta::dispatch($ulid);
+        // La nota revisada ya estaba publicada: si cambió, se reevalúa el riesgo académico de la sección (RF17).
+        if ($huboCambios) {
+            EvaluarRiesgoAcademico::dispatch($seccionId);
+        }
     }
 
     /**

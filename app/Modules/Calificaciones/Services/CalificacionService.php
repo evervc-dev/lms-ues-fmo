@@ -5,9 +5,12 @@ namespace App\Modules\Calificaciones\Services;
 use App\Models\User;
 use App\Modules\Calificaciones\Events\ActaDevuelta;
 use App\Modules\Calificaciones\Events\ActaPublicada;
+use App\Modules\Calificaciones\Events\NotaCorregida;
 use App\Modules\Calificaciones\Events\NotasPublicadas;
+use App\Modules\Calificaciones\Jobs\EvaluarRiesgoAcademico;
 use App\Support\Alcance;
 use App\Support\DbContext;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -21,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  */
 class CalificacionService
 {
-    public function __construct(private Alcance $alcance) {}
+    public function __construct(private Alcance $alcance, private ComputoService $computos) {}
 
     public static function notaMinima(): float
     {
@@ -175,6 +178,11 @@ class CalificacionService
             ['section_id' => $item->section_id, 'score' => $nota, 'score_before_penalty' => $nota, 'comment' => $comentario, 'graded_by' => $docente->id,
                 'status' => $item->is_published ? 'published' : 'draft', 'published_at' => $item->is_published ? now() : null, 'updated_at' => now(), 'created_at' => now()],
         ), 'grade.saved');
+
+        // Sobre una actividad ya publicada la nota queda visible: se reevalúa el riesgo académico de la sección.
+        if ($item->is_published) {
+            EvaluarRiesgoAcademico::dispatch((int) $item->section_id);
+        }
     }
 
     /**
@@ -198,18 +206,45 @@ class CalificacionService
     }
 
     /**
-     * Corrección de una nota con el período cerrado (Coordinador, motivo obligatorio, auditada).
+     * Corrección de una nota con el período cerrado (RF17, Flujo Cálculo de nota final): solo el Coordinador de la
+     * carrera (`calificaciones.corregir`, alcance C), con motivo obligatorio y auditada. Si la matrícula ya tiene su
+     * resultado congelado (`enrollment_results`), lo recalcula con la política guardada. Avisa al estudiante si la
+     * nota está publicada y reevalúa el riesgo académico de la sección.
+     *
+     * Con el período abierto la nota la cambia el docente desde la actividad: la corrección se rechaza como regla de
+     * negocio (ValidationException), igual que calificar() con el período cerrado.
+     *
+     * @throws AuthorizationException
+     * @throws ValidationException
      */
     public function corregir(User $coordinador, int $notaId, float $nueva, string $motivo): void
     {
         $nota = DB::table('grades')->where('id', $notaId)->first() ?? abort(404);
-        abort_unless($this->alcance->puedeEnSeccion($coordinador, 'calificaciones.corregir', (int) $nota->section_id), 403);
-        abort_unless($coordinador->hasRole('coordinador'), 403);
+        if ($this->alcance->de($coordinador, 'calificaciones.corregir') !== 'C'
+            || ! $this->alcance->puedeEnSeccion($coordinador, 'calificaciones.corregir', (int) $nota->section_id)) {
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+        }
         if ($nueva < 0 || $nueva > 10) {
             throw ValidationException::withMessages(['nota' => __('La nota debe estar entre 0 y 10.')]);
         }
+        if (mb_strlen(trim($motivo)) < 5) {
+            throw ValidationException::withMessages(['motivo' => __('Escriba el motivo de la corrección (al menos 5 caracteres).')]);
+        }
+        if (! $this->periodoCerrado((int) $nota->section_id)) {
+            throw ValidationException::withMessages(['nota' => __('El período está abierto: la nota la cambia el docente de la sección.')]);
+        }
+        $anterior = (float) $nota->score;
+        $motivo = trim($motivo);
 
-        DbContext::run(fn () => DB::table('grades')->where('id', $notaId)->update(['score' => $nueva, 'updated_at' => now()]), 'grade.corrected', $motivo, allowClosedPeriod: true);
+        DbContext::run(function () use ($nota, $nueva): void {
+            DB::table('grades')->where('id', $nota->id)->update(['score' => $nueva, 'updated_at' => now()]);
+            $this->recalcularResultado((int) $nota->enrollment_id, (int) $nota->section_id);
+        }, 'grade.corrected', $motivo, allowClosedPeriod: true);
+
+        if ($nota->status === 'published') {
+            NotaCorregida::dispatch($notaId, $anterior, $nueva, $motivo);
+        }
+        EvaluarRiesgoAcademico::dispatch((int) $nota->section_id);
     }
 
     /**
@@ -251,9 +286,17 @@ class CalificacionService
             throw ValidationException::withMessages(['acta' => __('El acta ya fue publicada.')]);
         }
 
-        DbContext::run(fn () => DB::table('grade_sheets')->updateOrInsert(['section_id' => $seccionId], [
-            'status' => 'published', 'published_by' => $docente->id, 'published_at' => now(), 'return_reason' => null, 'validated_by' => null, 'validated_at' => null, 'updated_at' => now(), 'created_at' => $acta->created_at ?? now(),
-        ]), 'grade_sheet.published');
+        // Los pesos se verifican dentro de la transacción, con la sección bloqueada como en ComputoService::guardarPesos():
+        // una edición de pesos simultánea no deja publicar un acta con pesos que no suman 100 % (sin efecto en SQLite).
+        DbContext::run(function () use ($docente, $seccionId, $acta): void {
+            DB::table('sections')->where('id', $seccionId)->lockForUpdate()->value('id');
+            if ($problemas = $this->computos->problemas($seccionId)) {
+                throw ValidationException::withMessages(['acta' => __('Corrija los pesos antes de publicar el acta. :problemas', ['problemas' => implode(' ', $problemas)])]);
+            }
+            DB::table('grade_sheets')->updateOrInsert(['section_id' => $seccionId], [
+                'status' => 'published', 'published_by' => $docente->id, 'published_at' => now(), 'return_reason' => null, 'validated_by' => null, 'validated_at' => null, 'updated_at' => now(), 'created_at' => $acta->created_at ?? now(),
+            ]);
+        }, 'grade_sheet.published');
 
         ActaPublicada::dispatch($seccionId);
     }
@@ -386,8 +429,34 @@ class CalificacionService
     }
 
     /**
+     * Recalcula el resultado congelado de una matrícula tras una corrección (RF17), con la misma fórmula de
+     * congelarResultados(). Del `policy_snapshot` solo toma `passing_score` (o notaMinima() si falta); los pesos son
+     * los actuales de la sección, que no cambian desde que hay notas publicadas (ComputoService::bloqueo()). No toca
+     * la política ni la fecha de congelado. Si la matrícula aún no tiene resultado, no hace nada. No abre su propio
+     * contexto: corre bajo el DbContext::run() de corregir().
+     */
+    private function recalcularResultado(int $matriculaId, int $seccionId): void
+    {
+        $resultado = DB::table('enrollment_results')->where('enrollment_id', $matriculaId)->first(['policy_snapshot']);
+        if ($resultado === null) {
+            return;
+        }
+        $politica = json_decode((string) $resultado->policy_snapshot, true);
+        $minima = (float) ($politica['passing_score'] ?? self::notaMinima());
+        $notas = DB::table('grades')->where('enrollment_id', $matriculaId)->get(['grade_item_id', 'score'])->keyBy('grade_item_id');
+        $final = $this->notaFinal($this->estructura($seccionId), $notas, soloPublicadas: false);
+
+        DB::table('enrollment_results')->where('enrollment_id', $matriculaId)->update([
+            'final_score' => $final,
+            'result' => $final >= $minima ? 'passed' : 'failed',
+        ]);
+    }
+
+    /**
+     * @template TNota of object
+     *
      * @param  Collection<int, object>  $computos
-     * @param  Collection<int|string, object>  $notas  por grade_item_id
+     * @param  Collection<int|string, TNota>  $notas  por grade_item_id
      */
     public function notaFinal(Collection $computos, Collection $notas, bool $soloPublicadas): float
     {
@@ -446,7 +515,7 @@ class CalificacionService
         return max(0, $matriculas * $actividades - $conNota);
     }
 
-    private function periodoCerrado(int $seccionId): bool
+    public function periodoCerrado(int $seccionId): bool
     {
         return DB::table('sections')->join('academic_periods', 'academic_periods.id', '=', 'sections.period_id')->where('sections.id', $seccionId)->value('academic_periods.status') === 'closed';
     }

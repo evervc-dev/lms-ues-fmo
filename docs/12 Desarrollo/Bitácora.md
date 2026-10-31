@@ -33,6 +33,24 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-28 · RF17 · Pesos de los cómputos, riesgo académico y corrección de notas
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#437 · **PR:** → test
+- **Hecho:**
+  - Al crear la sección se copian los cómputos del período (y una migración los copia a las secciones que no los tenían). El docente ajusta los pesos en **Notas → Pesos**; el acta no se publica si no suman 100 % en cada nivel.
+  - Alerta `grade_risk` en vivo con la nota proyectada, con aviso al estudiante; se ve en el panel del docente.
+  - `corregir()`: `AuthorizationException`, el Coordinador solo con el período cerrado, motivo validado en el Service, recálculo de `enrollment_results` y aviso al estudiante.
+- **CP cubiertos:** CP-RF17-01, 05, 08 y 11 pasan a `automatizado`; los demás siguen en `automatizado` hasta la corrida de la CI en PostgreSQL.
+- **Decisiones:**
+  - [[ADR-057 Pesos de los cómputos por el docente]] y [[ADR-058 Fórmula del riesgo académico]] (pendientes de aceptar).
+  - La corrección de una nota avisa con el evento `grade.published`; no se creó un `event_key` nuevo.
+  - El riesgo no se evalúa con el período cerrado: el resultado ya está congelado.
+- **Pendiente:**
+  - Cobertura y pruebas de PostgreSQL en la CI (en local no hay pcov).
+  - Bugs: el permiso `calificaciones.corregir` del Docente no se usa y `calificar()` sobre una nota publicada no avisa al estudiante; `grading_components` y `grade_items` no se auditan.
+
+---
+
 ### 2026-10-28 · RF26 · Áreas de asistencia por polígono con Leaflet
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#481 · **PR:** → test

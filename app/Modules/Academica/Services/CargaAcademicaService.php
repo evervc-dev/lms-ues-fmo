@@ -4,6 +4,7 @@ namespace App\Modules\Academica\Services;
 
 use App\Models\User;
 use App\Modules\Academica\Events\HorarioCambiado;
+use App\Modules\Calificaciones\Services\ComputoService;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -33,7 +34,7 @@ class CargaAcademicaService
 
     public const MAX_HORAS_SEMANALES_POR_SECCION = 10;
 
-    public function __construct(private Alcance $alcance, private HorarioService $horarios) {}
+    public function __construct(private Alcance $alcance, private HorarioService $horarios, private ComputoService $computos) {}
 
     /**
      * @param  array{buscar?: string, ciclo?: string, estado?: string}  $filtros
@@ -100,10 +101,16 @@ class CargaAcademicaService
             throw ValidationException::withMessages(['grupo' => __('Ya existe ese grupo para la asignatura en el período.')]);
         }
 
-        return DbContext::run(fn () => DB::table('sections')->insertGetId([
-            'ulid' => (string) str()->ulid(), 'period_id' => $periodoId, 'subject_id' => $asignaturaId, 'code' => $grupo,
-            'min_capacity' => $cupoMinimo, 'max_capacity' => $cupoMaximo, 'status' => 'open', 'created_at' => now(), 'updated_at' => now(),
-        ]), 'section.created');
+        // La sección nace con los cómputos de la plantilla del período (RF17), en la misma transacción.
+        return DbContext::run(function () use ($periodoId, $asignaturaId, $grupo, $cupoMinimo, $cupoMaximo) {
+            $id = DB::table('sections')->insertGetId([
+                'ulid' => (string) str()->ulid(), 'period_id' => $periodoId, 'subject_id' => $asignaturaId, 'code' => $grupo,
+                'min_capacity' => $cupoMinimo, 'max_capacity' => $cupoMaximo, 'status' => 'open', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->computos->copiarPlantilla((int) $id);
+
+            return $id;
+        }, 'section.created');
     }
 
     public function agregarHorario(User $actor, int $seccionId, int $dia, string $inicio, string $fin, ?int $aulaId): void

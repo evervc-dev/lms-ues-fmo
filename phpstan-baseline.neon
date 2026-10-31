@@ -331,12 +331,6 @@ parameters:
 			path: app/Modules/Calificaciones/Services/CalificacionService.php
 
 		-
-			message: '#^Parameter \#2 \$notas of method App\\Modules\\Calificaciones\\Services\\CalificacionService\:\:notaFinal\(\) expects Illuminate\\Support\\Collection\<int\|string, object\>, Illuminate\\Support\\Collection\<\(int\|string\), stdClass\> given\.$#'
-			identifier: argument.type
-			count: 1
-			path: app/Modules/Calificaciones/Services/CalificacionService.php
-
-		-
 			message: '#^Method App\\Modules\\Calificaciones\\Services\\RevisionService\:\:deSeccion\(\) should return Illuminate\\Support\\Collection\<int, object\> but returns Illuminate\\Support\\Collection\<int, stdClass\>\.$#'
 			identifier: return.type
 			count: 1
