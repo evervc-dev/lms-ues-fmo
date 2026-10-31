@@ -26,10 +26,11 @@ Este documento lista **solo lo que falta**. El avance de las tareas vive en [[Op
 | Comprobación | Resultado |
 |---|---|
 | `vendor/bin/pint --test` | ✅ `passed` |
-| `vendor/bin/phpstan analyse --level=5` | ✅ `No errors`, con **126 errores** en `phpstan-baseline.neon` |
-| `pest --parallel --testsuite=Unit,Feature,Arch` | ✅ **987 pasan, 32 saltadas**, 4170 aserciones, 57 s |
+| `vendor/bin/phpstan analyse --level=5` | ✅ `No errors`, con **124 errores** en `phpstan-baseline.neon` (eran 126: la cadena de notas obligó a arreglar 6 de genéricos y dos entradas quedaron obsoletas) |
+| `pest --parallel --testsuite=Unit,Feature,Arch` | ✅ **997 pasan, 33 saltadas**, 4234 aserciones, 30 s |
+| La misma suite en **PostgreSQL 17**, 4 procesos | ✅ **1008 pasan, 5 saltadas**, 4261 aserciones, 159 s |
 | Vistas de `config/vistas.php` con componente real | **75 de 76**; solo `perfil.google-calendar` sigue «En construcción» |
-| Pruebas definidas | **772** bloques `it/test` en 62 archivos |
+| Pruebas definidas | **783** bloques `it/test` en 63 archivos |
 | Casos del vault | **129 `pasa` · 90 `automatizado` · 17 `pendiente`** (+ 2 `sustituido`, de 238) |
 | Permisos de la [[Matriz RBAC]] sin uso en el código | 1: `progreso.ver` ([[RF18]]) |
 
@@ -117,7 +118,7 @@ Las tres pruebas del examen están **en inglés y sin su ID `CP-RFxx`**, contra 
 
 ## 6. Documentación por corregir (sin escribir código)
 
-- **[[RF05]] y [[RF26]] están `en-desarrollo` con 0 casos pendientes** → pasan a `implementado`. Lleva el conteo de 20 a **22 de 34 RF**. Con la sección 2 cerrada, **[[RF09]]** tampoco tiene ya más pendiente que CP-RF09-08.
+- **[[RF05]] y [[RF26]] están `en-desarrollo` con 0 casos pendientes** → pasan a `implementado`. Lleva el conteo de 20 a **22 de 34 RF**. Y **[[RF09]] ya no tiene ningún caso pendiente**, con CP-RF09-08 cerrado: también le toca revisar su estado.
 - ~~**[[RF04]], [[RF07]], [[RF08]] y [[RF25]] están `implementado` pero con casos `pendiente`**~~ — **resuelto el 31/10** (sección 2): los cuatro quedaron sin casos pendientes, así que su `implementado` ya es cierto.
 - **RF36 y ADR-056 no existen como documento.** El código y la prueba sí: `PerfilContextualService`, `tests/Feature/Identidad/PerfilContextualTest.php` y la rama `identidad-rf36-perfiles`; la [[Matriz RBAC]] los cita en `perfiles.ver`. **Hoy es la única funcionalidad del sistema sin especificación.** Faltan `RF36.md`, `CP-RF36.md` y `ADR-056 Visibilidad contextual de perfiles`.
 - **90 casos en `automatizado`** esperan una corrida verificada (con PostgreSQL) para pasar a `pasa`. Es trabajo de H4, pero mientras tanto el avance se ve peor de lo que es.
