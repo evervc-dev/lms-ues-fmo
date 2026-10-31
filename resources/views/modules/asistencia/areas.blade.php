@@ -3,6 +3,10 @@
     <x-ui.encabezado :titulo="__('Áreas de asistencia')" :subtitulo="__('El estudiante debe estar dentro de un área activa para marcar con QR. Defínala por centro y radio o por polígono, con margen por la imprecisión del GPS.')">
         <x-slot:acciones><x-ui.button icono="plus" wire:click="nueva">{{ __('Nueva área') }}</x-ui.button></x-slot:acciones>
     </x-ui.encabezado>
+    {{-- QA sesión 4: se leía como un área por carrera o materia. Es la geocerca del campus (RF26). --}}
+    <x-ui.alert tipo="info" :titulo="__('Las áreas valen para todas las clases presenciales')">
+        {{ __('No se asignan a una carrera, asignatura ni docente: el QR de cualquier sesión presencial se acepta si el estudiante está dentro de cualquier área activa. El nombre solo sirve para reconocerla en esta lista. Para dejar de aceptar un lugar, desactive su área.') }}
+    </x-ui.alert>
     <x-ui.table ajustar :vacio="__('No hay áreas configuradas.')">
         <x-slot:cabecera><th>{{ __('Área') }}</th><th>{{ __('Centro') }}</th><th>{{ __('Forma') }}</th><th>{{ __('Estado') }}</th><th class="text-right">{{ __('Acciones') }}</th></x-slot:cabecera>
         @foreach ($areas as $a)

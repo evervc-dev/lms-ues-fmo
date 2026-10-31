@@ -104,3 +104,11 @@ it('indents an option declared as secondary and opens an external one without wi
         ->and($opciones['colas']->externa)->toBeTrue()
         ->and($opciones['usuarios']->externa)->toBeFalse();
 });
+
+it('opens the external technical monitor in another tab, with its label and notice', function () {
+    // QA sesión 4: «Colas» llevaba en la misma pestaña al panel de Horizon, que parecía otra aplicación.
+    $html = $this->actingAs(usuarioCon('administrador'))->get(route('usuarios'))->assertOk()->getContent();
+
+    expect($html)->toMatch('/<a\s[^>]*href="'.preg_quote(route('horizon.index'), '/').'"[^>]*target="_blank"/')
+        ->and($html)->toContain('Monitoreo técnico', '(se abre en otra pestaña)');
+});

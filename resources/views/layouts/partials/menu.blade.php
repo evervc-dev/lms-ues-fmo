@@ -31,7 +31,7 @@
                 @if ($opcion->disponible())
                     <a
                         href="{{ $opcion->url }}"
-                        @if (! $opcion->externa) wire:navigate wire:current="{{ $clasesActiva }}" @endif
+                        @if (! $opcion->externa) wire:navigate wire:current="{{ $clasesActiva }}" @else target="_blank" rel="noopener" @endif
                         @if ($opcion->activa) aria-current="page" @endif
                         :title="{{ $contraido }} ? @js($opcion->etiqueta) : null"
                         @class([
@@ -43,6 +43,10 @@
                     >
                         <x-ui.icon :name="$opcion->icono" class="text-texto-suave group-hover:text-texto" />
                         <span x-show="! {{ $contraido }}" class="flex-1 truncate">{{ $opcion->etiqueta }}</span>
+                        @if ($opcion->externa)
+                            <x-ui.icon name="arrow-top-right-on-square" x-show="! {{ $contraido }}" class="size-3.5 text-texto-suave" />
+                            <span class="sr-only">{{ __('(se abre en otra pestaña)') }}</span>
+                        @endif
                         @if ($opcion->contador > 0)
                             <span x-show="! {{ $contraido }}" aria-label="{{ trans_choice('{1} 1 pendiente|[2,*] :count pendientes', $opcion->contador) }}"
                                 class="rounded-full bg-marca-600 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">{{ $opcion->contador > 99 ? '99+' : $opcion->contador }}</span>

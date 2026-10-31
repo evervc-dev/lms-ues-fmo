@@ -7,6 +7,7 @@ use App\Modules\Identidad\Services\PerfilContextualService;
 use App\Modules\Identidad\Services\RolService;
 use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\Navegacion\PaginaLivewire;
+use App\Support\Nombre;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -45,8 +46,8 @@ class UsuarioDetalle extends Component
     public function guardarDatos(UsuarioService $usuarios): void
     {
         $this->validate([
-            'nombres' => 'required|string|max:80',
-            'apellidos' => 'required|string|max:80',
+            'nombres' => ['required', 'string', Nombre::regla()],
+            'apellidos' => ['required', 'string', Nombre::regla()],
         ], [], ['nombres' => __('nombres'), 'apellidos' => __('apellidos')]);
 
         $usuarios->actualizarDatos(auth()->user(), $this->usuarioId, ['nombres' => $this->nombres, 'apellidos' => $this->apellidos]);

@@ -4,7 +4,7 @@ estado: en-curso
 fecha: 2026-10-30
 fuentes: ["Rol Administrador (versión del 30/10/2026, 82 páginas): re-pruebas de la sesión 3 y sección «Pruebas LMS-UES · Usuarios, Roles y permisos, Auditoría»"]
 rnf: ["[[RNF01]]", "[[RNF02]]"]
-adr: []
+adr: ["[[ADR-060 Formato de los nombres de usuario]]"]
 ---
 
 # Respuesta al informe de QA · sesión 4 · rol Administrador
@@ -38,7 +38,7 @@ La QA entregó el 30/10/2026 una versión nueva del informe del rol Administrado
 
 ## 3. Hallazgos que piden una decisión
 
-Los tres piden reglas que el vault no define. Quedan **pendientes de decidir**; según lo que se elija, se registra una ADR.
+Los tres pedían reglas que el vault no definía. **Se decidieron el 30/10/2026** y quedan implementados en el PR #74.
 
 ### 3.1 Nombre en cuatro campos, tope de 25 caracteres y normalización (Usuarios)
 La QA propone separar el nombre en primer y segundo nombre y primer y segundo apellido, con un tope de unos 25 caracteres por campo y todo guardado en un único formato (mayúsculas o minúsculas). También propone bloquear la «@» en el correo con un aviso inmediato.
@@ -47,17 +47,26 @@ La QA propone separar el nombre en primer y segundo nombre y primer y segundo ap
 - El problema de fondo es real: el «Desactivar» oculto (sección 2) lo causó justo un nombre sin espacios.
 - **La «@» ya se maneja:** si se pega el correo completo, el formulario se queda con la parte anterior a `@ues.edu.sv`, y otro dominio se rechaza al avanzar. Con esta sesión, el correo repetido también se avisa al salir del campo.
 
+> [!success] Decisión: dos campos con validación ([[ADR-060 Formato de los nombres de usuario]])
+> Se mantienen nombres y apellidos. Se rechaza una palabra de más de 25 letras o un campo de más de 60 caracteres, en el alta, la edición y la carga masiva, y todo se guarda como nombre propio («María de los Ángeles»). El ingreso con Google solo normaliza. Caso CP-RF04-23.
+
 ### 3.2 Áreas de asistencia por carrera o asignatura (Asistencia)
 «Cualquier docente agarra cualquier área; el nombre no importa y no se puede asignar a una carrera o materia.»
 
 - Es el **diseño actual de [[RF26]]**: el QR vale dentro de **cualquier área activa**, que funciona como una geocerca del campus. Al abrir una sesión presencial se guarda la primera área activa, pero la validación acepta todas.
 - `attendance_areas` no tiene carrera ni asignatura en el ER. Asignarlas exigiría una ADR y una migración, y además que el docente elija el área (o el aula) al abrir la sesión.
 
+> [!success] Decisión: se mantiene y se explica
+> Las áreas siguen siendo una geocerca del campus. La pantalla «Áreas de asistencia» lo dice ahora con un aviso, y [[RF26]] lo deja como regla de negocio.
+
 ### 3.3 «Colas» e «Integraciones» llevan a Horizon (Administración)
 Los dos botones abren el panel de Laravel Horizon, que no es una vista del sistema, y el módulo de Integraciones le resulta ambiguo a personal administrativo.
 
 - Es así por diseño: el botón «Monitoreo de colas» abre `horizon.index`, protegido por el único Gate permitido (`viewHorizon`, [[ADR-026 Autorización sin Policies]]).
 - Es una herramienta técnica: tiene sentido para Soporte Técnico, no tanto para un Administrador académico.
+
+> [!success] Decisión: explicarlo y abrirlo aparte
+> En el menú, «Colas» pasa a llamarse «Monitoreo técnico». Tanto esa opción como el botón «Monitoreo técnico (Horizon)» de Integraciones abren en otra pestaña, con el ícono de enlace externo. Integraciones explica para qué sirve cada credencial y el panel. No cambian los permisos.
 
 ## 4. Por confirmar en staging
 

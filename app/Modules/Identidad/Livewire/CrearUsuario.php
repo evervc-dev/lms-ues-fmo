@@ -7,6 +7,7 @@ use App\Modules\Identidad\Services\JerarquiaService;
 use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\Navegacion\FormularioPorPasos;
 use App\Support\Navegacion\PaginaLivewire;
+use App\Support\Nombre;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
@@ -56,7 +57,7 @@ class CrearUsuario extends Component
                     if (preg_match('/^[a-z0-9._%+-]+$/', (string) $valor) !== 1) {
                         $fallar(__('Escriba solo la parte antes de :dominio, p. ej. ll22017.', ['dominio' => self::DOMINIO]));
                     }
-                }], 'nombres' => 'required|string|max:80', 'apellidos' => 'required|string|max:80'],
+                }], 'nombres' => ['required', 'string', Nombre::regla()], 'apellidos' => ['required', 'string', Nombre::regla()]],
                 'atributos' => ['correo' => __('correo'), 'nombres' => __('nombres'), 'apellidos' => __('apellidos')],
             ],
             [

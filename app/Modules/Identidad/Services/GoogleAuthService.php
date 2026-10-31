@@ -5,6 +5,7 @@ namespace App\Modules\Identidad\Services;
 use App\Models\User;
 use App\Support\DbContext;
 use App\Support\DbError;
+use App\Support\Nombre;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
@@ -86,7 +87,7 @@ class GoogleAuthService
 
         try {
             return DbContext::system(fn () => User::query()->create([
-                'institutional_email' => $correo, 'first_name' => $nombres, 'last_name' => $apellidos, 'is_active' => true,
+                'institutional_email' => $correo, 'first_name' => Nombre::normalizar($nombres), 'last_name' => Nombre::normalizar($apellidos), 'is_active' => true,
             ]), 'user.self_registered');
         } catch (UniqueConstraintViolationException) {
             return User::query()->where('institutional_email', $correo)->firstOrFail();

@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Alcance;
 use App\Support\Busqueda;
 use App\Support\DbContext;
+use App\Support\Nombre;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -156,6 +157,7 @@ class UsuarioService
         $asignacion = $datos['asignacion'] ?? [];
 
         $this->exigirCorreoDisponible($correo);
+        $this->exigirFormatoNombre($datos['nombres'], $datos['apellidos']);
         if (! in_array($rol, RolService::ROLES, true)) {
             throw ValidationException::withMessages(['rol' => __('El rol elegido no existe.')]);
         }
@@ -168,7 +170,7 @@ class UsuarioService
 
         return DbContext::run(function () use ($actor, $correo, $datos, $rol, $asignacion) {
             $usuario = User::query()->create([
-                'institutional_email' => $correo, 'first_name' => trim($datos['nombres']), 'last_name' => trim($datos['apellidos']), 'is_active' => true,
+                'institutional_email' => $correo, 'first_name' => Nombre::normalizar($datos['nombres']), 'last_name' => Nombre::normalizar($datos['apellidos']), 'is_active' => true,
             ]);
             $usuario->assignRole($rol);
             $this->escribirAsignacion($actor, $usuario->id, $rol, $asignacion, 'asignacion');
@@ -198,10 +200,24 @@ class UsuarioService
         if ($errores !== []) {
             throw ValidationException::withMessages($errores);
         }
+        $this->exigirFormatoNombre($nombres, $apellidos);
 
         DbContext::run(fn () => User::query()->whereKey($usuarioId)->update([
-            'first_name' => $nombres, 'last_name' => $apellidos,
+            'first_name' => Nombre::normalizar($nombres), 'last_name' => Nombre::normalizar($apellidos),
         ]), 'user.updated');
+    }
+
+    /**
+     * Nombres y apellidos con el formato de ADR-060: como mucho 60 caracteres y ninguna palabra de más de 25 letras.
+     *
+     * @throws ValidationException
+     */
+    private function exigirFormatoNombre(string $nombres, string $apellidos): void
+    {
+        $errores = array_filter(['nombres' => Nombre::error($nombres), 'apellidos' => Nombre::error($apellidos)]);
+        if ($errores !== []) {
+            throw ValidationException::withMessages($errores);
+        }
     }
 
     /**

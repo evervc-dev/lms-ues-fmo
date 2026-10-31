@@ -8,7 +8,8 @@ namespace App\Support\Navegacion;
  * $contador es lo que queda por atender detrás de la opción (0 si no lleva contador).
  * $secundaria la dibuja con sangría bajo la opción de la que depende (p. ej. «Importar estudiantes»
  * bajo «Usuarios»). $externa es una pantalla fuera de la aplicación Livewire, como el panel de Horizon:
- * se abre con una carga normal, porque wire:navigate le deja al navegador los estilos del panel.
+ * se abre en otra pestaña y con una carga normal, porque wire:navigate le deja al navegador los estilos del panel
+ * y, en la misma pestaña, el panel parecía otra aplicación sin camino de vuelta (QA sesión 4).
  */
 final readonly class Opcion
 {

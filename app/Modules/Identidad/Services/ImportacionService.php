@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use App\Support\HojaCalculo;
+use App\Support\Nombre;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -96,6 +97,7 @@ class ImportacionService
                 $rol === 'estudiante' && ! DB::table('study_plans')->where('career_id', $carrera)->where('name', trim($f['plan'] ?? ''))->exists() => ['plan', __('El plan no existe en la carrera')],
                 $rol === 'estudiante' && ((int) ($f['ciclo'] ?? 0) < 1 || (int) ($f['ciclo'] ?? 0) > AsignacionService::CICLO_MAXIMO) => ['ciclo', __('El ciclo debe estar entre 1 y :maximo', ['maximo' => AsignacionService::CICLO_MAXIMO])],
                 blank($f['nombres'] ?? null) || blank($f['apellidos'] ?? null) => ['nombres', __('Faltan nombres o apellidos')],
+                ($problema = Nombre::error((string) $f['nombres']) ?? Nombre::error((string) $f['apellidos'])) !== null => ['nombres', $problema],
                 default => null,
             };
             if ($error) {
@@ -126,7 +128,7 @@ class ImportacionService
                 'total_rows' => $previa['validas']->count() + $previa['errores']->count(), 'valid_rows' => $previa['validas']->count(), 'error_rows' => $previa['errores']->count(),
                 'status' => 'finished', 'finished_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
             foreach ($previa['validas'] as $f) {
-                $usuario = User::query()->create(['institutional_email' => $f['_correo'], 'first_name' => trim($f['nombres']), 'last_name' => trim($f['apellidos']), 'is_active' => true]);
+                $usuario = User::query()->create(['institutional_email' => $f['_correo'], 'first_name' => Nombre::normalizar($f['nombres']), 'last_name' => Nombre::normalizar($f['apellidos']), 'is_active' => true]);
                 DB::table('users')->where('id', $usuario->id)->update(['import_batch_id' => $lote]);
                 // ADR-053: la carga masiva pasa por la misma comprobación de roles compatibles que la gestión manual.
                 $this->jerarquia->exigirRolesCompatibles([...$usuario->getRoleNames()->all(), $f['_rol']]);
