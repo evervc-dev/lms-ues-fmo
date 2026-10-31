@@ -3,6 +3,7 @@
 namespace App\Modules\Evaluaciones\Services;
 
 use App\Models\User;
+use App\Modules\Calificaciones\Jobs\EvaluarRiesgoAcademico;
 use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Support\Alcance;
 use App\Support\DbContext;
@@ -521,6 +522,13 @@ class CuestionarioService
         DB::table('grades')->updateOrInsert(['grade_item_id' => $item->id, 'enrollment_id' => $intento->enrollment_id], [
             'section_id' => $item->section_id, 'score' => $mejor, 'score_before_penalty' => $mejor, 'status' => $item->is_published ? 'published' : 'draft',
             'published_at' => $item->is_published ? now() : null, 'updated_at' => now(), 'created_at' => now()]);
+
+        // Siempre corre dentro de un DbContext::run(): el job se despacha al confirmar la transacción (y con él se toma
+        // el candado único), y solo si la nota quedó publicada, para reevaluar el riesgo académico de la sección (RF17).
+        if ($item->is_published) {
+            $seccion = (int) $item->section_id;
+            DB::afterCommit(fn () => EvaluarRiesgoAcademico::dispatch($seccion));
+        }
     }
 
     /**

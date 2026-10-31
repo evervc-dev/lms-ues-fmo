@@ -3,6 +3,7 @@
 namespace App\Modules\Evaluaciones\Services;
 
 use App\Models\User;
+use App\Modules\Calificaciones\Jobs\EvaluarRiesgoAcademico;
 use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Support\Alcance;
 use App\Support\DbContext;
@@ -234,6 +235,11 @@ class ActividadService
                 'section_id' => $entrega->section_id, 'score' => $final, 'score_before_penalty' => $nota, 'comment' => $comentario, 'graded_by' => $docente->id,
                 'status' => $tarea->is_published ? 'published' : 'draft', 'published_at' => $tarea->is_published ? now() : null, 'updated_at' => now(), 'created_at' => now()]);
         }, 'submission.graded');
+
+        // Con la tarea ya publicada la nota queda visible: se reevalúa el riesgo académico de la sección (RF17).
+        if ($tarea->is_published) {
+            EvaluarRiesgoAcademico::dispatch((int) $entrega->section_id);
+        }
 
         return $final;
     }

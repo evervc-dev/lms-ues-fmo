@@ -11,7 +11,6 @@ use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 use function Pest\Laravel\actingAs;
 
@@ -148,7 +147,7 @@ it('CP-RF03-04 rechaza corregir una nota a quien no tiene el permiso de correcci
         'docente ajeno' => docenteAjeno($e),
     };
 
-    expect(fn () => app(CalificacionService::class)->corregir($actor, $nota, 9, 'Sin permiso.'))->toThrow(HttpException::class);
+    expect(fn () => app(CalificacionService::class)->corregir($actor, $nota, 9, 'Sin permiso.'))->toThrow(AuthorizationException::class);
 
     expect((float) DB::table('grades')->where('id', $nota)->value('score'))->toEqual(5.0);
 })->with(['estudiante', 'jefe', 'docente ajeno']);

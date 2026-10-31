@@ -287,7 +287,11 @@ it('CP-RF24-03 muestra al docente la bandeja de tareas y ensayos por calificar d
 
 it('CP-RF34-03 publishes the grade sheet and lets the coordinator validate it', function () {
     $e = escenario();
-    computos($e);
+    // RF17: el acta se publica solo con los pesos al 100 % en ambos niveles: una actividad del 100 % por cómputo.
+    DbContext::system(fn () => collect(computos($e))->each(fn (int $c, int $i) => DB::table('grade_items')->insert([
+        'component_id' => $c, 'section_id' => $e['seccion'], 'item_type' => 'manual', 'title' => 'Parcial '.($i + 1), 'weight_percent' => 100,
+        'is_published' => false, 'created_at' => now(), 'updated_at' => now(),
+    ])));
 
     actingAs($e['docente']);
     Livewire::test(Acta::class, ['seccion' => $e['ulid']])->call('publicar');

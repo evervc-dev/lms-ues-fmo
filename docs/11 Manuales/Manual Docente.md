@@ -56,10 +56,10 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 ## 5. Calificar y publicar notas
 *Requisitos: [[RF17]] · [[RF15]]*
 
-1. Configure las **ponderaciones** por cómputo; deben sumar 100 %.
+1. Revise los **pesos** en **Notas → Pesos**. La sección trae los cómputos del período (30/30/40); puede ajustarlos mientras no haya notas publicadas. Los cómputos deben sumar 100 %, y las actividades de cada cómputo, 100 % o menos. Mientras no sumen 100 % en cada nivel, el libro se lo avisa y no podrá publicar el acta.
 2. Califique desde la bandeja de pendientes, con comentario, rúbrica o nota directa.
-3. Publique las notas; el estudiante recibe un aviso.
-4. Con el período **cerrado**, ya no puede cambiar notas: pida la corrección al Coordinador.
+3. Publique las notas; el estudiante recibe un aviso. Si su nota proyectada con lo publicado baja de la mínima, aparece **«Riesgo de reprobar»** en su panel y el estudiante recibe un aviso.
+4. Con el período **cerrado**, ya no puede cambiar notas: pida la corrección al Coordinador, que la hace con un motivo; el estudiante recibe un aviso con la nota anterior, la nueva y el motivo.
 5. En evaluaciones con **calificación anónima** verá «Estudiante 1, 2…» hasta publicar las notas.
 
 > [!example] Captura pendiente
