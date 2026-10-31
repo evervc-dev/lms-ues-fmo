@@ -29,13 +29,13 @@
         </div>
 
         <x-ui.table ajustar :vacio="__('No hay eventos con esos filtros.')">
-            <x-slot:cabecera><th>{{ __('Fecha') }}</th><th>{{ __('Usuario') }}</th><th>{{ __('Evento') }}</th><th>{{ __('Entidad') }}</th><th>{{ __('Acción') }}</th><th></th></x-slot:cabecera>
+            <x-slot:cabecera><th>{{ __('Fecha') }}</th><th>{{ __('Usuario') }}</th><th>{{ __('Qué pasó') }}</th><th>{{ __('Sobre') }}</th><th>{{ __('Acción') }}</th><th></th></x-slot:cabecera>
             @foreach ($this->eventos as $e)
                 <tr wire:key="audit-{{ $e->id }}">
                     <td class="whitespace-nowrap">{{ \Illuminate\Support\Carbon::parse($e->occurred_at)->timezone('America/El_Salvador')->format('d/m/Y H:i') }}</td>
                     <td>{{ $e->actor ?? __('Sistema') }}</td>
-                    <td class="font-mono text-xs">{{ $e->event_type ?: '—' }}</td>
-                    <td class="font-mono text-xs">{{ $e->entity_type }}{{ $e->entity_id ? ' #'.$e->entity_id : '' }}</td>
+                    <td title="{{ $e->event_type ?: __('Sin evento de dominio') }}">{{ \App\Modules\Auditoria\Services\AuditoriaService::evento($e->event_type) }}</td>
+                    <td title="{{ $e->entity_type }}">{{ \App\Modules\Auditoria\Services\AuditoriaService::entidad($e->entity_type) }}{{ $e->entity_id ? ' #'.$e->entity_id : '' }}</td>
                     <td><x-ui.badge :color="['insert' => 'verde', 'update' => 'azul', 'delete' => 'rojo'][$e->action] ?? 'gris'">{{ $acciones[$e->action] ?? $e->action }}</x-ui.badge></td>
                     <td class="text-right"><x-ui.button tamano="sm" variante="fantasma" wire:click="ver({{ $e->id }})">{{ __('Ver') }}</x-ui.button></td>
                 </tr>
@@ -46,16 +46,38 @@
 
     <x-ui.modal nombre="detalle-auditoria" :titulo="__('Detalle del evento')" ancho="lg">
         @if ($evento)
+            @php($servicio = \App\Modules\Auditoria\Services\AuditoriaService::class)
+            @php($cambios = $servicio::cambios($evento->old_values, $evento->new_values))
+            <p class="mb-3 text-base font-semibold">{{ $servicio::evento($evento->event_type) }}</p>
             <dl class="mb-4 grid gap-3 text-sm sm:grid-cols-2">
                 <div><dt class="text-texto-suave">{{ __('Fecha') }}</dt><dd>{{ \Illuminate\Support\Carbon::parse($evento->occurred_at)->timezone('America/El_Salvador')->format('d/m/Y H:i:s') }}</dd></div>
                 <div><dt class="text-texto-suave">{{ __('Usuario') }}</dt><dd>{{ $evento->actor ?? __('Sistema') }}</dd></div>
-                <div><dt class="text-texto-suave">{{ __('IP') }}</dt><dd class="font-mono text-xs">{{ $evento->ip_address ?: '—' }}</dd></div>
+                <div><dt class="text-texto-suave">{{ __('Sobre') }}</dt><dd>{{ $servicio::entidad($evento->entity_type) }}{{ $evento->entity_id ? ' #'.$evento->entity_id : '' }}</dd></div>
                 <div><dt class="text-texto-suave">{{ __('Motivo') }}</dt><dd>{{ $evento->reason ?: '—' }}</dd></div>
+                <div><dt class="text-texto-suave">{{ __('IP') }}</dt><dd class="font-mono text-xs">{{ $evento->ip_address ?: '—' }}</dd></div>
             </dl>
-            <div class="grid gap-3 sm:grid-cols-2">
-                <div><p class="mb-1 text-xs font-semibold uppercase text-texto-suave">{{ __('Antes') }}</p><pre class="max-h-64 overflow-auto rounded-lg bg-zinc-50 p-3 text-xs">{{ $evento->old_values ? json_encode(json_decode($evento->old_values), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : '—' }}</pre></div>
-                <div><p class="mb-1 text-xs font-semibold uppercase text-texto-suave">{{ __('Después') }}</p><pre class="max-h-64 overflow-auto rounded-lg bg-zinc-50 p-3 text-xs">{{ $evento->new_values ? json_encode(json_decode($evento->new_values), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : '—' }}</pre></div>
-            </div>
+
+            <p class="mb-2 text-xs font-semibold uppercase text-texto-suave">{{ __('Qué cambió') }}</p>
+            @if ($cambios)
+                <x-ui.table ajustar>
+                    <x-slot:cabecera><th>{{ __('Campo') }}</th><th>{{ __('Antes') }}</th><th>{{ __('Después') }}</th></x-slot:cabecera>
+                    @foreach ($cambios as $c)
+                        <tr><td class="font-medium">{{ $c['campo'] }}</td><td class="text-texto-suave">{{ $c['antes'] }}</td><td class="font-semibold">{{ $c['despues'] }}</td></tr>
+                    @endforeach
+                </x-ui.table>
+            @else
+                <p class="text-sm text-texto-suave">{{ __('El evento no cambió ningún campo que se audite.') }}</p>
+            @endif
+
+            {{-- La fila cruda sigue disponible para Soporte y para el Administrador, pero ya no es lo primero que se ve. --}}
+            <details class="mt-4">
+                <summary class="cursor-pointer text-xs font-semibold uppercase text-texto-suave">{{ __('Ver el registro técnico') }}</summary>
+                <p class="mt-2 text-xs text-texto-suave">{{ __('Evento') }}: <span class="font-mono">{{ $evento->event_type ?: '—' }}</span> · {{ __('Tabla') }}: <span class="font-mono">{{ $evento->entity_type }}</span></p>
+                <div class="mt-2 grid gap-3 sm:grid-cols-2">
+                    <div><p class="mb-1 text-xs font-semibold uppercase text-texto-suave">{{ __('Antes') }}</p><pre class="max-h-64 overflow-auto rounded-lg bg-zinc-50 p-3 text-xs">{{ $evento->old_values ? json_encode(json_decode($evento->old_values), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : '—' }}</pre></div>
+                    <div><p class="mb-1 text-xs font-semibold uppercase text-texto-suave">{{ __('Después') }}</p><pre class="max-h-64 overflow-auto rounded-lg bg-zinc-50 p-3 text-xs">{{ $evento->new_values ? json_encode(json_decode($evento->new_values), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) : '—' }}</pre></div>
+                </div>
+            </details>
         @endif
     </x-ui.modal>
 </div>
