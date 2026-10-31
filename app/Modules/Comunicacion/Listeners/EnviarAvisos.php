@@ -4,14 +4,17 @@ namespace App\Modules\Comunicacion\Listeners;
 
 use App\Modules\Academica\Events\HorarioCambiado;
 use App\Modules\Academica\Events\MatriculaCambiada;
+use App\Modules\Academica\Events\PeriodoReabierto;
 use App\Modules\Asistencia\Events\AlertaAsistenciaAbierta;
 use App\Modules\Asistencia\Events\ClaseCancelada;
 use App\Modules\Asistencia\Services\AsistenciaService;
 use App\Modules\Calificaciones\Events\ActaDevuelta;
 use App\Modules\Calificaciones\Events\ActaPublicada;
+use App\Modules\Calificaciones\Events\NotaCorregida;
 use App\Modules\Calificaciones\Events\NotasPublicadas;
 use App\Modules\Calificaciones\Events\RevisionResuelta;
 use App\Modules\Calificaciones\Events\RevisionSolicitada;
+use App\Modules\Calificaciones\Events\RiesgoAcademicoDetectado;
 use App\Modules\Comunicacion\Events\RespuestaPublicada;
 use App\Modules\Comunicacion\Notifications\Aviso;
 use App\Modules\Comunicacion\Services\NotificacionService;
@@ -132,6 +135,19 @@ class EnviarAvisos
     }
 
     /**
+     * Avisa a los coordinadores vigentes que el Administrador reabrió un período cerrado, con el motivo (RF06).
+     */
+    public function periodoReabierto(PeriodoReabierto $evento): void
+    {
+        $periodo = DB::table('academic_periods')->where('id', $evento->periodoId)->value('name');
+        $coordinadores = DB::table('career_coordinators')->whereNull('valid_to')->pluck('user_id');
+
+        $this->enviar($coordinadores->unique()->all(), new Aviso('period.reopened', __('Período reabierto: :p', ['p' => $periodo]),
+            __('El Administrador reabrió el período :p. Motivo: :m', ['p' => $periodo, 'm' => $evento->motivo]),
+            route('actas'), 'period.reopened:period:'.$evento->periodoId.':'.$evento->cambio));
+    }
+
+    /**
      * Avisa al estudiante de su matrícula: inscripción, retiro, cambio de grupo aprobado o rechazado (RF09, RF29).
      */
     public function matriculaCambiada(MatriculaCambiada $evento): void
@@ -223,6 +239,37 @@ class EnviarAvisos
 
         $this->enviar([$a->student_id], new Aviso('academic_alert.opened', $titulo, $cuerpo, route('secciones.asistencia', ['seccion' => $a->ulid]),
             'academic_alert.opened:'.$evento->alertaId));
+    }
+
+    /**
+     * Avisa al estudiante, en la plataforma y por correo, que su nota proyectada con las notas publicadas quedó por
+     * debajo de la mínima de aprobación (RF17). Sale una vez por alerta: lo decide RiesgoService::evaluarSeccion().
+     */
+    public function riesgoAcademico(RiesgoAcademicoDetectado $evento): void
+    {
+        $a = DB::table('academic_alerts as a')->join('enrollments as e', 'e.id', '=', 'a.enrollment_id')->join('sections', 'sections.id', '=', 'e.section_id')
+            ->join('subjects', 'subjects.id', '=', 'sections.subject_id')->where('a.id', $evento->alertaId)
+            ->first(['e.student_id', 'sections.ulid', 'subjects.code', 'subjects.name']);
+        $datos = ['a' => $a->name, 'n' => number_format($evento->notaProyectada, 1), 'm' => number_format($evento->notaMinima, 1)];
+
+        $this->enviar([$a->student_id], new Aviso('academic_alert.opened', __('Riesgo de reprobar: :c', ['c' => $a->code]),
+            __('Con las notas publicadas, su nota proyectada en :a es :n y se aprueba con :m. Hable con su docente.', $datos),
+            route('secciones.notas', ['seccion' => $a->ulid]), 'academic_alert.opened:'.$evento->alertaId));
+    }
+
+    /**
+     * Avisa al estudiante que el Coordinador corrigió una nota publicada con el período cerrado (RF17), con el valor
+     * anterior, el nuevo y el motivo. Usa el evento de nota publicada (`grade.published`): la nota que ve cambió.
+     */
+    public function notaCorregida(NotaCorregida $evento): void
+    {
+        $n = DB::table('grades')->join('grade_items', 'grade_items.id', '=', 'grades.grade_item_id')->join('enrollments as e', 'e.id', '=', 'grades.enrollment_id')
+            ->join('sections', 'sections.id', '=', 'grades.section_id')->where('grades.id', $evento->notaId)
+            ->first(['grade_items.title', 'e.student_id', 'sections.ulid', 'grades.updated_at']);
+
+        $this->enviar([$n->student_id], new Aviso('grade.published', __('Nota corregida: :t', ['t' => $n->title]),
+            __('Su nota cambió de :a a :b. Motivo: :m', ['a' => number_format($evento->anterior, 1), 'b' => number_format($evento->nueva, 1), 'm' => $evento->motivo]),
+            route('secciones.notas', ['seccion' => $n->ulid]), 'grade.published:grade:'.$evento->notaId.':'.Carbon::parse($n->updated_at)->timestamp));
     }
 
     private function seccionConActa(int $seccionId): object

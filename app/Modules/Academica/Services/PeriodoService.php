@@ -3,6 +3,7 @@
 namespace App\Modules\Academica\Services;
 
 use App\Models\User;
+use App\Modules\Academica\Events\PeriodoReabierto;
 use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Support\Alcance;
 use App\Support\DbContext;
@@ -14,7 +15,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Períodos académicos (RF06, Ciclo de vida del período académico).
  * Etapas: planificación → horarios → asignación docente → listo; estados: planificado → en curso → cerrado.
- * Solo puede haber uno en curso. El cierre exige todas las autorizaciones departamentales (RF34).
+ * Solo puede haber uno en curso. El cierre exige todas las autorizaciones departamentales (RF34); la reapertura la hace
+ * solo el Administrador, con motivo.
  */
 class PeriodoService
 {
@@ -231,5 +233,34 @@ class PeriodoService
 
             return $congelados;
         }, 'period.closed');
+    }
+
+    /**
+     * Reabre un período cerrado (RF06, Ciclo de vida del período académico): solo el Administrador
+     * (`periodos.gestionar` G), con motivo obligatorio, que queda en la auditoría, y sin otro período en curso.
+     * Conserva las autorizaciones de cierre y los resultados congelados: al volver a cerrar, congelarResultados()
+     * los recalcula. Avisa a los Coordinadores.
+     */
+    public function reabrir(User $actor, int $periodoId, string $motivo): void
+    {
+        $this->alcance->exigir($actor, 'periodos.gestionar');
+        $motivo = trim($motivo);
+        if (mb_strlen($motivo) < 5) {
+            throw ValidationException::withMessages(['motivo' => __('Escriba el motivo de la reapertura (al menos 5 caracteres).')]);
+        }
+
+        // Mismo candado que cerrar(): una reapertura y un cierre simultáneos no se pisan.
+        DbContext::run(function () use ($periodoId): void {
+            $periodo = DB::table('academic_periods')->where('id', $periodoId)->lockForUpdate()->first() ?? abort(404);
+            if ($periodo->status !== 'closed') {
+                throw ValidationException::withMessages(['estado' => __('Solo se reabre un período cerrado.')]);
+            }
+            if (DB::table('academic_periods')->where('status', 'active')->exists()) {
+                throw ValidationException::withMessages(['estado' => __('Ya hay un período en curso: solo puede haber uno activo.')]);
+            }
+            DB::table('academic_periods')->where('id', $periodoId)->update(['status' => 'active', 'updated_at' => now()]);
+        }, 'period.reopened', $motivo);
+
+        PeriodoReabierto::dispatch($periodoId, $motivo, (string) now()->timestamp);
     }
 }

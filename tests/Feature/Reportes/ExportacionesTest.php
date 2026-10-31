@@ -44,7 +44,7 @@ function enArchivo(string $contenido, string $extension): string
     return $ruta;
 }
 
-it('CP-RF17-12 exporta el libro de calificaciones a Excel con una columna por actividad', function () {
+it('CP-RF17-08 CP-RF17-12 exporta el libro de calificaciones a Excel con una columna por actividad', function () {
     $e = escenario();
     actingAs($e['docente']);
 
@@ -66,7 +66,7 @@ it('CP-RF17-12 exporta el libro de calificaciones a Excel con una columna por ac
         ->and($hoja)->toHaveCount(count($libro['filas']) + 1);
 });
 
-it('CP-RF17-12 exporta el libro de calificaciones a PDF', function () {
+it('CP-RF17-08 CP-RF17-12 exporta el libro de calificaciones a PDF', function () {
     $e = escenario();
     actingAs($e['docente']);
 

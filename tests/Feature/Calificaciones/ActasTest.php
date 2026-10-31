@@ -613,6 +613,7 @@ it('CP-RF34-09 al devolver un acta validada se borran el validador y su fecha', 
 
 it('CP-RF34-09 al volver a publicar un acta devuelta no queda el validador anterior', function () {
     $e = escenario();
+    actaActividades($e);
     actaFijar($e, 'validated');
     actingAs($e['coordinador']);
     app(CalificacionService::class)->devolverActa($e['coordinador'], $e['seccion'], 'Revise el cómputo 2.');
@@ -703,6 +704,7 @@ it('CP-RF34-04 exige observaciones de al menos 5 caracteres para devolver', func
 
 it('CP-RF34-04 devolver despliega ActaDevuelta con la sección y el motivo, y publicar despliega ActaPublicada', function () {
     $e = escenario();
+    actaActividades($e);
     Event::fake([ActaPublicada::class, ActaDevuelta::class]);
 
     actingAs($e['docente']);
@@ -796,6 +798,7 @@ it('CP-RF34-04 audita la devolución del acta con el motivo', function () {
 
 it('CP-RF34-01 publicar avisa grade_sheet.published a los coordinadores con alcance sobre la sección y a nadie más', function () {
     $e = escenario();
+    actaActividades($e);
     $ajeno = actaCoordinadorAjeno($e);
     // Otra carrera que también ofrece PRN115 en su plan: su coordinador también tiene alcance.
     $otroCoordinador = usuarioCon('coordinador');
@@ -818,6 +821,7 @@ it('CP-RF34-01 publicar avisa grade_sheet.published a los coordinadores con alca
 it('CP-RF34-01 el aviso de acta publicada sale por la cola notificaciones y no sale si el docente no puede publicar', function () {
     Notification::fake();
     $e = escenario();
+    actaActividades($e);
 
     actingAs($e['estudiante']);
     actaCodigo(fn () => app(CalificacionService::class)->publicarActa($e['estudiante'], $e['seccion']));

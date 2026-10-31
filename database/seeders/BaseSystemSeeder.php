@@ -103,6 +103,7 @@ class BaseSystemSeeder extends Seeder
             'grade_review.requested' => 'Solicitud de revisión de una nota',
             'grade_review.resolved' => 'Solicitud de revisión resuelta',
             'extension.granted' => 'Prórroga concedida',
+            'period.reopened' => 'Período reabierto',
         ];
 
         foreach ($events as $code => $description) {

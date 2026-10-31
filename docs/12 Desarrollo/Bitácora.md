@@ -33,6 +33,37 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-30 · RF06 · Reapertura del período y casos chicos
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#393 · **PR:** → test
+- **Hecho:**
+  - `PeriodoService::reabrir()`: solo el Administrador, motivo obligatorio (a la auditoría), período cerrado y sin otro en curso. Botón **Reabrir período** con modal en el detalle.
+  - Aviso `period.reopened` a los Coordinadores vigentes (evento `PeriodoReabierto`), con migración de datos para el catálogo.
+  - El cruce de fechas (H-03) y la acción visible en la lista (P-01) ya estaban hechos desde la sesión 3 de QA: solo faltaban sus pruebas.
+- **CP cubiertos:** CP-RF06-02, 05, 07 y 08 pasan a `automatizado`.
+- **Decisiones:** [[ADR-059 Reapertura de un período cerrado]] (pendiente de aceptar): reabrir conserva las autorizaciones de cierre y los resultados congelados, que se recalculan al volver a cerrar.
+- **Pendiente:** CP-RF06-04 (Google Calendar, con H3). RF06 sigue `en-desarrollo` hasta ese caso.
+
+---
+
+### 2026-10-28 · RF17 · Pesos de los cómputos, riesgo académico y corrección de notas
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#437 · **PR:** → test
+- **Hecho:**
+  - Al crear la sección se copian los cómputos del período (y una migración los copia a las secciones que no los tenían). El docente ajusta los pesos en **Notas → Pesos**; el acta no se publica si no suman 100 % en cada nivel.
+  - Alerta `grade_risk` en vivo con la nota proyectada, con aviso al estudiante; se ve en el panel del docente.
+  - `corregir()`: `AuthorizationException`, el Coordinador solo con el período cerrado, motivo validado en el Service, recálculo de `enrollment_results` y aviso al estudiante.
+- **CP cubiertos:** CP-RF17-01, 05, 08 y 11 pasan a `automatizado`; los demás siguen en `automatizado` hasta la corrida de la CI en PostgreSQL.
+- **Decisiones:**
+  - [[ADR-057 Pesos de los cómputos por el docente]] y [[ADR-058 Fórmula del riesgo académico]] (pendientes de aceptar).
+  - La corrección de una nota avisa con el evento `grade.published`; no se creó un `event_key` nuevo.
+  - El riesgo no se evalúa con el período cerrado: el resultado ya está congelado.
+- **Pendiente:**
+  - Cobertura y pruebas de PostgreSQL en la CI (en local no hay pcov).
+  - Bugs: el permiso `calificaciones.corregir` del Docente no se usa y `calificar()` sobre una nota publicada no avisa al estudiante; `grading_components` y `grade_items` no se auditan.
+
+---
+
 ### 2026-10-28 · RF26 · Áreas de asistencia por polígono con Leaflet
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#481 · **PR:** → test
