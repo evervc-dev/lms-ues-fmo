@@ -21,7 +21,7 @@ Casos derivados de los criterios de aceptación de [[RF09]]. Nivel: **feature**.
 | CP-RF09-05 | **Dado** Soporte Técnico, **cuando** intenta inscribir, **entonces** se rechaza: no tiene privilegios académicos ([[ADR-032 Ajustes por el documento de roles]]). | pendiente |
 | CP-RF09-06 | **Dado** un estudiante ya matriculado en la misma materia y período, **entonces** se rechaza. | automatizado |
 | CP-RF09-07 | **Dado** un estudiante, **cuando** solicita un cambio de grupo con justificación dentro de las **3 primeras semanas**, **entonces** la solicitud va al Coordinador; fuera de plazo se rechaza. | pasa |
-| CP-RF09-08 | **Dado** el Coordinador, **cuando** aprueba el cambio, **entonces** el estudiante pasa a la nueva sección conservando entregas y notas, y queda en el historial y en la auditoría. | pendiente |
+| CP-RF09-08 | **Dado** el Coordinador, **cuando** aprueba el cambio, **entonces** el estudiante pasa a la nueva sección conservando entregas y notas, y queda en el historial y en la auditoría. Las notas se heredan **por cómputo** leyendo la cadena, y la asistencia no se encadena ([[ADR-062 Notas y entregas en un cambio de grupo]]). | pasa |
 | CP-RF09-09 | **Dado** dos inscripciones simultáneas al último cupo, **entonces** solo una se acepta. | automatizado |
 | CP-RF09-10 | **Dado** una matrícula o un cambio, **entonces** el estudiante recibe una notificación ([[RF23]]). | automatizado |
 | CP-RF09-11 | **Dado** Soporte, **cuando** inscribe a un estudiante en cualquier sección, **entonces** la matrícula se crea con su `enrolled_by` ([[ADR-037 Jerarquía de creación y asignación de roles]]). | pasa |

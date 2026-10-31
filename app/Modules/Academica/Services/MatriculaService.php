@@ -527,7 +527,12 @@ class MatriculaService
 
     /**
      * Aprueba un cambio de grupo: la matrícula pasa a «transferida» y se crea la nueva, enlazada con transferred_to_id.
-     * Pendiente (RF09): las entregas y notas quedan en la matrícula anterior; falta definir cómo se trasladan a la nueva.
+     *
+     * Las notas y las entregas **se quedan en la matrícula anterior y no se mueve ninguna fila** (ADR-062): la
+     * clave foránea compuesta (enrollment_id, section_id) de grades, submissions y attendance_records obliga a
+     * que la nota, su actividad y la matrícula sean de la misma sección. La lectura recorre la cadena desde la
+     * matrícula nueva (CalificacionService::notasDeCadena(), por cómputo; ActividadService::entregasDeCadena()).
+     * La asistencia no se encadena: cada sección cuenta sus propias sesiones.
      */
     public function aprobarCambio(User $actor, int $solicitudId): void
     {
