@@ -32,15 +32,14 @@ class OfertaService
         $activo = PeriodoService::activoId();
         $cerrado = DB::table('academic_periods')->where('status', 'closed')->orderByDesc('end_date')->first(['id', 'name']);
 
-        $carreras = $this->carrerasDelAlcance($actor, $alcance);
+        $carreras = $this->alcance->carrerasVisibles($actor, 'oferta.estadisticas.ver');
         $carrera = $carreras->contains(fn (\stdClass $c) => (int) $c->id === $carrera) ? $carrera : null;
 
         $asignaturas = DB::table('subjects')->where('is_active', true)
             ->when($alcance === 'D', fn ($q) => $q->whereIn('department_id', $this->alcance->departamentos($actor)))
             ->when($alcance === 'C', fn ($q) => $q->whereIn('id', DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
                 ->whereIn('study_plans.career_id', $this->alcance->carreras($actor))->select('career_subjects.subject_id')))
-            ->when($carrera !== null, fn ($q) => $q->whereIn('id', DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
-                ->where('study_plans.career_id', $carrera)->select('career_subjects.subject_id')))
+            ->when($carrera !== null, fn ($q) => $q->whereIn('id', $this->alcance->asignaturasDeCarreras([(int) $carrera])))
             ->orderBy('code')->get(['id', 'code', 'name']);
         $ids = $asignaturas->pluck('id')->all();
         $planes = $this->planesPorAsignatura($ids);
@@ -71,19 +70,6 @@ class OfertaService
             'carreras' => $carreras,
             'carrera' => $carrera,
         ];
-    }
-
-    /**
-     * Carreras sobre las que el actor puede ver la oferta: todas (G), las de sus departamentos (D) o las que coordina (C).
-     *
-     * @return Collection<int, \stdClass>
-     */
-    private function carrerasDelAlcance(User $actor, string $alcance): Collection
-    {
-        return DB::table('careers')
-            ->when($alcance === 'D', fn ($q) => $q->whereIn('department_id', $this->alcance->departamentos($actor)))
-            ->when($alcance === 'C', fn ($q) => $q->whereIn('id', $this->alcance->carreras($actor)))
-            ->orderBy('code')->get(['id', 'code', 'name']);
     }
 
     /**

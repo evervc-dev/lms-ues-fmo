@@ -38,7 +38,7 @@ sequenceDiagram
   P-->>D: Proyecta el QR (cambia cada 10 s)
   E->>P: Escanea con su teléfono registrado
   P->>P: ¿Teléfono correcto? ¿Está en el campus? ¿QR vigente?
-  P-->>E: ✅ Presente
+  P-->>E: Presente
 ```
 En clases virtuales por Meet, entre **con su cuenta @ues.edu.sv** y permanezca al menos el 70 % de la clase.
 

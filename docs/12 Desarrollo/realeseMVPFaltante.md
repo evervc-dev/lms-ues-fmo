@@ -19,7 +19,7 @@ Revisión del repositorio contra el vault al **31/10/2026**, rama `test`. Entreg
 Este documento lista **solo lo que falta**. El avance de las tareas vive en [[OpenProject]]; las decisiones, en la [[Bitácora]]; los planes de Contenidos y Calificaciones, en [[Planes de implementación pendientes]].
 
 > [!important] El cuello de botella no es el código
-> Las funciones que faltan son **17 casos de prueba repartidos en 11 RF**, no módulos enteros (eran 25 en 16 RF al empezar el 31/10). Lo que pone en riesgo el 25/11 son los **cuatro requisitos de release** de la [[Definition of Done]] —cobertura, k6, flujos en navegador y notas de versión— y dos bloqueos que no se resuelven programando: el **hosting de producción** y las **20 ADR sin ratificar**.
+> Las funciones que faltan son **17 casos de prueba repartidos en 11 RF**, no módulos enteros (eran 25 en 16 RF al empezar el 31/10). Lo que pone en riesgo el 25/11 son los **cuatro requisitos de release** de la [[Definition of Done]] —cobertura, k6, flujos en navegador y notas de versión— y dos bloqueos que no se resuelven programando: el **hosting de producción** y las **23 ADR sin ratificar**.
 
 ## 1. Lo verificado en el repositorio
 
@@ -56,6 +56,26 @@ La revisión del código destapó que mi propia clasificación estaba mal en dos
 
 - **CP-RF09-05 → `sustituido`.** Pedía rechazar la matrícula de Soporte Técnico citando [[ADR-032 Ajustes por el documento de roles]], pero [[ADR-037 Jerarquía de creación y asignación de roles]] (punto 6 y nota final) **reemplaza expresamente ese punto** y le da `matricula.gestionar` con alcance **G**, como ya recoge la [[Matriz RBAC]] y como prueba CP-RF09-11, que está en `pasa`. Automatizarlo habría exigido revertir ADR-037.
 - **CP-RF09-08 → ✅ hecho el 31/10, y era una función, no una prueba.** Pedía conservar «entregas y notas», y `MatriculaService::aprobarCambio()` llevaba escrito que faltaba definir cómo se trasladan. Se decidió y se implementó: [[ADR-062 Notas y entregas en un cambio de grupo]] —**no se mueve ni se copia ninguna fila**, la lectura recorre la cadena `transferred_to_id`, y **por cómputo, no por actividad**, porque las claves foráneas compuestas de `grades`, `submissions` y `attendance_records` obligan a que la nota, su actividad y la matrícula sean de la misma sección. El caso pasa a **`pasa`**, verificado en SQLite y en PostgreSQL 17. La cláusula del progreso se quitó de la ADR: `ProgresoService` no existe y los recursos son propios de cada sección (anotado en [[RF18]]).
+
+## 2b. ✅ Hecho · Informe de QA de los roles Jefe y Soporte (31/10/2026)
+
+El «Reporte de Pruebas» del 31/10 trae observaciones del **Jefe de Departamento**. Los hallazgos de Estudiante y Soporte vienen todos marcados como implementados. El detalle, con la causa de cada uno, está en [[Respuesta al informe de QA (sesión 5, roles Jefe y Soporte)]].
+
+| Hallazgo del Jefe | Estado | PR |
+|---|---|---|
+| Auditoría ilegible («solo los programadores lo entienden») | ✅ En palabras: «Qué pasó», «Sobre», «Qué cambió»; también la exportación. Se corrigió un fallo con columnas JSON que solo se veía en PostgreSQL | #83, #84 |
+| Oferta sin carrera ni año | ✅ Carrera y ciclo del plan por asignatura, con filtro por carrera | #83 |
+| Reportes sin carrera | ✅ Columna «Carrera» y filtro por carrera (CP-RF25-06) | este PR |
+| Por qué no se puede autorizar el cierre | ✅ Aviso con las actas que faltan | #83 |
+| De quién es la asistencia del panel | ✅ Etiquetas de estudiantes | #83 |
+| Emojis | ✅ La Ayuda dice «Atención:», «Consejo:»… en vez de ⚠️ 💡 | este PR |
+| Retirar por error no se puede deshacer | ⏳ [[ADR-063 Reactivar una matrícula retirada por error]], pendiente y sin implementar | — |
+| Formato estándar del Excel | ⏳ **Por decidir**: proponer una cabecera común (facultad, reporte, período y filtros, fecha) en `Exportacion::xlsx()` | — |
+| Carreras sin materias; Física I en oferta y no en secciones | Datos de demostración, no defecto: solo el plan de ISI tiene asignaturas y 2026-II solo abre ciclos impares | — |
+
+Además se cerraron **R-11** (gráficos con Chart.js, CP-RF25-08) y **R-12** (selector de período en Reportes, CP-RF25-07), los dos hallazgos de Reportes que quedaban de la QA del Administrador.
+
+Verificación del 31/10, tras este PR: SQLite **1012 pasan**, 33 saltadas; **PostgreSQL 18 local con 4 procesos: 1040 pasan, 0 fallan**; Pint y Larastan en verde, con dos entradas menos en `phpstan-baseline.neon`. El flujo de navegador del cuestionario (`ResolverExamenTest`) sigue colgándose sin salida (sección 4.5); el de QR pasa.
 
 ## 3. Falta la función, no solo la prueba
 
@@ -108,7 +128,7 @@ Las tres pruebas del examen están **en inglés y sin su ID `CP-RFxx`**, contra 
 
 | # | Bloqueo | Por qué importa |
 |---|---|---|
-| 1 | **21 ADR en `pendiente`** de aceptar | Entre ellas, las que sostienen reglas **ya implementadas**: [[ADR-052 Prerrequisitos exigidos al matricular]], [[ADR-053 Roles incompatibles con el de Estudiante]], [[ADR-054 Topes de la carga académica]], [[ADR-057 Pesos de los cómputos por el docente]], [[ADR-058 Fórmula del riesgo académico]], [[ADR-059 Reapertura de un período cerrado]], [[ADR-060 Formato de los nombres de usuario]] y [[ADR-061 Verificación local sin GitHub Actions]], más la [[ADR-062 Notas y entregas en un cambio de grupo]] del 31/10. El release iría sobre decisiones sin ratificar |
+| 1 | **23 ADR en `pendiente`** de aceptar | Entre ellas, las que sostienen reglas **ya implementadas**: [[ADR-052 Prerrequisitos exigidos al matricular]], [[ADR-053 Roles incompatibles con el de Estudiante]], [[ADR-054 Topes de la carga académica]], [[ADR-057 Pesos de los cómputos por el docente]], [[ADR-058 Fórmula del riesgo académico]], [[ADR-059 Reapertura de un período cerrado]], [[ADR-060 Formato de los nombres de usuario]] y [[ADR-061 Verificación local sin GitHub Actions]], más la [[ADR-062 Notas y entregas en un cambio de grupo]], la [[ADR-063 Reactivar una matrícula retirada por error]] y la [[ADR-064 Duración del ciclo académico]] del 31/10. El release iría sobre decisiones sin ratificar |
 | 2 | **Hosting de producción sin decidir** ([[ADR-020 Hosting y almacenamiento]]) | Staging existe y la QA probó ahí, pero producción no tiene destino. Bloquea `Storage::disk('archivos')`, los respaldos ([[RNF04]]) y la disponibilidad ([[RNF03]]) |
 | 3 | **Los 14 RNF están en `borrador`** | Ninguno aceptado ni verificado |
 | 4 | **Manuales en `esqueleto`** | Los 6 de rol, la [[Guía de bienvenida]] y [[Despliegue]]. La QA ya lo reportó (A-03, A-05): la Ayuda **expone notas internas de desarrollo** al usuario final ([[RNF13]]) |
@@ -132,7 +152,7 @@ Las tres pruebas del examen están **en inglés y sin su ID `CP-RFxx`**, contra 
 2. **Instalar pcov** y correr `composer check` completo. Sigue siendo lo primero.
 3. Cambiar el estado de **[[RF05]] y [[RF26]]** y corregir los cuatro RF que mienten. Con la sección 2 cerrada, **[[RF04]], [[RF07]], [[RF08]] y [[RF25]] ya no tienen casos pendientes**: su `implementado` por fin es cierto.
 4. Escribir **RF36, CP-RF36 y ADR-056**.
-5. Convocar la **votación de las ADR pendientes**, que con ADR-062 ya son **21**. No se puede hacer en código ni dejar para el 24/11.
+5. Convocar la **votación de las ADR pendientes**, que con ADR-062, ADR-063 y ADR-064 ya son **23**. No se puede hacer en código ni dejar para el 24/11.
 6. Registrar en [[OpenProject]] el defecto de `phpunit.xml` (sección 4.5).
 
 ### H2 · 3–11/11
