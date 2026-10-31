@@ -13,12 +13,26 @@
         {{ __('Demanda = reprobados de la materia + aprobados de su prerrequisito en el último período cerrado; grupos = demanda ÷ :c, redondeado hacia arriba. RF10 tiene pendiente la fórmula oficial.', ['c' => $cupo]) }}
     </x-ui.alert>
 
+    <div class="grid gap-3 md:grid-cols-[minmax(0,20rem)]">
+        <x-ui.select wire:model.live="filtroCarrera" :aria-label="__('Carrera')">
+            <option value="">{{ __('Todas las carreras de su alcance') }}</option>
+            @foreach ($carreras as $c)<option value="{{ $c->id }}">{{ $c->code }} · {{ $c->name }}</option>@endforeach
+        </x-ui.select>
+    </div>
+
     <x-ui.table ajustar :vacio="__('No hay asignaturas en su alcance.')">
-        <x-slot:cabecera><th>{{ __('Asignatura') }}</th><th class="text-right">{{ __('Inscritos') }}</th><th class="text-right">{{ __('Aprobados') }}</th><th class="text-right">{{ __('Reprobados') }}</th><th class="text-right">{{ __('% aprobación') }}</th><th class="text-right">{{ __('Demanda') }}</th><th class="text-right">{{ __('Grupos') }}</th></x-slot:cabecera>
+        <x-slot:cabecera><th>{{ __('Asignatura') }}</th><th>{{ __('Carrera y ciclo del plan') }}</th><th class="text-right">{{ __('Inscritos') }}</th><th class="text-right">{{ __('Aprobados') }}</th><th class="text-right">{{ __('Reprobados') }}</th><th class="text-right">{{ __('% aprobación') }}</th><th class="text-right">{{ __('Demanda') }}</th><th class="text-right">{{ __('Grupos') }}</th></x-slot:cabecera>
         @foreach ($filas as $f)
             @php($cursaron = $f->aprobados + $f->reprobados)
             <tr wire:key="oferta-{{ $f->id }}">
                 <td><span class="font-semibold">{{ $f->code }}</span> · {{ $f->name }}</td>
+                <td>
+                    @forelse ($f->planes as $p)
+                        <x-ui.badge color="marca" class="mb-1 mr-1" :title="$p->carrera.' · '.$p->plan">{{ $p->carrera_codigo }} · {{ __('Ciclo :n', ['n' => $p->cycle]) }}</x-ui.badge>
+                    @empty
+                        <span class="text-xs text-texto-suave">{{ __('Sin plan de estudios asignado') }}</span>
+                    @endforelse
+                </td>
                 <td class="text-right">{{ $f->inscritos }}</td>
                 <td class="text-right">{{ $f->aprobados }}</td>
                 <td class="text-right">{{ $f->reprobados }}</td>

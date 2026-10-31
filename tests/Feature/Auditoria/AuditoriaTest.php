@@ -97,7 +97,7 @@ it('CP-RF05-02 exporta a CSV los eventos filtrados dentro de su alcance', functi
 
     expect(collect($delJefe['filas'])->pluck(3)->all())->toBe(['grade.corrected.dia'])
         ->and(collect($filtrado['filas'])->pluck(3)->all())->toBe(['grade.corrected.dcnm'])
-        ->and($delJefe['columnas'])->toContain('Antes', 'Después');
+        ->and($delJefe['columnas'])->toContain('Qué pasó', 'Qué cambió');
 
     actingAs($e['administrador']);
     Livewire::test(Auditoria::class)->call('exportar', 'csv')->assertFileDownloaded('auditoria-'.now()->format('Y-m-d').'.csv');
@@ -233,4 +233,13 @@ it('CP-RF05-07 la auditoría tiene índice por fecha, que es como la lee la pant
     $indices = collect(Schema::getIndexes('audit_logs'))->pluck('columns')->map(fn ($c) => (array) $c);
 
     expect($indices->contains(fn (array $columnas) => $columnas[0] === 'occurred_at'))->toBeTrue();
+});
+
+it('CP-RF05-02 la auditoría en palabras muestra una columna JSON como su JSON en vez de fallar', function () {
+    $antes = json_encode(['status' => 'active', 'settings' => ['modo' => 'qr']]);
+    $despues = json_encode(['status' => 'withdrawn', 'settings' => ['modo' => 'meet', 'radio' => 50]]);
+
+    expect(AuditoriaService::cambiosEnTexto($antes, $despues))
+        ->toContain('Estado: Activa → ')
+        ->toContain('settings: {"modo":"qr"} → {"modo":"meet","radio":50}');
 });

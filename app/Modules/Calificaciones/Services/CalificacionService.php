@@ -36,6 +36,131 @@ class CalificacionService
         return round($nota, 1, PHP_ROUND_HALF_UP);
     }
 
+    /** Tope de saltos al caminar la cadena de traslados: corta una cadena cíclica si los datos vinieran mal. */
+    private const MAX_CADENA = 20;
+
+    /**
+     * Matrículas anteriores de un cambio de grupo (RF09, [[ADR-062]]), de la más reciente a la más vieja.
+     * Se camina `enrollments.transferred_to_id` hacia atrás: la matrícula transferida apunta a la que la
+     * reemplazó. Sin traslados devuelve una colección vacía, que es el caso normal.
+     *
+     * @return Collection<int, object> {id, section_id, grupo}
+     */
+    public function cadena(int $matriculaId): Collection
+    {
+        $anteriores = collect();
+        $actual = $matriculaId;
+
+        while (count($anteriores) < self::MAX_CADENA) {
+            $previa = DB::table('enrollments as e')->join('sections as s', 's.id', '=', 'e.section_id')
+                ->where('e.transferred_to_id', $actual)->first(['e.id', 'e.section_id', 's.code as grupo']);
+            if ($previa === null) {
+                break;
+            }
+            $anteriores->push($previa);
+            $actual = (int) $previa->id;
+        }
+
+        return $anteriores;
+    }
+
+    /**
+     * Notas de cómputo heredadas de la cadena, por `number` del cómputo ([[ADR-062]]).
+     *
+     * Las actividades (`grade_items`) llevan `section_id` y `grades` tiene dos claves foráneas compuestas que
+     * obligan a que la nota, la actividad y la matrícula sean de la misma sección: por eso **no se encadenan
+     * por actividad**. Lo comparable entre los dos grupos es el **cómputo**, porque las dos secciones copian
+     * la misma plantilla del período (`ComputoService::copiarPlantilla()`), que fija su `number`. Para un mismo
+     * `number` gana la matrícula más reciente que tenga notas.
+     *
+     * @return Collection<int, object> number => {nota, grupo, seccion_id, matricula_id}
+     */
+    public function notasDeCadena(int $matriculaId): Collection
+    {
+        $heredadas = collect();
+
+        foreach ($this->cadena($matriculaId) as $previa) {
+            $notas = DB::table('grades')->where('enrollment_id', $previa->id)->where('status', 'published')
+                ->get(['grade_item_id', 'score'])->keyBy('grade_item_id');
+
+            foreach ($this->estructura((int) $previa->section_id) as $computo) {
+                $number = (int) $computo->number;
+                if ($heredadas->has($number) || ! self::tieneNotasDelComputo($computo, $notas)) {
+                    continue;
+                }
+                $heredadas->put($number, (object) [
+                    'nota' => $this->notaComputo($computo, $notas, soloPublicadas: true),
+                    'grupo' => $previa->grupo,
+                    'seccion_id' => (int) $previa->section_id,
+                    'matricula_id' => (int) $previa->id,
+                ]);
+            }
+        }
+
+        return $heredadas;
+    }
+
+    /**
+     * Los cómputos que de verdad se heredan: de la cadena se quedan solo aquellos en los que el estudiante
+     * **no tiene ninguna nota** en el grupo nuevo ([[ADR-062]], punto 3). Es el guardia de la herencia,
+     * resuelto una sola vez y en el Service, para que la pantalla no tenga que repetirlo y para que
+     * `inherited_from` del congelado no declare una herencia que no ocurrió.
+     *
+     * @template TNota of object
+     *
+     * @param  Collection<int, object>  $computos  de estructura()
+     * @param  Collection<int|string, TNota>  $notas  del grupo nuevo, por grade_item_id
+     * @param  Collection<int, object>  $cadena  de notasDeCadena()
+     * @return Collection<int, object> number => heredada
+     */
+    public function heredadasEfectivas(Collection $computos, Collection $notas, Collection $cadena): Collection
+    {
+        if ($cadena->isEmpty()) {
+            return $cadena;
+        }
+
+        $efectivas = collect();
+        foreach ($computos as $computo) {
+            $heredada = $cadena->get((int) $computo->number);
+            if ($heredada !== null && ! self::tieneNotasDelComputo($computo, $notas)) {
+                $efectivas->put((int) $computo->number, $heredada);
+            }
+        }
+
+        return $efectivas;
+    }
+
+    /**
+     * Las cadenas de varias matrículas en bloque, para el libro y el congelado. Una sola consulta averigua
+     * cuáles tienen una matrícula anterior; sin traslados —el caso normal— no hay más trabajo.
+     *
+     * @param  iterable<int, int|string>  $matriculas
+     * @return Collection<int, Collection<int, object>> matricula_id => heredadas por number
+     */
+    public function cadenasDeSeccion(iterable $matriculas): Collection
+    {
+        $ids = collect($matriculas)->map(fn ($id) => (int) $id)->all();
+        if ($ids === []) {
+            return collect();
+        }
+
+        return DB::table('enrollments')->whereIn('transferred_to_id', $ids)->pluck('transferred_to_id')
+            ->unique()->mapWithKeys(fn ($id) => [(int) $id => $this->notasDeCadena((int) $id)]);
+    }
+
+    /**
+     * ¿La matrícula tiene al menos una nota en alguna actividad de este cómputo? Es el disparador de la
+     * herencia de [[ADR-062]]: el cómputo heredado solo entra cuando en el grupo nuevo no hay ninguna nota.
+     *
+     * @template TNota of object
+     *
+     * @param  Collection<int|string, TNota>  $notas  por grade_item_id
+     */
+    public static function tieneNotasDelComputo(object $computo, Collection $notas): bool
+    {
+        return collect($computo->items)->contains(fn (object $item) => $notas->has($item->id));
+    }
+
     /**
      * Estructura de la sección: cómputos con sus actividades.
      *
@@ -64,15 +189,18 @@ class CalificacionService
         $computos = $this->estructura($seccionId);
         $notas = DB::table('grades')->where('section_id', $seccionId)->get(['id', 'grade_item_id', 'enrollment_id', 'score', 'status'])->groupBy('enrollment_id');
 
-        $filas = DB::table('enrollments as e')->join('users as u', 'u.id', '=', 'e.student_id')->leftJoin('student_profiles as p', 'p.user_id', '=', 'u.id')
+        $matriculas = DB::table('enrollments as e')->join('users as u', 'u.id', '=', 'e.student_id')->leftJoin('student_profiles as p', 'p.user_id', '=', 'u.id')
             ->where('e.section_id', $seccionId)->where('e.status', 'active')->orderBy('u.last_name')
-            ->get(['e.id', 'e.student_id', 'u.first_name', 'u.last_name', 'p.student_code'])
-            ->map(function ($f) use ($computos, $notas) {
-                $f->notas = ($notas[$f->id] ?? collect())->keyBy('grade_item_id');
-                $f->final = $this->notaFinal($computos, $f->notas, soloPublicadas: false);
+            ->get(['e.id', 'e.student_id', 'u.first_name', 'u.last_name', 'p.student_code']);
+        $cadenas = $this->cadenasDeSeccion($matriculas->pluck('id'));
 
-                return $f;
-            });
+        $filas = $matriculas->map(function ($f) use ($computos, $notas, $cadenas) {
+            $f->notas = ($notas[$f->id] ?? collect())->keyBy('grade_item_id');
+            $f->heredadas = $this->heredadasEfectivas($computos, $f->notas, $cadenas->get((int) $f->id) ?? collect());
+            $f->final = $this->notaFinal($computos, $f->notas, soloPublicadas: false, cadena: $f->heredadas);
+
+            return $f;
+        });
 
         return ['computos' => $computos, 'filas' => $filas, 'cerrado' => $this->periodoCerrado($seccionId)];
     }
@@ -116,18 +244,21 @@ class CalificacionService
     /**
      * Boleta del estudiante en una sección (RF17): por cómputo y por unidad, solo con notas publicadas.
      *
-     * @return array{computos: Collection<int, object>, notas: Collection<int, object>, final: float, porUnidad: Collection<string, float>}
+     * @return array{computos: Collection<int, object>, notas: Collection<int|string, \stdClass>, heredadas: Collection<int, object>, final: float, porUnidad: Collection<int|string, float>}
      */
     public function boleta(User $estudiante, int $seccionId): array
     {
         $matricula = DB::table('enrollments')->where('student_id', $estudiante->id)->where('section_id', $seccionId)->where('status', 'active')->value('id') ?? abort(403);
         $computos = $this->estructura($seccionId);
         $notas = DB::table('grades')->where('enrollment_id', $matricula)->where('status', 'published')->get(['grade_item_id', 'score', 'comment'])->keyBy('grade_item_id');
+        $heredadas = $this->heredadasEfectivas($computos, $notas, $this->notasDeCadena((int) $matricula));
 
+        // El avance por unidad no se encadena: las unidades son propias de cada sección (ADR-062, RF18).
         $porUnidad = $computos->flatMap(fn ($c) => $c->items)->filter(fn ($i) => $i->is_published && $i->unidad)
             ->groupBy('unidad')->map(fn ($items) => self::redondear($items->avg(fn ($i) => (float) ($notas[$i->id]->score ?? 0))));
 
-        return ['computos' => $computos, 'notas' => $notas, 'final' => $this->notaFinal($computos, $notas, soloPublicadas: true), 'porUnidad' => $porUnidad];
+        return ['computos' => $computos, 'notas' => $notas, 'heredadas' => $heredadas,
+            'final' => $this->notaFinal($computos, $notas, soloPublicadas: true, cadena: $heredadas), 'porUnidad' => $porUnidad];
     }
 
     /**
@@ -146,7 +277,8 @@ class CalificacionService
                 $b = $this->boleta($estudiante, (int) $m->seccion_id);
                 $m->final = $b['final'];
                 $m->computos = $b['computos']->map(fn ($c) => (object) ['nombre' => $c->name, 'peso' => (float) $c->weight_percent,
-                    'nota' => $this->notaComputo($c, $b['notas'], true)]);
+                    'nota' => $this->notaComputo($c, $b['notas'], true, $b['heredadas']),
+                    'heredadoDe' => $b['heredadas']->get((int) $c->number)?->grupo]);
 
                 return $m;
             });
@@ -403,22 +535,26 @@ class CalificacionService
 
         foreach ($matriculas as $seccionId => $deLaSeccion) {
             $computos = $this->estructura((int) $seccionId);
-            $politica = json_encode([
+            $base = [
                 'passing_score' => $minima,
                 'grade_rounding' => $redondeo,
                 'missing_grade_policy' => $faltante,
                 'confirmed' => $confirmada,
                 'components' => $computos->map(fn ($c) => ['number' => (int) $c->number, 'name' => $c->name, 'weight_percent' => (float) $c->weight_percent])->values()->all(),
-            ], JSON_UNESCAPED_UNICODE);
+            ];
+            $politica = json_encode($base, JSON_UNESCAPED_UNICODE);
             $notas = DB::table('grades')->whereIn('enrollment_id', $deLaSeccion->pluck('id'))->get(['enrollment_id', 'grade_item_id', 'score'])->groupBy('enrollment_id');
+            $cadenas = $this->cadenasDeSeccion($deLaSeccion->pluck('id'));
 
             foreach ($deLaSeccion as $matricula) {
-                $final = $this->notaFinal($computos, ($notas[$matricula->id] ?? collect())->keyBy('grade_item_id'), soloPublicadas: false);
+                $deLaMatricula = ($notas[$matricula->id] ?? collect())->keyBy('grade_item_id');
+                $heredadas = $this->heredadasEfectivas($computos, $deLaMatricula, $cadenas->get((int) $matricula->id) ?? collect());
+                $final = $this->notaFinal($computos, $deLaMatricula, soloPublicadas: false, cadena: $heredadas);
 
                 DB::table('enrollment_results')->updateOrInsert(['enrollment_id' => $matricula->id], [
                     'final_score' => $final,
                     'result' => $final >= $minima ? 'passed' : 'failed',
-                    'policy_snapshot' => $politica,
+                    'policy_snapshot' => $heredadas->isEmpty() ? $politica : self::politicaConHerencia($base, $heredadas),
                     'frozen_at' => now(),
                 ]);
                 $guardados++;
@@ -426,6 +562,31 @@ class CalificacionService
         }
 
         return $guardados;
+    }
+
+    /**
+     * El `policy_snapshot` de una matrícula que heredó cómputos de un grupo anterior ([[ADR-062]]): añade
+     * `inherited_from` para que el resultado congelado diga de dónde salió cada cómputo heredado. Sin
+     * traslado el snapshot no lleva la clave, así que los resultados de siempre no cambian de formato.
+     *
+     * @param  array<string, mixed>  $base
+     * @param  Collection<int, object>  $heredadas
+     */
+    private static function politicaConHerencia(array $base, Collection $heredadas): string
+    {
+        $heredadoDe = [];
+        foreach ($heredadas as $number => $heredada) {
+            $heredadoDe[] = [
+                'component_number' => (int) $number,
+                'group' => $heredada->grupo,
+                'section_id' => $heredada->seccion_id,
+                'enrollment_id' => $heredada->matricula_id,
+                'score' => self::redondear((float) $heredada->nota),
+            ];
+        }
+        $base['inherited_from'] = $heredadoDe;
+
+        return (string) json_encode($base, JSON_UNESCAPED_UNICODE);
     }
 
     /**
@@ -444,7 +605,9 @@ class CalificacionService
         $politica = json_decode((string) $resultado->policy_snapshot, true);
         $minima = (float) ($politica['passing_score'] ?? self::notaMinima());
         $notas = DB::table('grades')->where('enrollment_id', $matriculaId)->get(['grade_item_id', 'score'])->keyBy('grade_item_id');
-        $final = $this->notaFinal($this->estructura($seccionId), $notas, soloPublicadas: false);
+        $computos = $this->estructura($seccionId);
+        $final = $this->notaFinal($computos, $notas, soloPublicadas: false,
+            cadena: $this->heredadasEfectivas($computos, $notas, $this->notasDeCadena($matriculaId)));
 
         DB::table('enrollment_results')->where('enrollment_id', $matriculaId)->update([
             'final_score' => $final,
@@ -458,18 +621,27 @@ class CalificacionService
      * @param  Collection<int, object>  $computos
      * @param  Collection<int|string, TNota>  $notas  por grade_item_id
      */
-    public function notaFinal(Collection $computos, Collection $notas, bool $soloPublicadas): float
+    public function notaFinal(Collection $computos, Collection $notas, bool $soloPublicadas, ?Collection $cadena = null): float
     {
         $pesos = $computos->sum(fn ($c) => (float) $c->weight_percent) ?: 100;
 
-        return self::redondear($computos->sum(fn ($c) => (float) $c->weight_percent * $this->notaComputo($c, $notas, $soloPublicadas)) / $pesos);
+        return self::redondear($computos->sum(fn ($c) => (float) $c->weight_percent * $this->notaComputo($c, $notas, $soloPublicadas, $cadena)) / $pesos);
     }
 
     /**
-     * @param  Collection<int|string, object>  $notas
+     * @template TNota of object
+     *
+     * @param  Collection<int|string, TNota>  $notas
+     * @param  Collection<int, object>|null  $cadena  heredadas por number, de notasDeCadena()
      */
-    public function notaComputo(object $computo, Collection $notas, bool $soloPublicadas): float
+    public function notaComputo(object $computo, Collection $notas, bool $soloPublicadas, ?Collection $cadena = null): float
     {
+        // Cómputo heredado de un cambio de grupo ([[ADR-062]]): solo si en este grupo no hay ninguna nota suya.
+        $heredada = $cadena?->get((int) $computo->number);
+        if ($heredada !== null && ! self::tieneNotasDelComputo($computo, $notas)) {
+            return (float) $heredada->nota;
+        }
+
         $items = collect($computo->items)->when($soloPublicadas, fn ($c) => $c->filter(fn ($i) => (bool) $i->is_published));
         $pesos = $items->sum(fn ($i) => (float) $i->weight_percent);
 

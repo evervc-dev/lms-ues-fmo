@@ -7,9 +7,11 @@ use App\Modules\Reportes\Services\DesempenoService;
 use App\Modules\Reportes\Services\ReporteService;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
 use function Pest\Laravel\actingAs;
@@ -99,4 +101,62 @@ it('CP-RF33-01 el Jefe filtra los indicadores de su departamento por período', 
     actingAs($e['jefe']);
     Livewire::withQueryParams(['periodo' => $anterior])->test(DesempenoDocente::class)->assertSee('Anterior')->assertDontSee($e['docente']->last_name)
         ->set('periodo', null)->assertSee($e['docente']->last_name)->assertDontSee('Anterior');
+});
+
+it('CP-RF25-04 escribe las fechas de los reportes como DD/MM/AAAA', function () {
+    $e = escenario();
+    DbContext::system(fn () => DB::table('academic_alerts')->insert([
+        'enrollment_id' => $e['matricula'], 'alert_type' => 'grade_risk', 'opened_at' => '2026-03-09 08:30', 'closed_at' => null,
+    ]));
+    $reportes = app(ReporteService::class);
+
+    $riesgo = $reportes->generar($e['coordinador'], 'bajo_rendimiento');
+    $fecha = $riesgo['filas']->first()[4];
+
+    expect($riesgo['columnas'][4])->toBe('Desde')
+        ->and($fecha)->toBe('09/03/2026')
+        ->and($fecha)->toMatch('/^\d{2}\/\d{2}\/\d{4}$/');
+
+    // Ningún reporte escribe fechas en ISO (RNF11): guarda de regresión para los cuatro tipos.
+    foreach (array_keys(ReporteService::TIPOS) as $tipo) {
+        foreach ($reportes->generar($e['coordinador'], $tipo)['filas'] as $fila) {
+            foreach ($fila as $celda) {
+                expect((string) $celda)->not->toMatch('/^\d{4}-\d{2}-\d{2}/');
+            }
+        }
+    }
+});
+
+it('CP-RF25-05 no programa dos veces el mismo reporte con la misma frecuencia', function () {
+    $e = escenario();
+    $reportes = app(ReporteService::class);
+    actingAs($e['coordinador']);
+
+    $reportes->programar($e['coordinador'], 'asistencia', 'weekly');
+
+    try {
+        $reportes->programar($e['coordinador'], 'asistencia', 'weekly');
+        $this->fail('Se esperaba el rechazo del envío repetido.');
+    } catch (ValidationException $error) {
+        expect($error->errors()['tipo'][0])->toBe('Ya tiene programado «Asistencia por sección» con esa frecuencia. Cancele el envío de la lista si quiere cambiarlo.');
+    }
+
+    expect(DB::table('scheduled_reports')->count())->toBe(1);
+
+    // El mismo reporte con otra frecuencia sí es un envío distinto.
+    $reportes->programar($e['coordinador'], 'asistencia', 'monthly');
+
+    expect(DB::table('scheduled_reports')->where('user_id', $e['coordinador']->id)->orderBy('frequency')->pluck('frequency')->all())->toBe(['monthly', 'weekly']);
+});
+
+it('CP-RF25-05 el índice único rechaza el envío duplicado aunque la lectura previa no lo vea', function () {
+    $e = escenario();
+    actingAs($e['coordinador']);
+    app(ReporteService::class)->programar($e['coordinador'], 'notas', 'weekly');
+
+    expect(fn () => DbContext::system(fn () => DB::table('scheduled_reports')->insert([
+        'user_id' => $e['coordinador']->id, 'report_type' => 'notas', 'filters' => json_encode([]), 'frequency' => 'weekly',
+        'next_run_at' => now()->addWeek(), 'created_at' => now(), 'updated_at' => now(),
+    ])))->toThrow(UniqueConstraintViolationException::class)
+        ->and(DB::table('scheduled_reports')->count())->toBe(1);
 });

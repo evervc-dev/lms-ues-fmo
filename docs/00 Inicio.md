@@ -22,7 +22,7 @@ Sistema de gestión del aprendizaje para Ingeniería de Sistemas Informáticos d
 - **Layout:** [[Layout base]] · [[Vista de sección]] · [[Mapa de vistas]] · por rol: [[Layout Estudiante|Estudiante]] · [[Layout Docente|Docente]] · [[Layout Coordinador|Coordinador]] · [[Layout Jefe de Departamento|Jefe]] · [[Layout Administrador|Administrador]] · [[Layout Soporte Técnico|Soporte]]
 - **Calidad:** [[Estrategia de pruebas]] · [[Flujo de ramas y CI]] · [[Definition of Done]] · [[Casos de prueba]]
 - **Manuales:** [[Guía de bienvenida]] · [[Manual Estudiante]] · [[Manual Docente]] · [[Instalación local]] · [[Despliegue]]
-- **Desarrollo:** [[Roadmap]] ([tablero de avance](https://claude.ai/artifact/1QNY5M8X5WMjDYvNDDno98)) · [[00 Plan de desarrollo]] · [[OpenProject]] · [[Setup del entorno]] · [[Directrices de IA]] · [[Plantilla del repositorio]] · [[Bitácora]]
+- **Desarrollo:** [[Roadmap]] ([tablero de avance](https://claude.ai/artifact/1QNY5M8X5WMjDYvNDDno98)) · [[00 Plan de desarrollo]] · [[OpenProject]] · [[Setup del entorno]] · [[Directrices de IA]] · [[Plantilla del repositorio]] · [[Bitácora]] · [[realeseMVPFaltante|Falta para el MVP 1.0]]
 - **Decisiones:** [[ADR-001 Stack Laravel y Livewire|ADR-001]] … [[ADR-012 Validación con cámara|ADR-012]] (tabla de estados en [[00 Plan de documentación]])
 
 ## Decisiones pendientes

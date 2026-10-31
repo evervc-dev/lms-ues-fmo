@@ -5,6 +5,9 @@ use App\Modules\Academica\Events\MatriculaCambiada;
 use App\Modules\Academica\Livewire\ClavesMatricula;
 use App\Modules\Academica\Livewire\Matricula;
 use App\Modules\Academica\Services\MatriculaService;
+use App\Modules\Asistencia\Services\AsistenciaService;
+use App\Modules\Calificaciones\Services\CalificacionService;
+use App\Modules\Calificaciones\Services\ComputoService;
 use App\Modules\Comunicacion\Notifications\Aviso;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -337,6 +340,124 @@ it('CP-RF09-12 deja la fila como Retirada en la misma pantalla, sin recargar', f
         ->assertHasNoErrors()
         ->assertSee('Retirada');
 });
+
+/* ------------------------------------------------------------------ CP-RF09-08 (cambio de grupo aprobado) */
+
+/** Otra sección de PRN115 (grupo 02) con horario y con el docente del escenario: el destino del cambio de grupo. */
+function matriculaGrupoDos(array $e, string $inicio = '13:00', string $fin = '14:40'): int
+{
+    return DbContext::system(function () use ($e, $inicio, $fin) {
+        $id = DB::table('sections')->insertGetId(['ulid' => (string) str()->ulid(), 'period_id' => $e['periodo'], 'subject_id' => $e['prn'], 'code' => '02',
+            'max_capacity' => 40, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('section_schedules')->insert(['section_id' => $id, 'period_id' => $e['periodo'], 'weekday' => 1, 'start_time' => $inicio, 'end_time' => $fin,
+            'created_at' => now(), 'updated_at' => now()]);
+        DB::table('teaching_assignments')->insert(['section_id' => $id, 'teacher_id' => $e['docente']->id, 'is_responsible' => true, 'started_at' => '2026-07-01',
+            'created_at' => now(), 'updated_at' => now()]);
+
+        return $id;
+    });
+}
+
+/**
+ * Los dos cómputos de 50 % del período copiados a la sección, cada uno con una actividad manual del 100 % sin
+ * publicar. Los dos grupos comparten el `number` del cómputo porque copian la misma plantilla ([[ADR-062]]).
+ *
+ * @param  array<string, mixed>  $e
+ * @return array<int, int> number del cómputo => grade_item_id
+ */
+function matriculaActividades(array $e, int $seccionId): array
+{
+    return DbContext::system(function () use ($e, $seccionId) {
+        foreach ([1, 2] as $numero) {
+            DB::table('grading_component_templates')->insertOrIgnore([
+                'period_id' => $e['periodo'], 'number' => $numero, 'name' => "Cómputo {$numero}", 'starts_on' => '2026-07-27', 'ends_on' => '2026-12-11',
+                'weight_percent' => 50, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        app(ComputoService::class)->copiarPlantilla($seccionId);
+
+        return DB::table('grading_components')->where('section_id', $seccionId)->orderBy('number')->get()
+            ->mapWithKeys(fn (object $c) => [(int) $c->number => DB::table('grade_items')->insertGetId([
+                'component_id' => $c->id, 'section_id' => $seccionId, 'item_type' => 'manual', 'title' => "Parcial {$c->number}",
+                'weight_percent' => 100, 'is_published' => false, 'created_at' => now(), 'updated_at' => now(),
+            ])])->all();
+    });
+}
+
+/**
+ * El estudiante pide el cambio al grupo indicado y el Coordinador lo aprueba; devuelve la matrícula nueva.
+ *
+ * @param  array<string, mixed>  $e
+ */
+function matriculaCambioAprobado(array $e, int $matriculaId, int $destino): int
+{
+    actingAs($e['estudiante']);
+    matricula()->solicitarCambio($e['estudiante'], $matriculaId, $destino, 'Trabajo por las mañanas');
+    actingAs($e['coordinador']);
+    matricula()->aprobarCambio($e['coordinador'], (int) DB::table('section_change_requests')
+        ->where('enrollment_id', $matriculaId)->where('status', 'pending')->value('id'));
+
+    return (int) DB::table('enrollments')->where('id', $matriculaId)->value('transferred_to_id');
+}
+
+it('CP-RF09-08 el cambio aprobado hereda el cómputo publicado, deja el historial y no arrastra la asistencia', function () {
+    $e = escenario();
+    // Dentro del plazo de cambio de grupo: las 3 primeras semanas de 2026-II (hasta el 17/08/2026).
+    $this->travelTo('2026-08-10 10:00');
+    $dos = matriculaGrupoDos($e);
+    $uno = matriculaActividades($e, $e['seccion']);
+    matriculaActividades($e, $dos);
+    actingAs($e['docente']);
+    app(CalificacionService::class)->calificar($e['docente'], $uno[1], $e['matricula'], 8);
+    app(CalificacionService::class)->publicar($e['docente'], $uno[1]);
+    $sesion = app(AsistenciaService::class)->abrir($e['docente'], $e['seccion'], 10);
+    app(AsistenciaService::class)->marcar($e['docente'], $e['seccion'], $sesion, $e['matricula'], 'present');
+
+    $nueva = matriculaCambioAprobado($e, $e['matricula'], $dos);
+
+    // 1. La boleta del grupo 02 trae el cómputo 1 heredado, con su grupo de origen (ADR-062).
+    $boleta = app(CalificacionService::class)->boleta($e['estudiante'], $dos);
+    expect($boleta['heredadas']->get(1))->nota->toEqual(8.0)->grupo->toBe('01')->seccion_id->toBe($e['seccion'])->matricula_id->toBe($e['matricula'])
+        ->and(app(CalificacionService::class)->notaComputo($boleta['computos']->firstWhere('number', 1), $boleta['notas'], true, $boleta['heredadas']))->toEqual(8.0)
+        ->and($boleta['final'])->toEqual(4.0);
+
+    // 2. El historial: la matrícula vieja queda trasladada y enlazada con la nueva.
+    $vieja = DB::table('enrollments')->where('id', $e['matricula'])->first();
+    expect(DB::table('enrollment_changes')->where('enrollment_id', $e['matricula'])->sole())
+        ->change_type->toBe('transferred')->reason->toBe('Trabajo por las mañanas')
+        ->and($vieja->status)->toBe('transferred')
+        ->and((int) $vieja->transferred_to_id)->toBe($nueva)
+        ->and(DB::table('enrollments')->where('id', $nueva)->first())
+        ->status->toBe('active')->enrolled_via->toBe('group_change');
+
+    // 4. La asistencia no se encadena: la del grupo 01 se queda en su matrícula (ADR-062, punto 5).
+    $mia = app(AsistenciaService::class)->miAsistencia($e['estudiante'])->sole();
+    expect((int) $mia->id)->toBe($nueva)
+        ->and($mia->grupo)->toBe('02')
+        ->and($mia->porcentaje)->toBeNull()
+        ->and((int) $mia->clases)->toBe(0)
+        ->and($mia->nivel)->toBe('sin_datos')
+        ->and(DB::table('attendance_records')->where('enrollment_id', $e['matricula'])->value('status'))->toBe('present')
+        ->and(DB::table('attendance_records')->where('enrollment_id', $nueva)->exists())->toBeFalse();
+});
+
+it('CP-RF09-08 registra el cambio de grupo en la auditoría, con el Coordinador como actor', function () {
+    $e = escenario();
+    $this->travelTo('2026-08-10 10:00');
+    $dos = matriculaGrupoDos($e);
+
+    $nueva = matriculaCambioAprobado($e, $e['matricula'], $dos);
+
+    DbContext::auditScope(all: true);
+    $auditoria = DB::table('audit_logs')->where('entity_type', 'enrollments')->where('event_type', 'enrollment.group_changed')->orderBy('id')->get();
+    $traslado = $auditoria->firstWhere('action', 'update');
+
+    expect($auditoria->where('action', 'insert')->pluck('entity_id')->map(fn ($id) => (int) $id)->all())->toBe([$nueva])
+        ->and($auditoria->where('action', 'update')->pluck('entity_id')->unique()->map(fn ($id) => (int) $id)->all())->toBe([$e['matricula']])
+        ->and($auditoria->pluck('actor_user_id')->unique()->map(fn ($id) => (int) $id)->all())->toBe([$e['coordinador']->id])
+        ->and(json_decode((string) $traslado->old_values, true)['status'])->toBe('active')
+        ->and(json_decode((string) $traslado->new_values, true)['status'])->toBe('transferred');
+})->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'La auditoría por triggers solo existe en PostgreSQL.');
 
 it('CP-RF29-07 busca una asignatura en las claves y limpia el filtro', function () {
     $e = escenario();

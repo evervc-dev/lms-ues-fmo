@@ -157,12 +157,6 @@ parameters:
 			path: app/Modules/Academica/Services/MatriculaService.php
 
 		-
-			message: '#^Method App\\Modules\\Academica\\Services\\OfertaService\:\:estadisticas\(\) should return array\{filas\: Illuminate\\Support\\Collection\<int, object\>, cerrado\: string\|null, totales\: array\<string, int\>\} but returns array\{filas\: Illuminate\\Support\\Collection\<int, stdClass\>, cerrado\: mixed, totales\: array\{inscritos\: mixed, aprobados\: mixed, reprobados\: mixed, grupos\: mixed\}\}\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Modules/Academica/Services/OfertaService.php
-
-		-
 			message: '#^Method App\\Modules\\Academica\\Services\\PeriodoService\:\:listar\(\) should return Illuminate\\Support\\Collection\<int, object\> but returns Illuminate\\Support\\Collection\<int, stdClass\>\.$#'
 			identifier: return.type
 			count: 1
@@ -289,12 +283,6 @@ parameters:
 			path: app/Modules/Calificaciones/Services/CalificacionService.php
 
 		-
-			message: '#^Method App\\Modules\\Calificaciones\\Services\\CalificacionService\:\:boleta\(\) should return array\{computos\: Illuminate\\Support\\Collection\<int, object\>, notas\: Illuminate\\Support\\Collection\<int, object\>, final\: float, porUnidad\: Illuminate\\Support\\Collection\<string, float\>\} but returns array\{computos\: Illuminate\\Support\\Collection\<int, object\>, notas\: Illuminate\\Support\\Collection\<\(int\|string\), stdClass\>, final\: float, porUnidad\: Illuminate\\Support\\Collection\<\(int\|string\), float\>\}\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Modules/Calificaciones/Services/CalificacionService.php
-
-		-
 			message: '#^Method App\\Modules\\Calificaciones\\Services\\CalificacionService\:\:estadoCierre\(\) should return array\{carreras\: Illuminate\\Support\\Collection\<string, Illuminate\\Support\\Collection\<int, object\>\>, total\: int, validadas\: int, pendientes\: Illuminate\\Support\\Collection\<int, string\>, autorizado\: object\|null, periodo\: object\|null\} but returns array\{carreras\: Illuminate\\Support\\Collection\<\(int\|string\), Illuminate\\Support\\Collection\<int, stdClass\>\>, total\: int\<0, max\>, validadas\: int\<0, max\>, pendientes\: Illuminate\\Support\\Collection\<int, non\-falsy\-string\>, autorizado\: stdClass\|null, periodo\: stdClass\|null\}\.$#'
 			identifier: return.type
 			count: 1
@@ -322,12 +310,6 @@ parameters:
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,object\>\:\:map\(\) contains unresolvable type\.$#'
 			identifier: argument.unresolvableType
 			count: 3
-			path: app/Modules/Calificaciones/Services/CalificacionService.php
-
-		-
-			message: '#^Parameter \#2 \$notas of method App\\Modules\\Calificaciones\\Services\\CalificacionService\:\:notaComputo\(\) expects Illuminate\\Support\\Collection\<int\|string, object\>, Illuminate\\Support\\Collection\<int, object\> given\.$#'
-			identifier: argument.type
-			count: 1
 			path: app/Modules/Calificaciones/Services/CalificacionService.php
 
 		-

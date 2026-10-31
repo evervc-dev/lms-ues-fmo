@@ -51,10 +51,14 @@ class RiesgoService
             $notas = DB::table('grades')->where('section_id', $seccionId)->where('status', 'published')
                 ->get(['enrollment_id', 'grade_item_id', 'score'])->groupBy('enrollment_id');
             $abiertas = $this->abiertas($seccionId)->get(['academic_alerts.id', 'academic_alerts.enrollment_id'])->keyBy('enrollment_id');
+            // Sin los cómputos heredados de un cambio de grupo (ADR-062), quien se trasladó se marcaría «en
+            // riesgo» por una nota que sí tiene, solo que en el grupo anterior.
+            $cadenas = $this->calificaciones->cadenasDeSeccion($activas);
             $nuevas = [];
 
             foreach ($activas as $matricula) {
-                $proyectada = $this->notaProyectada($computos, ($notas[$matricula] ?? collect())->keyBy('grade_item_id'));
+                $proyectada = $this->notaProyectada($computos, ($notas[$matricula] ?? collect())->keyBy('grade_item_id'),
+                    $cadenas->get((int) $matricula));
                 if ($proyectada === null) {
                     continue;
                 }
@@ -90,15 +94,27 @@ class RiesgoService
      * los cómputos con al menos una actividad publicada). Una actividad publicada sin nota cuenta 0. Redondeo
      * institucional. Null si no hay ninguna actividad publicada.
      *
+     * Un cómputo heredado de un cambio de grupo ([[ADR-062]]) entra con su nota y su peso completo, igual que
+     * en la nota final: de otro modo el traslado dispararía una alerta falsa.
+     *
      * @param  Collection<int, object>  $computos  de CalificacionService::estructura()
      * @param  Collection<int|string, object>  $notas  publicadas, por grade_item_id
+     * @param  Collection<int, object>|null  $cadena  heredadas por number, de CalificacionService::notasDeCadena()
      */
-    public function notaProyectada(Collection $computos, Collection $notas): ?float
+    public function notaProyectada(Collection $computos, Collection $notas, ?Collection $cadena = null): ?float
     {
         $suma = 0.0;
         $pesoEvaluado = 0.0;
 
         foreach ($computos as $computo) {
+            $heredada = $cadena?->get((int) $computo->number);
+            if ($heredada !== null && ! CalificacionService::tieneNotasDelComputo($computo, $notas)) {
+                $suma += (float) $heredada->nota * (float) $computo->weight_percent;
+                $pesoEvaluado += (float) $computo->weight_percent;
+
+                continue;
+            }
+
             $publicadas = collect($computo->items)->filter(fn (object $i) => (bool) $i->is_published);
             $pesoActividades = $publicadas->sum(fn (object $i) => (float) $i->weight_percent);
             if ($publicadas->isEmpty() || $pesoActividades <= 0) {

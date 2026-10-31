@@ -198,6 +198,36 @@ class ActividadService
     }
 
     /**
+     * Entregas que el estudiante hizo en los grupos anteriores de un cambio de grupo (RF09, [[ADR-062]]).
+     * Son histórico de **solo lectura**: el docente del grupo nuevo las ve con su actividad y el grupo de
+     * origen, pero no las califica ni las modifica aquí. Resolver la cadena no abre la sección anterior:
+     * se exige el permiso sobre `$seccionId` y que la matrícula sea de esa sección, y se devuelven
+     * únicamente las entregas de las matrículas anteriores de ese estudiante.
+     *
+     * @return Collection<int, \stdClass>
+     */
+    public function entregasDeCadena(User $usuario, int $seccionId, int $matriculaId): Collection
+    {
+        abort_unless($this->alcance->puedeEnSeccion($usuario, 'calificaciones.gestionar', $seccionId), 403);
+        DB::table('enrollments')->where('id', $matriculaId)->where('section_id', $seccionId)->exists() || abort(404);
+
+        $grupos = $this->calificaciones->cadena($matriculaId)->pluck('grupo', 'id');
+        if ($grupos->isEmpty()) {
+            return collect();
+        }
+
+        return DB::table('submissions as s')->join('assessments as a', 'a.id', '=', 's.assessment_id')
+            ->leftJoin('grades as g', fn ($j) => $j->on('g.enrollment_id', '=', 's.enrollment_id')->on('g.grade_item_id', '=', 'a.grade_item_id'))
+            ->whereIn('s.enrollment_id', $grupos->keys())->where('s.status', 'submitted')->orderByDesc('s.submitted_at')
+            ->get(['s.id', 's.enrollment_id', 's.section_id', 's.submitted_at', 's.is_late', 's.late_penalty_applied',
+                'a.ulid as actividad_ulid', 'a.title as actividad', 'a.assessment_type as tipo', 'g.score', 'g.status as estado_nota',
+                DB::raw('(select f.original_name from submission_files f where f.submission_id = s.id limit 1) as archivo')])
+            ->values()->each(function ($s) use ($grupos) {
+                $s->grupo = $grupos->get((int) $s->enrollment_id);
+            });
+    }
+
+    /**
      * Califica una entrega: con rúbrica (suma de los niveles elegidos) o nota directa; aplica la penalización de tardía.
      *
      * @param  array<int, int>  $niveles  criterio => nivel
