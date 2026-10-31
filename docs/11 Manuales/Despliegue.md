@@ -11,7 +11,7 @@ rnf: ["[[RNF03]]", "[[RNF04]]", "[[RNF13]]"]
 
 ## Lo ya decidido
 - Ramas: `test` → integración y `main` → producción ([[Flujo de ramas y CI]]).
-- La CI corre en GitHub Actions; solo se despliega lo que pasó la CI.
+- No hay CI automática ([[ADR-061 Verificación local sin GitHub Actions]]): solo se fusiona, y por tanto se despliega, lo que pasó la verificación local.
 - La app no guarda estado: sesiones, caché y colas en Redis; archivos en almacenamiento de objetos ([[RNF06]]).
 - Procesos: web, Horizon, scheduler y Reverb, con PostgreSQL 17 y Redis 7 ([[Visión de arquitectura]]).
 - Dominio bajo `ues.edu.sv` con TLS ([[RNF01]]); hay que tramitarlo con TI.

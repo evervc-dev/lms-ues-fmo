@@ -47,11 +47,11 @@ flowchart TB
 - Las capturas de los fallos quedan en `tests/Browser/Screenshots` (ignorado por git).
 - **Diálogos de `wire:confirm`:** Playwright los rechaza por defecto. La prueba los acepta con `$pagina->script('window.confirm = () => true')` después de cada navegación completa.
 - **Datos:** los arma la propia prueba (`escenario()` y los servicios), con `RefreshDatabase`, incluso en SQLite en memoria. No usan la base local.
-- **CI:** `bun run build` y `bunx playwright install --with-deps chromium` antes de `pest`.
+- **Antes de correrlas:** `bun run build` y `bunx playwright install --with-deps chromium`.
 - Primera prueba: `tests/Browser/ResolverExamenTest.php`. El docente sube un examen (V/F, opción múltiple y respuesta corta) y el estudiante lo resuelve en el navegador hasta la nota. Falta la parte de corte de red del flujo 4.
 
 ## Reglas
-- **Cobertura mínima de 70 %**, que **bloquea el merge**: `pest --coverage --min=70`, con PCOV en la CI ([[RNF07]]).
+- **Cobertura mínima de 70 %**, que **bloquea el merge**: `pest --coverage --min=70`, con PCOV, en `composer check` ([[RNF07]]); sin CI automática se corre en local antes del PR ([[ADR-061 Verificación local sin GitHub Actions]]).
 - Cada criterio de aceptación de un RF tiene al menos un caso en [[Casos de prueba]].
 - Todo defecto corregido lleva una prueba de regresión que lo reproduce.
 - Los datos de prueba salen de factories y seeders; nunca de datos reales de estudiantes.
@@ -70,14 +70,14 @@ flowchart TB
 | GPS | Coordenadas inyectadas en la petición |
 
 ## Base de datos de pruebas
-**SQLite en memoria por defecto, y PostgreSQL en la CI** ([[ADR-033 Migraciones adaptativas]]).
+**SQLite en memoria por defecto, y PostgreSQL en local antes de cada PR a `main`** ([[ADR-033 Migraciones adaptativas]]).
 
-| Suite | Local (por defecto) | CI |
+| Suite | Local (por defecto) | Antes de `main` |
 |---|---|---|
 | Unit, Arch | Sin base de datos | Sin base de datos |
 | Feature, Browser | SQLite `:memory:` con `RefreshDatabase` | Matriz: **SQLite** y **PostgreSQL 17** (`lms_test`) |
 
-- Las pruebas de reglas propias de PostgreSQL (triggers, RLS, EXCLUDE, CHECK) usan `->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', …)`. En SQLite se saltan; en la CI con PostgreSQL corren.
+- Las pruebas de reglas propias de PostgreSQL (triggers, RLS, EXCLUDE, CHECK) usan `->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', …)`. En SQLite se saltan; con PostgreSQL corren.
 - Para correrlas en local con PostgreSQL: `DB_CONNECTION=pgsql DB_PORT=… DB_DATABASE=lms_test vendor/bin/pest tests/Feature`.
 - Ejemplo vigente: `tests/Feature/Database/SchemaTest.php`, con tablas, únicos parciales, FK compuestas y vistas en ambos motores, y auditoría solo en PostgreSQL.
 - Las escrituras de prueba en tablas auditadas usan `DbContext::system()`.

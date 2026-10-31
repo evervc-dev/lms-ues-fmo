@@ -20,6 +20,15 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-31 · Calidad · Se quita GitHub Actions
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#375 · **PR:** → test
+- **Hecho:** se borró `.github/workflows/ci.yml` y se desactivó Actions en el repositorio. Las 56 ejecuciones habían terminado en `startup_failure`; un workflow mínimo falló igual, así que el bloqueo era de la cuenta y no del archivo. Antes, en el #76, la suite completa quedó en verde en PostgreSQL (997 pasan).
+- **Decisiones:** [[ADR-061 Verificación local sin GitHub Actions]] (pendiente): `composer check` en local antes del PR a `test` y, antes de `main`, también PostgreSQL 17 y navegador. Las ramas y los PR de ADR-014 siguen igual.
+- **Pendiente:** aceptar ADR-061; decidir si se vuelve a una CI automática (facturación, repositorio público o runner propio).
+
+---
+
 ### 2026-10-30 · QA sesión 4 · Respuesta al informe del rol Administrador
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** #74 → test
