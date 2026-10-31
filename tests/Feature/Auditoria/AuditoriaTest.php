@@ -234,3 +234,12 @@ it('CP-RF05-07 la auditoría tiene índice por fecha, que es como la lee la pant
 
     expect($indices->contains(fn (array $columnas) => $columnas[0] === 'occurred_at'))->toBeTrue();
 });
+
+it('CP-RF05-02 la auditoría en palabras muestra una columna JSON como su JSON en vez de fallar', function () {
+    $antes = json_encode(['status' => 'active', 'settings' => ['modo' => 'qr']]);
+    $despues = json_encode(['status' => 'withdrawn', 'settings' => ['modo' => 'meet', 'radio' => 50]]);
+
+    expect(AuditoriaService::cambiosEnTexto($antes, $despues))
+        ->toContain('Estado: Activa → ')
+        ->toContain('settings: {"modo":"qr"} → {"modo":"meet","radio":50}');
+});
