@@ -174,3 +174,54 @@ it('CP-RF07-06 audita el alta, la edición y los prerrequisitos de la asignatura
         ->and(json_decode($materia[1]->new_values, true)['name'])->toBe('Electiva técnica')
         ->and($prerrequisitos->sort()->values()->all())->toBe(['delete', 'insert', 'insert']);
 })->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'Requiere PostgreSQL');
+
+/* ------------------------------------------------------------- CP-RF07-05 y CP-RF07-07 (búsqueda y casillas) */
+
+/** La asignatura con tildes de CP-RF07-05. */
+function asignaturaConTildes(int $departamento): int
+{
+    return DbContext::system(fn () => DB::table('subjects')->insertGetId([
+        'code' => 'ACC115', 'name' => 'Administración de Centros de Cómputo', 'credits' => 4, 'department_id' => $departamento,
+        'created_at' => now(), 'updated_at' => now(),
+    ]));
+}
+
+it('CP-RF07-05 encuentra «Administración de Centros de Cómputo» buscando sin tildes', function (string $texto, bool $encuentra) {
+    $e = escenario();
+    asignaturaConTildes($e['dia']);
+    actingAs($e['administrador']);
+
+    $codigos = catalogo()->asignaturas($e['administrador'], ['buscar' => $texto])->pluck('code')->all();
+
+    $encuentra
+        ? expect($codigos)->toContain('ACC115')
+        : expect($codigos)->not->toContain('ACC115');
+})->with([
+    ['administracion', true],
+    ['Administración', true],
+    ['computo', true],
+    ['ACC', true],
+    ['biologia', false],
+]);
+
+it('CP-RF07-07 elige varios prerrequisitos con casillas, sin la tecla Ctrl', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    $pantalla = Livewire::test(Catalogo::class)
+        ->call('nueva')
+        ->set('codigo', 'ACC115')
+        ->set('nombre', 'Administración de Centros de Cómputo')
+        ->set('creditos', 4)
+        ->set('departamentoId', $e['dia'])
+        ->set('prerrequisitos', [$e['prn'], $e['mat']])
+        ->call('guardar')
+        ->assertHasNoErrors();
+
+    $id = (int) DB::table('subjects')->where('code', 'ACC115')->value('id');
+    expect(DB::table('subject_prerequisites')->where('subject_id', $id)->pluck('prerequisite_id')->map(fn ($p) => (int) $p)->sort()->values()->all())
+        ->toBe(collect([$e['prn'], $e['mat']])->sort()->values()->all());
+
+    // La pantalla ofrece casillas, no un desplegable múltiple que exigiría la tecla Ctrl.
+    $pantalla->assertSeeHtml('type="checkbox"')->assertSeeHtml('wire:model="prerrequisitos"')->assertDontSeeHtml('<select multiple');
+});

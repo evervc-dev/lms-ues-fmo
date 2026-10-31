@@ -328,3 +328,60 @@ it('CP-RF04-16 audits granting and revoking teacher creation', function () {
     expect(DB::table('audit_logs')->where('entity_type', 'model_has_permissions')->where('actor_user_id', $e['administrador']->id)->orderBy('id')->pluck('action')->all())
         ->toBe(['insert', 'delete']);
 })->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'La auditoría por triggers solo existe en PostgreSQL.');
+
+it('CP-RF04-22 rechaza nombrando el choque cuando la cuenta de un estudiante recibe Docente o Soporte Técnico', function (array $roles, array $asignaciones, string $mensaje) {
+    $e = escenario();
+    $usuarios = app(UsuarioService::class);
+    actingAs($e['administrador']);
+    $asignaciones = array_map(fn (array $datos) => array_map(fn ($valor) => is_string($valor) && isset($e[$valor]) ? $e[$valor] : $valor, $datos), $asignaciones);
+
+    try {
+        $usuarios->cambiarRoles($e['administrador'], $e['estudiante']->id, $roles, $asignaciones);
+        $this->fail('Se esperaba el rechazo de la combinación de roles.');
+    } catch (ValidationException $error) {
+        expect($error->errors()['roles'][0])->toBe($mensaje);
+    }
+
+    expect($e['estudiante']->fresh()->getRoleNames()->all())->toBe(['estudiante'])
+        ->and(DB::table('teacher_profiles')->where('user_id', $e['estudiante']->id)->exists())->toBeFalse();
+})->with([
+    'docente' => [['estudiante', 'docente'], ['docente' => ['departamento' => 'dia']], 'Una cuenta con el rol Estudiante no puede tener además el rol Docente.'],
+    'soporte técnico' => [['estudiante', 'soporte_tecnico'], [], 'Una cuenta con el rol Estudiante no puede tener además el rol Soporte Técnico.'],
+    'los dos a la vez' => [['estudiante', 'docente', 'soporte_tecnico'], ['docente' => ['departamento' => 'dia']], 'Una cuenta con el rol Estudiante no puede tener además los roles Docente y Soporte Técnico.'],
+]);
+
+it('CP-RF04-22 muestra el choque sobre las casillas de la pantalla de roles', function () {
+    $e = escenario();
+
+    Livewire::actingAs($e['administrador'])->test(RolesUsuario::class, ['usuario' => $e['estudiante']->id])
+        ->set('roles', ['estudiante', 'docente'])
+        ->call('guardar')
+        ->assertHasErrors('roles');
+    expect($e['estudiante']->fresh()->getRoleNames()->all())->toBe(['estudiante']);
+});
+
+it('CP-RF04-22 deja que Estudiante conviva con los roles compatibles', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    app(UsuarioService::class)->cambiarRoles($e['administrador'], $e['estudiante']->id, ['estudiante', 'coordinador'], ['coordinador' => ['carrera' => $e['isi']]]);
+
+    expect($e['estudiante']->fresh()->getRoleNames()->sort()->values()->all())->toBe(['coordinador', 'estudiante'])
+        ->and(DB::table('career_coordinators')->where('user_id', $e['estudiante']->id)->whereNull('valid_to')->value('career_id'))->toBe($e['isi']);
+});
+
+it('CP-RF04-22 no toca a las cuentas que ya tienen la combinación incompatible', function () {
+    $e = escenario();
+    $antigua = usuarioCon('estudiante');
+    DbContext::system(function () use ($antigua, $e) {
+        $antigua->assignRole(['docente', 'soporte_tecnico']);
+        DB::table('teacher_profiles')->insert(['user_id' => $antigua->id, 'department_id' => $e['dia'], 'created_at' => now(), 'updated_at' => now()]);
+    });
+    $usuarios = app(UsuarioService::class);
+
+    expect($usuarios->listar($e['administrador'], ['buscar' => $antigua->institutional_email])->pluck('id')->all())->toBe([$antigua->id])
+        ->and($usuarios->ficha($e['administrador'], $antigua->id)['rolesActuales'])->toEqualCanonicalizing(['estudiante', 'docente', 'soporte_tecnico']);
+
+    actingAs($e['administrador'])->get(route('usuarios.show', $antigua->id))->assertOk();
+    expect($antigua->fresh()->getRoleNames()->sort()->values()->all())->toBe(['docente', 'estudiante', 'soporte_tecnico']);
+});
