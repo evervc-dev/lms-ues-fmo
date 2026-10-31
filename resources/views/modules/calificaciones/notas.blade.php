@@ -34,12 +34,23 @@
             </div>
         </div>
     @else
+        @if ($problemasPesos)
+            <x-ui.alert tipo="aviso" :titulo="__('Revise los pesos: no podrá publicar el acta hasta que sumen 100 %')">
+                <ul class="list-disc pl-4">
+                    @foreach ($problemasPesos as $problema)
+                        <li>{{ $problema }}</li>
+                    @endforeach
+                </ul>
+                <a href="{{ route('secciones.pesos', ['seccion' => $seccion]) }}" wire:navigate class="mt-2 inline-block font-semibold underline hover:no-underline">{{ __('Ajustar los pesos') }}</a>
+            </x-ui.alert>
+        @endif
         <x-ui.card :titulo="__('Libro de calificaciones')" :descripcion="$libro['cerrado'] ? __('Período cerrado: solo el Coordinador corrige, con motivo.') : __('Nota final = suma de los cómputos según su peso. Sin nota cuenta 0.')">
             <x-slot:acciones>
                 @if ($puedeMensajear)
                     <x-ui.button tamano="sm" variante="secundario" :href="route('secciones.mensajes', ['seccion' => $seccion])">{{ __('Mensajes enviados') }}</x-ui.button>
                     <x-ui.button tamano="sm" variante="secundario" icono="inbox-stack" :href="route('secciones.mensajes.crear', ['seccion' => $seccion])">{{ __('Mensajear a estudiantes que…') }}</x-ui.button>
                 @endif
+                @if ($gestiona)<x-ui.button tamano="sm" variante="secundario" :href="route('secciones.pesos', ['seccion' => $seccion])">{{ __('Pesos') }}</x-ui.button>@endif
                 @if ($gestiona)<x-ui.button tamano="sm" variante="secundario" :href="route('secciones.acta', ['seccion' => $seccion])">{{ __('Acta') }}</x-ui.button>@endif
                 <x-ui.exportar tamano="sm" />
             </x-slot:acciones>
