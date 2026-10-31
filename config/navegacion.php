@@ -86,7 +86,7 @@ return [
                 ['clave' => 'areas-asistencia', 'etiqueta' => 'Áreas de asistencia', 'ruta' => 'areas-asistencia', 'permiso' => 'areas-asistencia.gestionar', 'icono' => 'map-pin'],
                 ['clave' => 'clases-canceladas', 'etiqueta' => 'Clases canceladas', 'ruta' => 'clases-canceladas', 'permiso' => 'clases.cancelar', 'icono' => 'x-circle'],
                 ['clave' => 'integraciones', 'etiqueta' => 'Integraciones', 'ruta' => 'integraciones', 'permiso' => 'integraciones.gestionar', 'icono' => 'puzzle-piece'],
-                ['clave' => 'colas', 'etiqueta' => 'Colas', 'ruta' => 'horizon.index', 'permiso' => 'horizon.ver', 'icono' => 'queue-list', 'externa' => true],
+                ['clave' => 'colas', 'etiqueta' => 'Monitoreo técnico', 'ruta' => 'horizon.index', 'permiso' => 'horizon.ver', 'icono' => 'queue-list', 'externa' => true],
             ],
         ],
         [

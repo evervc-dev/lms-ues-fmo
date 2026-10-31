@@ -70,12 +70,25 @@ class CatalogoService
             throw ValidationException::withMessages(['prerrequisitos' => __('Ese prerrequisito crearía un ciclo (A requiere B y B requiere A).')]);
         }
 
+        // QA sesión 4 (H-08 parcial): cada fila se escribe solo si cambia, para que la auditoría no se duplique. Antes
+        // el alta hacía insert y luego update, y cada guardado borraba y reinsertaba todos los prerrequisitos.
         return DbContext::run(function () use ($id, $codigo, $datos, $prerrequisitos) {
-            $fila = ['code' => $codigo, 'name' => trim($datos['nombre']), 'credits' => (int) $datos['creditos'], 'department_id' => (int) $datos['departamento'], 'updated_at' => now()];
-            $id ??= DB::table('subjects')->insertGetId($fila + ['created_at' => now()]);
-            DB::table('subjects')->where('id', $id)->update($fila);
-            DB::table('subject_prerequisites')->where('subject_id', $id)->delete();
-            foreach (array_diff($prerrequisitos, [$id]) as $pre) {
+            $fila = ['code' => $codigo, 'name' => trim($datos['nombre']), 'credits' => (int) $datos['creditos'], 'department_id' => (int) $datos['departamento']];
+            if ($id === null) {
+                $id = DB::table('subjects')->insertGetId($fila + ['created_at' => now(), 'updated_at' => now()]);
+            } else {
+                $actual = (array) (DB::table('subjects')->where('id', $id)->first(array_keys($fila)) ?? abort(404));
+                if ($actual != $fila) {
+                    DB::table('subjects')->where('id', $id)->update($fila + ['updated_at' => now()]);
+                }
+            }
+
+            $actuales = DB::table('subject_prerequisites')->where('subject_id', $id)->pluck('prerequisite_id')->map(fn ($pre) => (int) $pre)->all();
+            $nuevos = array_values(array_diff($prerrequisitos, [$id]));
+            if ($quitar = array_diff($actuales, $nuevos)) {
+                DB::table('subject_prerequisites')->where('subject_id', $id)->whereIn('prerequisite_id', $quitar)->delete();
+            }
+            foreach (array_diff($nuevos, $actuales) as $pre) {
                 DB::table('subject_prerequisites')->insert(['subject_id' => $id, 'prerequisite_id' => $pre]);
             }
 

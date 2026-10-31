@@ -223,3 +223,60 @@ it('CP-RF03-06 filtra la matriz de permisos por nombre y la limpia', function ()
         ->call('limpiar')
         ->assertSee('roles.gestionar');
 });
+
+/* ------------------------------------------------------------------ CP-RF04-04 (QA sesión 4: el aviso se ve) */
+
+it('CP-RF04-04 avisa del correo repetido al salir del campo y no deja pasar del primer paso', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+    $usuario = strstr($e['docente']->institutional_email, '@', true);
+
+    Livewire::test(CrearUsuario::class)
+        ->set('correo', mb_strtoupper($usuario))->assertHasErrors(['correo'])->assertSee('Ya existe un usuario con ese correo.')
+        ->set('correo', 'zz99999')->assertHasNoErrors()
+        ->set('correo', $usuario)->set('nombres', 'Ana')->set('apellidos', 'Ruiz')
+        ->call('siguiente')->assertHasErrors(['correo'])->assertSet('paso', 1);
+});
+
+it('CP-RF04-04 si el correo se ocupa antes de confirmar, vuelve al primer paso y muestra el aviso', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    $pantalla = Livewire::test(CrearUsuario::class)
+        ->set('correo', 'ab12345')->set('nombres', 'Ana')->set('apellidos', 'Ruiz')->set('rolNuevo', 'soporte_tecnico')
+        ->call('siguiente')->call('siguiente')->assertSet('paso', 3);
+
+    DbContext::system(fn () => User::factory()->create(['institutional_email' => 'ab12345@ues.edu.sv']));
+
+    $pantalla->call('crear')->assertHasErrors(['correo'])->assertSet('paso', 1)->assertSee('Ya existe un usuario con ese correo.')->assertNoRedirect();
+});
+
+/* ------------------------------------------------------------------ CP-RF04-23 (formato del nombre, ADR-060) */
+
+it('CP-RF04-23 el alta rechaza un nombre sin espacios y guarda el resto como nombre propio', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(CrearUsuario::class)
+        ->set('correo', 'rg21008')->set('nombres', 'Rocío')->set('apellidos', str_repeat('m', 80))
+        ->call('siguiente')->assertHasErrors(['apellidos'])->assertSet('paso', 1)
+        ->set('nombres', 'rocío GUADALUPE')->set('apellidos', 'garcía de la o')->set('rolNuevo', 'soporte_tecnico')
+        ->call('crear')->assertHasNoErrors()->assertRedirect();
+
+    $usuario = User::query()->where('institutional_email', 'rg21008@ues.edu.sv')->first();
+    expect($usuario->first_name)->toBe('Rocío Guadalupe')->and($usuario->last_name)->toBe('García de la O');
+
+    expect(fn () => app(UsuarioService::class)->crear($e['administrador'], ['correo' => 'zz21009@ues.edu.sv', 'nombres' => 'Ana', 'apellidos' => str_repeat('m', 80), 'rol' => 'soporte_tecnico']))
+        ->toThrow(ValidationException::class);
+});
+
+it('CP-RF04-23 la edición aplica el mismo formato', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    expect(fn () => app(UsuarioService::class)->actualizarDatos($e['administrador'], $e['docente']->id, ['nombres' => 'Ana', 'apellidos' => str_repeat('m', 80)]))
+        ->toThrow(ValidationException::class);
+
+    app(UsuarioService::class)->actualizarDatos($e['administrador'], $e['docente']->id, ['nombres' => 'MARÍA josé', 'apellidos' => 'hernández DEL cid']);
+    expect($e['docente']->fresh()->only('first_name', 'last_name'))->toBe(['first_name' => 'María José', 'last_name' => 'Hernández del Cid']);
+});

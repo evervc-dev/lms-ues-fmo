@@ -187,3 +187,20 @@ it('CP-RF33-01 shows the department head the teacher performance of their depart
 
     actingAs($e['jefe'])->get(route('desempeno-docente'))->assertOk()->assertSeeText([$e['docente']->last_name, 'Puntualidad']);
 });
+
+it('CP-RF04-23 la carga masiva rechaza la fila con un nombre sin espacios y normaliza las demás', function () {
+    $e = escenario();
+    actingAs($e['soporte']);
+    $archivo = csvDeImportacion([
+        ['AB26001', 'ana maría', 'RUIZ de león', 'ab26001@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1'],
+        ['RD26002', 'Rosa', str_repeat('m', 80), 'rd26002@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1'],
+    ]);
+
+    $c = Livewire::test(ImportarUsuarios::class)->set('archivo', $archivo);
+    expect($c->get('previa')['validas'])->toBe(1)
+        ->and(collect($c->get('previa')['errores'])->pluck('campo')->all())->toBe(['nombres']);
+
+    $c->call('importar')->assertRedirect();
+    expect(User::query()->where('institutional_email', 'ab26001@ues.edu.sv')->first()->only('first_name', 'last_name'))
+        ->toBe(['first_name' => 'Ana María', 'last_name' => 'Ruiz de León']);
+});

@@ -7,9 +7,11 @@ use App\Modules\Identidad\Services\JerarquiaService;
 use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\Navegacion\FormularioPorPasos;
 use App\Support\Navegacion\PaginaLivewire;
+use App\Support\Nombre;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -55,7 +57,7 @@ class CrearUsuario extends Component
                     if (preg_match('/^[a-z0-9._%+-]+$/', (string) $valor) !== 1) {
                         $fallar(__('Escriba solo la parte antes de :dominio, p. ej. ll22017.', ['dominio' => self::DOMINIO]));
                     }
-                }], 'nombres' => 'required|string|max:80', 'apellidos' => 'required|string|max:80'],
+                }], 'nombres' => ['required', 'string', Nombre::regla()], 'apellidos' => ['required', 'string', Nombre::regla()]],
                 'atributos' => ['correo' => __('correo'), 'nombres' => __('nombres'), 'apellidos' => __('apellidos')],
             ],
             [
@@ -73,12 +75,31 @@ class CrearUsuario extends Component
 
     /**
      * Si se pega el correo completo, se queda solo la parte antes de @ues.edu.sv. Otro dominio se deja tal cual
-     * para que la validación lo rechace.
+     * para que la validación lo rechace. Al salir del campo avisa si el correo ya tiene cuenta (QA sesión 4).
      */
     public function updatedCorreo(): void
     {
         $correo = mb_strtolower(trim($this->correo));
         $this->correo = str_ends_with($correo, self::DOMINIO) ? mb_substr($correo, 0, -mb_strlen(self::DOMINIO)) : $correo;
+
+        $this->resetErrorBag('correo');
+        if (preg_match('/^[a-z0-9._%+-]+$/', $this->correo) === 1) {
+            try {
+                app(UsuarioService::class)->exigirCorreoDisponible($this->correoCompleto());
+            } catch (ValidationException $e) {
+                $this->addError('correo', $e->errors()['correo'][0]);
+            }
+        }
+    }
+
+    /**
+     * El primer paso no avanza con un correo que ya tiene cuenta: la regla es del Service.
+     */
+    protected function validarPaso(int $paso): void
+    {
+        if ($paso === 1) {
+            app(UsuarioService::class)->exigirCorreoDisponible($this->correoCompleto());
+        }
     }
 
     protected function correoCompleto(): string
@@ -111,10 +132,13 @@ class CrearUsuario extends Component
     {
         $this->validarTodosLosPasos();
 
-        $usuario = $usuarios->crear(auth()->user(), [
+        $usuario = $this->guardarPorPasos(fn () => $usuarios->crear(auth()->user(), [
             'correo' => $this->correoCompleto(), 'nombres' => $this->nombres, 'apellidos' => $this->apellidos,
             'rol' => $this->rolNuevo, 'asignacion' => $this->asignacionDe($this->rolNuevo),
-        ]);
+        ]));
+        if ($usuario === null) {
+            return;
+        }
 
         session()->flash('aviso', ['tipo' => 'exito', 'mensaje' => __('Se creó la cuenta de :correo.', ['correo' => $usuario->institutional_email])]);
         $this->redirectRoute('usuarios.show', ['usuario' => $usuario->id], navigate: true);

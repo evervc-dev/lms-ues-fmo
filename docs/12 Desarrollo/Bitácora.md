@@ -20,6 +20,19 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-30 · QA sesión 4 · Respuesta al informe del rol Administrador
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP# pendiente · **PR:** #74 → test
+- **Hecho:** cuatro defectos corregidos (auditoría duplicada del catálogo, aviso de correo repetido, salida de la proyección del QR, «Desactivar» oculto por un nombre sin espacios) y [[Respuesta al informe de QA (sesión 4, rol Administrador)]].
+- **CP cubiertos:** CP-RF07-06 y el nuevo CP-RF04-23 pasan a `automatizado`; se reforzaron CP-RF04-04 y CP-RF20-02.
+- **Decisiones:**
+  - [[ADR-060 Formato de los nombres de usuario]] (pendiente de aceptar): dos campos, sin palabras de más de 25 letras ni más de 60 caracteres, guardados como nombre propio.
+  - Las áreas de asistencia siguen siendo una geocerca del campus: no se asignan a carrera ni asignatura ([[RF26]]).
+  - «Colas» pasa a «Monitoreo técnico» y Horizon abre en otra pestaña, con explicación en Integraciones. No cambian los permisos.
+- **Pendiente:** el enlace directo a Mi perfil → Dispositivo en el rechazo `invalid_device`; confirmar en staging el aviso de RF27.
+
+---
+
 ### 2026-10-30 · RF06 · Reapertura del período y casos chicos
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#393 · **PR:** → test

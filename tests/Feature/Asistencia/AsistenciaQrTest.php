@@ -778,3 +778,15 @@ it('CP-RF26-02 rechaza marcar fuera de un área por polígono y guarda la distan
         ->and((int) DB::table('attendance_scan_attempts')->sole()->distance_m)->toBeGreaterThan(98)->toBeLessThan(103)
         ->and(DB::table('attendance_records')->count())->toBe(0);
 });
+
+it('CP-RF20-02 la proyección tiene una salida a la sesión, abierta o cerrada', function () {
+    $e = escenarioQr(5);
+    $volver = 'href="'.route('secciones.asistencia.sesion', ['seccion' => $e['ulid'], 'sesion' => $e['sesion']]).'"';
+
+    Livewire::actingAs($e['docente'])->test(ProyectarQr::class, ['seccion' => $e['ulid'], 'sesion' => $e['sesion']])
+        ->assertSee(__('Salir de la proyección'))->assertSeeHtml($volver);
+
+    $this->travel(301)->seconds();
+    Livewire::actingAs($e['docente'])->test(ProyectarQr::class, ['seccion' => $e['ulid'], 'sesion' => $e['sesion']])
+        ->assertSee(__('La sesión de asistencia está cerrada'))->assertSeeHtml($volver);
+});

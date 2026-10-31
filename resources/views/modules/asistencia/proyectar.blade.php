@@ -1,5 +1,10 @@
 {{-- Proyección del QR (RF20, maqueta 22): solo el QR, el tiempo y los presentes; nunca nombres ni rechazos. --}}
 <div class="flex w-full flex-col items-center gap-8" @if ($abierta) wire:poll.2s @endif>
+    {{-- QA sesión 4: salida discreta, para que no distraiga en el proyector; Esc hace lo mismo. --}}
+    <a href="{{ $volver }}" x-data x-on:keydown.escape.window="window.location.href = $el.href"
+        class="fixed left-4 top-4 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-white/50 ring-1 ring-white/15 hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-white">
+        <x-ui.icon name="arrow-left" class="size-4" />{{ __('Salir de la proyección') }}
+    </a>
     @if ($abierta)
         <div class="aspect-square w-full max-w-[min(80vh,36rem)] rounded-3xl bg-white p-6 [&_svg]:size-full" aria-label="{{ __('Código QR de asistencia') }}">
             {!! $svg !!}

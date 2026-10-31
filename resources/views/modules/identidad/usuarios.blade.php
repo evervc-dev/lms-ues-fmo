@@ -64,9 +64,11 @@
             @foreach ($this->usuarios as $usuario)
                 <tr wire:key="usuario-{{ $usuario->id }}">
                     <td>
-                        <div class="flex items-center gap-3">
+                        {{-- QA sesión 4: un nombre sin espacios (p. ej. 80 «m» seguidas) estiraba la columna y dejaba
+                             «Desactivar» fuera de la vista; ahora el nombre se parte y la columna tiene tope. --}}
+                        <div class="flex max-w-xs items-center gap-3">
                             <x-ui.avatar :iniciales="$usuario->iniciales()" :foto="$usuario->avatar_url" tamano="sm" />
-                            <div>
+                            <div class="min-w-0 [overflow-wrap:anywhere]">
                                 <a href="{{ route('usuarios.show', $usuario->id) }}" wire:navigate class="font-medium text-texto hover:text-marca-700 hover:underline">{{ $usuario->fullName() }}</a>
                                 <p class="text-xs text-texto-suave">{{ $usuario->institutional_email }}</p>
                             </div>
