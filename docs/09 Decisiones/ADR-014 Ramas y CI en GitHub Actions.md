@@ -9,6 +9,9 @@ fuentes: [Requerimientos.pdf p.22]
 
 # ADR-014 · Ramas main/test/feature y CI en GitHub Actions
 
+> [!warning] La parte de CI la reemplaza [[ADR-061 Verificación local sin GitHub Actions]] (pendiente, 31/10/2026)
+> GitHub Actions se quitó. Las ramas y los PR siguen como aquí.
+
 ## Contexto
 [[RNF14]] exige revisión de código obligatoria antes de unir a la rama principal y pruebas de regresión antes de cada release.
 

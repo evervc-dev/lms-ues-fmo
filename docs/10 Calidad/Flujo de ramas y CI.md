@@ -33,6 +33,9 @@ gitGraph
 ```
 
 ## Pipeline (GitHub Actions)
+
+> [!warning] Sin GitHub Actions desde el 31/10/2026 ([[ADR-061 Verificación local sin GitHub Actions]], pendiente)
+> El workflow se borró. Las etapas de esta tabla se corren en local y su resultado va en la descripción del PR; «CI en verde» quiere decir esa verificación local.
 | Etapa | PR a `test` | PR a `main` |
 |---|---|---|
 | Pint (`--test`) | ✅ | ✅ |
