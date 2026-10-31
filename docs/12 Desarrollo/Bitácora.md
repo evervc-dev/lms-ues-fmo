@@ -20,6 +20,21 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-31 · RF04, RF07, RF08, RF09, RF25 · Casos que solo esperaban su prueba
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP# pendiente · **PR:** → test
+- **Hecho:**
+  - Revisión del repositorio contra el vault: [[realeseMVPFaltante|Falta para el MVP 1.0]], con lo que queda para el release del 25/11.
+  - Pruebas Pest de 5 casos cuyo código ya estaba: búsqueda sin tildes y prerrequisitos con casillas (RF07), topes de docentes y de horas (RF08), roles incompatibles con Estudiante (RF04) y formato de fecha y envío duplicado de los reportes (RF25). Ningún cambio en código de producción.
+- **CP cubiertos:** CP-RF04-22, CP-RF07-05, CP-RF07-07, CP-RF08-06, CP-RF25-04 y CP-RF25-05 pasan a `automatizado`.
+- **Decisiones:**
+  - **CP-RF09-05 queda `sustituido` por CP-RF09-11.** Pedía rechazar la matrícula de Soporte citando [[ADR-032 Ajustes por el documento de roles]], pero [[ADR-037 Jerarquía de creación y asignación de roles]] **reemplaza expresamente ese punto** y le da `matricula.gestionar` con alcance G, como ya recoge la [[Matriz RBAC]]. Automatizarlo habría exigido revertir ADR-037.
+  - [[ADR-062 Notas y entregas en un cambio de grupo]] (pendiente de aceptar): al aprobar un cambio de grupo **no se mueve ni se copia ninguna fila**; la lectura recorre la cadena `transferred_to_id`. Lo decide la clave foránea compuesta `(enrollment_id, section_id)` de `grades`, `submissions` y `attendance_records`: mover una nota obligaría a cambiarle la sección. La asistencia **no** suma la cadena, porque sus sesiones son de la sección anterior.
+- **Defecto encontrado:** `phpunit.xml` declara `Browser` como testsuite por defecto, así que `composer test` (`pest --parallel`) y `php artisan test` arrastran Playwright y **se cuelgan sin aviso** (una corrida quedó 29 min sin escribir una línea). Mientras no se arregle, verifique con `vendor/bin/pest --parallel --testsuite=Unit,Feature,Arch` y deje `vendor/bin/pest tests/Browser` como paso aparte, como describe la [[Estrategia de pruebas]].
+- **Pendiente:** CP-RF09-08 deja de ser «falta la prueba» y pasa a función: la lectura por cadena vive en [[RF17]] y [[RF18]]. Aceptar ADR-062. Registrar el defecto de `phpunit.xml` en OpenProject.
+
+---
+
 ### 2026-10-31 · Calidad · Se quita GitHub Actions
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP#375 · **PR:** → test
