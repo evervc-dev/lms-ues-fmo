@@ -34,13 +34,25 @@
             </div>
         </div>
     @else
+        @if ($problemasPesos)
+            <x-ui.alert tipo="aviso" :titulo="__('Revise los pesos: no podrá publicar el acta hasta que sumen 100 %')">
+                <ul class="list-disc pl-4">
+                    @foreach ($problemasPesos as $problema)
+                        <li>{{ $problema }}</li>
+                    @endforeach
+                </ul>
+                <a href="{{ route('secciones.pesos', ['seccion' => $seccion]) }}" wire:navigate class="mt-2 inline-block font-semibold underline hover:no-underline">{{ __('Ajustar los pesos') }}</a>
+            </x-ui.alert>
+        @endif
         <x-ui.card :titulo="__('Libro de calificaciones')" :descripcion="$libro['cerrado'] ? __('Período cerrado: solo el Coordinador corrige, con motivo.') : __('Nota final = suma de los cómputos según su peso. Sin nota cuenta 0.')">
             <x-slot:acciones>
                 @if ($puedeMensajear)
                     <x-ui.button tamano="sm" variante="secundario" :href="route('secciones.mensajes', ['seccion' => $seccion])">{{ __('Mensajes enviados') }}</x-ui.button>
                     <x-ui.button tamano="sm" variante="secundario" icono="inbox-stack" :href="route('secciones.mensajes.crear', ['seccion' => $seccion])">{{ __('Mensajear a estudiantes que…') }}</x-ui.button>
                 @endif
+                @if ($gestiona)<x-ui.button tamano="sm" variante="secundario" :href="route('secciones.pesos', ['seccion' => $seccion])">{{ __('Pesos') }}</x-ui.button>@endif
                 @if ($gestiona)<x-ui.button tamano="sm" variante="secundario" :href="route('secciones.acta', ['seccion' => $seccion])">{{ __('Acta') }}</x-ui.button>@endif
+                <x-ui.exportar tamano="sm" />
             </x-slot:acciones>
             <div class="overflow-x-auto">
                 <table class="min-w-full text-sm">
@@ -51,7 +63,7 @@
                         <tr>@foreach ($libro['computos'] as $c)
                                 @forelse ($c->items as $i)
                                     <th class="border-l border-borde p-2 font-normal"><span class="block max-w-28 truncate" title="{{ $i->title }}">{{ $i->title }}</span>
-                                        @if ($gestiona && ! $i->is_published)<button type="button" wire:click="publicar({{ $i->id }})" class="text-marca-700 hover:underline">{{ __('Publicar') }}</button>@elseif ($i->is_published)<span class="text-emerald-700">✓</span>@endif</th>
+                                        @if ($gestiona && ! $i->is_published)<button type="button" wire:click="publicar({{ $i->id }})" wire:confirm="{{ __('¿Publicar las notas de :t? Los estudiantes las verán de inmediato.', ['t' => $i->title]) }}" class="text-marca-700 hover:underline">{{ __('Publicar') }}</button>@elseif ($i->is_published)<span class="text-emerald-700">✓</span>@endif</th>
                                 @empty<th class="border-l border-borde p-2 font-normal">—</th>@endforelse
                             @endforeach</tr>
                     </thead>

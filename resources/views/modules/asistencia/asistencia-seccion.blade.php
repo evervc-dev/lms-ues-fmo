@@ -1,4 +1,4 @@
-{{-- Vista de sección › Asistencia (RF19, RF22). --}}
+{{-- Vista de sección › Asistencia (RF19, RF21, RF22). --}}
 @php($colores = ['present' => 'verde', 'late' => 'ambar', 'absent' => 'rojo', 'justified' => 'azul'])
 <div class="flex flex-col gap-5">
     <x-seccion.encabezado :resumen="$resumen" :pestanas="$pestanas" />
@@ -19,7 +19,7 @@
                         <td><x-ui.badge :color="$colores[$r->status]">{{ __($estados[$r->status]) }}</x-ui.badge></td>
                         <td>{{ __($metodos[$r->method] ?? $r->method) }}</td>
                         <td class="text-right">
-                            @if ($r->status === 'absent' && ! $r->justificacion)<x-ui.button tamano="sm" variante="secundario" wire:click="pedirJustificacion({{ $r->id }})">{{ __('Justificar') }}</x-ui.button>
+                            @if ($r->status === 'absent' && ! $r->justificacion)<x-ui.button tamano="sm" variante="fantasma" wire:click="pedirJustificacion({{ $r->id }})">{{ __('Justificar') }}</x-ui.button>
                             @elseif ($r->justificacion === 'pending')<x-ui.badge color="ambar">{{ __('Justificación en revisión') }}</x-ui.badge>
                             @elseif ($r->justificacion === 'rejected')<x-ui.badge color="rojo">{{ __('Justificación rechazada') }}</x-ui.badge>@endif
                         </td>
@@ -62,4 +62,6 @@
             </x-ui.table>
         </x-ui.card>
     @endif
+
+    <livewire:asistencia.clases-virtuales :seccion-id="$seccionId" :key="'clases-virtuales-'.$seccionId" />
 </div>

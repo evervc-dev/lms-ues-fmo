@@ -3,8 +3,9 @@
 namespace App\Modules\Auditoria\Livewire;
 
 use App\Modules\Auditoria\Services\AuditoriaService;
+use App\Support\Exportacion;
 use App\Support\Navegacion\PaginaLivewire;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
@@ -47,7 +48,7 @@ class Auditoria extends Component
     }
 
     #[Computed]
-    public function eventos(): LengthAwarePaginator
+    public function eventos(): Paginator
     {
         return app(AuditoriaService::class)->listar(auth()->user(), [
             'desde' => $this->desde, 'hasta' => $this->hasta, 'accion' => $this->accion, 'entidad' => $this->entidad, 'buscar' => $this->buscar,
@@ -60,21 +61,20 @@ class Auditoria extends Component
         $this->dispatch('abrir-modal', 'detalle-auditoria');
     }
 
-    public function exportar(AuditoriaService $auditoria): StreamedResponse
+    /**
+     * Los eventos filtrados a Excel o CSV (CP-RF05-02, ADR-049). Sin PDF: la exportación llega a 10 000
+     * filas y los dos formatos se escriben en streaming, mientras que dompdf las armaría todas en memoria.
+     */
+    public function exportar(string $formato, AuditoriaService $auditoria): StreamedResponse
     {
         $reporte = $auditoria->exportar(auth()->user(), [
             'desde' => $this->desde, 'hasta' => $this->hasta, 'accion' => $this->accion, 'entidad' => $this->entidad, 'buscar' => $this->buscar,
         ]);
+        $nombre = 'auditoria-'.now()->format('Y-m-d');
 
-        return response()->streamDownload(function () use ($reporte) {
-            $salida = fopen('php://output', 'w');
-            fwrite($salida, "\xEF\xBB\xBF"); // BOM: Excel abre bien los acentos.
-            fputcsv($salida, $reporte['columnas']);
-            foreach ($reporte['filas'] as $fila) {
-                fputcsv($salida, $fila);
-            }
-            fclose($salida);
-        }, 'auditoria-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return $formato === 'xlsx'
+            ? Exportacion::xlsx($nombre.'.xlsx', $reporte['columnas'], $reporte['filas'], titulo: __('Auditoría'))
+            : Exportacion::csv($nombre.'.csv', $reporte['columnas'], $reporte['filas']);
     }
 
     public function render(AuditoriaService $auditoria): View

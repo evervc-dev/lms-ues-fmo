@@ -15,6 +15,9 @@ fuentes: ["Diseño de BD de @Alex, secciones 3, 9.5 y 17"]
 > [!note] Modificada por [[ADR-047 Carreras visibles y carga masiva sin el Coordinador]] (pendiente)
 > La **carga masiva deja de ser del Coordinador**: queda en el Administrador y en Soporte Técnico.
 
+> [!note] Restringida por [[ADR-051 Fecha límite de inscripción por departamento]]
+> La matrícula tiene **fecha límite** por período y departamento: vencida, **tampoco la matrícula manual** inscribe sin prórroga.
+
 *Decidido por el equipo el 10/10/2026, a partir del diseño de @Alex:*
 
 ## Quién inscribe

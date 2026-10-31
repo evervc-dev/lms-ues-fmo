@@ -10,7 +10,14 @@
 
     <x-ui.alert tipo="aviso">{{ __('El alcance de cada permiso (global, departamento, carrera, secciones o propio) lo define la Matriz RBAC y lo aplica el sistema; aquí solo se concede o se quita.') }}</x-ui.alert>
 
-    <x-ui.table ajustar>
+    <div class="flex flex-wrap items-center gap-2">
+        <x-ui.search class="min-w-64 flex-1" wire:model.live.debounce.300ms="buscar" :placeholder="__('Buscar un permiso (asistencia, notas.publicar…)')" />
+        @if ($buscar !== '')
+            <x-ui.button tamano="sm" variante="fantasma" icono="x-mark" wire:click="limpiar">{{ __('Limpiar filtros') }}</x-ui.button>
+        @endif
+    </div>
+
+    <x-ui.table ajustar :vacio="__('Ningún permiso coincide con esa búsqueda.')">
         <x-slot:cabecera>
             <th>{{ __('Permiso') }}</th>
             @foreach (array_keys($roles) as $nombre)

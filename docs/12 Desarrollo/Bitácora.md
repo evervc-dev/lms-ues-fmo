@@ -20,6 +20,205 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-30 · QA sesión 4 · Respuesta al informe del rol Administrador
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP# pendiente · **PR:** #74 → test
+- **Hecho:** cuatro defectos corregidos (auditoría duplicada del catálogo, aviso de correo repetido, salida de la proyección del QR, «Desactivar» oculto por un nombre sin espacios) y [[Respuesta al informe de QA (sesión 4, rol Administrador)]].
+- **CP cubiertos:** CP-RF07-06 y el nuevo CP-RF04-23 pasan a `automatizado`; se reforzaron CP-RF04-04 y CP-RF20-02.
+- **Decisiones:**
+  - [[ADR-060 Formato de los nombres de usuario]] (pendiente de aceptar): dos campos, sin palabras de más de 25 letras ni más de 60 caracteres, guardados como nombre propio.
+  - Las áreas de asistencia siguen siendo una geocerca del campus: no se asignan a carrera ni asignatura ([[RF26]]).
+  - «Colas» pasa a «Monitoreo técnico» y Horizon abre en otra pestaña, con explicación en Integraciones. No cambian los permisos.
+- **Pendiente:** el enlace directo a Mi perfil → Dispositivo en el rechazo `invalid_device`; confirmar en staging el aviso de RF27.
+
+---
+
+### 2026-10-30 · RF06 · Reapertura del período y casos chicos
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#393 · **PR:** → test
+- **Hecho:**
+  - `PeriodoService::reabrir()`: solo el Administrador, motivo obligatorio (a la auditoría), período cerrado y sin otro en curso. Botón **Reabrir período** con modal en el detalle.
+  - Aviso `period.reopened` a los Coordinadores vigentes (evento `PeriodoReabierto`), con migración de datos para el catálogo.
+  - El cruce de fechas (H-03) y la acción visible en la lista (P-01) ya estaban hechos desde la sesión 3 de QA: solo faltaban sus pruebas.
+- **CP cubiertos:** CP-RF06-02, 05, 07 y 08 pasan a `automatizado`.
+- **Decisiones:** [[ADR-059 Reapertura de un período cerrado]] (pendiente de aceptar): reabrir conserva las autorizaciones de cierre y los resultados congelados, que se recalculan al volver a cerrar.
+- **Pendiente:** CP-RF06-04 (Google Calendar, con H3). RF06 sigue `en-desarrollo` hasta ese caso.
+
+---
+
+### 2026-10-28 · RF17 · Pesos de los cómputos, riesgo académico y corrección de notas
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#437 · **PR:** → test
+- **Hecho:**
+  - Al crear la sección se copian los cómputos del período (y una migración los copia a las secciones que no los tenían). El docente ajusta los pesos en **Notas → Pesos**; el acta no se publica si no suman 100 % en cada nivel.
+  - Alerta `grade_risk` en vivo con la nota proyectada, con aviso al estudiante; se ve en el panel del docente.
+  - `corregir()`: `AuthorizationException`, el Coordinador solo con el período cerrado, motivo validado en el Service, recálculo de `enrollment_results` y aviso al estudiante.
+- **CP cubiertos:** CP-RF17-01, 05, 08 y 11 pasan a `automatizado`; los demás siguen en `automatizado` hasta la corrida de la CI en PostgreSQL.
+- **Decisiones:**
+  - [[ADR-057 Pesos de los cómputos por el docente]] y [[ADR-058 Fórmula del riesgo académico]] (pendientes de aceptar).
+  - La corrección de una nota avisa con el evento `grade.published`; no se creó un `event_key` nuevo.
+  - El riesgo no se evalúa con el período cerrado: el resultado ya está congelado.
+- **Pendiente:**
+  - Cobertura y pruebas de PostgreSQL en la CI (en local no hay pcov).
+  - Bugs: el permiso `calificaciones.corregir` del Docente no se usa y `calificar()` sobre una nota publicada no avisa al estudiante; `grading_components` y `grade_items` no se auditan.
+
+---
+
+### 2026-10-28 · RF26 · Áreas de asistencia por polígono con Leaflet
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#481 · **PR:** → test
+- **Hecho:** el Administrador define un área por centro y radio **o por polígono**, dibujándola sobre un mapa (Leaflet + OpenStreetMap). El QR valida contra los polígonos como contra los círculos y guarda la distancia al borde. CHECK `attendance_areas_shape` en PostgreSQL.
+- **CP cubiertos:** CP-RF26-01 y CP-RF26-02 en `automatizado`; pasarán a `pasa` con una corrida de la CI, que no arranca desde el PR #67.
+- **Decisiones:**
+  - [[ADR-055 Leaflet y OpenStreetMap para las áreas de asistencia]] (pendiente de aceptar): Leaflet 1.9.4 sin plugins y el margen del GPS dentro del dibujo, sin columna nueva.
+  - **Restricciones nuevas sobre tablas con datos, `NOT VALID` cuando el motor lo permite.** El 28/10 el EXCLUDE de períodos tumbó el despliegue de staging porque ya había filas que lo violaban (PR #70); un CHECK admite `NOT VALID` y un EXCLUDE no, así que el EXCLUDE comprueba los datos antes de crearse.
+- **Pendiente:** RF26 sigue `en-desarrollo` hasta tener la corrida de la CI; revisión visual del mapa en staging.
+
+### 2026-10-27 · RF03, RF05, RF20, RF34 · La CI que faltaba y la primera corrida en PostgreSQL
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#381, OP#389, OP#449, OP#513 · **PR:** #67 → test
+- **Hecho:** los cuatro RF estaban implementados pero no se podían cerrar, porque parte de su evidencia vivía en pruebas que se saltan fuera de PostgreSQL **y que no corrían en ninguna parte**: `.github/` no tenía `workflows/`. Se creó la CI con la matriz SQLite + PostgreSQL 17, se instaló Larastan con una línea base de 142 errores heredados, y se corrió la suite por primera vez contra el motor de producción: **843 pasan y 5 se saltan**, frente a 819 y 29 en SQLite. Se corrigieron los 13 fallos que salieron y los huecos de trazabilidad de los cuatro RF.
+- **CP cubiertos:** RF03 (7), RF20 (13) y RF34 (10) pasan a `pasa` y los tres RF a `implementado`. RF05 **no**: su criterio de RLS sigue sin evidencia.
+- **Decisiones:**
+  - **La CI informa y no bloquea mientras el proyecto está en staging** (`continue-on-error` en los cuatro jobs). Hay que quitarlo antes de producción: [[RNF07]] pide que la cobertura mínima del 70 % bloquee el merge.
+  - **Larastan entra con línea base**, no corrigiendo los 142 errores de tipado de golpe: así el nivel 5 queda en verde y cualquier error nuevo aparece. La deuda se paga por módulo.
+  - **La pata de PostgreSQL corre con `--processes=4`**: con 16, cada worker abre su conexión y su base y el servidor se queda sin clientes ni memoria compartida.
+  - **Un aula por sección en los datos de prueba**, porque el `EXCLUDE` prohíbe dos clases en la misma aula a la misma hora; así se sigue probando el choque de horario del estudiante sin chocar en el aula.
+- **Hallazgos de implementación:**
+  - **La RLS de `audit_logs` nunca se había verificado.** PostgreSQL deja que un rol `SUPERUSER` o con `BYPASSRLS` se salte las políticas incluso con `FORCE ROW LEVEL SECURITY`, y el entorno se conecta con `lms`, que lo es. La política está bien escrita y activa; falta el rol `app_rw` de [[Seguridad]] y una conexión restringida. La precondición quedó explícita en `tests/Pest.php::rlsNoVerificable()`.
+  - **`DbContext::within()` borra el contexto en vez de restaurarlo,** así que anidar dos `DbContext::run()` o `system()` rompe el externo. Falla ruidosamente con `AC900`, no corrompe la auditoría, pero es una trampa para cualquier Service que llame a otro dentro de su transacción.
+  - **`tests/Browser/FlujoExamenTest.php` se cuelga** y era lo que colgaba `php artisan test` entero.
+- **Pendiente:** RF05 espera el rol restringido para su RLS; la discrepancia del área de [[ADR-046 Lector QR en la página y rotación por polling]] §4 sigue sin decidir; siete defectos registrados en OpenProject.
+
+### 2026-10-27 · RF29 · Fecha límite de inscripción y prórrogas
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#493 · **PR:** #66 → test
+- **Hecho:** la matrícula tiene **fecha límite por período y departamento** (`enrollment_deadlines`) y **prórrogas por estudiante** (`enrollment_extensions`), ambas auditadas con triggers. «Matrícula · Plazos» (`/matricula/plazos`) fija la fecha, prorroga el departamento y otorga prórrogas. El control vive en el camino común de `MatriculaService`, así que vencido el plazo no inscribe nadie —ni con clave ni manualmente— sin prórroga; la página de inscripción y la de matrícula muestran la fecha que rige.
+- **CP cubiertos:** CP-RF29-14 a 20, todos nuevos (37 pruebas en `tests/Feature/Academica/PlazoMatriculaTest.php`).
+- **Decisiones (usuario, 26/10/2026):** [[ADR-051 Fecha límite de inscripción por departamento]], **aceptada el 27/10/2026**.
+  - **Manda el departamento de la carrera del estudiante**, no el de la asignatura, para que todas sus materias cierren el mismo día.
+  - **Sin fecha fijada** rige el inicio del período + `enrollment_deadline_weeks_default` (2 semanas), como ya hacía `group_change_weeks`.
+  - **La prórroga del departamento es solo del Jefe** y conserva la fecha original en `deadline`; la prórroga por estudiante la dan el Jefe y el Coordinador. Las dos exigen motivo.
+- **Pendiente:** la auditoría de `enrollment_extensions` queda con `department_id` NULL porque `fn_audit_department` no la resuelve, así que por ahora solo la ve el Administrador. `larastan/larastan` sigue sin estar en `require-dev`, así que `composer check` no puede correr Larastan.
+
+### 2026-10-26 · RF29 · Inscripción de materias por catálogo y claves compartidas
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#493
+- **Hecho:** «Inscripción de materias» (`/inscripcion`) lista las materias de la carrera del estudiante del ciclo en curso; el detalle (`/inscripcion/{asignatura}`) muestra la descripción, los grupos y «Inscribirme con clave». «Mis materias» pierde su modal. El docente edita la descripción desde Contenidos. El Coordinador y el Jefe escriben o generan la clave, o aplican una misma a todas las materias de su ámbito.
+- **CP cubiertos:** CP-RF29-01 a 13 (03 y 08 a 13, nuevos o hasta ahora sin prueba).
+- **Decisiones (usuario, 26/10/2026):** [[ADR-050 Inscripción por catálogo y claves compartidas]], **pendiente de aceptar**.
+  - **Ciclo del período por el mes central** contra `ciclo_ii_mes_inicio` (8): el ciclo II suele empezar a finales de julio. Ciclo I lista los ciclos impares del plan; ciclo II, los pares.
+  - **Descripción en `subjects.description`**, editable por el docente con un grupo de la asignatura (`contenidos.gestionar`, S).
+  - **El Jefe gestiona claves (D)**; la clave común guarda un solo hash repetido por asignatura.
+- **Pendiente:** la «fecha límite de inscripción» de [[RF29]] contra [[ADR-037 Jerarquía de creación y asignación de roles]]. `larastan/larastan` no está en `require-dev`, así que `composer check` no puede correr Larastan.
+
+### 2026-10-25 · RF17, RF33, RF06, RF25 · Exportación a Excel y PDF
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** pendiente de registrar
+- **Hecho:** el libro de calificaciones, el panel de desempeño docente, el período y los reportes se exportan a **Excel, PDF y CSV**. `App\Support\Exportacion` concentra los tres formatos y `<x-ui.exportar>` es el botón único; los PDF usan una hoja común con el membrete de la facultad, la fecha, quién lo generó y el número de página. Auditoría y Diagnóstico pasan a Excel + CSV.
+- **CP cubiertos:** CP-RF17-12, CP-RF33-05, CP-RF06-06, CP-RF25-03 y CP-RF05-08, todos nuevos.
+- **Decisiones (usuario, 25/10/2026):** [[ADR-049 Exportación a Excel y PDF]], **pendiente de aceptar**.
+  - **`openspout/openspout` en vez de `maatwebsite/excel`:** escribe `.xlsx` en streaming y no arrastra PhpSpreadsheet, que es pesado para producir tablas sin fórmulas. Supera a [[ADR-016 Paquetes]] en la escritura de Excel.
+  - **`barryvdh/laravel-dompdf` se instala por fin.** Ya estaba elegido en [[ADR-016 Paquetes]] desde el 10/10 y nunca se había usado; es, de hecho, lo que pidieron con nombre en [[Entrevista E3]] y [[Entrevista E7]] («descarga de calificaciones en PDF para publicarlas»). Nadie pidió `.xlsx`: se agrega porque lo nombran los RF.
+  - **El PDF no se ofrece donde la exportación puede traer miles de filas** (Auditoría, Diagnóstico: hasta 10 000). CSV y Excel se escriben en streaming; dompdf arma el documento entero en memoria. Un acta de cuarenta estudiantes es su caso; diez mil eventos de auditoría, no.
+- **Hallazgo de implementación:** Livewire solo reconoce como descarga un `StreamedResponse` o un `BinaryFileResponse`. Con la respuesta normal de dompdf intentaba meter el PDF dentro del JSON de la respuesta y fallaba con «Malformed UTF-8 characters». Las tres exportaciones devuelven `StreamedResponse`.
+- **Pendiente:** los «gráficos» que menciona [[RF25]] siguen sin resolver: se exporta la tabla, no la gráfica. Y `spatie/laravel-backup` es lo último de [[ADR-016 Paquetes]] sin instalar ni superar.
+
+
+### 2026-10-25 · RF04 · ADR-048 aceptada: la importación lee Excel
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** pendiente de registrar
+- **Hecho:** `ImportacionService::leer()` pasa a `App\Support\HojaCalculo`, y la pantalla admite `.csv` y `.xlsx`. El Coordinador sube el libro tal como lo guarda Excel, sin convertirlo a mano. La plantilla descargable sigue en CSV, porque `HojaCalculo` solo lee y la pantalla acepta las dos cosas igual.
+- **CP cubiertos:** CP-RF04-21, nuevo.
+- **Decisiones (usuario, 25/10/2026):**
+  - **[[ADR-048 Lector propio de hojas para el reporte de Meet]] queda aceptada**, con el alcance ampliado: el lector no es solo del reporte de Meet, vale para cualquier entrada de hoja de cálculo.
+  - **[[ADR-016 Paquetes]] queda marcada como superada en casi todo.** Es el hallazgo de fondo: de sus cinco elecciones solo seguía viva la de la interfaz. WebAuthn lo superó ADR-045, la auditoría ADR-027, la lectura de Excel ADR-048 y la escritura ADR-049; `spatie/laravel-backup` sigue sin instalar y sin ADR que lo supere. Nadie la había contradicho de frente: simplemente se fue por otro lado cuatro veces, y por eso el vault nombraba tres librerías distintas para hojas de cálculo.
+- **Pendiente:** decidir qué pasa con `spatie/laravel-backup`, que es lo último de ADR-016 sin resolver.
+
+
+### 2026-10-25 · RF04 · Plantilla descargable para la importación de estudiantes
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** pendiente de registrar
+- **Hecho:** la pantalla de importación abre con un paso **1. Plantilla** y un botón que descarga `plantilla-importacion-estudiantes.csv`: los ocho encabezados en orden y una fila de ejemplo con una **carrera y un plan reales del alcance de quien la descarga**, de modo que el ejemplo pasa la validación en vez de ser relleno. Con BOM, para que Excel la abra con los acentos bien.
+- **CP cubiertos:** CP-RF04-20, nuevo.
+- **Decisiones (usuario, 25/10/2026):**
+  - La plantilla es **CSV, no `.xlsx`**. `App\Support\HojaCalculo` solo lee; escribir un `.xlsx` de verdad sí necesitaría librería, y CSV es justo el formato que la pantalla pide subir.
+  - **Habilitar la lectura de `.xlsx` en RF04 queda anotado en [[ADR-048 Lector propio de hojas para el reporte de Meet]], no implementado.** El lector ya existe y el cambio es de dos líneas, pero amplía el alcance de una ADR que sigue **pendiente** y que se aparta de [[ADR-016 Paquetes]], que está aceptada.
+- **Pendiente:** aceptar o rechazar ADR-048. El vault nombra tres librerías distintas para hojas de cálculo (`maatwebsite/excel` en ADR-016 y Stack, `openspout/openspout` en el Plan de implementación, ninguna en ADR-048): al aceptarla hay que dejar un solo nombre y separar leer de escribir.
+
+
+### 2026-10-25 · — · Revisión de diseño de las pantallas (todos los roles)
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** pendiente de registrar
+- **Hecho:** se aplicó la revisión visual de las pantallas de Administrador, Coordinador, Docente, Soporte y Estudiante («Porbando diseño», 25/10/2026). Lo transversal se corrigió en los componentes, no pantalla por pantalla: el fondo y el borde del tema, el alto mínimo de tarjetas y tablas, la alineación de los indicadores, el estado de carga y el aviso de tabla vacía, los botones de fila, la sangría y el resaltado del menú. Lo propio de cada pantalla: filtros que se limpian, buscadores que faltaban, el panel de Soporte, la ayuda y el rendimiento de Auditoría.
+- **CP cubiertos:** CP-RF03-06, CP-RF04-07, CP-RF05-05, CP-RF05-06, CP-RF09-10, CP-RF29-04 y CP-RF34-07, todos nuevos.
+- **Decisiones (usuario, 25/10/2026):**
+  - **El fondo del tema pasa de `#F8F8F8` a `#F1F1F2` y el borde de `#E2E2E2` a `#DCDCDE`.** Era la queja que más se repitió («el div contenedor blanco», en cuatro pantallas distintas): una tarjeta blanca con 1 px de borde sobre un lienzo casi blanco no se leía como tarjeta. Se cambia el token, no las pantallas.
+  - **La tarjeta y la tabla con `ajustar` tienen alto mínimo** (36 rem y 26 rem). El alto fijo seguía siendo lo correcto —el título y los indicadores deben quedar a la vista—, pero sin tope se encogía hasta dejar dos filas («tabla re pequeña», «visión limitada»). Cuando la ventana no da, se desplaza `<main>`.
+  - **Dentro de una tabla hay un solo juego de botones:** fantasma para lo neutro, peligro para lo destructivo. La acción principal de la pantalla se queda en el encabezado. Antes el mismo tipo de acción cambiaba de color entre tablas.
+  - **`/ayuda` no carga mermaid.js.** Los diagramas del vault se traducen a una lista numerada al dibujar el manual. Son 2 MB de JavaScript para dos diagramas de dos manuales, y la lista se lee igual, se imprime y la leen los lectores de pantalla. El vault conserva el Mermaid, que Obsidian sí dibuja.
+  - **Colas (Horizon) se abre sin `wire:navigate`.** Con él, el navegador se quedaba con los estilos oscuros del panel y al volver la pantalla salía en negro. Se agregó la marca `externa` al menú para cualquier pantalla fuera de la aplicación Livewire.
+  - **Auditoría pagina sin contar** (`simplePaginate`) y guarda media hora la lista de entidades del filtro. La tabla es particionada y de varios millones de filas: el `count(*)` y el `distinct` la recorrían entera en cada render y la pantalla no llegaba a cargar. Se agregó además el índice `audit_logs (occurred_at desc)`, que era el que pedía el orden de la pantalla y no existía.
+- **Defecto encontrado fuera de la revisión:** `<x-ui.table vacio="…">` comprobaba el hueco con `isEmpty()`, que cuenta los saltos de línea de un `@foreach` sin elementos como contenido. **El aviso de tabla vacía no salía en ninguna pantalla**; por eso «Actas por validar» parecía trabada en blanco. Ahora usa `hasActualContent()`.
+- **Pendiente:** confirmar en producción que el menú ya no salta al navegar (el arreglo trae a la vista la opción activa; en local el `@persist` ya conservaba el desplazamiento) y revisar si la cuenta de emergencia con 2FA de [[ADR-007 Cuenta de emergencia]] entra en el alcance de noviembre.
+
+
+### 2026-10-25 · RF23 · Los avisos llevan a la pantalla del evento (todos los roles)
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** pendiente de registrar, igual que la entrada anterior
+- **Hecho:** abrir un aviso ahora lo marca leído y lleva al evento que avisa, con un botón **«Ir al evento»** visible. `NotificacionService::abrir()` concentra «marcar leído y devolver la pantalla», y la campana y la bandeja lo usan igual. En la bandeja la fila dejó de ser texto muerto con un enlace «Ver» diminuto: el bloque completo es pulsable y el botón queda a la derecha; en la campana, cada aviso con destino lo anuncia. El mapa de iconos cubre los 19 eventos, no 8.
+- **CP cubiertos:** CP-RF23-04, nuevo (`pasa`), y la prueba de RF32 comprueba el destino de la cancelación.
+- **Decisiones (usuario, 25/10/2026):**
+  - El destino vive en el aviso (`data.url`), que ya existía: no se agregó tabla ni columna. Vale para todos los roles porque la bandeja es la misma para todos.
+  - `class.cancelled` era el único evento sin destino: el de una **sección** lleva a esa sección. El de una carrera o de toda la facultad **se queda sin destino a propósito**: no hay una pantalla única y el texto ya trae fecha, alcance y motivo. La bandeja no le muestra el botón en vez de ofrecer un enlace que no explica nada.
+  - Un aviso sin destino igual se marca leído al pulsarlo: abrirlo es haberlo visto.
+- **Pendiente:** `assessment.created`, `resource.published`, `video_session.upcoming` y `deadline.upcoming` ya tienen destino previsto en su emisor, pero esos avisos todavía no se emiten (los RF correspondientes no llegaron a esa parte).
+
+### 2026-10-25 · RF27, RF20, RF04, RF23 · Retroalimentación del rol Soporte Técnico
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** pendiente de registrar: la retroalimentación llegó fuera de una tarea
+- **Hecho:**
+  - **Alcance y etiquetas.** El menú de Soporte dice **Usuarios** (ya no «Usuarios (consulta)»): el rol sí crea estudiantes e importa ([[ADR-037 Jerarquía de creación y asignación de roles]], [[ADR-047 Carreras visibles y carga masiva sin el Coordinador]]); se documentó en [[Manual Soporte Técnico]] (apartados 4 y 5) y en [[Layout Soporte Técnico]]. El botón «Importar Excel» pasó a **«Importar estudiantes (CSV)»**, que es lo que acepta hoy.
+  - **Preferencias de aviso por rol.** `config/notificaciones.php` declara la audiencia de cada evento; «Mi perfil → Notificaciones» solo lista los avisos que el rol puede recibir y la pestaña se oculta cuando no queda ninguno. Los de correo obligatorio (`mass_message.sent`) se muestran como «Siempre por correo», sin interruptor que engañe.
+  - **Copy del perfil.** Los datos personales ya no remiten a «la coordinación de su carrera» a quien no es estudiante.
+  - **Búsqueda por nombre.** `App\Support\Busqueda` exige que cada palabra escrita empiece una palabra del nombre («jan» ya no trae a «Alejandra»), neutraliza los comodines de LIKE y se usa en el diagnóstico y en la lista de usuarios.
+  - **Diagnóstico de asistencia.** Rango de fechas, filtro por resultado, atajos «Hoy» y «Limpiar filtros» y exportación a CSV (sin coordenadas, solo la distancia).
+  - **Solicitudes de dispositivo.** El motivo del rechazo se guarda y se ve en «Resueltas»; rechazar pide confirmación y marca el motivo como obligatorio; desde la solicitud se salta al diagnóstico del mismo estudiante.
+  - **Menú y panel.** Contador de pendientes junto a «Solicitudes de dispositivo» (`App\Support\Navegacion\Contadores`), y la tarjeta «Estudiantes sin teléfono» del Inicio enlaza a `/usuarios?rol=estudiante&telefono=sin`, un filtro nuevo de la lista.
+  - **Avisos de la bandeja de Soporte.** Evento nuevo `device_request.pending`: cuando un estudiante pide el cambio, avisa a quien tiene `dispositivos.gestionar` (`DispositivoCambioSolicitado`), que es la entrada «Aviso o contador del menú» del Layout del rol. Al resolver, el cierre se avisa al **resto** del equipo con `device_request.resolved` (`DispositivoCambioResuelto`), nunca a quien la resolvió; el estudiante sigue recibiendo el suyo. Criterio nuevo en [[RF27]] y [[Flujo Registro y cambio de dispositivo]] actualizado.
+- **CP cubiertos:** CP-RF27-06, CP-RF27-07 y CP-RF20-13, nuevos (`pasa`, `pasa` y `automatizado`), más pruebas de regresión del menú, del perfil y de la lista de usuarios.
+- **Decisiones (usuario, 25/10/2026):**
+  - El motivo del rechazo se **persiste** en `device_change_requests.resolution_note` (migración nueva y [[Modelo entidad-relación]] actualizado), en vez de leerlo de la auditoría: así funciona también en SQLite.
+  - El detalle de «Estudiantes sin teléfono» es un **filtro en `/usuarios`**, no una vista nueva; cuenta lo mismo que la tarjeta (estudiantes con carrera activa sin teléfono activo).
+  - Si a un rol no le corresponde ningún aviso configurable, la pestaña **Notificaciones se oculta**; entrando por URL se explica con un estado vacío. Hoy es el caso del **Administrador**: ningún evento lo tiene como audiencia.
+  - A Soporte **sí** se le avisa de la bandeja de dispositivos: al llegar la solicitud y al cierre que haga otra persona del equipo. Los destinatarios se buscan por el permiso `dispositivos.gestionar`, no por el rol, para que sirva igual si el permiso se concede a alguien más.
+- **Pendiente:** sigue sin implementarse «Dispositivos de un estudiante → Revocar con motivo» del Layout del rol. Queda por registrar el `OP#` de esta retroalimentación.
+
+### 2026-10-25 · RF04 · Carné y correo desde la parte antes de la @, y aviso de relevo
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#385, sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** el carné del estudiante sale del correo institucional (`AsignacionService::carneDeCorreo()`: `ll22017@ues.edu.sv` → `ll22017`), al dar el rol Estudiante y en la carga masiva. Al crear una cuenta se escribe solo la parte antes de la @ y el formulario agrega `@ues.edu.sv`. Antes de dar una jefatura o una coordinación que ya tiene titular, el formulario avisa a quién se reemplazará (pasos 2 y 3).
+- **CP cubiertos:** CP-RF04-02, 03 y 12 (pruebas nuevas y ajustadas).
+- **Decisiones (usuario, 25/10/2026):**
+  - El carné se guarda en minúsculas, igual que el correo; los ya guardados en mayúsculas no se tocan y la unicidad no distingue mayúsculas.
+  - Solo se escribe a mano si el correo no da un carné válido (más de 20 caracteres). Un carné distinto del correo se rechaza; en la carga masiva la columna `carnet` es opcional.
+  - Un correo de otro dominio pegado en el alta no se recorta: se rechaza.
+- **Pendiente:** nada.
+
+### 2026-10-25 · RF21 · Asistencia virtual con el reporte de Meet (entrega 1 de 2)
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP#453, sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno
+- **Hecho:** el docente programa la clase virtual (tema, inicio, duración y enlace de Meet a mano), sube el reporte de Meet en CSV o `.xlsx`, revisa la vista previa (Presentes, Ausentes y Sin asociar), asigna o descarta las filas sin asociar y confirma. Se crea la sesión de asistencia virtual cerrada y los registros con `method = meet` y `meet_percent`. `ReporteMeetService`, `App\Support\HojaCalculo`, el componente `ClasesVirtuales` en la pestaña Asistencia de la sección y la auditoría de `video_sessions` y `meet_reports` (`11_audit_meet.sql`).
+- **CP cubiertos:** CP-RF21-02 a 08 (`automatizado`).
+- **Decisiones (usuario, 24/10/2026):**
+  - RF21 va en dos entregas: esta, y Calendar con el OAuth del docente (CP-RF21-01, pestaña 52 de Mi perfil) cuando TI agregue el scope `calendar.events`.
+  - Lector propio de `.xlsx` sin dependencias ([[ADR-048 Lector propio de hojas para el reporte de Meet]], **pendiente**: se aparta de [[ADR-016 Paquetes]]).
+  - Columnas del reporte con alias en español e inglés, y la fecha de la primera hora de entrada (o de los metadatos) debe ser el día de la clase. Se ajustan cuando haya un reporte real.
+  - El estado de la clase (programada, en curso, finalizada) se calcula por la hora; el reporte solo se acepta en una clase finalizada.
+  - Un reporte nuevo reemplaza al vigente y recalcula a todos, salvo los registros `justified`; las correcciones manuales previas se sobrescriben y quedan en la auditoría. Para confirmar no deben quedar filas sin asociar.
+  - Una duración numérica menor que 1 es fracción de día de Excel; desde 1, minutos.
+- **Pendiente:** entrega 2 (Calendar, CP-RF21-01), recordatorio de sesiones sin reporte en el panel (RF24), cambio de modalidad → método (CP-RF32-02), probar los triggers nuevos en PostgreSQL (CI) y confirmar con TI el reporte de asistencia de Meet.
+
 ### 2026-10-24 · RF22, RF25, RF18, RF33 · Alertas de inasistencia, reportes por correo, avance por unidad y período
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** sin actualizar: faltan `OP_URL` y `OP_TOKEN` en el entorno

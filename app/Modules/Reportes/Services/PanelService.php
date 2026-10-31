@@ -16,6 +16,9 @@ use Illuminate\Support\Facades\DB;
  */
 class PanelService
 {
+    /** Filas que muestra una lista del panel antes de mandar a la pantalla completa. */
+    private const FILAS_PANEL = 6;
+
     public function __construct(private Alcance $alcance) {}
 
     /**
@@ -278,6 +281,17 @@ class PanelService
                 ->groupBy('result')->selectRaw('result, count(*) as total')->pluck('total', 'result')->map(fn ($n) => (int) $n)->all(),
             'sinTelefono' => DB::table('student_careers')->where('status', 'active')
                 ->whereNotIn('student_id', DB::table('student_devices')->where('status', 'active')->select('student_id'))->count(),
+            'pendientes' => DB::table('device_change_requests as r')->join('users as u', 'u.id', '=', 'r.student_id')
+                ->leftJoin('student_profiles as p', 'p.user_id', '=', 'u.id')
+                ->where('r.status', 'pending')->orderBy('r.created_at')
+                ->limit(self::FILAS_PANEL)->get(['r.id', 'r.created_at', 'r.reason', 'u.first_name', 'u.last_name', 'p.student_code']),
+            'ultimosRechazos' => DB::table('attendance_scan_attempts as a')->join('users as u', 'u.id', '=', 'a.student_id')
+                ->leftJoin('student_profiles as p', 'p.user_id', '=', 'u.id')
+                ->leftJoin('attendance_sessions as s', 's.id', '=', 'a.session_id')
+                ->leftJoin('sections as se', 'se.id', '=', 's.section_id')
+                ->leftJoin('subjects as su', 'su.id', '=', 'se.subject_id')
+                ->where('a.result', '!=', 'ok')->orderByDesc('a.occurred_at')
+                ->limit(self::FILAS_PANEL)->get(['a.id', 'a.occurred_at', 'a.result', 'u.first_name', 'u.last_name', 'p.student_code', 'su.code as asignatura']),
         ];
     }
 

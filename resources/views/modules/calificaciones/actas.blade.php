@@ -16,7 +16,7 @@
                     <td class="text-right whitespace-nowrap">
                         @if ($a->status === 'published')
                             <x-ui.button tamano="sm" variante="peligro" wire:click="confirmarDevolucion({{ $a->section_id }})">{{ __('Devolver') }}</x-ui.button>
-                            <x-ui.button tamano="sm" wire:click="validar({{ $a->section_id }})">{{ __('Validar') }}</x-ui.button>
+                            <x-ui.button tamano="sm" variante="fantasma" wire:click="validar({{ $a->section_id }})" wire:confirm="{{ __('¿Validar el acta de :s? Pasa a la jefatura y el docente ya no puede cambiarla.', ['s' => $a->code.' · '.$a->grupo]) }}">{{ __('Validar') }}</x-ui.button>
                         @elseif ($a->status === 'validated')
                             <x-ui.button tamano="sm" variante="peligro" wire:click="confirmarDevolucion({{ $a->section_id }})">{{ __('Devolver') }}</x-ui.button>
                         @elseif ($a->status === 'returned')<span class="text-xs text-texto-suave">{{ $a->return_reason }}</span>@endif

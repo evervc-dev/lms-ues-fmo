@@ -10,6 +10,11 @@
 | muestra una sola vez, en el primero. Las rutas que aún no existen se
 | muestran deshabilitadas («Pronto»).
 |
+| «contador» es la clave de App\Support\Navegacion\Contadores con la que se
+| calcula el número de pendientes que acompaña a la opción. «secundaria» la
+| dibuja con sangría bajo la opción anterior, de la que es una acción, y
+| «externa» la abre con una carga normal, sin wire:navigate.
+|
 */
 
 return [
@@ -27,6 +32,7 @@ return [
             'rol' => 'estudiante',
             'opciones' => [
                 ['clave' => 'escanear-qr', 'etiqueta' => 'Escanear QR', 'ruta' => 'asistencia.escanear', 'permiso' => 'asistencia.marcar', 'icono' => 'qr-code'],
+                ['clave' => 'inscripcion', 'etiqueta' => 'Inscripción de materias', 'ruta' => 'inscripcion', 'permiso' => 'matricula.automatricular', 'icono' => 'user-plus'],
                 ['clave' => 'mis-materias', 'etiqueta' => 'Mis materias', 'ruta' => 'materias', 'permiso' => 'contenidos.ver', 'icono' => 'book-open'],
                 ['clave' => 'mis-notas', 'etiqueta' => 'Mis notas', 'ruta' => 'mis-notas', 'permiso' => 'calificaciones.ver', 'icono' => 'chart-bar'],
                 ['clave' => 'mi-asistencia', 'etiqueta' => 'Mi asistencia', 'ruta' => 'mi-asistencia', 'permiso' => 'asistencia.ver', 'icono' => 'clipboard-document-check'],
@@ -60,6 +66,8 @@ return [
             'opciones' => [
                 ['clave' => 'carreras', 'etiqueta' => 'Carreras', 'ruta' => 'carreras', 'permiso' => 'carreras.ver', 'icono' => 'academic-cap'],
                 ['clave' => 'secciones-del-departamento', 'etiqueta' => 'Secciones del departamento', 'ruta' => 'secciones', 'parametros' => ['ambito' => 'departamento'], 'permiso' => 'matricula.gestionar', 'icono' => 'building-library'],
+                ['clave' => 'claves-matricula', 'etiqueta' => 'Claves de matrícula', 'ruta' => 'matricula.claves', 'permiso' => 'matricula.claves.gestionar', 'icono' => 'user-plus'],
+                ['clave' => 'plazos-matricula', 'etiqueta' => 'Plazos de matrícula', 'ruta' => 'matricula.plazos', 'permiso' => 'matricula.plazo.gestionar', 'icono' => 'calendar-days'],
                 ['clave' => 'cierre', 'etiqueta' => 'Cierre del período', 'ruta' => 'cierre', 'permiso' => 'cierre.autorizar', 'icono' => 'lock-closed'],
                 ['clave' => 'desempeno-docente', 'etiqueta' => 'Desempeño docente', 'ruta' => 'desempeno-docente', 'permiso' => 'desempeno-docente.ver', 'icono' => 'chart-pie'],
             ],
@@ -69,7 +77,7 @@ return [
             'rol' => 'administrador',
             'opciones' => [
                 ['clave' => 'usuarios', 'etiqueta' => 'Usuarios', 'ruta' => 'usuarios', 'permiso' => 'usuarios.gestionar', 'icono' => 'users'],
-                ['clave' => 'importar-estudiantes', 'etiqueta' => 'Importar estudiantes', 'ruta' => 'usuarios.importar', 'permiso' => 'usuarios.importar', 'icono' => 'arrow-up-tray'],
+                ['clave' => 'importar-estudiantes', 'etiqueta' => 'Importar estudiantes', 'ruta' => 'usuarios.importar', 'permiso' => 'usuarios.importar', 'icono' => 'arrow-up-tray', 'secundaria' => true],
                 ['clave' => 'roles', 'etiqueta' => 'Roles y permisos', 'ruta' => 'roles', 'permiso' => 'roles.gestionar', 'icono' => 'shield-check'],
                 ['clave' => 'periodos', 'etiqueta' => 'Períodos', 'ruta' => 'periodos', 'permiso' => 'periodos.gestionar', 'icono' => 'calendar-days'],
                 ['clave' => 'catalogo', 'etiqueta' => 'Catálogo', 'ruta' => 'catalogo', 'permiso' => 'asignaturas.gestionar', 'icono' => 'squares-2x2'],
@@ -78,17 +86,17 @@ return [
                 ['clave' => 'areas-asistencia', 'etiqueta' => 'Áreas de asistencia', 'ruta' => 'areas-asistencia', 'permiso' => 'areas-asistencia.gestionar', 'icono' => 'map-pin'],
                 ['clave' => 'clases-canceladas', 'etiqueta' => 'Clases canceladas', 'ruta' => 'clases-canceladas', 'permiso' => 'clases.cancelar', 'icono' => 'x-circle'],
                 ['clave' => 'integraciones', 'etiqueta' => 'Integraciones', 'ruta' => 'integraciones', 'permiso' => 'integraciones.gestionar', 'icono' => 'puzzle-piece'],
-                ['clave' => 'colas', 'etiqueta' => 'Colas', 'ruta' => 'horizon.index', 'permiso' => 'horizon.ver', 'icono' => 'queue-list'],
+                ['clave' => 'colas', 'etiqueta' => 'Monitoreo técnico', 'ruta' => 'horizon.index', 'permiso' => 'horizon.ver', 'icono' => 'queue-list', 'externa' => true],
             ],
         ],
         [
             'titulo' => 'Soporte',
             'rol' => 'soporte_tecnico',
             'opciones' => [
-                ['clave' => 'solicitudes-de-dispositivo', 'etiqueta' => 'Solicitudes de dispositivo', 'ruta' => 'dispositivos', 'permiso' => 'dispositivos.gestionar', 'icono' => 'device-phone-mobile'],
+                ['clave' => 'solicitudes-de-dispositivo', 'etiqueta' => 'Solicitudes de dispositivo', 'ruta' => 'dispositivos', 'permiso' => 'dispositivos.gestionar', 'icono' => 'device-phone-mobile', 'contador' => 'dispositivos-pendientes'],
                 ['clave' => 'diagnostico-de-asistencia', 'etiqueta' => 'Diagnóstico de asistencia', 'ruta' => 'asistencia.diagnostico', 'permiso' => 'asistencia.diagnostico.ver', 'icono' => 'signal'],
-                ['clave' => 'usuarios', 'etiqueta' => 'Usuarios (consulta)', 'ruta' => 'usuarios', 'permiso' => 'usuarios.ver', 'icono' => 'users'],
-                ['clave' => 'importar-estudiantes', 'etiqueta' => 'Importar estudiantes', 'ruta' => 'usuarios.importar', 'permiso' => 'usuarios.importar', 'icono' => 'arrow-up-tray'],
+                ['clave' => 'usuarios', 'etiqueta' => 'Usuarios', 'ruta' => 'usuarios', 'permiso' => 'usuarios.ver', 'icono' => 'users'],
+                ['clave' => 'importar-estudiantes', 'etiqueta' => 'Importar estudiantes', 'ruta' => 'usuarios.importar', 'permiso' => 'usuarios.importar', 'icono' => 'arrow-up-tray', 'secundaria' => true],
             ],
         ],
         [

@@ -37,6 +37,11 @@
 
             @if ($actual = $this->actual)
                 <x-ui.card :titulo="$actual->first_name.' '.$actual->last_name" :descripcion="$actual->institutional_email.($actual->student_code ? ' · '.$actual->student_code : '')">
+                    @can('asistencia.diagnostico.ver')
+                        <x-slot:acciones>
+                            <x-ui.button tamano="sm" variante="secundario" icono="signal" :href="route('asistencia.diagnostico', ['buscar' => $actual->student_code ?: $actual->institutional_email])">{{ __('Ver su diagnóstico') }}</x-ui.button>
+                        </x-slot:acciones>
+                    @endcan
                     <div class="flex flex-col gap-4 text-sm">
                         <div>
                             <p class="text-texto-suave">{{ __('Motivo') }}</p>
@@ -60,14 +65,21 @@
                         </div>
 
                         @if ($actual->status === 'pending')
-                            <x-ui.field :etiqueta="__('Motivo del rechazo (solo si rechaza)')" para="motivoRechazo" error="motivoRechazo">
+                            <x-ui.field :etiqueta="__('Motivo del rechazo')" para="motivoRechazo" error="motivoRechazo" requerido
+                                :ayuda="__('Obligatorio para rechazar; el estudiante lo recibe en su aviso. Si aprueba, deje el campo vacío.')">
                                 <x-ui.textarea id="motivoRechazo" wire:model="motivoRechazo" rows="2" />
                             </x-ui.field>
                             <div class="flex flex-wrap justify-end gap-2">
-                                <x-ui.button variante="peligro" wire:click="rechazar">{{ __('Rechazar') }}</x-ui.button>
+                                <x-ui.button variante="peligro" wire:click="rechazar" wire:confirm="{{ __('Se rechazará la solicitud y el estudiante recibirá el motivo. ¿Continuar?') }}">{{ __('Rechazar') }}</x-ui.button>
                                 <x-ui.button icono="check-circle" wire:click="aprobar" wire:confirm="{{ __('Se revocará el teléfono actual del estudiante. ¿Continuar?') }}">{{ __('Aprobar') }}</x-ui.button>
                             </div>
                         @else
+                            @if ($actual->status === 'rejected' && $actual->resolution_note)
+                                <div>
+                                    <p class="text-texto-suave">{{ __('Motivo del rechazo') }}</p>
+                                    <p class="mt-1 text-texto">{{ $actual->resolution_note }}</p>
+                                </div>
+                            @endif
                             <p class="text-texto-suave">{{ __('Resuelta por :quien el :fecha.', ['quien' => $actual->resuelta_por, 'fecha' => \Illuminate\Support\Carbon::parse($actual->resolved_at)->format('d/m/Y H:i')]) }}</p>
                         @endif
                     </div>

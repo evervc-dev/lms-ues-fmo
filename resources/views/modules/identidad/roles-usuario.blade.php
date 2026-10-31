@@ -17,6 +17,8 @@
                     @if (count($rolesAsignables) < count($rolesDisponibles))
                         <p class="mb-2 text-xs text-texto-suave">{{ __('Solo puede cambiar los roles que tiene habilitados; los demás se muestran sin edición.') }}</p>
                     @endif
+                    {{-- ADR-053: el alcance de sus secciones y el de sus matrículas no pueden recaer en la misma persona. --}}
+                    <p class="mb-2 text-xs text-texto-suave">{{ __('El rol Estudiante no se combina con el de Docente ni con el de Soporte Técnico.') }}</p>
                     <div class="grid gap-2 sm:grid-cols-2">
                         @foreach ($rolesDisponibles as $opcion)
                             <label class="flex items-center gap-2 text-sm" wire:key="rol-{{ $opcion }}">
@@ -82,6 +84,10 @@
                         </div>
                     @endforeach
                 </dl>
+                @php($relevos = $this->relevos)
+                @foreach (array_intersect(array_keys($relevos), $marcados) as $rolRelevo)
+                    <div class="mt-4">@include('modules.identidad.partials.relevo', ['rol' => $rolRelevo, 'titular' => $relevos[$rolRelevo]])</div>
+                @endforeach
 
                 <x-ui.alert class="mt-4" tipo="aviso">{{ __('Los roles que usted no puede asignar no se tocan y conservan su asignación.') }}</x-ui.alert>
             </x-ui.card>

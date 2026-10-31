@@ -6,6 +6,7 @@ use App\Modules\Identidad\Livewire\ImportarUsuarios;
 use App\Modules\Identidad\Livewire\Integraciones;
 use App\Modules\Identidad\Livewire\LoteImportacion;
 use App\Modules\Identidad\Livewire\Perfil;
+use App\Modules\Identidad\Livewire\PerfilPersona;
 use App\Modules\Identidad\Livewire\RolesPermisos;
 use App\Modules\Identidad\Livewire\RolesUsuario;
 use App\Modules\Identidad\Livewire\SolicitudesDispositivo;
@@ -68,6 +69,8 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/usuarios', Usuarios::class)->middleware('permission:usuarios.ver')->name('usuarios');
     Route::livewire('/usuarios/{usuario}/roles', RolesUsuario::class)->middleware('permission:usuarios.ver')->whereNumber('usuario')->name('usuarios.roles');
     Route::livewire('/usuarios/{usuario}', UsuarioDetalle::class)->middleware('permission:usuarios.ver')->whereNumber('usuario')->name('usuarios.show');
+    // RF36 (ADR-056): perfil de otra persona según el vínculo; el alcance lo aplica PerfilContextualService.
+    Route::livewire('/personas/{usuario}', PerfilPersona::class)->middleware('permission:perfiles.ver')->whereNumber('usuario')->name('personas.show');
     Route::livewire('/perfil', Perfil::class)->defaults('pestana', 'datos')->name('perfil');
     Route::livewire('/perfil/dispositivo', Perfil::class)->defaults('pestana', 'dispositivo')->middleware('permission:dispositivo.registrar')->name('perfil.dispositivo');
     Route::livewire('/perfil/notificaciones', Perfil::class)->defaults('pestana', 'notificaciones')->middleware('permission:notificaciones.preferencias')->name('perfil.notificaciones');

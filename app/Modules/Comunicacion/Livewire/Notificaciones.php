@@ -33,6 +33,20 @@ class Notificaciones extends Component
         $this->dispatch('avisos-actualizados');
     }
 
+    /**
+     * Abrir un aviso lo marca leído y lleva a la pantalla del evento. Si ese aviso no tiene pantalla, se queda
+     * aquí: su texto ya trae el detalle.
+     */
+    public function abrir(string $id, NotificacionService $notificaciones): void
+    {
+        $url = $notificaciones->abrir(auth()->user(), $id);
+        $this->dispatch('avisos-actualizados');
+
+        if ($url !== null) {
+            $this->redirect($url, navigate: str_starts_with($url, url('/')));
+        }
+    }
+
     public function marcarTodas(NotificacionService $notificaciones): void
     {
         $n = $notificaciones->marcarTodas(auth()->user());

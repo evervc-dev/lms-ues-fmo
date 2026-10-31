@@ -4,7 +4,9 @@ namespace App\Modules\Identidad\Services;
 
 use App\Models\User;
 use App\Support\Alcance;
+use App\Support\Busqueda;
 use App\Support\DbContext;
+use App\Support\Nombre;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,25 +25,45 @@ class UsuarioService
     /** Filtro de la lista: cuentas sin ningún rol, p. ej. las de un autorregistro (ADR-038). */
     public const SIN_ROL = 'sin_rol';
 
-    public function __construct(private Alcance $alcance, private AsignacionService $asignaciones, private JerarquiaService $jerarquia) {}
+    public function __construct(private Alcance $alcance, private AsignacionService $asignaciones, private JerarquiaService $jerarquia, private PerfilContextualService $perfiles) {}
 
     /**
-     * @param  array{buscar?: string, rol?: string, estado?: string}  $filtros
+     * El filtro «telefono» mira el teléfono de asistencia de los estudiantes con carrera activa (RF27): es el
+     * detalle de la tarjeta «Estudiantes sin teléfono» del panel de Soporte, así que cuenta lo mismo que ella.
+     *
+     * @param  array{buscar?: string, rol?: string, estado?: string, telefono?: string}  $filtros
      */
     public function listar(User $actor, array $filtros, int $porPagina = 20): LengthAwarePaginator
     {
         $alcance = $this->alcance->exigir($actor, 'usuarios.ver');
-        $buscar = mb_strtolower(trim($filtros['buscar'] ?? ''));
+        $buscar = trim($filtros['buscar'] ?? '');
+        $correo = mb_strtolower($buscar);
+        $telefono = $filtros['telefono'] ?? '';
 
         return User::query()->with('roles')
-            ->when($alcance !== 'G', fn ($q) => $this->soloPersonal($q, $actor, $buscar))
-            ->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(institutional_email) like ?', ["%{$buscar}%"])
-                ->orWhereRaw("lower(first_name || ' ' || last_name) like ?", ["%{$buscar}%"])))
+            ->when($alcance !== 'G', fn ($q) => $this->soloPersonal($q, $actor, $correo))
+            ->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw("lower(institutional_email) like ? escape '\'", [Busqueda::fragmento($buscar)])
+                ->orWhere(Busqueda::porNombre($buscar, ['first_name', 'last_name']))))
             ->when($filtros['rol'] ?? null, fn ($q, $rol) => $rol === self::SIN_ROL ? $q->doesntHave('roles') : $q->role($rol))
             ->when(($filtros['estado'] ?? '') === 'activos', fn ($q) => $q->where('is_active', true))
             ->when(($filtros['estado'] ?? '') === 'inactivos', fn ($q) => $q->where('is_active', false))
+            ->when(in_array($telefono, ['sin', 'con'], true), fn ($q) => $this->porTelefono($q, $telefono))
             ->orderBy('last_name')->orderBy('first_name')
             ->paginate($porPagina);
+    }
+
+    /**
+     * Estudiantes con carrera activa que tienen («con») o no tienen («sin») teléfono de asistencia activo.
+     *
+     * @param  Builder<User>  $consulta
+     * @return Builder<User>
+     */
+    private function porTelefono(Builder $consulta, string $filtro): Builder
+    {
+        $activos = DB::table('student_devices')->where('status', 'active')->select('student_id');
+
+        return $consulta->whereIn('id', DB::table('student_careers')->where('status', 'active')->select('student_id'))
+            ->when($filtro === 'sin', fn ($q) => $q->whereNotIn('id', $activos), fn ($q) => $q->whereIn('id', $activos));
     }
 
     /**
@@ -98,7 +120,26 @@ class UsuarioService
             'accesos' => $global ? DB::table('login_history')->where('user_id', $usuarioId)->orderByDesc('occurred_at')->limit(10)
                 ->get(['occurred_at', 'ip_address', 'result', 'failure_reason']) : collect(),
             'verAccesos' => $global,
+            // RF36 (CP-RF36-08): carreras y ciclo de las materias del docente; año de ingreso y materias del estudiante.
+            'perfil' => $this->perfiles->bloques($usuarioId, $usuario->roles->pluck('name')->all(), true),
         ];
+    }
+
+    /**
+     * El correo es institucional y nadie lo usa todavía (sin distinguir mayúsculas). La usa crear() y el
+     * formulario de alta, para avisarlo en el primer paso y no recién al confirmar.
+     *
+     * @throws ValidationException
+     */
+    public function exigirCorreoDisponible(string $correo): void
+    {
+        $correo = mb_strtolower(trim($correo));
+        if (! str_ends_with($correo, '@ues.edu.sv')) {
+            throw ValidationException::withMessages(['correo' => __('Solo se aceptan correos institucionales @ues.edu.sv.')]);
+        }
+        if (User::query()->whereRaw('lower(institutional_email) = ?', [$correo])->exists()) {
+            throw ValidationException::withMessages(['correo' => __('Ya existe un usuario con ese correo.')]);
+        }
     }
 
     /**
@@ -115,23 +156,21 @@ class UsuarioService
         $rol = $datos['rol'];
         $asignacion = $datos['asignacion'] ?? [];
 
-        if (! str_ends_with($correo, '@ues.edu.sv')) {
-            throw ValidationException::withMessages(['correo' => __('Solo se aceptan correos institucionales @ues.edu.sv.')]);
-        }
-        if (User::query()->whereRaw('lower(institutional_email) = ?', [$correo])->exists()) {
-            throw ValidationException::withMessages(['correo' => __('Ya existe un usuario con ese correo.')]);
-        }
+        $this->exigirCorreoDisponible($correo);
+        $this->exigirFormatoNombre($datos['nombres'], $datos['apellidos']);
         if (! in_array($rol, RolService::ROLES, true)) {
             throw ValidationException::withMessages(['rol' => __('El rol elegido no existe.')]);
         }
         $this->jerarquia->exigirCrear($actor, $rol);
+        // ADR-053: la cuenta nace con un solo rol, pero el camino de asignación es el mismo para todos.
+        $this->jerarquia->exigirRolesCompatibles([$rol], 'rol');
         if (in_array($rol, AsignacionService::ROLES_CON_ASIGNACION, true) && ($asignacion === [] || ! $this->asignaciones->datosCompletos($rol, $asignacion))) {
             throw ValidationException::withMessages(['asignacion' => __('El rol :rol requiere su asignación.', ['rol' => __('roles.'.$rol)])]);
         }
 
         return DbContext::run(function () use ($actor, $correo, $datos, $rol, $asignacion) {
             $usuario = User::query()->create([
-                'institutional_email' => $correo, 'first_name' => trim($datos['nombres']), 'last_name' => trim($datos['apellidos']), 'is_active' => true,
+                'institutional_email' => $correo, 'first_name' => Nombre::normalizar($datos['nombres']), 'last_name' => Nombre::normalizar($datos['apellidos']), 'is_active' => true,
             ]);
             $usuario->assignRole($rol);
             $this->escribirAsignacion($actor, $usuario->id, $rol, $asignacion, 'asignacion');
@@ -161,10 +200,24 @@ class UsuarioService
         if ($errores !== []) {
             throw ValidationException::withMessages($errores);
         }
+        $this->exigirFormatoNombre($nombres, $apellidos);
 
         DbContext::run(fn () => User::query()->whereKey($usuarioId)->update([
-            'first_name' => $nombres, 'last_name' => $apellidos,
+            'first_name' => Nombre::normalizar($nombres), 'last_name' => Nombre::normalizar($apellidos),
         ]), 'user.updated');
+    }
+
+    /**
+     * Nombres y apellidos con el formato de ADR-060: como mucho 60 caracteres y ninguna palabra de más de 25 letras.
+     *
+     * @throws ValidationException
+     */
+    private function exigirFormatoNombre(string $nombres, string $apellidos): void
+    {
+        $errores = array_filter(['nombres' => Nombre::error($nombres), 'apellidos' => Nombre::error($apellidos)]);
+        if ($errores !== []) {
+            throw ValidationException::withMessages($errores);
+        }
     }
 
     /**
@@ -196,7 +249,6 @@ class UsuarioService
         if ($usuario->is_emergency) {
             throw ValidationException::withMessages(['roles' => __('La cuenta de emergencia no admite cambios de roles.')]);
         }
-
         $actuales = $usuario->roles->pluck('name')->all();
         $quitados = array_values(array_diff($actuales, $roles));
         $nuevos = array_values(array_diff($roles, $actuales));
@@ -210,6 +262,9 @@ class UsuarioService
         foreach ([...$quitados, ...$nuevos] as $rol) {
             $this->jerarquia->exigirJurisdiccion($actor, $usuarioId, $rol);
         }
+        // ADR-053: Estudiante no convive con Docente ni con Soporte Técnico. Después de la autorización, para que
+        // quien no puede tocar la cuenta reciba 403 y no una pista sobre sus roles.
+        $this->jerarquia->exigirRolesCompatibles($roles);
 
         if (in_array('administrador', $quitados, true) && $this->esUltimoAdministrador($usuarioId)) {
             throw ValidationException::withMessages(['roles' => __('Es el último Administrador activo: asigne el rol a otra persona antes de quitárselo.')]);

@@ -33,7 +33,12 @@ class AsistenciaService
     /** Las que avisan al estudiante: preventiva y crítica. Bajo el mínimo solo se marca «en riesgo» (Flujo Alerta de inasistencias). */
     public const ALERTAS_CON_AVISO = ['attendance_85', 'attendance_78'];
 
-    public function __construct(private Alcance $alcance) {}
+    /** Vértices de un área por polígono (RF26): con menos no hay superficie; con más, el dibujo ya no es un aula ni un edificio. */
+    public const VERTICES_MIN = 3;
+
+    public const VERTICES_MAX = 50;
+
+    public function __construct(private Alcance $alcance, private GeocercaService $geocerca) {}
 
     /**
      * Expresión SQL del porcentaje de asistencia de un conjunto de registros. Los de un día cancelado no cuentan
@@ -497,7 +502,52 @@ class AsistenciaService
         if ($lat < -90 || $lat > 90 || $lng < -180 || $lng > 180 || $radio < 10 || $radio > 5000) {
             throw ValidationException::withMessages(['radio' => __('Revise las coordenadas y el radio (entre 10 y 5 000 m).')]);
         }
-        $fila = ['name' => $nombre, 'area_type' => 'circle', 'center_lat' => $lat, 'center_lng' => $lng, 'radius_m' => $radio, 'updated_at' => now()];
+        $this->escribirArea($id, ['name' => $nombre, 'area_type' => 'circle', 'center_lat' => $lat, 'center_lng' => $lng, 'radius_m' => $radio, 'polygon' => null]);
+    }
+
+    /**
+     * Área por polígono (RF26): de 3 a 50 vértices [[lat, lng], …] con coordenadas válidas y sin lados que se
+     * crucen. Guarda su centroide en center_lat y center_lng para la lista y el mapa; no lleva radio. El margen por
+     * la imprecisión del GPS va dentro del dibujo: el polígono no tiene otra columna donde guardarlo.
+     *
+     * @param  array<int, mixed>  $vertices
+     */
+    public function guardarPoligono(User $admin, ?int $id, string $nombre, array $vertices): void
+    {
+        $this->alcance->exigir($admin, 'areas-asistencia.gestionar');
+        // Un vértice que no son dos números queda en INF y lo rechaza la validación de rango.
+        $vertices = array_values(array_map(fn (mixed $v) => is_array($v) && is_numeric($v[0] ?? null) && is_numeric($v[1] ?? null)
+            ? [(float) $v[0], (float) $v[1]] : [INF, INF], $vertices));
+        if (count($vertices) > 1 && $vertices[0] === $vertices[count($vertices) - 1]) {
+            array_pop($vertices); // Un GeoJSON repite el primer vértice al final para cerrar el anillo.
+        }
+
+        if (count($vertices) < self::VERTICES_MIN || count($vertices) > self::VERTICES_MAX) {
+            throw ValidationException::withMessages(['vertices' => __('El polígono necesita entre :min y :max vértices; tiene :n.', ['min' => self::VERTICES_MIN, 'max' => self::VERTICES_MAX, 'n' => count($vertices)])]);
+        }
+        foreach ($vertices as [$lat, $lng]) {
+            if (! is_finite($lat) || ! is_finite($lng) || $lat < -90 || $lat > 90 || $lng < -180 || $lng > 180) {
+                throw ValidationException::withMessages(['vertices' => __('Hay un vértice con coordenadas fuera de rango.')]);
+            }
+        }
+        if ($this->geocerca->seCruza($vertices)) {
+            throw ValidationException::withMessages(['vertices' => __('Los lados del polígono se cruzan. Dibújelo siguiendo el contorno, sin volver sobre sus pasos.')]);
+        }
+
+        [$lat, $lng] = $this->geocerca->centroide($vertices);
+        $this->escribirArea($id, ['name' => $nombre, 'area_type' => 'polygon', 'center_lat' => round($lat, 7), 'center_lng' => round($lng, 7), 'radius_m' => null,
+            'polygon' => json_encode($vertices)]);
+    }
+
+    /**
+     * Crea o actualiza el área. Al cambiar de forma se vacían los campos de la otra, para que el CHECK de
+     * attendance_areas_shape se cumpla.
+     *
+     * @param  array<string, mixed>  $fila
+     */
+    private function escribirArea(?int $id, array $fila): void
+    {
+        $fila['updated_at'] = now();
         DbContext::run(fn () => $id ? DB::table('attendance_areas')->where('id', $id)->update($fila) : DB::table('attendance_areas')->insert($fila + ['is_active' => true, 'created_at' => now()]), 'attendance_area.saved');
     }
 

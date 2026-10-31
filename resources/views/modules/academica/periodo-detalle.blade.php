@@ -8,14 +8,18 @@
         :subtitulo="\Illuminate\Support\Carbon::parse($periodo->start_date)->format('d/m/Y').' – '.\Illuminate\Support\Carbon::parse($periodo->end_date)->format('d/m/Y')">
         <div class="mt-2"><x-ui.badge :color="['active' => 'verde', 'planned' => 'azul', 'closed' => 'gris'][$periodo->status]">{{ __($estados[$periodo->status]) }}</x-ui.badge></div>
         <x-slot:acciones>
+            <x-ui.exportar />
             @if ($periodo->status === 'planned' && $periodo->preparation_stage !== 'ready')
-                <x-ui.button variante="secundario" wire:click="avanzar">{{ __('Pasar a :etapa', ['etapa' => __($etapas[$orden[$actual + 1]])]) }}</x-ui.button>
+                <x-ui.button variante="secundario" wire:click="avanzar" wire:confirm="{{ __('¿Pasar el período a :etapa? La etapa no se devuelve desde aquí.', ['etapa' => __($etapas[$orden[$actual + 1]])]) }}">{{ __('Pasar a :etapa', ['etapa' => __($etapas[$orden[$actual + 1]])]) }}</x-ui.button>
             @endif
             @if ($periodo->status === 'planned' && $periodo->preparation_stage === 'ready')
                 <x-ui.button wire:click="activar" wire:confirm="{{ __('El período quedará en curso. ¿Continuar?') }}">{{ __('Poner en curso') }}</x-ui.button>
             @endif
             @if ($periodo->status === 'active')
                 <x-ui.button wire:click="cerrar" wire:confirm="{{ __('Se congelarán las notas finales y el período quedará cerrado. ¿Continuar?') }}">{{ __('Cerrar período') }}</x-ui.button>
+            @endif
+            @if ($periodo->status === 'closed')
+                <x-ui.button variante="secundario" x-on:click="$dispatch('abrir-modal', 'reabrir-periodo')">{{ __('Reabrir período') }}</x-ui.button>
             @endif
         </x-slot:acciones>
     </x-ui.encabezado>
@@ -67,4 +71,15 @@
             </ul>
         </x-ui.card>
     </div>
+
+    <x-ui.modal nombre="reabrir-periodo" :titulo="__('Reabrir período')">
+        <form wire:submit="reabrir" id="form-reabrir" class="flex flex-col gap-4">
+            <x-ui.field :etiqueta="__('Motivo de la reapertura')" para="motivoReapertura" error="motivo" requerido><x-ui.textarea id="motivoReapertura" wire:model="motivo" /></x-ui.field>
+            <p class="text-xs text-texto-suave">{{ __('El período volverá a estar en curso y se avisará a los Coordinadores. Las autorizaciones de cierre se conservan; al cerrarlo de nuevo se recalculan las notas finales.') }}</p>
+        </form>
+        <x-slot:pie>
+            <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'reabrir-periodo')">{{ __('Cancelar') }}</x-ui.button>
+            <x-ui.button type="submit" form="form-reabrir">{{ __('Reabrir período') }}</x-ui.button>
+        </x-slot:pie>
+    </x-ui.modal>
 </div>

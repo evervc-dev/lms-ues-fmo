@@ -14,7 +14,9 @@
     <x-ui.tabs :pestanas="$pestanas" :etiqueta="__('Secciones de mi perfil')" />
 
     @if ($pestana === 'datos')
-        <x-ui.card :titulo="__('Datos personales')" :descripcion="__('Son de solo lectura: el nombre viene de Google y los datos académicos, del registro de la UES. Si algo está mal, comuníquese con la coordinación de su carrera.')">
+        <x-ui.card :titulo="__('Datos personales')" :descripcion="$datos['estudiante']
+            ? __('Son de solo lectura: el nombre viene de Google y los datos académicos, del registro de la UES. Si algo está mal, comuníquese con la coordinación de su carrera.')
+            : __('Son de solo lectura: el nombre y la foto vienen de su cuenta institucional de Google. Si algo está mal, comuníquese con el Administrador de la plataforma.')">
             <dl class="grid gap-4 text-sm sm:grid-cols-2">
                 <div><dt class="text-texto-suave">{{ __('Nombre') }}</dt><dd class="font-medium">{{ $usuario->fullName() }}</dd></div>
                 <div><dt class="text-texto-suave">{{ __('Correo institucional') }}</dt><dd class="font-medium">{{ $usuario->institutional_email }}</dd></div>
@@ -85,19 +87,29 @@
             </x-slot:pie>
         </x-ui.modal>
     @elseif ($pestana === 'notificaciones')
-        <x-ui.card :titulo="__('Avisos por correo')" :descripcion="__('En la plataforma siempre verá todos los avisos. Aquí elige cuáles le llegan también a su correo institucional.')">
-            <ul class="divide-y divide-borde">
-                @foreach ($preferencias as $preferencia)
-                    <li wire:key="pref-{{ $preferencia->codigo }}" class="flex items-center justify-between gap-4 py-3">
-                        <span class="text-sm text-texto">{{ $preferencia->descripcion }}</span>
-                        <button type="button" role="switch" aria-checked="{{ $preferencia->correo ? 'true' : 'false' }}" wire:click="alternarCorreo('{{ $preferencia->codigo }}')"
-                            aria-label="{{ __('Correo para: :aviso', ['aviso' => $preferencia->descripcion]) }}"
-                            @class(['relative inline-flex h-6 w-11 shrink-0 rounded-full transition', 'bg-marca-600' => $preferencia->correo, 'bg-zinc-300' => ! $preferencia->correo])>
-                            <span @class(['absolute top-0.5 size-5 rounded-full bg-white shadow transition', 'left-5' => $preferencia->correo, 'left-0.5' => ! $preferencia->correo])></span>
-                        </button>
-                    </li>
-                @endforeach
-            </ul>
+        <x-ui.card :titulo="__('Avisos por correo')" :descripcion="__('En la plataforma siempre verá todos los avisos. Aquí elige cuáles le llegan también a su correo institucional; solo aparecen los que su rol puede recibir.')">
+            @if ($preferencias->isEmpty())
+                <x-ui.empty-state icono="bell" :titulo="__('No hay avisos por correo que configurar')">
+                    {{ __('Su rol no recibe avisos de los que se puedan apagar. Los avisos de la plataforma los seguirá viendo en la campana.') }}
+                </x-ui.empty-state>
+            @else
+                <ul class="divide-y divide-borde">
+                    @foreach ($preferencias as $preferencia)
+                        <li wire:key="pref-{{ $preferencia->codigo }}" class="flex items-center justify-between gap-4 py-3">
+                            <span class="text-sm text-texto">{{ $preferencia->descripcion }}</span>
+                            @if ($preferencia->obligatorio)
+                                <x-ui.badge color="gris">{{ __('Siempre por correo') }}</x-ui.badge>
+                            @else
+                                <button type="button" role="switch" aria-checked="{{ $preferencia->correo ? 'true' : 'false' }}" wire:click="alternarCorreo('{{ $preferencia->codigo }}')"
+                                    aria-label="{{ __('Correo para: :aviso', ['aviso' => $preferencia->descripcion]) }}"
+                                    @class(['relative inline-flex h-6 w-11 shrink-0 rounded-full transition', 'bg-marca-600' => $preferencia->correo, 'bg-zinc-300' => ! $preferencia->correo])>
+                                    <span @class(['absolute top-0.5 size-5 rounded-full bg-white shadow transition', 'left-5' => $preferencia->correo, 'left-0.5' => ! $preferencia->correo])></span>
+                                </button>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
         </x-ui.card>
     @elseif ($pestana === 'sesiones')
         <x-ui.card :titulo="__('Sesiones abiertas')" :descripcion="__('Su sesión se cierra sola tras 30 minutos sin actividad.')">

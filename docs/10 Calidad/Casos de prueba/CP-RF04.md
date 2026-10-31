@@ -4,8 +4,8 @@ rf: "[[RF04]]"
 nombre: Gestión de usuarios
 prioridad: Alta
 nivel: feature
-casos: 18
-estado: pasa
+casos: 23
+estado: automatizado
 ---
 
 # CP-RF04 · Gestión de usuarios
@@ -32,7 +32,14 @@ Casos derivados de los criterios de aceptación de [[RF04]]. Nivel: **feature**.
 | CP-RF04-18 | **Dado** una cuenta sin roles (p. ej. un autorregistro), **cuando** Soporte le corrige los datos y le da el rol Estudiante con su carrera, **entonces** se aplica; no puede darle Coordinador. La lista de Usuarios filtra «Sin rol» y el resumen cuenta esas cuentas ([[ADR-038 Autorregistro sin rol]]). | pasa |
 | CP-RF04-17 | **Dado** un Jefe, **cuando** da Docente (perfil en su departamento) y Coordinador (carrera de su departamento) a un usuario existente, **entonces** se aplica; fuera de su departamento, al crear cuentas, editar datos, dar otros roles o desactivar recibe 403. Ve solo su personal (más la cuenta cuyo correo escribe completo) y no ve accesos ni dispositivo. | pasa |
 | CP-RF04-14 | **Dado** PostgreSQL, **cuando** cambia un perfil docente o de estudiante, una carrera del estudiante, una coordinación o una jefatura, **entonces** queda en `audit_logs` ([[ADR-036 Auditoría de asignaciones académicas]]). | pasa |
+| CP-RF04-19 | **Dado** la lista de Usuarios con búsqueda, rol, estado y teléfono puestos, **cuando** se pulsa «Limpiar filtros», **entonces** se quitan los cuatro de una vez y el botón desaparece. | pasa |
+| CP-RF04-20 | **Dado** la pantalla de importación, **cuando** se descarga la plantilla, **entonces** trae los encabezados en orden y una fila de ejemplo con una carrera y un plan del alcance de quien la descarga, que la vista previa acepta sin errores. | pasa |
+| CP-RF04-21 | **Dado** un libro de Excel (`.xlsx`) con las columnas de la plantilla, **cuando** se sube sin convertirlo a CSV, **entonces** la vista previa lo lee y la importación crea las cuentas ([[ADR-048 Lector propio de hojas para el reporte de Meet]]). | pasa |
+| CP-RF04-22 | **Dado** una cuenta con el rol Estudiante, **cuando** se le intenta asignar Docente o Soporte Técnico, **entonces** se rechaza nombrando el choque; los demás roles sí coexisten y las cuentas que ya tienen la combinación no se tocan ([[ADR-053 Roles incompatibles con el de Estudiante]]). | pendiente |
+| CP-RF04-23 | **Dado** un nombre o apellido con una palabra de más de 25 letras o más de 60 caracteres, **cuando** se crea, se edita o se importa la cuenta, **entonces** se rechaza diciendo qué corregir; los demás se guardan como nombre propio ([[ADR-060 Formato de los nombres de usuario]]). | automatizado |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF04-01 …')`.
+>
+> **27/10/2026:** la guardia «no se desactiva al último Administrador activo» se verifica en `tests/Feature/Identidad/UsuariosTest.php` bajo CP-RF04-05, que es el caso más cercano; antes llevaba por error el ID CP-RF03-03. **Pendiente de decidir:** si merece un caso propio, porque CP-RF04-05 habla de los efectos de la desactivación y CP-RF04-08 solo cubre la mitad de los roles.
 >
 > **13/10/2026:** los 14 casos están automatizados en `tests/Feature/Identidad/` y pasan en SQLite y en PostgreSQL 17. CP-RF04-06 y CP-RF04-14 solo corren en PostgreSQL. CP-RF04-05 prueba «no puede entrar» con el acceso de desarrollo, porque el inicio con Google ([[RF01]]) aún no existe.

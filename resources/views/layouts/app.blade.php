@@ -163,6 +163,70 @@
             </main>
         </div>
 
+        @if ($sinDispositivo && ! request()->routeIs('perfil.dispositivo'))
+            <div
+                x-data="{
+                    abierto: ! sessionStorage.getItem('alerta_dispositivo_descartada'),
+                    descartar() {
+                        sessionStorage.setItem('alerta_dispositivo_descartada', '1');
+                        this.abierto = false;
+                    }
+                }"
+                x-show="abierto"
+                x-cloak
+                class="fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="modal-alerta-dispositivo-titulo"
+                x-on:keydown.escape.window="descartar()"
+            >
+                <div x-show="abierto" x-transition.opacity class="fixed inset-0 bg-zinc-900/50" x-on:click="descartar()"></div>
+
+                <div
+                    x-show="abierto"
+                    x-transition
+                    x-trap.noscroll="abierto"
+                    class="relative flex max-h-[90vh] w-full max-w-md flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl"
+                >
+                    <header class="flex items-center justify-between gap-4 border-b border-zinc-100 px-5 py-4">
+                        <div class="flex items-center gap-2.5">
+                            <span class="grid size-9 place-items-center rounded-lg bg-amber-50 text-amber-600">
+                                <x-ui.icon name="device-phone-mobile" class="size-5" />
+                            </span>
+                            <h2 id="modal-alerta-dispositivo-titulo" class="text-base font-semibold text-zinc-900">
+                                {{ __('Registre su dispositivo de asistencia') }}
+                            </h2>
+                        </div>
+                        <button type="button" x-on:click="descartar()" class="rounded-md p-1 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700" aria-label="{{ __('Cerrar') }}">
+                            <x-ui.icon name="x-mark" />
+                        </button>
+                    </header>
+
+                    <div class="space-y-3 px-5 py-4 text-sm text-zinc-600">
+                        <p>
+                            {{ __('Aún no tiene un dispositivo móvil de confianza registrado en su cuenta.') }}
+                        </p>
+                        <p>
+                            {{ __('Para registrar su asistencia a clases presenciales mediante código QR, es indispensable vincular su teléfono móvil personal.') }}
+                        </p>
+                        <div class="rounded-lg bg-amber-50/70 p-3 text-xs text-amber-900">
+                            <p class="font-medium text-amber-950">{{ __('Importante') }}</p>
+                            <p class="mt-0.5">{{ __('Solo puede tener un único dispositivo activo a la vez. Le recomendamos registrarlo desde el navegador de su teléfono.') }}</p>
+                        </div>
+                    </div>
+
+                    <footer class="flex flex-col-reverse gap-2 border-t border-zinc-100 px-5 py-4 sm:flex-row sm:justify-end">
+                        <x-ui.button type="button" variante="secundario" x-on:click="descartar()">
+                            {{ __('Más tarde') }}
+                        </x-ui.button>
+                        <x-ui.button icono="device-phone-mobile" :href="route('perfil.dispositivo')" wire:navigate x-on:click="descartar()">
+                            {{ __('Registrar dispositivo') }}
+                        </x-ui.button>
+                    </footer>
+                </div>
+            </div>
+        @endif
+
         <x-ui.toasts />
     </div>
 

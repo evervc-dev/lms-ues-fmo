@@ -4,6 +4,7 @@ namespace App\Modules\Academica\Livewire;
 
 use App\Modules\Academica\Services\MatriculaService;
 use App\Modules\Academica\Services\PeriodoService;
+use App\Modules\Identidad\Services\PerfilContextualService;
 use App\Support\Alcance;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
@@ -65,7 +66,7 @@ class Matricula extends Component
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('La matrícula quedó retirada.'));
     }
 
-    public function render(MatriculaService $matricula, Alcance $alcance): View
+    public function render(MatriculaService $matricula, Alcance $alcance, PerfilContextualService $perfiles): View
     {
         $usuario = auth()->user();
         $termino = mb_strtolower(trim($this->estudianteBuscar));
@@ -75,11 +76,20 @@ class Matricula extends Component
                 ->orWhereRaw("lower(users.first_name || ' ' || users.last_name) like ?", ["%{$termino}%"])), $usuario, 'matricula.gestionar')
             ->limit(8)->get(['users.id', 'users.first_name', 'users.last_name', 'student_profiles.student_code']);
         $secciones = $alcance->secciones(DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
-            ->where('sections.period_id', PeriodoService::activoId())->where('sections.status', 'open'), $usuario, 'matricula.gestionar')
+            ->where('sections.period_id', PeriodoService::activoId())->where('sections.status', 'open')
+            // CP-RF09-14: elegido el estudiante, solo las secciones de asignaturas del plan de su carrera.
+            ->when($this->estudianteId, fn ($q, $id) => $q->whereIn('sections.subject_id', DB::table('career_subjects')
+                ->join('student_careers', 'student_careers.study_plan_id', '=', 'career_subjects.study_plan_id')
+                ->where('student_careers.student_id', $id)->where('student_careers.status', 'active')->select('career_subjects.subject_id'))), $usuario, 'matricula.gestionar')
             ->orderBy('subjects.code')->orderBy('sections.code')->get(['sections.id', 'subjects.code', 'subjects.name', 'sections.code as grupo']);
 
+        $matriculas = $matricula->matriculas($usuario, ['buscar' => $this->buscar]);
+
         return $this->pagina('modules.academica.matricula', [
-            'matriculas' => $matricula->matriculas($usuario, ['buscar' => $this->buscar]),
+            'matriculas' => $matriculas,
+            // RF36: el nombre enlaza al perfil solo donde hay vínculo (al Coordinador, los de su carrera).
+            'conPerfil' => $usuario->checkPermissionTo('perfiles.ver')
+                ? $perfiles->visibles($usuario, collect($matriculas->items())->pluck('estudiante_id')->map(fn ($id) => (int) $id)->unique()->values()->all()) : [],
             'candidatos' => $candidatos,
             'secciones' => $secciones,
             'puedeRetirar' => $alcance->de($usuario, 'matricula.gestionar') !== 'S',
@@ -98,6 +108,7 @@ class Matricula extends Component
             ['etiqueta' => __('Estudiantes'), 'url' => route('matricula'), 'activa' => true],
             $usuario->checkPermissionTo('matricula.claves.gestionar') ? ['etiqueta' => __('Claves por asignatura'), 'url' => route('matricula.claves'), 'activa' => false] : null,
             ['etiqueta' => __('Solicitudes de cambio de grupo'), 'url' => route('matricula.solicitudes'), 'activa' => false],
+            $usuario->hasAnyPermission(['matricula.plazo.gestionar', 'matricula.prorroga.otorgar']) ? ['etiqueta' => __('Plazos'), 'url' => route('matricula.plazos'), 'activa' => false] : null,
         ]));
     }
 }

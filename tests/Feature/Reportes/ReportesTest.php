@@ -78,11 +78,11 @@ it('CP-RF25-02 el docente no programa reportes', function () {
 
 it('CP-RF33-01 el Jefe filtra los indicadores de su departamento por período', function () {
     $e = escenario();
-    $anterior = DbContext::system(function () use ($e) {
+    $docente = usuarioCon('docente');
+    $anterior = DbContext::system(function () use ($e, $docente) {
         $periodo = DB::table('academic_periods')->insertGetId(['name' => '2026-I', 'start_date' => '2026-02-02', 'end_date' => '2026-06-19', 'status' => 'closed', 'created_at' => now(), 'updated_at' => now()]);
         $seccion = DB::table('sections')->insertGetId(['ulid' => (string) str()->ulid(), 'period_id' => $periodo, 'subject_id' => $e['prn'], 'code' => '01',
             'max_capacity' => 40, 'created_at' => now(), 'updated_at' => now()]);
-        $docente = usuarioCon('docente');
         DB::table('users')->where('id', $docente->id)->update(['last_name' => 'Anterior']);
         DB::table('teacher_profiles')->insert(['user_id' => $docente->id, 'department_id' => $e['dia'], 'created_at' => now(), 'updated_at' => now()]);
         DB::table('teaching_assignments')->insert(['section_id' => $seccion, 'teacher_id' => $docente->id, 'is_responsible' => true, 'started_at' => '2026-02-02',

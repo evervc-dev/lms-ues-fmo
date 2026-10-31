@@ -24,13 +24,14 @@ trait PaginaLivewire
     /**
      * @param  array<string, mixed>  $datos
      * @param  array<int, array{etiqueta: string, url?: string|null}>  $intermedias
+     * @param  string|null  $miga  Última miga, si no es el título de la vista (Vistas::migas()).
      */
-    protected function pagina(string $vista, array $datos = [], array $intermedias = [], ?string $titulo = null): View
+    protected function pagina(string $vista, array $datos = [], array $intermedias = [], ?string $titulo = null, ?string $miga = null): View
     {
         $titulo ??= __(Vistas::vista($this->rutaActual)['titulo'] ?? '');
 
         return view($vista, $datos)
-            ->layoutData(['migas' => Vistas::migas($this->rutaActual, $intermedias), 'encabezado' => false])
+            ->layoutData(['migas' => Vistas::migas($this->rutaActual, $intermedias, $miga), 'encabezado' => false])
             ->title($titulo);
     }
 }

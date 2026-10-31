@@ -48,6 +48,7 @@ function dispositivos(): DispositivoService
 
 it('CP-RF27-01 deja el teléfono del estudiante sin dispositivo como su dispositivo activo y registra el evento', function () {
     $e = escenario();
+    actingAs($e['estudiante']);
 
     $token = dispositivos()->registrar($e['estudiante']);
 
@@ -59,6 +60,7 @@ it('CP-RF27-01 deja el teléfono del estudiante sin dispositivo como su disposit
 
 it('CP-RF27-01 guarda el SHA-256 del token y nunca el token en claro', function () {
     $e = escenario();
+    actingAs($e['estudiante']);
 
     $token = dispositivos()->registrar($e['estudiante']);
 
@@ -170,10 +172,12 @@ it('CP-RF27-04 no exige justificación cuando el último cambio fue hace más de
 it('CP-RF27-05 revoca el dispositivo anterior, deja el evento revoked y avisa al estudiante cuando Soporte aprueba', function () {
     Notification::fake();
     $e = escenario();
+    actingAs($e['estudiante']);
     $token = dispositivos()->registrar($e['estudiante']);
     $dispositivoId = StudentDevice::query()->where('student_id', $e['estudiante']->id)->value('id');
     $solicitud = solicitudDeCambio($e['estudiante']);
 
+    actingAs($e['soporte']);
     dispositivos()->aprobar($e['soporte'], $solicitud);
 
     $anterior = DB::table('student_devices')->find($dispositivoId);
@@ -191,9 +195,12 @@ it('CP-RF27-05 revoca el dispositivo anterior, deja el evento revoked y avisa al
 it('CP-RF27-05 permite registrar el teléfono nuevo después de aprobar el cambio', function () {
     Notification::fake();
     $e = escenario();
+    actingAs($e['estudiante']);
     $anterior = dispositivos()->registrar($e['estudiante']);
+    actingAs($e['soporte']);
     dispositivos()->aprobar($e['soporte'], solicitudDeCambio($e['estudiante']));
 
+    actingAs($e['estudiante']);
     $nuevo = dispositivos()->registrar($e['estudiante']);
 
     expect(dispositivos()->validar($e['estudiante'], $nuevo, null))->not->toBeNull()
@@ -244,6 +251,7 @@ it('CP-RF27-05 registra la aprobación en la auditoría', function () {
     $e = escenario();
     dispositivoActivo($e['estudiante'], 'token-original');
 
+    actingAs($e['soporte']);
     dispositivos()->aprobar($e['soporte'], solicitudDeCambio($e['estudiante']));
 
     DbContext::auditScope(all: true);
@@ -296,4 +304,42 @@ it('no valida a otro estudiante con el token del dispositivo de un compañero', 
 
     expect(dispositivos()->validar($otro, 'token-de-a', 'token-de-a'))->toBeNull()
         ->and(dispositivos()->validar($otro, 'token-de-b', null)?->student_id)->toBe($otro->id);
+});
+
+it('CP-RF27-08 muestra el modal de alerta si el estudiante no tiene dispositivo registrado', function () {
+    $e = escenario();
+
+    actingAs($e['estudiante'])
+        ->get(route('inicio'))
+        ->assertOk()
+        ->assertSeeText(['Registre su dispositivo de asistencia', 'Aún no tiene un dispositivo móvil de confianza registrado en su cuenta.', 'Registrar dispositivo', 'Más tarde'])
+        ->assertSee(route('perfil.dispositivo'));
+});
+
+it('CP-RF27-08 no muestra el modal de alerta si el estudiante ya tiene un dispositivo activo', function () {
+    $e = escenario();
+    dispositivoActivo($e['estudiante'], 'token-existente');
+
+    actingAs($e['estudiante'])
+        ->get(route('inicio'))
+        ->assertOk()
+        ->assertDontSeeText('Registre su dispositivo de asistencia');
+});
+
+it('CP-RF27-08 no muestra el modal de alerta si el usuario no es estudiante', function () {
+    $e = escenario();
+
+    actingAs($e['docente'])
+        ->get(route('inicio'))
+        ->assertOk()
+        ->assertDontSeeText('Registre su dispositivo de asistencia');
+});
+
+it('CP-RF27-08 no muestra el modal de alerta en la vista de perfil dispositivo', function () {
+    $e = escenario();
+
+    actingAs($e['estudiante'])
+        ->get(route('perfil.dispositivo'))
+        ->assertOk()
+        ->assertDontSee('modal-alerta-dispositivo-titulo', false);
 });

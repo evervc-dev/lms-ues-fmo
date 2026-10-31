@@ -1,6 +1,6 @@
 {{-- Catálogo de asignaturas (RF07). --}}
 <div class="flex flex-col gap-5 lg:h-full">
-    <x-ui.encabezado :titulo="__('Catálogo de asignaturas')" :subtitulo="__('Los prerrequisitos se registran, pero no se exigen al matricular.')">
+    <x-ui.encabezado :titulo="__('Catálogo de asignaturas')" :subtitulo="__('Los prerrequisitos se exigen al matricular: el estudiante debe tenerlos aprobados.')">
         <x-slot:acciones>
             <x-ui.button variante="secundario" icono="building-library" :href="route('catalogo.estructura')">{{ __('Departamentos, carreras y aulas') }}</x-ui.button>
             <x-ui.button icono="plus" wire:click="nueva">{{ __('Nueva asignatura') }}</x-ui.button>
@@ -55,13 +55,20 @@
                     </x-ui.select>
                 </x-ui.field>
             </div>
-            <x-ui.field :etiqueta="__('Prerrequisitos')" para="prerrequisitos" error="prerrequisitos" :ayuda="__('Mantenga Ctrl para elegir varios.')">
-                <x-ui.select id="prerrequisitos" wire:model="prerrequisitos" multiple size="6">
-                    @foreach ($todas as $t)
-                        @continue($t->id === $editando)
-                        <option value="{{ $t->id }}">{{ $t->code }} · {{ $t->name }}</option>
-                    @endforeach
-                </x-ui.select>
+            {{-- H-11 (QA 27/10): casillas en lugar de <select multiple>, que exigía Ctrl e iba mal en pantallas táctiles. --}}
+            <x-ui.field :etiqueta="__('Prerrequisitos')" para="filtro-prerrequisitos" error="prerrequisitos" :ayuda="__('Marque todas las que correspondan.')">
+                <div x-data="{ filtro: '' }" class="flex flex-col gap-2">
+                    <x-ui.input id="filtro-prerrequisitos" type="search" x-model="filtro" :placeholder="__('Filtrar por código o nombre…')" />
+                    <div class="max-h-52 overflow-y-auto rounded-lg border border-borde p-2">
+                        @foreach ($todas as $t)
+                            @continue($t->id === $editando)
+                            <label wire:key="pre-{{ $t->id }}" x-show="filtro === '' || @js(mb_strtolower($t->code.' '.$t->name)).includes(filtro.toLowerCase())" class="flex items-center gap-2 rounded px-1 py-1 text-sm text-texto hover:bg-zinc-50">
+                                <input type="checkbox" value="{{ $t->id }}" wire:model="prerrequisitos" class="size-4 rounded border-borde text-marca-600 focus:ring-marca-600">
+                                <span><span class="font-medium">{{ $t->code }}</span> · {{ $t->name }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
             </x-ui.field>
         </form>
         <x-slot:pie>

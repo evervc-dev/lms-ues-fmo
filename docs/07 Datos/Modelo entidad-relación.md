@@ -38,6 +38,7 @@ Las restricciones y la auditoría viven en PostgreSQL; las operaciones de varios
 | `2026_10_17_000000_audit_direct_permissions` | Sin tablas nuevas: `database/sql/pgsql/07_audit_permissions.sql` agrega `fn_audit_row` a `model_has_permissions` (permisos directos como `usuarios.crear-docente`, [[ADR-037 Jerarquía de creación y asignación de roles]]) |
 | `2026_10_18_000629_create_grade_review_tables` | `grade_review_requests` y `grade_review_items` (RF35), y `assessment_extensions` (prórrogas), con CHECK, UNIQUE «una solicitud por actividad» y la auditoría `08_audit_grade_reviews.sql` ([[ADR-040 Solicitud de revisión de calificaciones]]) |
 | `2026_10_17_234710_add_avatar_url_to_users_table` | `users.avatar_url`: enlace a la foto de Google; no se descarga ([[ADR-039 Foto de perfil enlazada desde Google]]) |
+| `2026_10_25_121116_add_resolution_note_to_device_change_requests` | `device_change_requests.resolution_note`: el motivo con que Soporte rechaza un cambio de teléfono, para poder mostrarlo en «Resueltas»; también siembra el evento de aviso `device_request.pending` ([[RF27]]) |
 
 > [!note] Ajustes al implementar
 > - **`notifications`** es **compatible con el canal `database` de Laravel**: `uuid` como id, `notifiable` polimórfico, `data` y `read_at`. Se le agregan `event_code` y `dedup_key`, con un único parcial (`notifiable_type`, `notifiable_id`, `dedup_key`). `notification_deliveries.notification_id` es uuid.
@@ -167,6 +168,7 @@ erDiagram
     varchar status "pending, approved, rejected"
     bigint resolved_by FK
     timestamptz resolved_at
+    text resolution_note "motivo del rechazo"
   }
   users ||--o| student_profiles : "is student"
   users ||--o| teacher_profiles : "is teacher"
@@ -241,6 +243,7 @@ erDiagram
     bigint id PK
     citext code UK
     varchar name
+    text description "written by its teachers (ADR-050)"
     smallint credits
     bigint department_id FK
     boolean is_active
@@ -276,6 +279,24 @@ erDiagram
     varchar key_hash
     timestamptz valid_until
     boolean is_active
+  }
+  enrollment_deadlines {
+    bigint id PK
+    bigint period_id FK
+    bigint department_id FK "student's career department (ADR-051)"
+    date deadline
+    date extended_until "department extension"
+    text extension_reason
+    bigint set_by FK
+    bigint extended_by FK
+  }
+  enrollment_extensions {
+    bigint id PK
+    bigint period_id FK
+    bigint student_id FK
+    date until "per-student extension"
+    text reason
+    bigint granted_by FK
   }
   section_schedules {
     bigint id PK
@@ -346,6 +367,10 @@ erDiagram
   subjects ||--o{ sections : "taught as"
   subjects ||--o{ enrollment_keys : "key per period"
   academic_periods ||--o{ enrollment_keys : scopes
+  academic_periods ||--o{ enrollment_deadlines : "deadline per department"
+  departments ||--o{ enrollment_deadlines : sets
+  academic_periods ||--o{ enrollment_extensions : scopes
+  users ||--o{ enrollment_extensions : "extension for student"
   sections ||--o{ section_schedules : has
   classrooms ||--o{ section_schedules : hosts
   sections ||--o{ teaching_assignments : "taught by"
@@ -964,6 +989,8 @@ erDiagram
 | Sin choques de **aula** | `EXCLUDE USING gist (period_id WITH =, classroom_id WITH =, weekday WITH =, tsrange(...) WITH &&)` con `btree_gist` | [[RF08]] |
 | Sin choques de **docente** | En el Service, dentro de la transacción de asignación (cruza tablas) | [[RF08]] |
 | Una clave activa por asignatura y período | `UNIQUE (subject_id, period_id) WHERE is_active` en `enrollment_keys` | [[RF29]] |
+| Una fecha límite por período y departamento; la prórroga es posterior a la fecha | `UNIQUE (period_id, department_id)` y `CHECK (extended_until IS NULL OR extended_until > deadline)` en `enrollment_deadlines` | [[RF29]], [[ADR-051 Fecha límite de inscripción por departamento]] |
+| Una prórroga por período y estudiante | `UNIQUE (period_id, student_id)` en `enrollment_extensions` | [[RF29]], [[ADR-051 Fecha límite de inscripción por departamento]] |
 | Un acta por sección; un cierre por departamento y período | `UNIQUE (section_id)` en `grade_sheets`; `UNIQUE (period_id, department_id)` en `department_closures` | [[RF34]] |
 | Cerrar el período | El Service exige que todos los departamentos con secciones tengan `department_closures` | [[RF34]] |
 | Una matrícula activa por estudiante, materia y período | `UNIQUE (student_id, period_id, subject_id) WHERE status = 'active'` | [[RF09]] |

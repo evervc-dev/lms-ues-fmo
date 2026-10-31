@@ -41,6 +41,41 @@ class Ayuda extends Component
         return $propios->prepend('bienvenida')->filter(fn ($slug) => File::exists(resource_path("ayuda/{$slug}.md")))->values()->all();
     }
 
+    /**
+     * Deja el manual en Markdown que la página sabe dibujar. El vault se escribe para Obsidian, que
+     * entiende diagramas de Mermaid y avisos `> [!tipo]`; aquí no se carga Mermaid (son 2 MB de JavaScript
+     * para dos diagramas) y esos bloques salían como código crudo en medio del texto
+     * (revisión de diseño del 25/10/2026). Se traducen a una lista de pasos y a una cita con título.
+     */
+    private function enTexto(string $markdown): string
+    {
+        $markdown = preg_replace_callback('/^```mermaid\R(.*?)^```$/ms', fn (array $m) => $this->diagrama($m[1]), $markdown);
+
+        return preg_replace_callback('/^> \[!(\w+)\]\s*(.*)$/m',
+            fn (array $m) => '> **'.(['warning' => '⚠️ ', 'danger' => '⛔ ', 'tip' => '💡 ', 'info' => 'ℹ️ '][$m[1]] ?? '').trim($m[2]).'**', $markdown);
+    }
+
+    /**
+     * Un diagrama de Mermaid como lista numerada: los pasos de un `flowchart` o los mensajes de un
+     * `sequenceDiagram`. Si no es ninguno de los dos, el bloque se omite antes que salir como código.
+     */
+    private function diagrama(string $cuerpo): string
+    {
+        $limpiar = fn (string $t) => trim(preg_replace(['/<br\s*\/?>/i', '/[0-9]\x{FE0F}?\x{20E3}/u', '/\s+/'], [' ', '', ' '], $t));
+
+        if (str_contains($cuerpo, 'sequenceDiagram')) {
+            preg_match_all('/^\s*(?:actor|participant)\s+(\w+)\s+as\s+(.+)$/m', $cuerpo, $actores, PREG_SET_ORDER);
+            $nombres = collect($actores)->mapWithKeys(fn (array $a) => [$a[1] => trim($a[2])])->all();
+            preg_match_all('/^\s*(\w+)\s*--?>>\s*(\w+)\s*:\s*(.+)$/m', $cuerpo, $mensajes, PREG_SET_ORDER);
+            $pasos = collect($mensajes)->map(fn (array $m) => '**'.($nombres[$m[1]] ?? $m[1]).' → '.($nombres[$m[2]] ?? $m[2]).':** '.$limpiar($m[3]));
+        } else {
+            preg_match_all('/\[\s*"([^"]+)"\s*\]/', $cuerpo, $etiquetas);
+            $pasos = collect($etiquetas[1])->map($limpiar)->unique()->values();
+        }
+
+        return $pasos->isEmpty() ? '' : $pasos->map(fn (string $p, int $i) => ($i + 1).'. '.$p)->implode("\n")."\n";
+    }
+
     public function render(): View
     {
         if ($this->manual === null) {
@@ -49,7 +84,7 @@ class Ayuda extends Component
             return $this->pagina('modules.comunicacion.ayuda', ['manuales' => $manuales, 'html' => null, 'indice' => []]);
         }
 
-        $html = Str::markdown(File::get(resource_path("ayuda/{$this->manual}.md")), ['html_input' => 'strip', 'allow_unsafe_links' => false]);
+        $html = Str::markdown($this->enTexto(File::get(resource_path("ayuda/{$this->manual}.md"))), ['html_input' => 'strip', 'allow_unsafe_links' => false]);
         $indice = [];
         $html = preg_replace_callback('/<h2>(.*?)<\/h2>/', function ($m) use (&$indice) {
             $id = Str::slug(strip_tags($m[1]));
@@ -58,7 +93,9 @@ class Ayuda extends Component
             return "<h2 id=\"{$id}\">{$m[1]}</h2>";
         }, $html);
 
+        $tituloManual = Str::of(strip_tags($html))->before("\n")->value();
+
         return $this->pagina('modules.comunicacion.ayuda', ['manuales' => collect(), 'html' => $html, 'indice' => $indice],
-            [['etiqueta' => __('Ayuda'), 'url' => route('ayuda')]], titulo: Str::of(strip_tags($html))->before("\n")->value());
+            [['etiqueta' => __('Ayuda'), 'url' => route('ayuda')]], titulo: $tituloManual, miga: $tituloManual);
     }
 }

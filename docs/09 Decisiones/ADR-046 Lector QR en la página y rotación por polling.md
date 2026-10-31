@@ -26,7 +26,9 @@ El vault se contradecía: [[Stack y paquetes]] decía que el QR era una URL firm
    - Solo se guarda su SHA-256 en `qr_tokens`.
    - **Se acepta el token vigente y el inmediatamente anterior**, para cubrir la red lenta.
 3. **Sin tardanza con QR.** Toda marca aceptada por QR queda `present`. La tardanza queda para el registro manual ([[RF19]]) y el código temporal ([[RF28]]).
-4. **Ubicación.** Vale si la distancia al centro del área es ≤ al radio. El margen por la precisión ya va incluido en el radio ([[RF26]]). La precisión se guarda, pero no cambia el resultado. Las áreas de polígono, que aún no existen ([[RF26]]), se rechazan como `out_of_range`.
+4. **Ubicación.** Vale si la distancia al centro del área es ≤ al radio. El margen por la precisión ya va incluido en el radio ([[RF26]]). La precisión se guarda, pero no cambia el resultado. Las áreas de polígono, que aún no existen ([[RF26]]), se rechazan como `out_of_range`. *Actualizado por [[ADR-055 Leaflet y OpenStreetMap para las áreas de asistencia]]: desde el 28/10/2026 el polígono vale como cualquier área.*
+   - > [!warning] Discrepancia detectada el 27/10/2026, pendiente de decidir
+     > El código no valida contra **el** área de la sesión, sino contra **cualquiera** de las áreas activas: `AsistenciaQrService.php:256-258` acepta la ubicación si cae dentro de alguna, y también acepta la de la sesión aunque esté desactivada. Esta ADR y [[RF26]] hablan de «el área», en singular. La decisión no está escrita en ninguna parte: vive en el commit `b1632e1` y en la prueba `tests/Feature/Asistencia/AsistenciaQrTest.php:291`. Hay que confirmar la unión de áreas (y entonces corregir este punto) o restringirla al área de la sesión (y entonces corregir el código).
 
 ## Alternativas consideradas
 - **URL firmada y cámara nativa:** no necesita lector en JS. Pero la cámara puede abrir otro navegador sin el token de dispositivo, y sale `invalid_device`.

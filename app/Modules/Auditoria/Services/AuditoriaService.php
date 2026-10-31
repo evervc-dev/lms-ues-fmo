@@ -5,8 +5,9 @@ namespace App\Modules\Auditoria\Services;
 use App\Models\User;
 use App\Support\Alcance;
 use App\Support\DbContext;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -18,14 +19,21 @@ class AuditoriaService
 {
     public const MAXIMO_EXPORTACION = 10000;
 
+    /** Minutos que se guarda la lista de entidades del filtro. */
+    private const ENTIDADES_EN_CACHE = 30;
+
     public function __construct(private Alcance $alcance) {}
 
     /**
+     * Paginación sin total (simplePaginate): contar las filas de una tabla de auditoría particionada y de
+     * varios millones de eventos tardaba más que traer la página, y la pantalla no llegaba a cargar
+     * (revisión de diseño del 25/10/2026). La tabla se lee hacia atrás por `occurred_at`, que tiene índice.
+     *
      * @param  array{desde?: string, hasta?: string, accion?: string, entidad?: string, buscar?: string}  $filtros
      */
-    public function listar(User $actor, array $filtros, int $porPagina = 25): LengthAwarePaginator
+    public function listar(User $actor, array $filtros, int $porPagina = 25): Paginator
     {
-        return $this->conAlcance($actor, fn (Builder $q) => $q->orderByDesc('audit_logs.occurred_at')->paginate($porPagina), $filtros);
+        return $this->conAlcance($actor, fn (Builder $q) => $q->orderByDesc('audit_logs.occurred_at')->simplePaginate($porPagina), $filtros);
     }
 
     /**
@@ -46,11 +54,19 @@ class AuditoriaService
     }
 
     /**
+     * Entidades para el filtro. Es un `distinct` sobre toda la tabla, así que se guarda media hora: la
+     * lista de entidades auditadas cambia cuando cambia el esquema, no cuando llega un evento.
+     *
      * @return array<int, string>
      */
     public function entidades(User $actor): array
     {
-        return $this->conAlcance($actor, fn (Builder $q) => $q->distinct()->orderBy('entity_type')->pluck('entity_type')->all(), []);
+        $alcance = $this->alcance->exigir($actor, 'auditoria.ver') === 'G'
+            ? 'global'
+            : 'dep:'.implode(',', $this->alcance->departamentos($actor));
+
+        return Cache::remember("auditoria.entidades.{$alcance}", now()->addMinutes(self::ENTIDADES_EN_CACHE),
+            fn () => $this->conAlcance($actor, fn (Builder $q) => $q->distinct()->orderBy('entity_type')->pluck('entity_type')->all(), []));
     }
 
     /**

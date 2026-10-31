@@ -15,7 +15,7 @@ class Cabecera
     public function __construct(private Menu $menu) {}
 
     /**
-     * @return array{usuario: User, iniciales: string, roles: string, menu: array{grupos: array<int, array{titulo: ?string, opciones: array<int, Opcion>}>, conTitulos: bool}, periodoActivo: ?string, asistenciaAbierta: ?string}
+     * @return array{usuario: User, iniciales: string, roles: string, menu: array{grupos: array<int, array{titulo: ?string, opciones: array<int, Opcion>}>, conTitulos: bool}, periodoActivo: ?string, asistenciaAbierta: ?string, sinDispositivo: bool}
      */
     public function datos(): array
     {
@@ -29,6 +29,7 @@ class Cabecera
             'menu' => $this->menu->para($usuario),
             'periodoActivo' => DB::table('academic_periods')->where('status', 'active')->value('name'),
             'asistenciaAbierta' => $this->asistenciaAbierta($usuario),
+            'sinDispositivo' => $this->sinDispositivo($usuario),
         ];
     }
 
@@ -49,5 +50,20 @@ class Cabecera
             ->where('attendance_sessions.status', 'open')
             ->orderByDesc('attendance_sessions.opened_at')
             ->value('subjects.code');
+    }
+
+    /**
+     * Indica si el estudiante no tiene un dispositivo móvil de confianza registrado y activo (RF27).
+     */
+    private function sinDispositivo(User $usuario): bool
+    {
+        if (! $usuario->hasRole('estudiante')) {
+            return false;
+        }
+
+        return ! DB::table('student_devices')
+            ->where('student_id', $usuario->id)
+            ->where('status', 'active')
+            ->exists();
     }
 }

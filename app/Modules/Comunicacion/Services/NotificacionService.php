@@ -34,9 +34,10 @@ class NotificacionService
     /**
      * Avisos que nunca se agrupan: cada mensaje del docente dice algo distinto y «3 avisos nuevos» lo perdería;
      * lo mismo la resolución de un cambio de teléfono (RF27), la devolución de un acta (RF34), el retiro o el cambio de
-     * grupo rechazado (RF09) y la cancelación de una clase (RF32), cuyo motivo no puede perderse.
+     * grupo rechazado (RF09), la cancelación de una clase (RF32) y la reapertura de un período (RF06), cuyo motivo no
+     * puede perderse.
      */
-    public const SIN_AGRUPAR = ['mass_message.sent', 'device_request.resolved', 'grade_sheet.returned', 'enrollment.changed', 'class.cancelled'];
+    public const SIN_AGRUPAR = ['mass_message.sent', 'device_request.resolved', 'grade_sheet.returned', 'enrollment.changed', 'class.cancelled', 'period.reopened'];
 
     /** Cuántas claves de idempotencia recuerda un aviso agrupado, para no contar dos veces el mismo evento. */
     private const MAX_AGRUPADOS = 50;
@@ -69,6 +70,23 @@ class NotificacionService
     public function marcarTodas(User $usuario): int
     {
         return $usuario->unreadNotifications()->update(['read_at' => now()]);
+    }
+
+    /**
+     * Abre un aviso: lo marca leído y devuelve la pantalla del evento que avisa, o null si ese aviso no lleva a
+     * ninguna (una cancelación de toda la facultad, p. ej., se explica sola en su texto). La usan la campana y
+     * la bandeja, para que abrir un aviso haga lo mismo en las dos.
+     */
+    public function abrir(User $usuario, string $id): ?string
+    {
+        $aviso = $usuario->notifications()->whereKey($id)->first();
+        if ($aviso === null) {
+            return null;
+        }
+
+        $this->marcarLeida($usuario, $id);
+
+        return $aviso->data['url'] ?? null;
     }
 
     /**

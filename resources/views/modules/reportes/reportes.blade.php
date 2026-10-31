@@ -1,7 +1,7 @@
 {{-- Reportes (RF25, maqueta 47). --}}
 <div class="flex flex-col gap-5">
     <x-ui.encabezado :titulo="__('Reportes')" :subtitulo="__('Datos del período en curso dentro de su alcance. Exporte a CSV (se abre en Excel); Excel nativo y PDF llegan con sus librerías.')">
-        <x-slot:acciones><x-ui.button variante="secundario" icono="arrow-up-tray" wire:click="exportar">{{ __('Exportar CSV') }}</x-ui.button></x-slot:acciones>
+        <x-slot:acciones><x-ui.exportar /></x-slot:acciones>
     </x-ui.encabezado>
 
     <x-ui.tabs :pestanas="collect($tipos)->map(fn ($t, $k) => ['etiqueta' => __($t), 'url' => route('reportes', ['tipo' => $k]), 'activa' => $k === $tipo])->values()->all()" />
@@ -27,7 +27,7 @@
                 @foreach ($programados as $p)
                     <tr wire:key="prog-{{ $p->id }}"><td>{{ __($tipos[$p->report_type] ?? $p->report_type) }}</td><td>{{ $p->frequency === 'weekly' ? __('Semanal') : __('Mensual') }}</td>
                         <td>{{ \Illuminate\Support\Carbon::parse($p->next_run_at)->format('d/m/Y H:i') }}</td>
-                        <td class="text-right"><x-ui.button tamano="sm" variante="fantasma" wire:click="cancelar({{ $p->id }})">{{ __('Cancelar') }}</x-ui.button></td></tr>
+                        <td class="text-right"><x-ui.button tamano="sm" variante="peligro" wire:click="cancelar({{ $p->id }})" wire:confirm="{{ __('¿Cancelar este envío programado? Dejará de llegarle por correo.') }}">{{ __('Cancelar') }}</x-ui.button></td></tr>
                 @endforeach
             </x-ui.table>
         </x-ui.card>

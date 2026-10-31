@@ -29,6 +29,8 @@ return [
 
     // Estudiante
     'asistencia.escanear' => ['uri' => '/asistencia/escanear', 'permiso' => 'asistencia.marcar', 'titulo' => 'Escanear QR', 'modulo' => 'Asistencia', 'rf' => ['RF20', 'RF28'], 'op' => 451, 'maqueta' => '04 Escanear QR (móvil)'],
+    'inscripcion' => ['uri' => '/inscripcion', 'permiso' => 'matricula.automatricular', 'titulo' => 'Inscripción de materias', 'modulo' => 'Academica', 'rf' => ['RF29'], 'op' => 495],
+    'inscripcion.show' => ['uri' => '/inscripcion/{asignatura}', 'permiso' => 'matricula.automatricular', 'titulo' => 'Materia', 'modulo' => 'Academica', 'rf' => ['RF29'], 'op' => 495, 'migas' => ['inscripcion']],
     'materias' => ['uri' => '/materias', 'permiso' => 'matricula.automatricular', 'titulo' => 'Mis materias', 'modulo' => 'Academica', 'rf' => ['RF18', 'RF29'], 'op' => 495, 'maqueta' => '05 Mis materias'],
     'mis-notas' => ['uri' => '/mis-notas', 'permiso' => 'calificaciones.ver', 'titulo' => 'Mis notas', 'modulo' => 'Calificaciones', 'rf' => ['RF17'], 'op' => 439, 'maqueta' => '11 Mis notas'],
     'mi-asistencia' => ['uri' => '/mi-asistencia', 'permiso' => 'asistencia.marcar', 'titulo' => 'Mi asistencia', 'modulo' => 'Asistencia', 'rf' => ['RF22'], 'op' => 459, 'maqueta' => '13 Mi asistencia'],
@@ -48,6 +50,7 @@ return [
     'secciones.cuestionarios.crear' => ['uri' => '/secciones/{seccion}/cuestionarios/crear', 'permiso' => 'cuestionarios.gestionar', 'titulo' => 'Nuevo cuestionario', 'modulo' => 'Evaluaciones', 'rf' => ['RF16'], 'op' => 435, 'seccion' => true, 'pestana' => 'secciones.actividades'],
     'secciones.cuestionarios.show' => ['uri' => '/secciones/{seccion}/cuestionarios/{cuestionario}', 'permiso' => 'cuestionarios.resolver|cuestionarios.gestionar', 'titulo' => 'Cuestionario', 'modulo' => 'Evaluaciones', 'rf' => ['RF16'], 'op' => 435, 'seccion' => true, 'pestana' => 'secciones.actividades', 'maqueta' => '33 Cuestionario · detalle'],
     'secciones.notas' => ['uri' => '/secciones/{seccion}/notas', 'permiso' => 'calificaciones.ver', 'titulo' => 'Notas', 'modulo' => 'Calificaciones', 'rf' => ['RF17', 'RF18', 'RF31'], 'op' => 439, 'maqueta' => '20 Libro de calificaciones', 'seccion' => true],
+    'secciones.pesos' => ['uri' => '/secciones/{seccion}/notas/pesos', 'permiso' => 'calificaciones.gestionar', 'titulo' => 'Pesos de los cómputos', 'modulo' => 'Calificaciones', 'rf' => ['RF17'], 'op' => 439, 'seccion' => true, 'pestana' => 'secciones.notas'],
     'secciones.mensajes' => ['uri' => '/secciones/{seccion}/notas/mensajes', 'permiso' => 'mensajes.condicionales.enviar', 'titulo' => 'Mensajes enviados', 'modulo' => 'Comunicacion', 'rf' => ['RF31'], 'op' => 501, 'seccion' => true, 'pestana' => 'secciones.notas'],
     'secciones.mensajes.crear' => ['uri' => '/secciones/{seccion}/notas/mensajes/crear', 'permiso' => 'mensajes.condicionales.enviar', 'titulo' => 'Mensajear a estudiantes', 'modulo' => 'Comunicacion', 'rf' => ['RF31'], 'op' => 501, 'seccion' => true, 'pestana' => 'secciones.notas'],
     'secciones.revisiones' => ['uri' => '/secciones/{seccion}/revisiones', 'permiso' => 'calificaciones.revision.ver', 'titulo' => 'Revisiones', 'modulo' => 'Calificaciones', 'rf' => ['RF35'], 'op' => 385, 'seccion' => true],
@@ -59,6 +62,7 @@ return [
     'secciones.foro' => ['uri' => '/secciones/{seccion}/foro', 'permiso' => 'foros.participar', 'titulo' => 'Foro', 'modulo' => 'Comunicacion', 'rf' => ['RF30'], 'op' => 499, 'seccion' => true, 'maqueta' => '40 Foro'],
     'secciones.foro.hilo' => ['uri' => '/secciones/{seccion}/foro/{hilo}', 'permiso' => 'foros.participar', 'titulo' => 'Hilo', 'modulo' => 'Comunicacion', 'rf' => ['RF30'], 'op' => 499, 'seccion' => true, 'pestana' => 'secciones.foro', 'maqueta' => '41 Hilo del foro'],
     'secciones.estudiantes' => ['uri' => '/secciones/{seccion}/estudiantes', 'permiso' => 'matricula.gestionar', 'titulo' => 'Estudiantes', 'modulo' => 'Academica', 'rf' => ['RF09'], 'op' => 407, 'seccion' => true, 'maqueta' => '38 Estudiantes de la sección'],
+    'secciones.participantes' => ['uri' => '/secciones/{seccion}/participantes', 'permiso' => 'perfiles.ver', 'titulo' => 'Participantes', 'modulo' => 'Academica', 'rf' => ['RF36'], 'op' => null, 'seccion' => true],
     'secciones.analitica' => ['uri' => '/secciones/{seccion}/analitica', 'permiso' => 'contenidos.analitica.ver', 'titulo' => 'Analítica', 'modulo' => 'Contenidos', 'rf' => ['RF13'], 'op' => 423, 'seccion' => true, 'maqueta' => '42 Analítica de la sección'],
 
     // Docencia
@@ -75,6 +79,7 @@ return [
     'matricula' => ['uri' => '/matricula', 'permiso' => 'matricula.gestionar', 'titulo' => 'Matrícula', 'modulo' => 'Academica', 'rf' => ['RF09'], 'op' => 407, 'maqueta' => '35 Matrícula'],
     'matricula.claves' => ['uri' => '/matricula/claves', 'permiso' => 'matricula.claves.gestionar', 'titulo' => 'Claves por asignatura', 'modulo' => 'Academica', 'rf' => ['RF29'], 'op' => 495, 'migas' => ['matricula'], 'maqueta' => '36 Claves por asignatura'],
     'matricula.solicitudes' => ['uri' => '/matricula/solicitudes', 'permiso' => 'matricula.gestionar', 'titulo' => 'Solicitudes de cambio de grupo', 'modulo' => 'Academica', 'rf' => ['RF09'], 'op' => 407, 'migas' => ['matricula'], 'maqueta' => '37 Solicitudes de cambio de grupo'],
+    'matricula.plazos' => ['uri' => '/matricula/plazos', 'permiso' => 'matricula.plazo.gestionar|matricula.prorroga.otorgar', 'titulo' => 'Plazos de matrícula', 'modulo' => 'Academica', 'rf' => ['RF29'], 'op' => 495, 'migas' => ['matricula']],
     'usuarios.importar' => ['uri' => '/usuarios/importar', 'permiso' => 'usuarios.importar', 'titulo' => 'Importar estudiantes', 'modulo' => 'Identidad', 'rf' => ['RF04'], 'op' => 387],
     'usuarios.lote' => ['uri' => '/usuarios/lotes/{lote}', 'permiso' => 'usuarios.importar', 'titulo' => 'Lote de importación', 'modulo' => 'Identidad', 'rf' => ['RF04'], 'op' => 387, 'migas' => ['usuarios.importar']],
     'actas' => ['uri' => '/actas', 'permiso' => 'actas.validar', 'titulo' => 'Actas por validar', 'modulo' => 'Calificaciones', 'rf' => ['RF34'], 'op' => 515, 'maqueta' => '25 Actas por validar'],
@@ -87,6 +92,7 @@ return [
     'usuarios.crear' => ['uri' => '/usuarios/crear', 'permiso' => 'usuarios.gestionar', 'titulo' => 'Nuevo usuario', 'modulo' => 'Identidad', 'rf' => ['RF04'], 'op' => 387, 'migas' => ['usuarios'], 'maqueta' => '29 Usuarios'],
     'usuarios.roles' => ['uri' => '/usuarios/{usuario}/roles', 'permiso' => 'usuarios.ver', 'titulo' => 'Roles y asignaciones', 'modulo' => 'Identidad', 'rf' => ['RF04'], 'op' => 387, 'migas' => ['usuarios'], 'donde' => ['usuario' => '[0-9]+']],
     'usuarios.show' => ['uri' => '/usuarios/{usuario}', 'permiso' => 'usuarios.ver', 'titulo' => 'Usuario', 'modulo' => 'Identidad', 'rf' => ['RF04'], 'op' => 387, 'migas' => ['usuarios'], 'donde' => ['usuario' => '[0-9]+']],
+    'personas.show' => ['uri' => '/personas/{usuario}', 'permiso' => 'perfiles.ver', 'titulo' => 'Perfil', 'modulo' => 'Identidad', 'rf' => ['RF36'], 'op' => null, 'donde' => ['usuario' => '[0-9]+']],
     'roles' => ['uri' => '/roles', 'permiso' => 'roles.gestionar', 'titulo' => 'Roles y permisos', 'modulo' => 'Identidad', 'rf' => ['RF03'], 'op' => 383],
     'periodos' => ['uri' => '/periodos', 'permiso' => 'periodos.gestionar', 'titulo' => 'Períodos', 'modulo' => 'Academica', 'rf' => ['RF06'], 'op' => 395],
     'periodos.show' => ['uri' => '/periodos/{periodo}', 'permiso' => 'periodos.gestionar', 'titulo' => 'Período', 'modulo' => 'Academica', 'rf' => ['RF06', 'RF34'], 'op' => 395, 'migas' => ['periodos']],

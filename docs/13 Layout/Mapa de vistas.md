@@ -36,7 +36,8 @@ Referencia para desarrollo: cada vista con su **ruta**, **layout**, **componente
 |---|---|---|---|---|---|---|
 | Escanear QR | `/asistencia/escanear` | App | `asistencia.escanear` | `asistencia.marcar` | Est (M) | [[RF20]], [[RF28]] |
 | Mis materias | `/materias` | App | `academica.mis-materias` | `contenidos.ver` | Est (M) | [[RF18]], [[RF24]] |
-| Inscribirme con clave (modal) | `/materias` | App | `academica.inscribirme-con-clave` | `matricula.automatricular` | Est (P) | [[RF29]] |
+| Inscripción de materias | `/inscripcion` | App | `academica.inscripcion` | `matricula.automatricular` | Est (P) | [[RF29]], [[ADR-050 Inscripción por catálogo y claves compartidas]] |
+| Materia (descripción, grupos e «Inscribirme con clave») | `/inscripcion/{asignatura}` | App | `academica.inscripcion-detalle` | `matricula.automatricular` | Est (P) | [[RF29]] |
 | Solicitar cambio de grupo (modal) | `/secciones/{seccion}` | App | `academica.solicitar-cambio-grupo` | `matricula.solicitar-cambio` | Est (P) | [[RF09]] |
 | Mis notas | `/mis-notas` | App | `calificaciones.mis-notas` | `calificaciones.ver` | Est (P) | [[RF17]] |
 | Mi asistencia | `/mi-asistencia` | App | `asistencia.mi-asistencia` | `asistencia.ver` | Est (P) | [[RF22]] |
@@ -84,7 +85,8 @@ Referencia para desarrollo: cada vista con su **ruta**, **layout**, **componente
 | Vista | Ruta | Layout | Componente | Permiso | Roles | RF |
 |---|---|---|---|---|---|---|
 | Carga académica | `/carga-academica` | App | `academica.carga-academica` | `secciones.gestionar` | Adm (G) · Coord (C) | [[RF08]] |
-| Matrícula · Claves | `/matricula/claves` | App | `academica.claves` | `matricula.claves.gestionar` | Coord (C) | [[RF29]] |
+| Matrícula · Claves | `/matricula/claves` | App | `academica.claves` | `matricula.claves.gestionar` | Jefe (D), Coord (C) | [[RF29]] |
+| Matrícula · Plazos | `/matricula/plazos` | App | `academica.plazos` | `matricula.plazo.gestionar` \| `matricula.prorroga.otorgar` | Adm (G), Jefe (D), Coord (C) | [[RF29]], [[ADR-051 Fecha límite de inscripción por departamento]] |
 | Matrícula · Estudiantes | `/matricula/estudiantes` | App | `academica.matricula` | `matricula.gestionar` | Adm (G) · Coord (C) | [[RF09]] |
 | Matrícula · Solicitudes | `/matricula/solicitudes` | App | `academica.solicitudes-cambio` | `matricula.gestionar` | Coord (C) | [[RF09]] |
 | Importar usuarios | `/usuarios/importar` | App | `identidad.importar` | `usuarios.importar` | Adm (G) · Coord (C) | [[RF04]] |

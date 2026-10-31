@@ -157,6 +157,76 @@ it('validates the attendance area radius', function () {
     Livewire::test(AreasAsistencia::class)->call('nueva')->set('nombre', 'Campus')->set('latitud', '13.4393')->set('longitud', '-88.1597')->set('radio', 450)->call('guardar')->assertHasNoErrors();
 });
 
+/** Cuadrado de unos 200 m de lado alrededor del campus FMO, como lo marcaría el Administrador en el mapa. */
+function poligonoCampus(): array
+{
+    return [[13.4384, -88.1606], [13.4384, -88.1588], [13.4402, -88.1588], [13.4402, -88.1606]];
+}
+
+it('CP-RF26-01 el Administrador define un área por polígono y queda disponible para las sesiones', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(AreasAsistencia::class)->call('nueva')->set('nombre', 'Edificio de Ingeniería')->set('tipo', 'polygon')
+        ->set('vertices', poligonoCampus())->call('guardar')->assertHasNoErrors();
+
+    $area = DB::table('attendance_areas')->sole();
+    expect($area->area_type)->toBe('polygon')
+        ->and(json_decode($area->polygon, true))->toBe(poligonoCampus())
+        ->and($area->radius_m)->toBeNull()
+        ->and(round((float) $area->center_lat, 4))->toBe(13.4393)
+        ->and(round((float) $area->center_lng, 4))->toBe(-88.1597);
+
+    actingAs($e['administrador'])->get(route('areas-asistencia'))->assertOk()->assertSeeText('Polígono · 4 vértices');
+    expect(DB::table('attendance_sessions')->where('ulid', sesionAbierta($e))->value('area_id'))->toBe($area->id);
+});
+
+it('CP-RF26-01 el Administrador sigue definiendo áreas por centro y radio, y puede cambiar la forma de un área', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+    $asistencia = app(AsistenciaService::class);
+
+    $asistencia->guardarArea($e['administrador'], null, 'Campus', 13.4393, -88.1597, 150);
+    $id = (int) DB::table('attendance_areas')->value('id');
+    $asistencia->guardarPoligono($e['administrador'], $id, 'Campus', poligonoCampus());
+    expect(DB::table('attendance_areas')->sole())->area_type->toBe('polygon')->radius_m->toBeNull();
+
+    $asistencia->guardarArea($e['administrador'], $id, 'Campus', 13.4393, -88.1597, 200);
+    expect(DB::table('attendance_areas')->sole())->area_type->toBe('circle')->radius_m->toBe(200)->polygon->toBeNull();
+});
+
+it('CP-RF26-01 rechaza un polígono con pocos vértices, coordenadas fuera de rango o lados que se cruzan', function (array $vertices, string $mensaje) {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    expect(fn () => app(AsistenciaService::class)->guardarPoligono($e['administrador'], null, 'Malo', $vertices))
+        ->toThrow(ValidationException::class, $mensaje);
+    expect(DB::table('attendance_areas')->exists())->toBeFalse();
+})->with([
+    'dos vértices' => [[[13.4384, -88.1606], [13.4402, -88.1588]], 'entre 3 y 50 vértices'],
+    'anillo de GeoJSON con solo dos vértices' => [[[13.4384, -88.1606], [13.4402, -88.1588], [13.4384, -88.1606]], 'entre 3 y 50 vértices'],
+    'latitud fuera de rango' => [[[13.4384, -88.1606], [95, -88.1588], [13.4402, -88.1588]], 'fuera de rango'],
+    'vértice que no es número' => [[[13.4384, -88.1606], ['norte', -88.1588], [13.4402, -88.1588]], 'fuera de rango'],
+    'en forma de ocho' => [[[13.4384, -88.1606], [13.4402, -88.1588], [13.4384, -88.1588], [13.4402, -88.1606]], 'se cruzan'],
+]);
+
+it('CP-RF26-01 pide al menos 3 vértices marcados en el formulario', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(AreasAsistencia::class)->call('nueva')->set('nombre', 'Aula')->set('tipo', 'polygon')
+        ->set('vertices', [[13.4384, -88.1606]])->call('guardar')->assertHasErrors(['vertices']);
+    expect(DB::table('attendance_areas')->exists())->toBeFalse();
+});
+
+it('CP-RF26-01 solo el Administrador configura las áreas', function (string $rol) {
+    $e = escenario();
+    actingAs($e[$rol]);
+
+    expect(fn () => app(AsistenciaService::class)->guardarPoligono($e[$rol], null, 'Campus', poligonoCampus()))->toThrow(AuthorizationException::class);
+    actingAs($e[$rol])->get(route('areas-asistencia'))->assertForbidden();
+})->with(['docente', 'coordinador', 'soporte']);
+
 it('offers to fill the area center with the device location', function () {
     $e = escenario();
 
@@ -261,7 +331,9 @@ it('CP-RF32-01 avisa a los estudiantes y docentes de la sección cuando se aprue
 
     foreach ([$e['estudiante'], $e['docente']] as $afectado) {
         Notification::assertSentTo($afectado, Aviso::class, fn (Aviso $aviso) => $aviso->evento === 'class.cancelled'
-            && str_contains($aviso->titulo, 'PRN115-01') && str_contains($aviso->cuerpo, '08/09/2026') && str_contains($aviso->cuerpo, 'Fumigación del edificio.'));
+            && str_contains($aviso->titulo, 'PRN115-01') && str_contains($aviso->cuerpo, '08/09/2026') && str_contains($aviso->cuerpo, 'Fumigación del edificio.')
+            // El aviso lleva a la sección cancelada (RF23 CA4).
+            && $aviso->url === route('secciones.contenidos', ['seccion' => $e['ulid']]));
     }
     Notification::assertNotSentTo($e['coordinador'], Aviso::class);
 });

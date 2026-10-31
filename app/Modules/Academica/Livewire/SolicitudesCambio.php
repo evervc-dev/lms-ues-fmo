@@ -61,6 +61,7 @@ class SolicitudesCambio extends Component
                 ['etiqueta' => __('Estudiantes'), 'url' => route('matricula'), 'activa' => false],
                 $usuario->checkPermissionTo('matricula.claves.gestionar') ? ['etiqueta' => __('Claves por asignatura'), 'url' => route('matricula.claves'), 'activa' => false] : null,
                 ['etiqueta' => __('Solicitudes de cambio de grupo'), 'url' => route('matricula.solicitudes'), 'activa' => true],
+                $usuario->hasAnyPermission(['matricula.plazo.gestionar', 'matricula.prorroga.otorgar']) ? ['etiqueta' => __('Plazos'), 'url' => route('matricula.plazos'), 'activa' => false] : null,
             ])),
         ]);
     }

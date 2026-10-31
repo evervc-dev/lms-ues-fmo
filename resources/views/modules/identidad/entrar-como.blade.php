@@ -14,7 +14,7 @@
                         @endforeach
                     </div>
                 </div>
-                <x-ui.button tamano="sm" wire:click="entrar({{ $cuenta->id }})">{{ __('Entrar') }}</x-ui.button>
+                <x-ui.button tamano="sm" variante="fantasma" wire:click="entrar({{ $cuenta->id }})" wire:confirm="{{ __('¿Entrar como :n? Todo lo que haga quedará registrado a su nombre en la auditoría.', ['n' => $cuenta->fullName()]) }}">{{ __('Entrar') }}</x-ui.button>
             </div>
         @empty
             <x-ui.empty-state icono="users" titulo="{{ __('No hay cuentas de desarrollo') }}">{{ __('Corra composer fresh para sembrar los datos de prueba.') }}</x-ui.empty-state>
@@ -31,7 +31,7 @@
                     <p class="truncate text-sm font-medium text-zinc-900">{{ $resultado->fullName() }}</p>
                     <p class="truncate text-xs text-zinc-500">{{ $resultado->institutional_email }} · {{ $resultado->roles->map(fn ($rol) => __('roles.'.$rol->name))->join(', ') }}</p>
                 </div>
-                <x-ui.button tamano="sm" variante="secundario" wire:click="entrar({{ $resultado->id }})">{{ __('Entrar') }}</x-ui.button>
+                <x-ui.button tamano="sm" variante="fantasma" wire:click="entrar({{ $resultado->id }})" wire:confirm="{{ __('¿Entrar como :n? Todo lo que haga quedará registrado a su nombre en la auditoría.', ['n' => $resultado->fullName()]) }}">{{ __('Entrar') }}</x-ui.button>
             </div>
         @endforeach
     </section>

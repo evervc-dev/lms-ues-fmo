@@ -4,13 +4,16 @@ namespace App\Providers;
 
 use App\Modules\Academica\Events\HorarioCambiado;
 use App\Modules\Academica\Events\MatriculaCambiada;
+use App\Modules\Academica\Events\PeriodoReabierto;
 use App\Modules\Asistencia\Events\AlertaAsistenciaAbierta;
 use App\Modules\Asistencia\Events\ClaseCancelada;
 use App\Modules\Calificaciones\Events\ActaDevuelta;
 use App\Modules\Calificaciones\Events\ActaPublicada;
+use App\Modules\Calificaciones\Events\NotaCorregida;
 use App\Modules\Calificaciones\Events\NotasPublicadas;
 use App\Modules\Calificaciones\Events\RevisionResuelta;
 use App\Modules\Calificaciones\Events\RevisionSolicitada;
+use App\Modules\Calificaciones\Events\RiesgoAcademicoDetectado;
 use App\Modules\Comunicacion\Events\RespuestaPublicada;
 use App\Modules\Comunicacion\Listeners\EnviarAvisos;
 use App\Modules\Comunicacion\Listeners\RegistrarEntregas;
@@ -44,9 +47,12 @@ class ComunicacionServiceProvider extends ModuloServiceProvider
         Event::listen(ProrrogaConcedida::class, [EnviarAvisos::class, 'prorrogaConcedida']);
         Event::listen(HorarioCambiado::class, [EnviarAvisos::class, 'horarioCambiado']);
         Event::listen(MatriculaCambiada::class, [EnviarAvisos::class, 'matriculaCambiada']);
+        Event::listen(PeriodoReabierto::class, [EnviarAvisos::class, 'periodoReabierto']);
         Event::listen(RespuestaPublicada::class, [EnviarAvisos::class, 'respuestaPublicada']);
         Event::listen(ClaseCancelada::class, [EnviarAvisos::class, 'claseCancelada']);
         Event::listen(AlertaAsistenciaAbierta::class, [EnviarAvisos::class, 'alertaAsistencia']);
+        Event::listen(RiesgoAcademicoDetectado::class, [EnviarAvisos::class, 'riesgoAcademico']);
+        Event::listen(NotaCorregida::class, [EnviarAvisos::class, 'notaCorregida']);
 
         // Cuándo salió cada aviso por cada canal: la medición de RNF12.
         Event::listen(NotificationSent::class, [RegistrarEntregas::class, 'enviada']);

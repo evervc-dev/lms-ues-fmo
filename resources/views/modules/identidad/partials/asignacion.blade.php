@@ -8,10 +8,12 @@
     <p class="text-xs font-medium text-red-700">{{ $message }}</p>
 @enderror
 
+@php($relevos = $this->relevos)
+
 @switch($rolAsignacion)
     @case('coordinador')
         <x-ui.field :etiqueta="__('Carrera que coordina')" para="carreraCoordina" error="carreraCoordina" :ayuda="__('Si la carrera ya tiene coordinador, se le cierra la vigencia hoy y pierde el rol si no coordina otra.')" requerido>
-            <x-ui.select id="carreraCoordina" wire:model="carreraCoordina">
+            <x-ui.select id="carreraCoordina" wire:model.live="carreraCoordina">
                 <option value="">{{ __('Elija…') }}</option>
                 @foreach ($opciones['carreras'] as $c)
                     <option value="{{ $c->id }}">{{ $c->code }} · {{ $c->name }}</option>
@@ -21,11 +23,14 @@
                 <p class="text-xs font-medium text-red-700">{{ $message }}</p>
             @enderror
         </x-ui.field>
+        @isset($relevos['coordinador'])
+            @include('modules.identidad.partials.relevo', ['rol' => 'coordinador', 'titular' => $relevos['coordinador']])
+        @endisset
         @break
 
     @case('jefe_departamento')
         <x-ui.field :etiqueta="__('Departamento que dirige')" para="departamentoJefatura" error="departamentoJefatura" :ayuda="__('Si el departamento ya tiene jefe, se le cierra la vigencia hoy y pierde el rol si no dirige otro.')" requerido>
-            <x-ui.select id="departamentoJefatura" wire:model="departamentoJefatura">
+            <x-ui.select id="departamentoJefatura" wire:model.live="departamentoJefatura">
                 <option value="">{{ __('Elija…') }}</option>
                 @foreach ($opciones['departamentos'] as $d)
                     <option value="{{ $d->id }}">{{ $d->code }} · {{ $d->name }}</option>
@@ -35,6 +40,9 @@
                 <p class="text-xs font-medium text-red-700">{{ $message }}</p>
             @enderror
         </x-ui.field>
+        @isset($relevos['jefe_departamento'])
+            @include('modules.identidad.partials.relevo', ['rol' => 'jefe_departamento', 'titular' => $relevos['jefe_departamento']])
+        @endisset
         @break
 
     @case('docente')
@@ -81,8 +89,18 @@
                     <p class="text-xs font-medium text-red-700">{{ $message }}</p>
                 @enderror
             </x-ui.field>
-            <x-ui.field :etiqueta="__('Carné')" para="carne" error="carne" :ayuda="$carneFijo ? __('El carné no se puede modificar.') : __('No se podrá modificar después.')" :requerido="! $carneFijo">
-                <x-ui.input id="carne" wire:model="carne" maxlength="20" :disabled="$carneFijo" placeholder="GS21004" />
+            @php($carneDelCorreo = $this->carneDelCorreo)
+            <x-ui.field :etiqueta="__('Carné')" para="carne" error="carne" :requerido="! $carneFijo && $carneDelCorreo === null"
+                :ayuda="match (true) {
+                    $carneFijo => __('El carné no se puede modificar.'),
+                    $carneDelCorreo !== null => __('Se toma del correo institucional y no se podrá modificar después.'),
+                    default => __('Se toma del correo institucional; escríbalo solo si el correo no tiene un carné válido.'),
+                }">
+                @if ($carneDelCorreo !== null)
+                    <x-ui.input id="carne" :value="$carneDelCorreo" disabled />
+                @else
+                    <x-ui.input id="carne" wire:model="carne" maxlength="20" :disabled="$carneFijo" placeholder="gs21004" />
+                @endif
                 @error($prefijoError.'.carne')
                     <p class="text-xs font-medium text-red-700">{{ $message }}</p>
                 @enderror

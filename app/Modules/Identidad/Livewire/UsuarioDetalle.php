@@ -3,9 +3,11 @@
 namespace App\Modules\Identidad\Livewire;
 
 use App\Modules\Identidad\Services\JerarquiaService;
+use App\Modules\Identidad\Services\PerfilContextualService;
 use App\Modules\Identidad\Services\RolService;
 use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\Navegacion\PaginaLivewire;
+use App\Support\Nombre;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -44,8 +46,8 @@ class UsuarioDetalle extends Component
     public function guardarDatos(UsuarioService $usuarios): void
     {
         $this->validate([
-            'nombres' => 'required|string|max:80',
-            'apellidos' => 'required|string|max:80',
+            'nombres' => ['required', 'string', Nombre::regla()],
+            'apellidos' => ['required', 'string', Nombre::regla()],
         ], [], ['nombres' => __('nombres'), 'apellidos' => __('apellidos')]);
 
         $usuarios->actualizarDatos(auth()->user(), $this->usuarioId, ['nombres' => $this->nombres, 'apellidos' => $this->apellidos]);
@@ -63,7 +65,7 @@ class UsuarioDetalle extends Component
         $this->dispatch('aviso', tipo: 'exito', mensaje: $permitir ? __('Ahora puede crear docentes.') : __('Ya no puede crear docentes.'));
     }
 
-    public function render(UsuarioService $usuarios, JerarquiaService $jerarquia): View
+    public function render(UsuarioService $usuarios, JerarquiaService $jerarquia, PerfilContextualService $perfiles): View
     {
         $actor = auth()->user();
         $ficha = $usuarios->ficha($actor, $this->usuarioId);
@@ -76,6 +78,8 @@ class UsuarioDetalle extends Component
             'rolesAsignables' => $jerarquia->rolesAsignables($actor),
             'concedeCrearDocente' => $jerarquia->controlTotal($actor) && $ficha['usuario']->hasRole('soporte_tecnico'),
             'creaDocentes' => $ficha['usuario']->hasDirectPermission(JerarquiaService::PERMISO_CREAR_DOCENTE),
+            // RF36: el Jefe puede tener delante una cuenta que encontró por su correo, sin vínculo para el perfil.
+            'verPerfil' => $this->usuarioId !== $actor->id && $actor->checkPermissionTo('perfiles.ver') && $perfiles->nivel($actor, $this->usuarioId) !== null,
         ], titulo: $ficha['usuario']->fullName());
     }
 

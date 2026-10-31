@@ -3,6 +3,7 @@
 namespace App\Modules\Reportes\Livewire;
 
 use App\Modules\Reportes\Services\ReporteService;
+use App\Support\Exportacion;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -23,12 +24,26 @@ class Reportes extends Component
 
     public string $frecuencia = 'weekly';
 
-    public function exportar(ReporteService $reportes): StreamedResponse
+    /**
+     * El reporte a Excel, PDF o CSV (RF25, ADR-049). El permiso y el alcance los exige `generar()`.
+     */
+    public function exportar(string $formato, ReporteService $reportes): StreamedResponse
     {
         $reporte = $reportes->generar(auth()->user(), $this->tipo);
+        $titulo = __(ReporteService::TIPOS[$this->tipo]);
+        $nombre = "reporte-{$this->tipo}-".now()->format('Y-m-d');
 
-        return response()->streamDownload(fn () => print (ReporteService::csv($reporte)),
-            "reporte-{$this->tipo}-".now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return match ($formato) {
+            'xlsx' => Exportacion::xlsx($nombre.'.xlsx', $reporte['columnas'], $reporte['filas'], titulo: $titulo),
+            'pdf' => Exportacion::pdf($nombre.'.pdf', 'exportaciones.tabla', [
+                'titulo' => $titulo,
+                'subtitulo' => null,
+                'columnas' => $reporte['columnas'],
+                'filas' => $reporte['filas'],
+                'desdeColumna' => 2,
+            ], orientacion: 'landscape'),
+            default => Exportacion::csv($nombre.'.csv', $reporte['columnas'], $reporte['filas']),
+        };
     }
 
     public function programar(ReporteService $reportes): void

@@ -65,7 +65,11 @@ class BaseSystemSeeder extends Seeder
             'trash_retention_days' => [30, 'Días en la papelera antes de purgar'],
             'qr_token_retention_days' => [7, 'Días que se conservan los tokens QR vencidos'],
             'group_change_weeks_default' => [3, 'Semanas para solicitar cambio de grupo'],
+            'enrollment_deadline_weeks_default' => [2, 'Semanas desde el inicio del período para inscribir materias, si el departamento no fijó la fecha (ADR-051)'],
+            'ciclo_ii_mes_inicio' => [8, 'Mes en que empieza el ciclo II del año; los meses anteriores son del ciclo I'],
             'grade_review_days' => [5, 'Días para solicitar la revisión de una nota publicada (RF35)'],
+            'max_teachers_per_section' => [2, 'Máximo de docentes asignados a una sección (ADR-054, provisional hasta que lo fije la Jefatura)'],
+            'max_weekly_hours_per_section' => [10, 'Máximo de horas semanales del horario de una sección (ADR-054, provisional hasta que lo fije la Jefatura)'],
             'quiz_review_delay_minutes' => [10, 'Minutos tras el cierre de un cuestionario para mostrar la corrección y aceptar solicitudes de revisión (RF16, RF35)'],
         ];
 
@@ -91,6 +95,7 @@ class BaseSystemSeeder extends Seeder
             'academic_alert.opened' => 'Alerta académica (nota o asistencia)',
             'grade_sheet.returned' => 'Acta devuelta con observaciones',
             'grade_sheet.published' => 'Acta por validar',
+            'device_request.pending' => 'Nueva solicitud de cambio de teléfono',
             'device_request.resolved' => 'Solicitud de cambio de teléfono resuelta',
             'class.cancelled' => 'Clase cancelada o cambio de modalidad',
             'forum.reply' => 'Respuesta en un foro',
@@ -98,6 +103,7 @@ class BaseSystemSeeder extends Seeder
             'grade_review.requested' => 'Solicitud de revisión de una nota',
             'grade_review.resolved' => 'Solicitud de revisión resuelta',
             'extension.granted' => 'Prórroga concedida',
+            'period.reopened' => 'Período reabierto',
         ];
 
         foreach ($events as $code => $description) {

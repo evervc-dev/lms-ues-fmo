@@ -3,6 +3,7 @@
 namespace App\Modules\Academica\Services;
 
 use App\Models\User;
+use App\Modules\Academica\Events\PeriodoReabierto;
 use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Support\Alcance;
 use App\Support\DbContext;
@@ -14,7 +15,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * Períodos académicos (RF06, Ciclo de vida del período académico).
  * Etapas: planificación → horarios → asignación docente → listo; estados: planificado → en curso → cerrado.
- * Solo puede haber uno en curso. El cierre exige todas las autorizaciones departamentales (RF34).
+ * Solo puede haber uno en curso. El cierre exige todas las autorizaciones departamentales (RF34); la reapertura la hace
+ * solo el Administrador, con motivo.
  */
 class PeriodoService
 {
@@ -29,6 +31,25 @@ class PeriodoService
         $id = DB::table('academic_periods')->where('status', 'active')->value('id');
 
         return $id === null ? null : (int) $id;
+    }
+
+    /**
+     * Ciclo del año del período (ADR-050): 1 o 2. Toma el mes central entre el inicio y el fin (2026-II empieza el
+     * 27/07 pero es ciclo II); si ese mes es igual o posterior a `ciclo_ii_mes_inicio` (8 por defecto) es el ciclo II.
+     * Sin período (por defecto, el activo) devuelve 1.
+     */
+    public static function ciclo(?int $periodoId = null): int
+    {
+        $periodoId ??= self::activoId();
+        $periodo = $periodoId === null ? null : DB::table('academic_periods')->where('id', $periodoId)->first(['start_date', 'end_date']);
+        if ($periodo === null) {
+            return 1;
+        }
+        $inicio = Carbon::parse($periodo->start_date)->startOfDay();
+        $medio = $inicio->copy()->addDays(intdiv((int) abs($inicio->diffInDays(Carbon::parse($periodo->end_date)->startOfDay())), 2));
+        $mesCicloII = (int) (json_decode((string) DB::table('system_settings')->where('key', 'ciclo_ii_mes_inicio')->value('value'), true) ?? 8);
+
+        return $medio->month >= $mesCicloII ? 2 : 1;
     }
 
     /**
@@ -47,6 +68,45 @@ class PeriodoService
     /**
      * @return array<string, mixed>
      */
+    /**
+     * El histórico del período como tabla plana, para exportarlo (RF06, ADR-049): una fila por departamento
+     * con sus secciones, su matrícula y su autorización de cierre.
+     *
+     * @return array{columnas: array<int, string>, filas: array<int, array<int, string|int|null>>, titulo: string, subtitulo: string}
+     */
+    public function detalleExportable(User $actor, int $periodoId): array
+    {
+        $detalle = $this->detalle($actor, $periodoId);
+        $periodo = $detalle['periodo'];
+
+        $matriculaPorDepartamento = DB::table('enrollments as e')->join('sections as s', 's.id', '=', 'e.section_id')
+            ->join('subjects as su', 'su.id', '=', 's.subject_id')
+            ->where('e.period_id', $periodoId)->where('e.status', 'active')
+            ->groupBy('su.department_id')->selectRaw('su.department_id as department_id, count(*) as total')->pluck('total', 'department_id');
+
+        $fecha = fn (?string $f) => $f === null ? null : Carbon::parse($f)->timezone('America/El_Salvador')->format('d/m/Y H:i');
+
+        return [
+            'columnas' => [__('Código'), __('Departamento'), __('Secciones'), __('Matrículas'), __('Cierre autorizado'), __('Autorizó')],
+            'filas' => $detalle['cierres']->map(fn (object $c) => [
+                $c->code,
+                $c->name,
+                $c->secciones,
+                (int) ($matriculaPorDepartamento[$c->id] ?? 0),
+                $fecha($c->authorized_at) ?? __('Sin autorizar'),
+                $c->autorizo,
+            ])->values()->all(),
+            'titulo' => __('Período :nombre', ['nombre' => $periodo->name]),
+            'subtitulo' => __(':inicio – :fin · :estado · :s secciones · :m matrículas', [
+                'inicio' => Carbon::parse($periodo->start_date)->format('d/m/Y'),
+                'fin' => Carbon::parse($periodo->end_date)->format('d/m/Y'),
+                'estado' => __(self::ESTADOS[$periodo->status] ?? $periodo->status),
+                's' => $detalle['secciones'],
+                'm' => $detalle['matriculas'],
+            ]),
+        ];
+    }
+
     public function detalle(User $actor, int $periodoId): array
     {
         $this->alcance->exigir($actor, 'periodos.gestionar');
@@ -84,6 +144,16 @@ class PeriodoService
         }
         if (Carbon::parse($fin)->lte(Carbon::parse($inicio))) {
             throw ValidationException::withMessages(['fin' => __('La fecha de fin debe ser posterior a la de inicio.')]);
+        }
+        // H-03 (QA 27/10): dos períodos no cruzan sus fechas, en ningún estado. Mismo criterio semiabierto
+        // «[inicio, fin)» que el EXCLUDE de 13_period_no_overlap.sql: compartir el día del borde no es cruzarse.
+        $choca = DB::table('academic_periods')->where('start_date', '<', $fin)->where('end_date', '>', $inicio)->orderBy('start_date')->first(['name', 'start_date', 'end_date']);
+        if ($choca !== null) {
+            throw ValidationException::withMessages(['inicio' => __('Las fechas se cruzan con el período :nombre (:desde – :hasta).', [
+                'nombre' => $choca->name,
+                'desde' => Carbon::parse($choca->start_date)->format('d/m/Y'),
+                'hasta' => Carbon::parse($choca->end_date)->format('d/m/Y'),
+            ])]);
         }
 
         return DbContext::run(function () use ($nombre, $inicio, $fin) {
@@ -163,5 +233,34 @@ class PeriodoService
 
             return $congelados;
         }, 'period.closed');
+    }
+
+    /**
+     * Reabre un período cerrado (RF06, Ciclo de vida del período académico): solo el Administrador
+     * (`periodos.gestionar` G), con motivo obligatorio, que queda en la auditoría, y sin otro período en curso.
+     * Conserva las autorizaciones de cierre y los resultados congelados: al volver a cerrar, congelarResultados()
+     * los recalcula. Avisa a los Coordinadores.
+     */
+    public function reabrir(User $actor, int $periodoId, string $motivo): void
+    {
+        $this->alcance->exigir($actor, 'periodos.gestionar');
+        $motivo = trim($motivo);
+        if (mb_strlen($motivo) < 5) {
+            throw ValidationException::withMessages(['motivo' => __('Escriba el motivo de la reapertura (al menos 5 caracteres).')]);
+        }
+
+        // Mismo candado que cerrar(): una reapertura y un cierre simultáneos no se pisan.
+        DbContext::run(function () use ($periodoId): void {
+            $periodo = DB::table('academic_periods')->where('id', $periodoId)->lockForUpdate()->first() ?? abort(404);
+            if ($periodo->status !== 'closed') {
+                throw ValidationException::withMessages(['estado' => __('Solo se reabre un período cerrado.')]);
+            }
+            if (DB::table('academic_periods')->where('status', 'active')->exists()) {
+                throw ValidationException::withMessages(['estado' => __('Ya hay un período en curso: solo puede haber uno activo.')]);
+            }
+            DB::table('academic_periods')->where('id', $periodoId)->update(['status' => 'active', 'updated_at' => now()]);
+        }, 'period.reopened', $motivo);
+
+        PeriodoReabierto::dispatch($periodoId, $motivo, (string) now()->timestamp);
     }
 }

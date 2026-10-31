@@ -2,9 +2,11 @@
 
 namespace App\Modules\Contenidos\Livewire;
 
+use App\Modules\Academica\Services\CatalogoService;
 use App\Modules\Contenidos\Services\ContenidoService;
 use App\Support\Navegacion\PaginaDeSeccion;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -28,6 +30,9 @@ class ContenidosSeccion extends Component
 
     public string $tituloUnidad = '';
 
+    /** Descripción de la materia que ve el estudiante al inscribirse (RF29, ADR-050). */
+    public ?string $descripcion = null;
+
     public function crearUnidad(ContenidoService $contenidos): void
     {
         $this->validate(['tituloUnidad' => 'required|string|max:150'], [], ['tituloUnidad' => 'título']);
@@ -35,6 +40,24 @@ class ContenidosSeccion extends Component
         $this->reset('tituloUnidad');
         $this->dispatch('cerrar-modal', 'nueva-unidad');
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Unidad creada.'));
+    }
+
+    /**
+     * Abre el modal con la descripción actual de la asignatura de la sección.
+     */
+    public function abrirDescripcion(): void
+    {
+        $this->descripcion = DB::table('subjects')->where('id', $this->asignaturaId())->value('description');
+        $this->resetErrorBag('descripcion');
+        $this->dispatch('abrir-modal', 'descripcion-materia');
+    }
+
+    public function guardarDescripcion(CatalogoService $catalogo): void
+    {
+        $this->validate(['descripcion' => 'nullable|string|max:2000'], [], ['descripcion' => 'descripción']);
+        $catalogo->editarDescripcion(auth()->user(), $this->asignaturaId(), $this->descripcion);
+        $this->dispatch('cerrar-modal', 'descripcion-materia');
+        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Se guardó la descripción de la materia.'));
     }
 
     public function marcarLeido(int $recurso, ContenidoService $contenidos): void
@@ -52,6 +75,11 @@ class ContenidosSeccion extends Component
     {
         $contenidos->eliminarUnidad(auth()->user(), $this->seccionId(), $unidad);
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('La unidad se movió a la papelera. Puede restaurarla durante 30 días.'));
+    }
+
+    private function asignaturaId(): int
+    {
+        return (int) DB::table('sections')->where('id', $this->seccionId())->value('subject_id');
     }
 
     public function render(ContenidoService $contenidos): View

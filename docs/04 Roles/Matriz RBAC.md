@@ -16,6 +16,7 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 | Permiso | Adm | Jefe | Coord | Doc | Est | Sop | RF |
 |---|---|---|---|---|---|---|---|
 | `usuarios.ver` | G | D | | | | G | [[RF04]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
+| `perfiles.ver` | G | D | C | S | M | G | [[RF36]], [[ADR-056 Visibilidad contextual de perfiles]]: ver el perfil de otra persona solo con vínculo académico o jerárquico en el período en curso |
 | `usuarios.gestionar` | G | | | | | G* | [[RF04]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `usuarios.crear-docente` | | | | | | (directo) | [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `usuarios.roles.asignar` | | D | | | | | [[ADR-037 Jerarquía de creación y asignación de roles]] |
@@ -31,15 +32,18 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 ## Gestión académica
 | Permiso | Adm | Jefe | Coord | Doc | Est | Sop | RF |
 |---|---|---|---|---|---|---|---|
-| `periodos.gestionar` | G | | | | | | [[RF06]] |
+| `periodos.gestionar` | G | | | | | | [[RF06]], [[RF34]] (con este permiso el Administrador cierra el período, último eslabón de la cadena de actas) |
 | `asignaturas.gestionar` | G | | | | | | [[RF07]] |
 | `carreras.ver` | | D | C | | | | [[RF07]], [[RF08]], [[ADR-047 Carreras visibles y carga masiva sin el Coordinador]] (el Administrador no lo necesita: ya tiene el catálogo) |
 | `secciones.gestionar` | G | | C | | | | [[RF08]] |
 | `secciones.asignar-docente` | G | D | C | | | | [[RF08]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `secciones.cupo` | G | D | | | | | [[RF08]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
 | `matricula.gestionar` | G | D | C | S | | G | [[RF09]], [[ADR-030 Matrícula ampliada]], [[ADR-032 Ajustes por el documento de roles]], [[ADR-037 Jerarquía de creación y asignación de roles]] |
-| `matricula.claves.gestionar` | | | C | | | | [[RF29]] |
+| `matricula.claves.gestionar` | | D | C | | | | [[RF29]], [[ADR-050 Inscripción por catálogo y claves compartidas]] |
 | `matricula.automatricular` | | | | | P | | [[RF29]] |
+| `matricula.plazo.gestionar` | G | D | C | | | | [[RF29]], [[ADR-051 Fecha límite de inscripción por departamento]] (el Coordinador, en los departamentos de sus carreras) |
+| `matricula.plazo.prorrogar` | | D | | | | | [[RF29]], [[ADR-051 Fecha límite de inscripción por departamento]] |
+| `matricula.prorroga.otorgar` | | D | C | | | | [[RF29]], [[ADR-051 Fecha límite de inscripción por departamento]] |
 | `matricula.solicitar-cambio` | | | | | P | | [[RF09]] |
 | `oferta.estadisticas.ver` | G | D | C | | | | [[RF10]] |
 | `areas-asistencia.gestionar` | G | | | | | | [[RF26]] |

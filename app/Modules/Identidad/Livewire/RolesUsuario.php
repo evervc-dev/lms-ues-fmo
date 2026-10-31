@@ -2,6 +2,7 @@
 
 namespace App\Modules\Identidad\Livewire;
 
+use App\Models\User;
 use App\Modules\Identidad\Livewire\Concerns\ConAsignacion;
 use App\Modules\Identidad\Services\JerarquiaService;
 use App\Modules\Identidad\Services\RolService;
@@ -10,6 +11,7 @@ use App\Support\Navegacion\FormularioPorPasos;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -71,11 +73,31 @@ class RolesUsuario extends Component
         ];
     }
 
+    /**
+     * Combinación de roles (ADR-053): la regla vive en JerarquiaService; aquí solo se consulta para no dejar
+     * avanzar con Estudiante junto a Docente o Soporte Técnico y mostrar el choque sobre las casillas.
+     */
+    protected function validarPaso(int $paso): void
+    {
+        if ($paso === 1) {
+            app(JerarquiaService::class)->exigirRolesCompatibles($this->roles);
+        }
+    }
+
     public function guardar(UsuarioService $usuarios): void
     {
         $this->validarTodosLosPasos();
 
-        $usuarios->cambiarRoles(auth()->user(), $this->usuarioId, $this->roles, $this->asignacionesDe($this->roles));
+        try {
+            $usuarios->cambiarRoles(auth()->user(), $this->usuarioId, $this->roles, $this->asignacionesDe($this->roles));
+        } catch (ValidationException $e) {
+            // Los errores de la lista de roles se ven en el primer paso: sin volver, el aviso quedaría oculto.
+            if (array_key_exists('roles', $e->errors())) {
+                $this->paso = 1;
+            }
+
+            throw $e;
+        }
 
         session()->flash('aviso', ['tipo' => 'exito', 'mensaje' => __('Se actualizaron los roles y las asignaciones.')]);
         $this->redirectRoute('usuarios.show', ['usuario' => $this->usuarioId], navigate: true);
@@ -90,5 +112,15 @@ class RolesUsuario extends Component
             'rolesDisponibles' => RolService::ROLES,
             'rolesAsignables' => $jerarquia->rolesAsignables(auth()->user()),
         ], intermedias: [['etiqueta' => $ficha['usuario']->fullName(), 'url' => route('usuarios.show', ['usuario' => $this->usuarioId])]]);
+    }
+
+    protected function correoDeAsignacion(): string
+    {
+        return (string) User::query()->whereKey($this->usuarioId)->value('institutional_email');
+    }
+
+    protected function usuarioDeAsignacion(): ?int
+    {
+        return $this->usuarioId;
     }
 }

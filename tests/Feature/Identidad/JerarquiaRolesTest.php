@@ -109,23 +109,24 @@ it('CP-RF04-16 only lets the Administrator grant teacher creation, and only to t
 
 it('CP-RF04-17 lets the head make an existing user a teacher and coordinator of their department', function () {
     $e = escenario();
-    $persona = usuarioCon('estudiante');
+    // Una cuenta sin rol (ADR-038): con Estudiante ya no podría recibir Docente (ADR-053).
+    $persona = User::factory()->create();
     $usuarios = app(UsuarioService::class);
     actingAs($e['jefe']);
 
-    expect(fn () => $usuarios->cambiarRoles($e['jefe'], $persona->id, ['estudiante', 'docente'], ['docente' => ['departamento' => $e['dia']]]))->toThrow(AuthorizationException::class);
+    expect(fn () => $usuarios->cambiarRoles($e['jefe'], $persona->id, ['docente'], ['docente' => ['departamento' => $e['dia']]]))->toThrow(AuthorizationException::class);
     $usuarios->listar($e['jefe'], ['buscar' => $persona->institutional_email]);
-    $usuarios->cambiarRoles($e['jefe'], $persona->id, ['estudiante', 'docente'], ['docente' => ['departamento' => $e['dia']]]);
-    $usuarios->cambiarRoles($e['jefe'], $persona->id, ['estudiante', 'docente', 'coordinador'], ['coordinador' => ['carrera' => $e['isi']]]);
+    $usuarios->cambiarRoles($e['jefe'], $persona->id, ['docente'], ['docente' => ['departamento' => $e['dia']]]);
+    $usuarios->cambiarRoles($e['jefe'], $persona->id, ['docente', 'coordinador'], ['coordinador' => ['carrera' => $e['isi']]]);
 
-    expect($persona->fresh()->getRoleNames()->sort()->values()->all())->toBe(['coordinador', 'docente', 'estudiante'])
+    expect($persona->fresh()->getRoleNames()->sort()->values()->all())->toBe(['coordinador', 'docente'])
         ->and(DB::table('teacher_profiles')->where('user_id', $persona->id)->value('department_id'))->toBe($e['dia'])
         ->and(DB::table('career_coordinators')->where('career_id', $e['isi'])->whereNull('valid_to')->value('user_id'))->toBe($persona->id);
 });
 
 it('CP-RF04-17 keeps the head inside their department', function () {
     $e = escenario();
-    $persona = usuarioCon('estudiante');
+    $persona = User::factory()->create();
     $docenteAjeno = usuarioCon('docente');
     $lma = DbContext::system(function () use ($e, $docenteAjeno) {
         DB::table('teacher_profiles')->insert(['user_id' => $docenteAjeno->id, 'department_id' => $e['dcnm'], 'created_at' => now(), 'updated_at' => now()]);
@@ -138,13 +139,13 @@ it('CP-RF04-17 keeps the head inside their department', function () {
         $usuarios->listar($e['jefe'], ['buscar' => $cuenta->institutional_email]);
     }
 
-    expect(fn () => $usuarios->cambiarRoles($e['jefe'], $persona->id, ['estudiante', 'docente'], ['docente' => ['departamento' => $e['dcnm']]]))->toThrow(AuthorizationException::class)
-        ->and(fn () => $usuarios->cambiarRoles($e['jefe'], $persona->id, ['estudiante', 'coordinador'], ['coordinador' => ['carrera' => $lma]]))->toThrow(AuthorizationException::class)
+    expect(fn () => $usuarios->cambiarRoles($e['jefe'], $persona->id, ['docente'], ['docente' => ['departamento' => $e['dcnm']]]))->toThrow(AuthorizationException::class)
+        ->and(fn () => $usuarios->cambiarRoles($e['jefe'], $persona->id, ['coordinador'], ['coordinador' => ['carrera' => $lma]]))->toThrow(AuthorizationException::class)
         ->and(fn () => $usuarios->cambiarRoles($e['jefe'], $docenteAjeno->id, ['coordinador'], ['coordinador' => ['carrera' => $e['isi']]]))->toThrow(AuthorizationException::class)
         ->and(fn () => $usuarios->cambiarRoles($e['jefe'], $docenteAjeno->id, ['docente'], ['docente' => ['departamento' => $e['dia']]]))->toThrow(AuthorizationException::class)
         ->and(fn () => app(AsignacionService::class)->perfilDocente($e['jefe'], $e['docente']->id, $e['dcnm']))->toThrow(AuthorizationException::class)
         ->and(fn () => app(AsignacionService::class)->asignarCoordinacion($e['jefe'], $e['coordinador']->id, $lma))->toThrow(AuthorizationException::class)
-        ->and($persona->fresh()->getRoleNames()->all())->toBe(['estudiante'])
+        ->and($persona->fresh()->getRoleNames()->all())->toBe([])
         ->and($docenteAjeno->fresh()->getRoleNames()->all())->toBe(['docente'])
         ->and(DB::table('teacher_profiles')->where('user_id', $docenteAjeno->id)->value('department_id'))->toBe($e['dcnm'])
         ->and(DB::table('teacher_profiles')->where('user_id', $e['docente']->id)->value('department_id'))->toBe($e['dia'])
@@ -216,7 +217,7 @@ it('CP-RF04-18 lets technical support give the first role to an account without 
     actingAs($e['soporte']);
 
     $usuarios->actualizarDatos($e['soporte'], $sinRoles->id, ['nombres' => 'Kevin', 'apellidos' => 'Rodríguez']);
-    $usuarios->cambiarRoles($e['soporte'], $sinRoles->id, ['estudiante'], ['estudiante' => ['carrera' => $e['isi'], 'plan' => $e['plan'], 'ciclo' => 1, 'carne' => 'SR26001']]);
+    $usuarios->cambiarRoles($e['soporte'], $sinRoles->id, ['estudiante'], ['estudiante' => ['carrera' => $e['isi'], 'plan' => $e['plan'], 'ciclo' => 1]]);
 
     expect($sinRoles->fresh()->getRoleNames()->all())->toBe(['estudiante'])
         ->and($sinRoles->fresh()->first_name)->toBe('Kevin')

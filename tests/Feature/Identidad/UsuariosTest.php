@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Modules\Identidad\Livewire\CrearUsuario;
 use App\Modules\Identidad\Livewire\EntrarComo;
+use App\Modules\Identidad\Livewire\RolesPermisos;
 use App\Modules\Identidad\Livewire\Usuarios;
 use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\DbContext;
@@ -62,6 +63,27 @@ it('creates an institutional account with its role', function () {
     $usuario = User::query()->where('institutional_email', 'ab12345@ues.edu.sv')->first();
     expect($usuario->hasRole('docente'))->toBeTrue()
         ->and(DB::table('teacher_profiles')->where('user_id', $usuario->id)->value('department_id'))->toBe($e['dia']);
+});
+
+it('CP-RF04-03 pide solo la parte antes de la @ y completa el correo con @ues.edu.sv', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(CrearUsuario::class)
+        ->set('correo', 'Ll22017')->assertSet('correo', 'll22017')
+        ->set('nombres', 'Laura')->set('apellidos', 'López')->set('rolNuevo', 'estudiante')
+        ->set('carreraEstudiante', $e['isi'])->set('planEstudiante', $e['plan'])->set('cicloEstudiante', 1)
+        ->call('crear')
+        ->assertHasNoErrors()
+        ->assertRedirect();
+
+    $usuario = User::query()->where('institutional_email', 'll22017@ues.edu.sv')->first();
+    expect($usuario?->hasRole('estudiante'))->toBeTrue()
+        ->and(DB::table('student_profiles')->where('user_id', $usuario->id)->value('student_code'))->toBe('ll22017');
+
+    Livewire::test(CrearUsuario::class)->set('correo', 'ab12345@ues.edu.sv')->assertSet('correo', 'ab12345')
+        ->set('correo', 'ana@gmail.com')->set('nombres', 'Ana')->set('apellidos', 'Ruiz')
+        ->call('siguiente')->assertHasErrors(['correo'])->assertSee(__('Escriba solo la parte antes de :dominio, p. ej. ll22017.', ['dominio' => '@ues.edu.sv']));
 });
 
 it('CP-RF04-03 rechaza correos fuera del dominio institucional', function () {
@@ -139,7 +161,7 @@ it('shows the user record with current assignments', function () {
         ->assertSeeText(['Asignaciones vigentes', 'PRN115 · 01']);
 });
 
-it('CP-RF03-03 no deja desactivar al último Administrador activo', function () {
+it('CP-RF04-05 no deja desactivar al último Administrador activo', function () {
     // Con alcance G (ADR-036) el actor válido siempre es otro Administrador activo,
     // así que la regla solo se alcanza forzando un actor inactivo (defensa en profundidad del Service).
     $actor = usuarioCon('administrador');
@@ -174,4 +196,87 @@ it('CP-RF04-02 lleva el alta por pasos y no deja avanzar con el paso incompleto'
 
     // Al enviar se valida todo de nuevo, aunque el formulario llegue sin pasar por los pasos.
     Livewire::test(CrearUsuario::class)->call('crear')->assertHasErrors(['correo'])->assertSet('paso', 1);
+});
+
+it('CP-RF04-19 limpia todos los filtros de la lista de una sola vez', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(Usuarios::class)
+        ->set('buscar', 'ruiz')->set('rol', 'docente')->set('estado', 'inactivos')->set('telefono', 'sin')
+        ->assertSee('Limpiar filtros')
+        ->call('limpiar')
+        ->assertSet('buscar', '')->assertSet('rol', '')->assertSet('estado', '')->assertSet('telefono', '')
+        ->assertDontSee('Limpiar filtros');
+});
+
+it('CP-RF03-06 filtra la matriz de permisos por nombre y la limpia', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(RolesPermisos::class)
+        ->assertSee('asistencia.marcar')->assertSee('roles.gestionar')
+        ->set('buscar', 'asistencia.marcar')
+        ->assertSee('asistencia.marcar')->assertDontSee('roles.gestionar')
+        ->set('buscar', 'no-existe-este-permiso')
+        ->assertSee('Ningún permiso coincide con esa búsqueda.')
+        ->call('limpiar')
+        ->assertSee('roles.gestionar');
+});
+
+/* ------------------------------------------------------------------ CP-RF04-04 (QA sesión 4: el aviso se ve) */
+
+it('CP-RF04-04 avisa del correo repetido al salir del campo y no deja pasar del primer paso', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+    $usuario = strstr($e['docente']->institutional_email, '@', true);
+
+    Livewire::test(CrearUsuario::class)
+        ->set('correo', mb_strtoupper($usuario))->assertHasErrors(['correo'])->assertSee('Ya existe un usuario con ese correo.')
+        ->set('correo', 'zz99999')->assertHasNoErrors()
+        ->set('correo', $usuario)->set('nombres', 'Ana')->set('apellidos', 'Ruiz')
+        ->call('siguiente')->assertHasErrors(['correo'])->assertSet('paso', 1);
+});
+
+it('CP-RF04-04 si el correo se ocupa antes de confirmar, vuelve al primer paso y muestra el aviso', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    $pantalla = Livewire::test(CrearUsuario::class)
+        ->set('correo', 'ab12345')->set('nombres', 'Ana')->set('apellidos', 'Ruiz')->set('rolNuevo', 'soporte_tecnico')
+        ->call('siguiente')->call('siguiente')->assertSet('paso', 3);
+
+    DbContext::system(fn () => User::factory()->create(['institutional_email' => 'ab12345@ues.edu.sv']));
+
+    $pantalla->call('crear')->assertHasErrors(['correo'])->assertSet('paso', 1)->assertSee('Ya existe un usuario con ese correo.')->assertNoRedirect();
+});
+
+/* ------------------------------------------------------------------ CP-RF04-23 (formato del nombre, ADR-060) */
+
+it('CP-RF04-23 el alta rechaza un nombre sin espacios y guarda el resto como nombre propio', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(CrearUsuario::class)
+        ->set('correo', 'rg21008')->set('nombres', 'Rocío')->set('apellidos', str_repeat('m', 80))
+        ->call('siguiente')->assertHasErrors(['apellidos'])->assertSet('paso', 1)
+        ->set('nombres', 'rocío GUADALUPE')->set('apellidos', 'garcía de la o')->set('rolNuevo', 'soporte_tecnico')
+        ->call('crear')->assertHasNoErrors()->assertRedirect();
+
+    $usuario = User::query()->where('institutional_email', 'rg21008@ues.edu.sv')->first();
+    expect($usuario->first_name)->toBe('Rocío Guadalupe')->and($usuario->last_name)->toBe('García de la O');
+
+    expect(fn () => app(UsuarioService::class)->crear($e['administrador'], ['correo' => 'zz21009@ues.edu.sv', 'nombres' => 'Ana', 'apellidos' => str_repeat('m', 80), 'rol' => 'soporte_tecnico']))
+        ->toThrow(ValidationException::class);
+});
+
+it('CP-RF04-23 la edición aplica el mismo formato', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    expect(fn () => app(UsuarioService::class)->actualizarDatos($e['administrador'], $e['docente']->id, ['nombres' => 'Ana', 'apellidos' => str_repeat('m', 80)]))
+        ->toThrow(ValidationException::class);
+
+    app(UsuarioService::class)->actualizarDatos($e['administrador'], $e['docente']->id, ['nombres' => 'MARÍA josé', 'apellidos' => 'hernández DEL cid']);
+    expect($e['docente']->fresh()->only('first_name', 'last_name'))->toBe(['first_name' => 'María José', 'last_name' => 'Hernández del Cid']);
 });
