@@ -14,7 +14,10 @@
                         <span @class(['text-2xl font-semibold', 'text-emerald-700' => $m->final >= $minima, 'text-red-700' => $m->final < $minima])>{{ $fmt($m->final) }}</span>
                     </div>
                     <dl class="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-                        @foreach ($m->computos as $c)<div class="rounded-lg bg-zinc-50 p-2"><dt class="text-texto-suave">{{ $c->nombre }} · {{ rtrim(rtrim(number_format($c->peso, 2), '0'), '.') }} %</dt><dd class="text-sm font-semibold">{{ $fmt($c->nota) }}</dd></div>@endforeach
+                        {{-- Un cómputo sin notas en el grupo nuevo conserva el del grupo anterior (ADR-062). --}}
+                        @foreach ($m->computos as $c)<div class="rounded-lg bg-zinc-50 p-2"><dt class="text-texto-suave">{{ $c->nombre }} · {{ rtrim(rtrim(number_format($c->peso, 2), '0'), '.') }} %</dt><dd class="text-sm font-semibold">{{ $fmt($c->nota) }}</dd>
+                            @if ($c->heredadoDe)<dd class="mt-1"><x-ui.badge color="azul" :title="__('Esta nota la trae de su grupo anterior.')">{{ __('del grupo :g', ['g' => $c->heredadoDe]) }}</x-ui.badge></dd>@endif
+                        </div>@endforeach
                     </dl>
                 </a>
             @endforeach

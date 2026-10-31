@@ -63,4 +63,6 @@ sequenceDiagram
 ## Reglas
 - El cupo se descuenta con bloqueo de fila, para evitar sobrecupos cuando dos estudiantes se inscriben a la vez.
 - El plazo de cambio (**3 semanas**) es configurable por período.
-- Las entregas y notas del estudiante se conservan al cambiar de grupo: quedan en la matrícula anterior, enlazada a la nueva con `transferred_to_id`.
+- Las entregas y notas del estudiante se conservan al cambiar de grupo: quedan en la matrícula anterior, enlazada a la nueva con `transferred_to_id`, y **la lectura recorre esa cadena** ([[ADR-062 Notas y entregas en un cambio de grupo]]). No se mueve ni se copia ninguna fila.
+- Las notas se heredan **por cómputo**, no por actividad: las actividades son propias de cada sección, y lo comparable entre los dos grupos es el cómputo, que ambos copian de la plantilla del período. En cuanto el docente del grupo nuevo califica ese cómputo, manda el suyo.
+- Las entregas del grupo anterior se ven de **solo lectura**, con su grupo de origen. La **asistencia no se encadena**: cada sección cuenta sus propias sesiones.

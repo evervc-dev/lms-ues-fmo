@@ -20,6 +20,19 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-31 · RF09, RF17 · Lectura por cadena del cambio de grupo (ADR-062)
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP# pendiente · **PR:** → test · **Rama:** `calificaciones-rf09-cadena-notas`
+- **Hecho:**
+  - `CalificacionService`: `cadena()`, `notasDeCadena()`, `cadenasDeSeccion()`, `heredadasEfectivas()` y `tieneNotasDelComputo()`. La cadena entra en `boleta()`, `libro()`, `misNotas()`, `congelarResultados()` y `recalcularResultado()`, y en `RiesgoService::notaProyectada()`.
+  - `enrollment_results.policy_snapshot` gana `inherited_from` **solo** cuando hubo herencia: así el resultado congelado dice de qué grupo salió cada cómputo sin cambiar de formato para los demás.
+  - `ActividadService::entregasDeCadena()`: entregas del grupo anterior, de solo lectura, con su grupo de origen.
+  - El libro y la boleta marcan el cómputo heredado con su grupo y no lo dejan editar; «Mis notas» también.
+- **CP cubiertos:** CP-RF09-08 pasa a `pasa`, verificado en SQLite y en PostgreSQL 17. Refuerza CP-RF17-05 y CP-RF34-08.
+- **Decisiones:** [[ADR-062 Notas y entregas en un cambio de grupo]] **corregida** antes de implementarla. Su redacción original pedía encadenar «por actividad», y el esquema lo impide: `grade_items` lleva `section_id` y `grades` tiene dos claves foráneas compuestas que obligan a que la nota, su actividad y la matrícula sean de la misma sección. Lo comparable entre grupos es el **cómputo**, porque los dos copian `grading_component_templates` del período. También se quitó de la ADR la cláusula del progreso: `ProgresoService` no existe y los recursos son propios de cada sección; queda anotado en [[RF18]].
+- **Corregido de paso:** [[RF09]] seguía diciendo que Soporte Técnico no inscribe, afirmación que [[ADR-037 Jerarquía de creación y asignación de roles]] (punto 6) reemplazó y que es la que originó el CP-RF09-05 obsoleto. El PHPDoc de `MatriculaService::aprobarCambio()` también seguía declarando el asunto como pendiente.
+- **Deuda de tipado:** `phpstan-baseline.neon` baja de 126 a 124. El cambio sacó 6 errores de genéricos y se arreglaron de raíz (patrón `@template TNota of object`, anotación real del retorno de `boleta()` y un `map()` con closure tipada sustituido por `foreach`); dos entradas del baseline quedaron obsoletas y se quitaron.
+- **Pendiente:** aceptar ADR-062. El avance por unidad de [[RF18]] tendrá que decidir qué hace con la cadena cuando exista `ProgresoService`.
 ### 2026-10-31 · RF04, RF07, RF08, RF09, RF25 · Casos que solo esperaban su prueba
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** → test

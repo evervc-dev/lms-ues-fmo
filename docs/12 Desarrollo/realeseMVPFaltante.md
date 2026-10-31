@@ -19,7 +19,7 @@ Revisión del repositorio contra el vault al **31/10/2026**, rama `test`. Entreg
 Este documento lista **solo lo que falta**. El avance de las tareas vive en [[OpenProject]]; las decisiones, en la [[Bitácora]]; los planes de Contenidos y Calificaciones, en [[Planes de implementación pendientes]].
 
 > [!important] El cuello de botella no es el código
-> Las funciones que faltan son **18 casos de prueba repartidos en 12 RF**, no módulos enteros (eran 25 en 16 RF antes de la sesión del 31/10). Lo que pone en riesgo el 25/11 son los **cuatro requisitos de release** de la [[Definition of Done]] —cobertura, k6, flujos en navegador y notas de versión— y dos bloqueos que no se resuelven programando: el **hosting de producción** y las **20 ADR sin ratificar**.
+> Las funciones que faltan son **17 casos de prueba repartidos en 11 RF**, no módulos enteros (eran 25 en 16 RF al empezar el 31/10). Lo que pone en riesgo el 25/11 son los **cuatro requisitos de release** de la [[Definition of Done]] —cobertura, k6, flujos en navegador y notas de versión— y dos bloqueos que no se resuelven programando: el **hosting de producción** y las **20 ADR sin ratificar**.
 
 ## 1. Lo verificado en el repositorio
 
@@ -30,7 +30,7 @@ Este documento lista **solo lo que falta**. El avance de las tareas vive en [[Op
 | `pest --parallel --testsuite=Unit,Feature,Arch` | ✅ **987 pasan, 32 saltadas**, 4170 aserciones, 57 s |
 | Vistas de `config/vistas.php` con componente real | **75 de 76**; solo `perfil.google-calendar` sigue «En construcción» |
 | Pruebas definidas | **772** bloques `it/test` en 62 archivos |
-| Casos del vault | **128 `pasa` · 90 `automatizado` · 18 `pendiente`** (+ 2 `sustituido`, de 238) |
+| Casos del vault | **129 `pasa` · 90 `automatizado` · 17 `pendiente`** (+ 2 `sustituido`, de 238) |
 | Permisos de la [[Matriz RBAC]] sin uso en el código | 1: `progreso.ver` ([[RF18]]) |
 
 **Ningún RF está sin empezar.** [[RF10]], [[RF13]] y [[RF14]] tienen Service y vista (`OfertaService`, `secciones.analitica`, `secciones.importar`): les faltan pruebas y partes concretas del criterio, no el módulo.
@@ -54,11 +54,11 @@ Los seis pasan a `automatizado`; llegarán a `pasa` con la regresión de H4 en P
 La revisión del código destapó que mi propia clasificación estaba mal en dos:
 
 - **CP-RF09-05 → `sustituido`.** Pedía rechazar la matrícula de Soporte Técnico citando [[ADR-032 Ajustes por el documento de roles]], pero [[ADR-037 Jerarquía de creación y asignación de roles]] (punto 6 y nota final) **reemplaza expresamente ese punto** y le da `matricula.gestionar` con alcance **G**, como ya recoge la [[Matriz RBAC]] y como prueba CP-RF09-11, que está en `pasa`. Automatizarlo habría exigido revertir ADR-037.
-- **CP-RF09-08 → pasa a la sección 3 como función.** Pide conservar «entregas y notas», y `MatriculaService::aprobarCambio():530` lleva escrito que falta definir cómo se trasladan. Se decidió el 31/10 y quedó en [[ADR-062 Notas y entregas en un cambio de grupo]]: **no se mueve ni se copia ninguna fila**, la lectura recorre la cadena `transferred_to_id`. Lo obliga la clave foránea compuesta `(enrollment_id, section_id)` de `grades`, `submissions` y `attendance_records`: mover una nota exigiría cambiarle la sección, es decir afirmar que ocurrió donde no ocurrió. Falta implementar esa lectura, que es de [[RF17]] y [[RF18]].
+- **CP-RF09-08 → ✅ hecho el 31/10, y era una función, no una prueba.** Pedía conservar «entregas y notas», y `MatriculaService::aprobarCambio()` llevaba escrito que faltaba definir cómo se trasladan. Se decidió y se implementó: [[ADR-062 Notas y entregas en un cambio de grupo]] —**no se mueve ni se copia ninguna fila**, la lectura recorre la cadena `transferred_to_id`, y **por cómputo, no por actividad**, porque las claves foráneas compuestas de `grades`, `submissions` y `attendance_records` obligan a que la nota, su actividad y la matrícula sean de la misma sección. El caso pasa a **`pasa`**, verificado en SQLite y en PostgreSQL 17. La cláusula del progreso se quitó de la ADR: `ProgresoService` no existe y los recursos son propios de cada sección (anotado en [[RF18]]).
 
 ## 3. Falta la función, no solo la prueba
 
-Dieciocho casos. Ordenados por lo que de verdad cuestan.
+Diecisiete casos. Ordenados por lo que de verdad cuestan.
 
 | RF | Casos | Qué falta | Tamaño | Hito |
 |---|---|---|---|---|
@@ -73,14 +73,13 @@ Dieciocho casos. Ordenados por lo que de verdad cuestan.
 | [[RF19]] Asistencia presencial | 02 | Importar Excel o CSV validando que el estudiante pertenezca al grupo (el lector ya existe, [[ADR-048 Lector propio de hojas para el reporte de Meet]]) | Chico | H2 |
 | [[RF24]] Paneles | 02 | Medir que el panel carga en menos de 3 s ([[RNF03]]). Depende de k6 | Chico | H3 |
 | [[RF32]] Clases canceladas | 02 | El cambio de modalidad elige el método de asistencia: QR ([[RF20]]) o reporte de Meet ([[RF21]]) | Chico | H2 |
-| [[RF09]] Matrícula | 08 | Lectura por la cadena `transferred_to_id` en el libro de notas, la boleta y el progreso ([[ADR-062 Notas y entregas en un cambio de grupo]], decidida el 31/10). El traslado, el historial y la auditoría ya funcionan; la asistencia **no** suma la cadena, por diseño | Mediano | H2 |
 
 ## 4. Requisitos de release que no están listos
 
 La [[Definition of Done]] exige cuatro cosas extra para un release a `main`. **Ninguna de las cuatro está hecha.**
 
 ### 4.1 La cobertura no se puede medir
-`php -m` no trae **ni pcov ni xdebug**, así que el tercer paso de `composer check` (`pest --coverage --min=70`) no puede completarse en esta máquina. Sin CI ([[ADR-061 Verificación local sin GitHub Actions]]) no hay otro sitio donde medirla. **Es el único punto que puede invalidar todo lo demás: instalar pcov primero.** Que la suite pase ya está comprobado (987 pruebas el 31/10); lo que sigue sin medirse es el **porcentaje cubierto**.
+`php -m` no trae **ni pcov ni xdebug**, así que el tercer paso de `composer check` (`pest --coverage --min=70`) no puede completarse en esta máquina. Sin CI ([[ADR-061 Verificación local sin GitHub Actions]]) no hay otro sitio donde medirla. **Es el único punto que puede invalidar todo lo demás: instalar pcov primero.** Que la suite pase ya está comprobado (997 en SQLite y **1008 en PostgreSQL 17 con 4 procesos** el 31/10); lo que sigue sin medirse es el **porcentaje cubierto**.
 
 ### 4.2 k6 no existe
 `tests/load/` tiene solo `.gitkeep`. Los cuatro escenarios están especificados en [[Pruebas de carga]] —500 usuarios ([[RNF03]]), 100 exámenes simultáneos ([[RNF10]]), pico de QR y notificación masiva ([[RNF12]])— pero sin un solo script. Es además el único modo de cerrar CP-RF24-02.
@@ -113,7 +112,7 @@ Las tres pruebas del examen están **en inglés y sin su ID `CP-RFxx`**, contra 
 | 3 | **Los 14 RNF están en `borrador`** | Ninguno aceptado ni verificado |
 | 4 | **Manuales en `esqueleto`** | Los 6 de rol, la [[Guía de bienvenida]] y [[Despliegue]]. La QA ya lo reportó (A-03, A-05): la Ayuda **expone notas internas de desarrollo** al usuario final ([[RNF13]]) |
 | 5 | **H-01 sin reproducir** | Único hallazgo de gravedad **Alta** abierto: recuadro negro al exportar «Estudiantes en riesgo» a PDF. Primer paso: confirmar qué versión sirve staging |
-| 6 | **26 pruebas se saltan fuera de PostgreSQL** | Triggers, RLS, CHECK y EXCLUDE. Hay que correrlas a mano en PostgreSQL 17 antes de `main` ([[RNF14]]) |
+| 6 | **33 pruebas se saltan fuera de PostgreSQL** | Triggers, RLS, CHECK y EXCLUDE. El 31/10 se hizo una pasada completa en **PostgreSQL 17 con 4 procesos: 1008 pasan, 5 saltadas** (solo las de RLS, que `rlsNoVerificable()` salta porque el rol `lms` es superusuario). Hay que repetirla antes de cada `main` ([[RNF14]]) |
 | 7 | **Sin CI** | Toda la verificación es manual antes de cada PR ([[ADR-061 Verificación local sin GitHub Actions]]) |
 
 ## 6. Documentación por corregir (sin escribir código)
@@ -154,6 +153,6 @@ Regresión en PostgreSQL 17 con 4 procesos (los 84 `automatizado` → `pasa`), k
 ## 9. No verificado en esta revisión
 
 - **[[OpenProject]]:** sin `OP_TOKEN` en el entorno, no se leyó el avance oficial de las tareas ni los *bugs* abiertos. Los `OP#` de esta sesión quedan pendientes.
-- **PostgreSQL:** la suite se verificó en **SQLite**. Las 32 saltadas (triggers, RLS, CHECK, EXCLUDE) siguen esperando la corrida en PostgreSQL 17 que exige [[ADR-061 Verificación local sin GitHub Actions]] antes de `main`.
+- **PostgreSQL:** ya corrido el 31/10 (**1008 pasan, 5 saltadas**, 4 procesos). Solo quedan sin ejercer las 5 de RLS, que necesitan el rol `app_rw` de [[Seguridad]] y una conexión restringida, no el superusuario `lms`.
 - **Navegador:** no se corrió `tests/Browser` (ver la sección 4.5).
 - **Cobertura:** no medible sin pcov (sección 4.1).

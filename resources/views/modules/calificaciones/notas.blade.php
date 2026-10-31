@@ -7,8 +7,17 @@
         <div class="grid gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <x-ui.card :titulo="__('Mi boleta')" :descripcion="__('Solo cuentan las notas publicadas. Las actividades sin nota cuentan como 0.')">
                 @foreach ($boleta['computos'] as $c)
+                    {{-- Un cómputo sin notas en este grupo conserva el del grupo anterior (ADR-062). --}}
+                    @php($heredado = $boleta['heredadas'][(int) $c->number] ?? null)
                     <div class="mb-4">
-                        <div class="mb-2 flex items-center justify-between text-sm font-semibold"><span>{{ $c->name }} · {{ rtrim(rtrim(number_format((float) $c->weight_percent, 2, '.', ''), '0'), '.') }} %</span><span>{{ $fmt($servicio->notaComputo($c, $boleta['notas'], true)) }}</span></div>
+                        <div class="mb-2 flex items-center justify-between gap-2 text-sm font-semibold">
+                            <span>{{ $c->name }} · {{ rtrim(rtrim(number_format((float) $c->weight_percent, 2, '.', ''), '0'), '.') }} %
+                                @if ($heredado)<x-ui.badge color="azul">{{ __('del grupo :g', ['g' => $heredado->grupo]) }}</x-ui.badge>@endif</span>
+                            <span>{{ $fmt($servicio->notaComputo($c, $boleta['notas'], true, $boleta['heredadas'])) }}</span>
+                        </div>
+                        @if ($heredado)
+                            <p class="text-xs text-texto-suave">{{ __('Esta nota la trae del grupo :g, donde cursó este cómputo antes del cambio de grupo.', ['g' => $heredado->grupo]) }}</p>
+                        @endif
                         <ul class="divide-y divide-borde text-sm">
                             @foreach ($c->items as $i)
                                 <li class="flex justify-between py-1.5"><span>{{ $i->title }} <span class="text-xs text-texto-suave">({{ rtrim(rtrim(number_format((float) $i->weight_percent, 2, '.', ''), '0'), '.') }} %)</span></span>
@@ -71,16 +80,29 @@
                         @forelse ($libro['filas'] as $f)
                             <tr wire:key="fila-{{ $f->id }}">
                                 <td class="sticky left-0 whitespace-nowrap bg-white p-2">{{ $f->last_name }}, {{ $f->first_name }}</td>
+                                @php($conHerencia = false)
                                 @foreach ($libro['computos'] as $c)
-                                    @forelse ($c->items as $i)
-                                        @php($nota = $f->notas[$i->id] ?? null)
-                                        <td class="border-l border-borde p-2 text-center">
-                                            @if ($nota && $corrige && $libro['cerrado'])<button type="button" wire:click="abrirCorreccion({{ $nota->id }})" class="underline decoration-dotted hover:text-marca-700">{{ $fmt($nota->score) }}</button>
-                                            @else<span @class(['text-texto-suave' => $nota && $nota->status === 'draft'])>{{ $fmt($nota?->score) }}</span>@endif
+                                    {{-- Cómputo heredado del grupo anterior (ADR-062): histórico de solo lectura, no se califica aquí. --}}
+                                    @php($heredado = $f->heredadas[(int) $c->number] ?? null)
+                                    @if ($heredado)
+                                        @php($conHerencia = true)
+                                        <td colspan="{{ max(1, $c->items->count()) }}" class="border-l border-borde bg-sky-50/60 p-2 text-center" title="{{ __('Nota del grupo :g, traída por el cambio de grupo. No se edita en esta sección.', ['g' => $heredado->grupo]) }}">
+                                            <span class="font-semibold">{{ $fmt($heredado->nota) }}</span>
+                                            <x-ui.badge color="azul" class="ml-1">{{ __('del grupo :g', ['g' => $heredado->grupo]) }}</x-ui.badge>
                                         </td>
-                                    @empty<td class="border-l border-borde p-2"></td>@endforelse
+                                    @else
+                                        @forelse ($c->items as $i)
+                                            @php($nota = $f->notas[$i->id] ?? null)
+                                            <td class="border-l border-borde p-2 text-center">
+                                                @if ($nota && $corrige && $libro['cerrado'])<button type="button" wire:click="abrirCorreccion({{ $nota->id }})" class="underline decoration-dotted hover:text-marca-700">{{ $fmt($nota->score) }}</button>
+                                                @else<span @class(['text-texto-suave' => $nota && $nota->status === 'draft'])>{{ $fmt($nota?->score) }}</span>@endif
+                                            </td>
+                                        @empty<td class="border-l border-borde p-2"></td>@endforelse
+                                    @endif
                                 @endforeach
-                                <td @class(['border-l border-borde p-2 text-center font-semibold', 'text-red-700' => $f->final < $minima])>{{ $fmt($f->final) }}</td>
+                                <td @class(['border-l border-borde p-2 text-center font-semibold', 'text-red-700' => $f->final < $minima])>{{ $fmt($f->final) }}
+                                    @if ($conHerencia)<x-ui.badge color="azul" class="ml-1 font-normal" :title="__('Incluye cómputos traídos del grupo anterior.')">{{ __('con herencia') }}</x-ui.badge>@endif
+                                </td>
                             </tr>
                         @empty
                             <tr><td colspan="100" class="p-4 text-center text-texto-suave">{{ __('No hay estudiantes activos.') }}</td></tr>
@@ -88,7 +110,8 @@
                     </tbody>
                 </table>
             </div>
-            <p class="mt-2 text-xs text-texto-suave">{{ __('En gris: notas en borrador (aún no publicadas). Califique desde cada actividad.') }}</p>
+            <p class="mt-2 text-xs text-texto-suave">{{ __('En gris: notas en borrador (aún no publicadas). Califique desde cada actividad.') }}
+                {{ __('En azul: cómputo traído del grupo anterior por un cambio de grupo; se muestra como histórico y no se edita en esta sección.') }}</p>
         </x-ui.card>
     @endif
 
