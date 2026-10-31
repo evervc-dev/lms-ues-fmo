@@ -48,7 +48,7 @@ class NotasSeccion extends Component
         $nombre = 'notas-'.Exportacion::nombre($libro['titulo']);
 
         return match ($formato) {
-            'xlsx' => Exportacion::xlsx($nombre.'.xlsx', $libro['columnas'], $libro['filas'], titulo: $libro['titulo']),
+            'xlsx' => Exportacion::xlsx($nombre.'.xlsx', $libro['columnas'], $libro['filas'], titulo: __('Libro de calificaciones'), subtitulo: $libro['titulo']),
             'pdf' => Exportacion::pdf($nombre.'.pdf', 'exportaciones.tabla', [
                 'titulo' => __('Libro de calificaciones'),
                 'subtitulo' => $libro['titulo'],

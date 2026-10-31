@@ -111,9 +111,9 @@ it('CP-RF25-04 escribe las fechas de los reportes como DD/MM/AAAA', function () 
     $reportes = app(ReporteService::class);
 
     $riesgo = $reportes->generar($e['coordinador'], 'bajo_rendimiento');
-    $fecha = $riesgo['filas']->first()[4];
+    $fecha = $riesgo['filas']->first()[5];
 
-    expect($riesgo['columnas'][4])->toBe('Desde')
+    expect($riesgo['columnas'][5])->toBe('Desde')
         ->and($fecha)->toBe('09/03/2026')
         ->and($fecha)->toMatch('/^\d{2}\/\d{2}\/\d{4}$/');
 

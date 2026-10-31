@@ -42,6 +42,12 @@ class Ayuda extends Component
     }
 
     /**
+     * Prefijo de cada tipo de aviso, en palabras: sin emojis, que la QA del rol Jefe pidió evitar (31/10/2026)
+     * y que los lectores de pantalla leen de forma desigual.
+     */
+    private const AVISOS = ['warning' => 'Atención:', 'danger' => 'Importante:', 'tip' => 'Consejo:', 'info' => 'Nota:'];
+
+    /**
      * Deja el manual en Markdown que la página sabe dibujar. El vault se escribe para Obsidian, que
      * entiende diagramas de Mermaid y avisos `> [!tipo]`; aquí no se carga Mermaid (son 2 MB de JavaScript
      * para dos diagramas) y esos bloques salían como código crudo en medio del texto
@@ -52,7 +58,7 @@ class Ayuda extends Component
         $markdown = preg_replace_callback('/^```mermaid\R(.*?)^```$/ms', fn (array $m) => $this->diagrama($m[1]), $markdown);
 
         return preg_replace_callback('/^> \[!(\w+)\]\s*(.*)$/m',
-            fn (array $m) => '> **'.(['warning' => '⚠️ ', 'danger' => '⛔ ', 'tip' => '💡 ', 'info' => 'ℹ️ '][$m[1]] ?? '').trim($m[2]).'**', $markdown);
+            fn (array $m) => '> **'.(isset(self::AVISOS[$m[1]]) ? __(self::AVISOS[$m[1]]).' ' : '').trim($m[2]).'**', $markdown);
     }
 
     /**

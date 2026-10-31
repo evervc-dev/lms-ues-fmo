@@ -59,7 +59,14 @@ class DiagnosticoAsistencia extends Component
         $nombre = 'diagnostico-asistencia-'.now()->format('Y-m-d');
 
         return $formato === 'xlsx'
-            ? Exportacion::xlsx($nombre.'.xlsx', $reporte['columnas'], $reporte['filas'], titulo: __('Diagnóstico de asistencia'))
+            ? Exportacion::xlsx($nombre.'.xlsx', $reporte['columnas'], $reporte['filas'], titulo: __('Diagnóstico de asistencia'), subtitulo: Exportacion::filtros([
+                __('Desde') => $this->desde, __('Hasta') => $this->hasta, __('Búsqueda') => $this->buscar,
+                __('Resultado') => match ($this->motivo) {
+                    '' => null,
+                    DiagnosticoService::SOLO_RECHAZOS => __('Solo los rechazos'),
+                    default => __(DiagnosticoService::MOTIVOS[$this->motivo] ?? $this->motivo),
+                },
+            ]))
             : Exportacion::csv($nombre.'.csv', $reporte['columnas'], $reporte['filas']);
     }
 

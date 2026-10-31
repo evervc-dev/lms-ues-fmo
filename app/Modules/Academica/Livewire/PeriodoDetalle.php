@@ -37,7 +37,7 @@ class PeriodoDetalle extends Component
         $nombre = 'periodo-'.Exportacion::nombre($detalle['titulo']);
 
         return match ($formato) {
-            'xlsx' => Exportacion::xlsx($nombre.'.xlsx', $detalle['columnas'], $detalle['filas'], titulo: $detalle['titulo']),
+            'xlsx' => Exportacion::xlsx($nombre.'.xlsx', $detalle['columnas'], $detalle['filas'], titulo: $detalle['titulo'], subtitulo: $detalle['subtitulo']),
             'pdf' => Exportacion::pdf($nombre.'.pdf', 'exportaciones.tabla', $detalle + ['desdeColumna' => 2]),
             default => Exportacion::csv($nombre.'.csv', $detalle['columnas'], $detalle['filas']),
         };

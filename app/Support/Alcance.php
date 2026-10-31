@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -120,9 +121,30 @@ class Alcance
     }
 
     /**
+     * Carreras por las que el usuario puede filtrar lo que ve con el permiso: todas (G), las de los
+     * departamentos que dirige (D) o las que coordina (C). Con otro alcance no hay filtro de carrera.
+     *
+     * @return Collection<int, \stdClass>
+     */
+    public function carrerasVisibles(User $usuario, string $permiso): Collection
+    {
+        $alcance = $this->de($usuario, $permiso);
+        if (! in_array($alcance, ['G', 'D', 'C'], true)) {
+            return collect();
+        }
+
+        return DB::table('careers')
+            ->when($alcance === 'D', fn ($q) => $q->whereIn('department_id', $this->departamentos($usuario)))
+            ->when($alcance === 'C', fn ($q) => $q->whereIn('id', $this->carreras($usuario)))
+            ->orderBy('code')->get(['id', 'code', 'name']);
+    }
+
+    /**
+     * Asignaturas que están en algún plan de estudios de las carreras dadas.
+     *
      * @param  array<int, int>  $carreras
      */
-    private function asignaturasDeCarreras(array $carreras): Builder
+    public function asignaturasDeCarreras(array $carreras): Builder
     {
         return DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
             ->whereIn('study_plans.career_id', $carreras)->select('career_subjects.subject_id');
