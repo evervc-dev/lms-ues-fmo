@@ -97,7 +97,7 @@ it('CP-RF05-02 exporta a CSV los eventos filtrados dentro de su alcance', functi
 
     expect(collect($delJefe['filas'])->pluck(3)->all())->toBe(['grade.corrected.dia'])
         ->and(collect($filtrado['filas'])->pluck(3)->all())->toBe(['grade.corrected.dcnm'])
-        ->and($delJefe['columnas'])->toContain('Antes', 'Después');
+        ->and($delJefe['columnas'])->toContain('Qué pasó', 'Qué cambió');
 
     actingAs($e['administrador']);
     Livewire::test(Auditoria::class)->call('exportar', 'csv')->assertFileDownloaded('auditoria-'.now()->format('Y-m-d').'.csv');

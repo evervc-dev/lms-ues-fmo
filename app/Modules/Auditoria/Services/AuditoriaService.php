@@ -25,6 +25,108 @@ class AuditoriaService
     public function __construct(private Alcance $alcance) {}
 
     /**
+     * El evento en palabras. El Jefe no lee `period.created` («qué se supone que pasó en ese evento solo
+     * ustedes los programadores lo entienden», informe de QA del rol Jefe). Si el evento no está en
+     * `lang/es/auditoria.php` se devuelve su nombre técnico, para no esconder nada.
+     */
+    public static function evento(?string $tipo): string
+    {
+        $tipo = trim((string) $tipo);
+        if ($tipo === '') {
+            return __('Cambio directo en la base de datos');
+        }
+
+        return self::diccionario('eventos')[$tipo] ?? $tipo;
+    }
+
+    /** La tabla que cambió, en palabras. */
+    public static function entidad(?string $tabla): string
+    {
+        $tabla = trim((string) $tabla);
+
+        return $tabla === '' ? '—' : (self::diccionario('entidades')[$tabla] ?? $tabla);
+    }
+
+    /**
+     * Los campos que de verdad cambiaron, en palabras: «Estado: Activa → Retirada». Se omiten los que no
+     * cambiaron y las marcas de tiempo técnicas, que son ruido en cada fila. La fila cruda sigue disponible
+     * en la pantalla, al desplegar el evento.
+     *
+     * @return array<int, array{campo: string, antes: string, despues: string}>
+     */
+    public static function cambios(?string $antes, ?string $despues): array
+    {
+        $viejos = self::fila($antes);
+        $nuevos = self::fila($despues);
+        $campos = self::diccionario('campos');
+        $cambios = [];
+
+        foreach (array_keys($viejos + $nuevos) as $columna) {
+            if (in_array($columna, self::RUIDO, true)) {
+                continue;
+            }
+            $antesValor = $viejos[$columna] ?? null;
+            $despuesValor = $nuevos[$columna] ?? null;
+            if ($antesValor === $despuesValor) {
+                continue;
+            }
+            $cambios[] = [
+                'campo' => $campos[$columna] ?? $columna,
+                'antes' => self::valor($antesValor),
+                'despues' => self::valor($despuesValor),
+            ];
+        }
+
+        return $cambios;
+    }
+
+    /** Los cambios en una línea, para la exportación: «Estado: Activa → Retirada; Motivo: — → Se cambió de grupo». */
+    public static function cambiosEnTexto(?string $antes, ?string $despues): string
+    {
+        $cambios = array_map(fn (array $c) => "{$c['campo']}: {$c['antes']} → {$c['despues']}", self::cambios($antes, $despues));
+
+        return $cambios === [] ? '—' : implode('; ', $cambios);
+    }
+
+    /** Columnas que no se muestran en los cambios: son ruido técnico en cada fila. */
+    private const RUIDO = ['created_at', 'updated_at', 'remember_token', 'password', 'ulid'];
+
+    /**
+     * @return array<string, string>
+     */
+    private static function diccionario(string $grupo): array
+    {
+        $diccionario = trans('auditoria.'.$grupo);
+
+        return is_array($diccionario) ? $diccionario : [];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function fila(?string $json): array
+    {
+        $fila = json_decode((string) $json, true);
+
+        return is_array($fila) ? $fila : [];
+    }
+
+    /** Un valor en palabras: los estados con su nombre, los booleanos como Sí o No y el vacío como guion. */
+    private static function valor(mixed $valor): string
+    {
+        if ($valor === null || $valor === '') {
+            return '—';
+        }
+        if (is_bool($valor)) {
+            return $valor ? __('Sí') : __('No');
+        }
+
+        $texto = (string) $valor;
+
+        return self::diccionario('valores')[$texto] ?? $texto;
+    }
+
+    /**
      * Paginación sin total (simplePaginate): contar las filas de una tabla de auditoría particionada y de
      * varios millones de eventos tardaba más que traer la página, y la pantalla no llegaba a cargar
      * (revisión de diseño del 25/10/2026). La tabla se lee hacia atrás por `occurred_at`, que tiene índice.
@@ -47,9 +149,10 @@ class AuditoriaService
         $filas = $this->conAlcance($actor, fn (Builder $q) => $q->orderByDesc('audit_logs.occurred_at')->limit(self::MAXIMO_EXPORTACION)->get(), $filtros);
 
         return [
-            'columnas' => [__('Fecha (UTC)'), __('Usuario'), __('IP'), __('Evento'), __('Entidad'), __('ID'), __('Acción'), __('Antes'), __('Después'), __('Motivo')],
-            'filas' => $filas->map(fn (object $e) => [(string) $e->occurred_at, $e->actor ?? __('Sistema'), $e->ip_address, $e->event_type, $e->entity_type,
-                $e->entity_id, $e->action, $e->old_values, $e->new_values, $e->reason])->all(),
+            'columnas' => [__('Fecha (UTC)'), __('Usuario'), __('IP'), __('Qué pasó'), __('Sobre'), __('ID'), __('Acción'), __('Qué cambió'), __('Motivo'), __('Evento técnico')],
+            'filas' => $filas->map(fn (object $e) => [(string) $e->occurred_at, $e->actor ?? __('Sistema'), $e->ip_address,
+                self::evento($e->event_type), self::entidad($e->entity_type), $e->entity_id, $e->action,
+                self::cambiosEnTexto($e->old_values, $e->new_values), $e->reason, $e->event_type])->all(),
         ];
     }
 
