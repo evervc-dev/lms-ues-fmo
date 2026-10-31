@@ -58,7 +58,7 @@ La documentación vive en el vault de Obsidian en `docs/`. Antes de implementar 
 
 - **Pest**. Cada criterio de aceptación tiene una prueba con su ID: `it('CP-RF20-03 rechaza fuera del área', ...)`.
 - `composer check` debe pasar: Pint, Larastan nivel 5 y cobertura ≥ 70 %.
-- Las pruebas usan **SQLite en memoria** por defecto y la CI las repite en **PostgreSQL**. Las que dependen de triggers, RLS, CHECK o EXCLUDE se saltan fuera de pgsql con `->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', ...)`.
+- Las pruebas usan **SQLite en memoria** por defecto. No hay CI (ADR-061): antes del PR de `test` a `main` se repiten en local en **PostgreSQL 17** con 4 procesos. Las que dependen de triggers, RLS, CHECK o EXCLUDE se saltan fuera de pgsql con `->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', ...)`.
 - Ramas: `<modulo>-rfxx-<corto>` (propiedad `rama` del RF; p. ej. `asistencia-rf20-qr`), creada desde `test` → PR a `test` → PR a `main`. Nunca hagas push a `main` ni a `test`.
 
 ## Gestión del trabajo: OpenProject
