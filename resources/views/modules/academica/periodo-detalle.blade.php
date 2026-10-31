@@ -18,6 +18,9 @@
             @if ($periodo->status === 'active')
                 <x-ui.button wire:click="cerrar" wire:confirm="{{ __('Se congelarán las notas finales y el período quedará cerrado. ¿Continuar?') }}">{{ __('Cerrar período') }}</x-ui.button>
             @endif
+            @if ($periodo->status === 'closed')
+                <x-ui.button variante="secundario" x-on:click="$dispatch('abrir-modal', 'reabrir-periodo')">{{ __('Reabrir período') }}</x-ui.button>
+            @endif
         </x-slot:acciones>
     </x-ui.encabezado>
 
@@ -68,4 +71,15 @@
             </ul>
         </x-ui.card>
     </div>
+
+    <x-ui.modal nombre="reabrir-periodo" :titulo="__('Reabrir período')">
+        <form wire:submit="reabrir" id="form-reabrir" class="flex flex-col gap-4">
+            <x-ui.field :etiqueta="__('Motivo de la reapertura')" para="motivoReapertura" error="motivo" requerido><x-ui.textarea id="motivoReapertura" wire:model="motivo" /></x-ui.field>
+            <p class="text-xs text-texto-suave">{{ __('El período volverá a estar en curso y se avisará a los Coordinadores. Las autorizaciones de cierre se conservan; al cerrarlo de nuevo se recalculan las notas finales.') }}</p>
+        </form>
+        <x-slot:pie>
+            <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'reabrir-periodo')">{{ __('Cancelar') }}</x-ui.button>
+            <x-ui.button type="submit" form="form-reabrir">{{ __('Reabrir período') }}</x-ui.button>
+        </x-slot:pie>
+    </x-ui.modal>
 </div>
