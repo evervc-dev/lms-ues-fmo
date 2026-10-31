@@ -107,11 +107,14 @@ it('CP-RF09-13 matricula cuando el prerrequisito está aprobado en un período c
     $materia = matriculaOtraMateria($e, 'BDD115', '13:00', '14:40');
     DbContext::system(function () use ($e, $materia) {
         DB::table('subject_prerequisites')->insert(['subject_id' => $materia['asignatura'], 'prerequisite_id' => $e['mat']]);
-        $cerrado = DB::table('academic_periods')->insertGetId(['name' => '2026-I', 'start_date' => '2026-02-02', 'end_date' => '2026-06-19', 'status' => 'closed', 'created_at' => now(), 'updated_at' => now()]);
+        // La matrícula previa se hizo con el período abierto y luego se cerró: el trigger fn_block_closed_period
+        // (PostgreSQL) rechaza insertarla en un período que ya está cerrado.
+        $cerrado = DB::table('academic_periods')->insertGetId(['name' => '2026-I', 'start_date' => '2026-02-02', 'end_date' => '2026-06-19', 'status' => 'planned', 'created_at' => now(), 'updated_at' => now()]);
         $seccion = DB::table('sections')->insertGetId(['ulid' => (string) str()->ulid(), 'period_id' => $cerrado, 'subject_id' => $e['mat'], 'code' => '01', 'max_capacity' => 40, 'created_at' => now(), 'updated_at' => now()]);
         $previa = DB::table('enrollments')->insertGetId(['student_id' => $e['estudiante']->id, 'section_id' => $seccion, 'period_id' => $cerrado, 'subject_id' => $e['mat'],
             'status' => 'active', 'enrolled_via' => 'admin', 'enrolled_by' => $e['administrador']->id, 'created_at' => now(), 'updated_at' => now()]);
         DB::table('enrollment_results')->insert(['enrollment_id' => $previa, 'final_score' => 7.5, 'result' => 'passed', 'policy_snapshot' => json_encode([])]);
+        DB::table('academic_periods')->where('id', $cerrado)->update(['status' => 'closed']);
     });
     actingAs($e['coordinador']);
 

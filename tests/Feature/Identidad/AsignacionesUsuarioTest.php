@@ -289,7 +289,7 @@ it('CP-RF04-12 exige carrera, plan de esa carrera, ciclo de 1 a 12 y carné úni
     $e = escenario();
     $otra = carreraAdicionalDeAsignacion($e);
     // Una cuenta sin rol (ADR-038): Soporte Técnico y Estudiante ya no coexisten (ADR-053).
-    $nuevo = User::factory()->create();
+    $nuevo = DbContext::system(fn () => User::factory()->create());
     $usuarios = app(UsuarioService::class);
     $roles = ['estudiante'];
     $datos = ['carrera' => $e['isi'], 'plan' => $e['plan'], 'ciclo' => 12];

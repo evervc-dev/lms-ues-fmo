@@ -23,7 +23,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 
 1. Cree el período y avance sus estados: planificación → horarios → asignación docente → en curso → cerrado. Solo puede haber uno en curso.
 2. Para **cerrar** el período, todos los departamentos deben haber autorizado su cierre (actas validadas por los Coordinadores).
-3. Para reabrir un período cerrado, escriba el motivo; se avisa a los Coordinadores y queda auditado.
+3. Para **reabrir** un período cerrado, use **Reabrir período** en su detalle y escriba el motivo; se avisa a los Coordinadores y queda auditado. Solo se puede si no hay otro período en curso. Las autorizaciones de cierre se conservan, así que puede volver a cerrarlo sin repetir las actas; al cerrarlo se recalculan las notas finales.
 4. Mantenga el catálogo de asignaturas: código único, créditos, departamento y prerrequisitos.
 
 ## 5. Configurar áreas de asistencia
