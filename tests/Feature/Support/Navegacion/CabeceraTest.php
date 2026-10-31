@@ -26,7 +26,7 @@ it('shows one panel block per role of the user', function () {
     $this->actingAs(usuarioCon('coordinador', 'docente'))
         ->get(route('inicio'))
         ->assertOk()
-        ->assertSeeTextInOrder(['Docente', 'Clases de hoy', 'Coordinador', 'Matrícula del período'])
+        ->assertSeeTextInOrder(['Docente', 'Clases de hoy', 'Coordinador', 'Matrículas activas de estudiantes'])
         ->assertDontSeeText('Solicitudes de teléfono pendientes');
 });
 

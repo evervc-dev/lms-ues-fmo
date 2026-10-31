@@ -16,6 +16,22 @@
         <x-ui.progress :valor="$total ? 100 * $validadas / $total : 0" :tono="$validadas === $total && $total > 0 ? 'exito' : 'marca'" />
     </x-ui.card>
 
+    {{-- El botón queda deshabilitado hasta que estén todas las actas validadas: aquí se dice en texto qué
+         falta, porque antes no había manera de saberlo (revisión del rol Jefe de departamento). --}}
+    @if (! $autorizado && ($total === 0 || $validadas < $total))
+        <x-ui.alert tipo="aviso" :titulo="__('Todavía no puede autorizar el cierre')">
+            @if ($total === 0)
+                <p>{{ __('Su departamento no tiene secciones en el período :p, así que no hay actas que validar ni cierre que autorizar.', ['p' => $periodo?->name ?? '—']) }}</p>
+            @else
+                <p>{{ trans_choice('{1} Falta 1 acta por validar de :t.|[2,*] Faltan :count actas por validar de :t.', $total - $validadas, ['t' => $total]) }}
+                    {{ __('Hasta que el coordinador de la carrera las valide, el botón «Autorizar cierre» permanece deshabilitado. En la tabla de abajo se resaltan las secciones que faltan.') }}</p>
+                <p class="mt-1">{{ $pendientes->count() > 12
+                    ? __('Secciones pendientes: :s y :n más.', ['s' => $pendientes->take(12)->implode(', '), 'n' => $pendientes->count() - 12])
+                    : __('Secciones pendientes: :s.', ['s' => $pendientes->implode(', ')]) }}</p>
+            @endif
+        </x-ui.alert>
+    @endif
+
     @foreach ($carreras as $carrera => $secciones)
         <x-ui.card ajustar :titulo="__('Carrera :c', ['c' => $carrera])" :descripcion="__(':v de :t validadas', ['v' => $secciones->where('estado', 'validated')->count(), 't' => $secciones->count()])">
             <x-ui.table ajustar>
