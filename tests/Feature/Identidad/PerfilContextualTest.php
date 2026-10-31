@@ -80,7 +80,7 @@ it('CP-RF36-01 adapta el perfil al rol de la persona visitada', function () {
 
 it('CP-RF36-01 muestra un bloque por cada rol de quien tiene varios', function () {
     $e = escenario();
-    $e['coordinador']->assignRole('docente');
+    DbContext::system(fn () => $e['coordinador']->assignRole('docente'));
     actingAs($e['administrador']);
 
     expect(array_keys(perfiles()->perfil($e['administrador'], $e['coordinador']->id)['bloques']))->toBe(['coordinador', 'docente']);

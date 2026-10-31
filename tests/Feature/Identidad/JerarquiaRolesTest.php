@@ -110,7 +110,7 @@ it('CP-RF04-16 only lets the Administrator grant teacher creation, and only to t
 it('CP-RF04-17 lets the head make an existing user a teacher and coordinator of their department', function () {
     $e = escenario();
     // Una cuenta sin rol (ADR-038): con Estudiante ya no podría recibir Docente (ADR-053).
-    $persona = User::factory()->create();
+    $persona = DbContext::system(fn () => User::factory()->create());
     $usuarios = app(UsuarioService::class);
     actingAs($e['jefe']);
 
@@ -126,7 +126,7 @@ it('CP-RF04-17 lets the head make an existing user a teacher and coordinator of 
 
 it('CP-RF04-17 keeps the head inside their department', function () {
     $e = escenario();
-    $persona = User::factory()->create();
+    $persona = DbContext::system(fn () => User::factory()->create());
     $docenteAjeno = usuarioCon('docente');
     $lma = DbContext::system(function () use ($e, $docenteAjeno) {
         DB::table('teacher_profiles')->insert(['user_id' => $docenteAjeno->id, 'department_id' => $e['dcnm'], 'created_at' => now(), 'updated_at' => now()]);
