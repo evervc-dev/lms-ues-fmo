@@ -3,6 +3,7 @@
 namespace App\Modules\Contenidos\Services;
 
 use App\Models\User;
+use App\Modules\Evaluaciones\Services\ReutilizacionService;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use DateTimeInterface;
@@ -43,7 +44,7 @@ class ContenidoService
     /** Modos de un PDF: incrustado en la plataforma o solo descarga (RF11). */
     public const MODOS_PDF = ['viewer' => 'Ver en la plataforma', 'download' => 'Solo descargar'];
 
-    public function __construct(private Alcance $alcance) {}
+    public function __construct(private Alcance $alcance, private ReutilizacionService $reutilizacion) {}
 
     /**
      * Regla de validación del archivo: extensión declarada y mime real, más el tamaño máximo.
@@ -455,51 +456,118 @@ class ContenidoService
     }
 
     /**
-     * Secciones anteriores que el docente puede copiar: de la misma asignatura o que él impartió.
+     * Secciones de un período anterior (RF14) que el docente puede copiar: de la misma asignatura o que él impartió.
+     * `importada` indica si ya la copió a esta sección: no se copia dos veces.
      *
-     * @return Collection<int, object>
+     * @return Collection<int, \stdClass>
      */
     public function origenesParaImportar(User $usuario, int $seccionId): Collection
     {
         $this->exigirEnSeccion($usuario, 'contenidos.reutilizar', $seccionId);
-        $asignatura = DB::table('sections')->where('id', $seccionId)->value('subject_id');
+        $destino = DB::table('sections')->join('academic_periods', 'academic_periods.id', '=', 'sections.period_id')->where('sections.id', $seccionId)
+            ->first(['sections.subject_id', 'academic_periods.start_date']);
 
         return DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')->join('academic_periods', 'academic_periods.id', '=', 'sections.period_id')
-            ->where('sections.id', '!=', $seccionId)
-            ->where(fn ($q) => $q->where('sections.subject_id', $asignatura)
+            ->where('academic_periods.start_date', '<', $destino->start_date)
+            ->where(fn ($q) => $q->where('sections.subject_id', $destino->subject_id)
                 ->orWhereIn('sections.id', DB::table('teaching_assignments')->where('teacher_id', $usuario->id)->select('section_id')))
-            ->whereExists(fn ($q) => $q->from('units')->whereColumn('units.section_id', 'sections.id')->whereNull('units.deleted_at'))
+            ->where(fn ($q) => $q->whereExists(fn ($q) => $q->from('units')->whereColumn('units.section_id', 'sections.id')->whereNull('units.deleted_at'))
+                ->orWhereExists(fn ($q) => $q->from('assessments')->whereColumn('assessments.section_id', 'sections.id')))
             ->orderByDesc('academic_periods.start_date')
             ->get(['sections.id', 'sections.code as grupo', 'subjects.code', 'subjects.name', 'academic_periods.name as periodo',
-                DB::raw('(select count(*) from units u where u.section_id = sections.id and u.deleted_at is null) as unidades')]);
+                DB::raw('(select count(*) from units u where u.section_id = sections.id and u.deleted_at is null) as unidades'),
+                DB::raw('(select count(*) from assessments a where a.section_id = sections.id) as evaluaciones'),
+                DB::raw("exists (select 1 from content_copies c where c.source_section_id = sections.id and c.target_section_id = {$seccionId}) as importada")]);
     }
 
     /**
-     * Copia unidades y recursos de otra sección (RF14). Devuelve cuántos recursos copió.
+     * Copia de un período anterior las unidades con sus recursos y las evaluaciones (RF14). Cada recurso con archivo
+     * recibe su propia copia física: borrar el original no deja sin archivo a la sección nueva. Las evaluaciones
+     * llegan sin programar (ReutilizacionService, ADR-066). No se copian entregas, notas ni asistencia.
+     *
+     * @return array{recursos: int, evaluaciones: int}
+     *
+     * @throws AuthorizationException
+     * @throws ValidationException
      */
-    public function importar(User $usuario, int $origenId, int $destinoId): int
+    public function importar(User $usuario, int $origenId, int $destinoId): array
     {
-        if (! $this->origenesParaImportar($usuario, $destinoId)->contains('id', $origenId)) {
+        $origen = $this->origenesParaImportar($usuario, $destinoId)->firstWhere('id', $origenId);
+        if ($origen === null) {
             throw new AuthorizationException(__('No puede copiar el contenido de esa sección.'));
         }
+        if ((bool) $origen->importada) {
+            throw ValidationException::withMessages(['origen' => __('Ya importó el contenido de esa sección: no se copia dos veces.')]);
+        }
 
-        return DbContext::run(function () use ($usuario, $origenId, $destinoId) {
-            $copiados = 0;
-            $base = (int) DB::table('units')->where('section_id', $destinoId)->max('position');
-            foreach (DB::table('units')->where('section_id', $origenId)->whereNull('deleted_at')->orderBy('position')->get() as $i => $unidad) {
-                $nueva = DB::table('units')->insertGetId(['section_id' => $destinoId, 'title' => $unidad->title, 'position' => $base + $i + 1, 'created_at' => now(), 'updated_at' => now()]);
-                foreach (DB::table('resources')->where('unit_id', $unidad->id)->whereNull('deleted_at')->orderBy('position')->get() as $r) {
-                    DB::table('resources')->insert(['ulid' => (string) Str::ulid(), 'unit_id' => $nueva, 'resource_type' => $r->resource_type, 'title' => $r->title,
-                        'description' => $r->description, 'file_path' => $r->file_path, 'url' => $r->url, 'html_content' => $r->html_content, 'pdf_mode' => $r->pdf_mode,
-                        'completion_mode' => $r->completion_mode, 'completion_rule' => $r->completion_rule, 'source_resource_id' => $r->id, 'position' => $r->position,
-                        'created_at' => now(), 'updated_at' => now()]);
-                    $copiados++;
+        // Los archivos se copian dentro de la transacción; si algo falla, se borran las copias para no dejar huérfanos.
+        $copias = [];
+        try {
+            return DbContext::run(function () use ($usuario, $origenId, $destinoId, &$copias) {
+                $recursos = 0;
+                $base = (int) DB::table('units')->where('section_id', $destinoId)->max('position');
+                foreach (DB::table('units')->where('section_id', $origenId)->whereNull('deleted_at')->orderBy('position')->get() as $i => $unidad) {
+                    $nueva = DB::table('units')->insertGetId(['section_id' => $destinoId, 'title' => $unidad->title, 'position' => $base + $i + 1, 'created_at' => now(), 'updated_at' => now()]);
+                    foreach (DB::table('resources')->where('unit_id', $unidad->id)->whereNull('deleted_at')->orderBy('position')->get() as $r) {
+                        $ulid = (string) Str::ulid();
+                        $ruta = $this->copiaDelArchivo($r, $destinoId, $ulid, $copias);
+                        $id = DB::table('resources')->insertGetId(['ulid' => $ulid, 'unit_id' => $nueva, 'resource_type' => $r->resource_type, 'title' => $r->title,
+                            'description' => $r->description, 'file_path' => $ruta, 'url' => $r->url, 'html_content' => $r->html_content, 'pdf_mode' => $r->pdf_mode,
+                            'completion_mode' => $r->completion_mode, 'completion_rule' => $r->completion_rule, 'source_resource_id' => $r->id, 'position' => $r->position,
+                            'created_at' => now(), 'updated_at' => now()]);
+                        foreach (DB::table('resource_files')->where('resource_id', $r->id)->get() as $f) {
+                            DB::table('resource_files')->insert(['resource_id' => $id, 'path' => $f->path, 'name' => $f->name, 'bytes' => $f->bytes, 'created_at' => now(), 'updated_at' => now()]);
+                        }
+                        $recursos++;
+                    }
+                }
+                $evaluaciones = $this->reutilizacion->copiar($usuario, $origenId, $destinoId);
+                DB::table('content_copies')->insert(['source_section_id' => $origenId, 'target_section_id' => $destinoId, 'copied_by' => $usuario->id, 'created_at' => now(), 'updated_at' => now()]);
+
+                return ['recursos' => $recursos, 'evaluaciones' => $evaluaciones];
+            }, 'content.copied');
+        } catch (\Throwable $error) {
+            Storage::delete(array_filter($copias, fn (string $ruta) => ! str_ends_with($ruta, '/')));
+            foreach (array_filter($copias, fn (string $ruta) => str_ends_with($ruta, '/')) as $directorio) {
+                Storage::deleteDirectory(rtrim($directorio, '/'));
+            }
+            throw $error;
+        }
+    }
+
+    /**
+     * Copia física del archivo de un recurso para la sección de destino; devuelve la ruta nueva. Una carpeta copia su
+     * directorio completo (resource_files guarda las rutas relativas). Si el original ya no está en el disco, se deja la
+     * ruta tal cual: no hay archivo que compartir.
+     *
+     * @param  array<int, string>  $copias  Rutas creadas (los directorios terminan en «/»), para deshacerlas si algo falla
+     */
+    private function copiaDelArchivo(\stdClass $recurso, int $destinoId, string $ulid, array &$copias): ?string
+    {
+        $origen = $recurso->file_path;
+        if (! is_string($origen) || $origen === '') {
+            return null;
+        }
+        if ($recurso->resource_type === 'folder') {
+            $directorio = "contenidos/{$destinoId}/carpetas/{$ulid}";
+            $copias[] = $directorio.'/';
+            foreach (DB::table('resource_files')->where('resource_id', $recurso->id)->pluck('path') as $relativa) {
+                if (Storage::exists("{$origen}/{$relativa}")) {
+                    Storage::copy("{$origen}/{$relativa}", "{$directorio}/{$relativa}");
                 }
             }
-            DB::table('content_copies')->insert(['source_section_id' => $origenId, 'target_section_id' => $destinoId, 'copied_by' => $usuario->id, 'created_at' => now(), 'updated_at' => now()]);
 
-            return $copiados;
-        }, 'content.copied');
+            return $directorio;
+        }
+        if (! Storage::exists($origen)) {
+            return $origen;
+        }
+        $extension = pathinfo($origen, PATHINFO_EXTENSION);
+        $nueva = "contenidos/{$destinoId}/".Str::lower($ulid).($extension !== '' ? ".{$extension}" : '');
+        Storage::copy($origen, $nueva);
+        $copias[] = $nueva;
+
+        return $nueva;
     }
 
     /**

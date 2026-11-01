@@ -96,6 +96,9 @@ Con ADR pendiente: «en riesgo» (Plan 3), `completion_rule` (Plan 5) y las fech
 - **Pruebas:** `Queue::fake()` para el job.
 
 ### Plan 9 · RF14: reutilización
+> [!success] Hecho el 01/11/2026 (rama `contenidos-rf14-reutilizacion`)
+> Decisiones en [[ADR-066 Evaluaciones sin programar al reutilizar]]: fechas opcionales («sin programar»), sin cómputo hasta programarla, banco compartido, rúbrica copiada con la tarea y una sola importación por sección de origen.
+
 - **Criterios:** CP-RF14-01 y 02.
 - **Archivos:** corregir que `importar()` comparte el mismo `file_path` (copiar el archivo físico); validar que el origen sea de un período anterior; impedir importar dos veces; copiar bancos y evaluaciones con un servicio en Evaluaciones.
 - **Dependencia:** [[RF16]] estable.

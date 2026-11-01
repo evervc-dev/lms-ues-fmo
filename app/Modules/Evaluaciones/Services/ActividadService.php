@@ -190,6 +190,56 @@ class ActividadService
     }
 
     /**
+     * Evaluaciones copiadas de un período anterior que aún no tienen fechas ni cómputo (RF14, ADR-066). Solo las ve el
+     * docente de la sección: para el estudiante no existen hasta que se programan.
+     *
+     * @return Collection<int, \stdClass>
+     */
+    public function sinProgramar(User $docente, int $seccionId): Collection
+    {
+        if (! $this->alcance->puedeEnSeccion($docente, 'tareas.gestionar', $seccionId) && ! $this->alcance->puedeEnSeccion($docente, 'cuestionarios.gestionar', $seccionId)) {
+            return collect();
+        }
+
+        return DB::table('assessments as a')->leftJoin('assignment_settings as s', 's.assessment_id', '=', 'a.id')
+            ->where('a.section_id', $seccionId)->whereNull('a.grade_item_id')->orderBy('a.id')
+            ->get(['a.id', 'a.ulid', 'a.assessment_type', 'a.title', 'a.rubric_id', 's.late_policy']);
+    }
+
+    /**
+     * Programa una evaluación copiada (RF14): fechas, cómputo y peso, con las mismas reglas que al crearla. Una tarea con
+     * período de gracia pide también la fecha de gracia.
+     *
+     * @param  array{abre: string, cierra: string, componente: int, peso: float, gracia?: string|null}  $datos
+     *
+     * @throws ValidationException
+     */
+    public function programar(User $docente, int $seccionId, string $ulid, array $datos): void
+    {
+        $evaluacion = DB::table('assessments as a')->leftJoin('assignment_settings as s', 's.assessment_id', '=', 'a.id')
+            ->where('a.section_id', $seccionId)->where('a.ulid', $ulid)->whereNull('a.grade_item_id')
+            ->first(['a.id', 'a.assessment_type', 'a.title', 's.late_policy']) ?? abort(404);
+        abort_unless($this->alcance->puedeEnSeccion($docente, $evaluacion->assessment_type === 'quiz' ? 'cuestionarios.gestionar' : 'tareas.gestionar', $seccionId), 403);
+        $this->validarPeso((int) $datos['componente'], $seccionId, (float) $datos['peso']);
+        if (Carbon::parse($datos['cierra'])->lte(Carbon::parse($datos['abre']))) {
+            throw ValidationException::withMessages(['cierra' => __('El cierre debe ser posterior a la apertura.')]);
+        }
+        $conGracia = $evaluacion->assessment_type === 'assignment' && $evaluacion->late_policy !== 'strict';
+        if ($conGracia && blank($datos['gracia'] ?? null)) {
+            throw ValidationException::withMessages(['gracia' => __('La tarea tiene período de gracia: indique hasta cuándo.')]);
+        }
+
+        DbContext::run(function () use ($seccionId, $evaluacion, $datos, $conGracia) {
+            $item = DB::table('grade_items')->insertGetId(['component_id' => $datos['componente'], 'section_id' => $seccionId, 'item_type' => $evaluacion->assessment_type,
+                'title' => $evaluacion->title, 'weight_percent' => $datos['peso'], 'is_published' => false, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('assessments')->where('id', $evaluacion->id)->update(['grade_item_id' => $item, 'opens_at' => $datos['abre'], 'closes_at' => $datos['cierra'], 'updated_at' => now()]);
+            if ($conGracia) {
+                DB::table('assignment_settings')->where('assessment_id', $evaluacion->id)->update(['grace_until' => $datos['gracia']]);
+            }
+        }, 'assessment.scheduled');
+    }
+
+    /**
      * Entregas para calificar. En evaluaciones anónimas, sin nombres hasta publicar las notas (ADR-006).
      *
      * @return array{tarea: object, entregas: Collection<int, \stdClass>, anonima: bool, rubrica: Collection<int, \stdClass>, rubricaEditable: bool}

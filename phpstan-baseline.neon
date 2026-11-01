@@ -421,12 +421,6 @@ parameters:
 			path: app/Modules/Contenidos/Services/ContenidoService.php
 
 		-
-			message: '#^Method App\\Modules\\Contenidos\\Services\\ContenidoService\:\:origenesParaImportar\(\) should return Illuminate\\Support\\Collection\<int, object\> but returns Illuminate\\Support\\Collection\<int, stdClass\>\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Modules/Contenidos/Services/ContenidoService.php
-
-		-
 			message: '#^Method App\\Modules\\Contenidos\\Services\\ContenidoService\:\:papelera\(\) should return Illuminate\\Support\\Collection\<int, object\> but returns Illuminate\\Support\\Collection\<int, \(object\{tipo\: ''recurso'', id\: int, title\: mixed, unidad\: mixed, resource_type\: mixed, deleted_at\: mixed\}&stdClass\)\|\(object\{tipo\: ''unidad'', id\: int, title\: mixed, unidad\: null, resource_type\: null, deleted_at\: mixed\}&stdClass\)\>\.$#'
 			identifier: return.type
 			count: 1
