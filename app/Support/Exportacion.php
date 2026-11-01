@@ -21,6 +21,14 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 final class Exportacion
 {
     /**
+     * Filas como máximo en un PDF de tabla (H-01). dompdf arma en memoria toda la tabla antes de escribir: con las
+     * 822 alertas de «Estudiantes en riesgo» pasaba de los 256 MB de PHP en staging, la petición moría y Livewire
+     * tapaba la pantalla con su recuadro de error. Con 500 filas (unas 23 páginas) usa menos de 140 MB. El Excel y el
+     * CSV llevan siempre todas las filas.
+     */
+    public const FILAS_PDF = 500;
+
+    /**
      * CSV con BOM: Excel lo abre con los acentos bien y sin el asistente de importación de texto.
      *
      * @param  array<int, string>  $columnas
@@ -103,13 +111,43 @@ final class Exportacion
      * un `StreamedResponse` o un `BinaryFileResponse`, y con la respuesta normal de dompdf intentaba meter
      * el PDF dentro del JSON de la respuesta.
      *
+     * El número de página («Página 2 de 7») lo dibuja dompdf sobre cada hoja ya armada: el contador `pages` de CSS
+     * no lo soporta y salía «1 / 0».
+     *
      * @param  array<string, mixed>  $datos
      */
     public static function pdf(string $nombre, string $vista, array $datos, string $orientacion = 'portrait'): StreamedResponse
     {
-        $pdf = Pdf::loadView($vista, $datos)->setPaper('letter', $orientacion);
+        $pdf = Pdf::loadView($vista, self::recortarParaPdf($datos))->setPaper('letter', $orientacion);
+        $pdf->render();
+        $dompdf = $pdf->getDomPDF();
+        $hoja = $dompdf->getCanvas();
+        $hoja->page_text($hoja->get_width() - 115, $hoja->get_height() - 30, __('Página {PAGE_NUM} de {PAGE_COUNT}'),
+            $dompdf->getFontMetrics()->getFont('DejaVu Sans'), 7.5, [0.41, 0.41, 0.41]);
 
         return response()->streamDownload(fn () => print ($pdf->output()), $nombre, ['Content-Type' => 'application/pdf']);
+    }
+
+    /**
+     * Si la tabla pasa de `FILAS_PDF`, deja las primeras y agrega una `nota` que lo dice y manda al Excel o al CSV.
+     *
+     * @param  array<string, mixed>  $datos
+     * @return array<string, mixed>
+     */
+    public static function recortarParaPdf(array $datos): array
+    {
+        $filas = $datos['filas'] ?? null;
+        if (! is_iterable($filas)) {
+            return $datos;
+        }
+        $filas = collect($filas);
+        if ($filas->count() <= self::FILAS_PDF) {
+            return $datos;
+        }
+
+        return ['filas' => $filas->take(self::FILAS_PDF)->values()->all(), 'nota' => __('Se muestran las primeras :n de :total filas. Para la lista completa, descargue el Excel o el CSV.', [
+            'n' => number_format(self::FILAS_PDF), 'total' => number_format($filas->count()),
+        ])] + $datos;
     }
 
     /** Deja un nombre de archivo sin acentos, espacios ni signos: `PRN115 · 01` → `prn115-01`. */
