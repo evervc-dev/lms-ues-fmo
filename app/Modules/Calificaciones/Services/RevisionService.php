@@ -8,6 +8,7 @@ use App\Modules\Calificaciones\Events\RevisionSolicitada;
 use App\Modules\Calificaciones\Jobs\EvaluarRiesgoAcademico;
 use App\Modules\Evaluaciones\Services\ActividadService;
 use App\Modules\Evaluaciones\Services\CuestionarioService;
+use App\Modules\Evaluaciones\Services\EquipoService;
 use App\Modules\Evaluaciones\Services\ProrrogaService;
 use App\Support\Alcance;
 use App\Support\DbContext;
@@ -198,7 +199,7 @@ class RevisionService
                 throw ValidationException::withMessages(['solicitud' => __('Esta solicitud ya fue resuelta.')]);
             }
             $entrega = $solicitud->assessment_type === 'assignment'
-                ? DB::table('submissions')->where('assessment_id', $solicitud->assessment_id)->where('enrollment_id', $solicitud->enrollment_id)
+                ? EquipoService::deMatricula(DB::table('submissions')->where('assessment_id', $solicitud->assessment_id), (int) $solicitud->enrollment_id)
                     ->where('status', 'submitted')->orderByDesc('attempt_number')->first()
                 : null;
             $general = null;
@@ -320,7 +321,7 @@ class RevisionService
                         'puntos' => $r->score, 'mostrarPuntos' => $revisionPublicada, 'respuesta' => (int) $r->id, 'criterio' => null, 'intento' => (int) $intento->id]);
             }
         } elseif ($actividad->rubric_id) {
-            $entrega = DB::table('submissions')->where('assessment_id', $actividad->id)->where('enrollment_id', $matricula)->where('status', 'submitted')->orderByDesc('attempt_number')->value('id');
+            $entrega = EquipoService::deMatricula(DB::table('submissions')->where('assessment_id', $actividad->id), (int) $matricula)->where('status', 'submitted')->orderByDesc('attempt_number')->value('id');
             if ($entrega) {
                 $puntos = DB::table('submission_rubric_scores')->where('submission_id', $entrega)->pluck('points', 'criterion_id');
                 $candidatos = DB::table('rubric_criteria')->where('rubric_id', $actividad->rubric_id)->orderBy('position')->get(['id', 'name'])
