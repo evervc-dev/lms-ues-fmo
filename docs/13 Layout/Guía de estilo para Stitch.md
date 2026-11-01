@@ -140,7 +140,7 @@ Un usuario con varios roles ve **la suma** de sus grupos, en este orden. Cada op
 |---|---|---|
 | — | Todos | Inicio (`home`) |
 | **ESTUDIO** | Estudiante | Escanear QR (`qr-code`) · Mis materias (`book-open`) · Mis notas (`chart-bar`) · Mi asistencia (`clipboard-document-check`) |
-| **DOCENCIA** | Docente | Mis secciones (`academic-cap`) · Pendientes de calificar (`inbox-stack`, contador) · Bancos de preguntas (`rectangle-stack`) · Rúbricas (`table-cells`) |
+| **DOCENCIA** | Docente | Mis secciones (`academic-cap`) · Pendientes de calificar (`inbox-stack`, contador) · Bancos de preguntas (`rectangle-stack`) |
 | **COORDINACIÓN** | Coordinador | Supervisión de aulas (`eye`) · Carga académica (`building-office`) · Matrícula (`user-plus`, contador) · Importar estudiantes (`arrow-up-tray`) · Actas por validar (`clipboard-document-list`, contador) · Clases canceladas (`x-circle`) |
 | **JEFATURA** | Jefe | Secciones del departamento (`building-library`) · Cierre del período (`lock-closed`) · Desempeño docente (`chart-pie`) |
 | **ADMINISTRACIÓN** | Administrador | Usuarios (`users`) · Roles y permisos (`shield-check`) · Períodos (`calendar-days`) · Catálogo (`squares-2x2`) · Carga académica · Matrícula · Áreas de asistencia (`map-pin`) · Clases canceladas · Integraciones (`puzzle-piece`) · Colas (`queue-list`) |

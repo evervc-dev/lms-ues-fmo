@@ -40,9 +40,12 @@
             </x-ui.card>
             <x-ui.card :titulo="__('Calificación')">
                 <div class="flex flex-col gap-3 text-sm">
-                    <x-ui.field :etiqueta="__('Rúbrica')" para="rubrica">
-                        <x-ui.select id="rubrica" wire:model="rubrica"><option value="">{{ __('Sin rúbrica (nota directa)') }}</option>@foreach ($rubricas as $r)<option value="{{ $r->id }}">{{ $r->title }}</option>@endforeach</x-ui.select>
-                    </x-ui.field>
+                    <label class="flex items-center gap-2"><input type="checkbox" wire:model.live="conRubrica" class="size-4 rounded border-borde text-marca-600 focus:ring-marca-600"> {{ __('Calificar con rúbrica') }}</label>
+                    @if ($conRubrica)
+                        @include('modules.evaluaciones.partials.criterios-rubrica', ['modelo' => 'criterios', 'criterios' => $criterios])
+                    @else
+                        <p class="text-xs text-texto-suave">{{ __('Sin rúbrica, la entrega se califica con una nota directa de 0 a 10. Úsela en reportes, exposiciones o proyectos.') }}</p>
+                    @endif
                     <label class="flex items-center gap-2"><input type="checkbox" wire:model="anonima" class="size-4 rounded border-borde text-marca-600 focus:ring-marca-600"> {{ __('Calificación anónima hasta publicar las notas') }}</label>
                     <label class="flex items-center gap-2"><input type="checkbox" wire:model="grupal" class="size-4 rounded border-borde text-marca-600 focus:ring-marca-600"> {{ __('Tarea grupal') }}</label>
                 </div>

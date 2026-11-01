@@ -45,7 +45,6 @@ return [
                 ['clave' => 'mis-secciones', 'etiqueta' => 'Mis secciones', 'ruta' => 'secciones', 'parametros' => ['ambito' => 'propias'], 'permiso' => 'contenidos.gestionar', 'icono' => 'academic-cap'],
                 ['clave' => 'pendientes-de-calificar', 'etiqueta' => 'Pendientes de calificar', 'ruta' => 'pendientes-de-calificar', 'permiso' => 'calificaciones.gestionar', 'icono' => 'inbox-stack'],
                 ['clave' => 'bancos-de-preguntas', 'etiqueta' => 'Bancos de preguntas', 'ruta' => 'bancos-de-preguntas', 'permiso' => 'banco-preguntas.gestionar', 'icono' => 'rectangle-stack'],
-                ['clave' => 'rubricas', 'etiqueta' => 'Rúbricas', 'ruta' => 'rubricas', 'permiso' => 'rubricas.gestionar', 'icono' => 'table-cells'],
             ],
         ],
         [

@@ -37,7 +37,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 
 1. Defina título, descripción, fechas, intentos, extensiones y peso permitidos, y si es individual o grupal.
 2. Elija la **política de entrega**: cierre estricto, gracia sin penalización o gracia con penalización de X %.
-3. Opcional: asocie una **rúbrica** para calcular la nota automáticamente.
+3. Opcional: marque **Calificar con rúbrica** y escriba sus criterios con los puntos de cada uno (deben sumar 10). La nota se calcula sola con los niveles que elija. Sirve para reportes, exposiciones o proyectos; los exámenes no llevan rúbrica. También puede agregarla o cambiarla después, en **Entregas**, mientras nadie tenga nota.
 
 > [!example] Captura pendiente
 > Pantalla: crear una tarea.

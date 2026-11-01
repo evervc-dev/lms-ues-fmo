@@ -12,6 +12,9 @@ fuentes: [Alcance - Aula virtual.pdf, Roles y permisos.pdf p.3, Requerimientos.p
 > [!note] Actualizada por [[ADR-032 Ajustes por el documento de roles]]
 > La **calificación anónima entra en el alcance**: bandera `assessments.is_anonymous`.
 
+> [!note] Complementada por [[ADR-065 La rúbrica es parte de la tarea]] (pendiente)
+> Dónde se arma la rúbrica: dentro de cada tarea, no en una lista aparte; los exámenes no la llevan.
+
 ## Contexto
 El **alcance** las pone en «Posibles integraciones», es decir, opcionales. **Roles y permisos** las lista como funciones del Docente. **[[RF15]]** y **[[RF17]]** incluyen rúbricas, pero no la calificación anónima.
 

@@ -79,7 +79,6 @@ Referencia para desarrollo: cada vista con su **ruta**, **layout**, **componente
 | Bancos de preguntas | `/bancos-de-preguntas` | App | `evaluaciones.bancos` | `banco-preguntas.gestionar` | Doc (S) | [[RF16]] |
 | Banco (preguntas) | `/bancos-de-preguntas/{banco}` | App | `evaluaciones.banco` | `banco-preguntas.gestionar` | Doc (dueño o compartido) | [[RF16]] |
 | Nueva pregunta | `/bancos-de-preguntas/{banco}/preguntas/crear` | App | `evaluaciones.nueva-pregunta` | `banco-preguntas.gestionar` | Doc (dueño o compartido) | [[RF16]] |
-| Rúbricas | `/rubricas` | App | `evaluaciones.rubricas` | `rubricas.gestionar` | Doc (P) | [[RF15]] |
 
 ## Coordinación y administración académica
 | Vista | Ruta | Layout | Componente | Permiso | Roles | RF |

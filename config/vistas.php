@@ -70,7 +70,6 @@ return [
     'bancos-de-preguntas' => ['uri' => '/bancos-de-preguntas', 'permiso' => 'banco-preguntas.gestionar', 'titulo' => 'Bancos de preguntas', 'modulo' => 'Evaluaciones', 'rf' => ['RF16'], 'op' => 435],
     'bancos-de-preguntas.pregunta' => ['uri' => '/bancos-de-preguntas/{banco}/preguntas/crear', 'permiso' => 'banco-preguntas.gestionar', 'titulo' => 'Nueva pregunta', 'modulo' => 'Evaluaciones', 'rf' => ['RF16'], 'op' => 435, 'migas' => ['bancos-de-preguntas'], 'donde' => ['banco' => '[0-9]+'], 'maqueta' => '32 Banco de preguntas'],
     'bancos-de-preguntas.show' => ['uri' => '/bancos-de-preguntas/{banco}', 'permiso' => 'banco-preguntas.gestionar', 'titulo' => 'Banco de preguntas', 'modulo' => 'Evaluaciones', 'rf' => ['RF16'], 'op' => 435, 'migas' => ['bancos-de-preguntas'], 'maqueta' => '32 Banco de preguntas'],
-    'rubricas' => ['uri' => '/rubricas', 'permiso' => 'rubricas.gestionar', 'titulo' => 'Rúbricas', 'modulo' => 'Evaluaciones', 'rf' => ['RF15'], 'op' => 431],
 
     // Coordinación y jefatura
     'carreras' => ['uri' => '/carreras', 'permiso' => 'carreras.ver', 'titulo' => 'Carreras', 'modulo' => 'Academica', 'rf' => ['RF07', 'RF08'], 'op' => null],
