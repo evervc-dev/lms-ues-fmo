@@ -159,6 +159,21 @@ Con `LMS_DEV_LOGIN=true` aparece **«Entrar como…»** para elegir un usuario s
 | `estudiante.dev@ues.edu.sv` | Estudiante, ciclo 5, carné DE26001 | 5 materias, notas, alertas y notificaciones |
 | `soporte.dev@ues.edu.sv` | Soporte técnico | Solicitudes de cambio de teléfono |
 
+## Google Calendar (RF21)
+Usa el mismo cliente OAuth del inicio de sesión ([[ADR-018 Calendar con OAuth del docente]]). En la consola de Google Cloud: habilite la **Google Calendar API** y agregue la URI de redirección `${APP_URL}/perfil/google-calendar/callback`; si la pantalla de consentimiento es «Externa» en modo de prueba, agregue a los docentes como usuarios de prueba. En el `.env`:
+
+```dotenv
+GOOGLE_CALENDAR_ENABLED=true
+GOOGLE_CALENDAR_REDIRECT_URI="${APP_URL}/perfil/google-calendar/callback"
+```
+
+1. `php artisan google:verificar` revisa el cliente y la URI de Calendar.
+2. El docente entra con su cuenta @ues.edu.sv y conecta en **Mi perfil › Google Calendar**.
+3. `php artisan google:calendar-prueba <correo>` crea hoy un evento de prueba con enlace de Meet en su calendario.
+4. Tras cambiar el código de los jobs, `php artisan horizon:terminate`: los eventos se crean y se borran en la cola `google`.
+
+Las pruebas apagan Calendar en `phpunit.xml` (`GOOGLE_CALENDAR_ENABLED=false`) y simulan a Google con `Http::fake`.
+
 ## Despliegue con Docker (staging en Coolify)
 La carpeta `docker/` empaqueta la app para un servidor (OP#518):
 

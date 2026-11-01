@@ -112,7 +112,7 @@ La [[Estrategia de pruebas]] exige cinco. Hay QR (6 pruebas) y examen (3).
 - [x] Flujo 2 · Asistencia con QR ([[RF20]]) — `tests/Browser/AsistenciaQrTest.php`
 - [ ] Flujo 3 · Entrega de tarea: a tiempo, en gracia y rechazada ([[RF15]])
 - [x] Flujo 4 · Cuestionario ([[RF16]]) — `FlujoExamenTest.php`, `ResolverExamenTest.php`; **sin el corte de red y la reconexión** que pide [[RNF10]]
-- [ ] Flujo 5 · Subida del reporte de Meet con filas sin asociar ([[RF21]])
+- [x] Flujo 5 · Subida del reporte de Meet con filas sin asociar ([[RF21]]) — `tests/Browser/ReporteMeetTest.php`, desde la vista previa: Pest Browser 4.3 no pasa archivos *multipart* a la app, así que la lectura del archivo la cubre la prueba de feature (CP-RF21-02)
 
 Las tres pruebas del examen están **en inglés y sin su ID `CP-RFxx`**, contra la convención de [[Directrices de IA]].
 
@@ -146,7 +146,7 @@ Las tres pruebas del examen están **en inglés y sin su ID `CP-RFxx`**, contra 
 - **RF36 y ADR-056 no existen como documento.** El código y la prueba sí: `PerfilContextualService`, `tests/Feature/Identidad/PerfilContextualTest.php` y la rama `identidad-rf36-perfiles`; la [[Matriz RBAC]] los cita en `perfiles.ver`. **Hoy es la única funcionalidad del sistema sin especificación.** Faltan `RF36.md`, `CP-RF36.md` y `ADR-056 Visibilidad contextual de perfiles`.
 - **90 casos en `automatizado`** esperan una corrida verificada (con PostgreSQL) para pasar a `pasa`. Es trabajo de H4, pero mientras tanto el avance se ve peor de lo que es.
 - El [[Roadmap]] tiene **corte del 22/10** (`commit 5e7beed`) y da cifras muy desfasadas: M6 Asistencia al 45 % cuando [[RF20]] ya está completo.
-- `perfil.google-calendar` es la única vista del registro todavía en «En construcción».
+- ~~`perfil.google-calendar` es la única vista del registro todavía en «En construcción».~~ Hecha el 01/11 (RF21): ya no queda ninguna.
 
 ## 7. Orden sugerido
 
