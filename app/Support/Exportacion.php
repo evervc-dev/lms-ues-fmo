@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Carbon;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Writer;
@@ -14,7 +15,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * Los tres reciben las columnas y las filas ya resueltas por el Service de cada módulo: aquí no hay consultas
  * ni permisos. Quien exporta ya pasó por el alcance al armar los datos.
  *
- *     return Exportacion::xlsx('notas-PRN115.xlsx', $columnas, $filas, titulo: 'Notas · PRN115 · 01');
+ *     return Exportacion::xlsx('notas-PRN115.xlsx', $columnas, $filas, titulo: 'Libro de calificaciones', subtitulo: 'PRN115 · 01');
  *     return Exportacion::pdf('notas-PRN115.pdf', 'exportaciones.notas', ['libro' => $libro]);
  */
 final class Exportacion
@@ -38,28 +39,60 @@ final class Exportacion
         }, $nombre, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
+    /** Filas de cabecera de todo Excel antes de los encabezados de columna: facultad, reporte y fecha. */
+    public const FILAS_DE_CABECERA = 3;
+
     /**
      * Libro de Excel de una hoja, escrito en streaming: openspout no arma el archivo entero en memoria, así
      * que un acta de mil filas pesa lo mismo que una de diez.
      *
+     * Formato común a todas las exportaciones (informe de QA del rol Jefe, 31/10/2026), con los mismos textos
+     * que el membrete del PDF: la facultad; el reporte con su período o sus filtros; y quién lo generó y cuándo.
+     * Después van los encabezados de columna en negrita y los datos.
+     *
+     * @param  string|null  $titulo  Nombre del reporte; también da nombre a la hoja.
+     * @param  string|null  $subtitulo  Período, sección o filtros con que se exportó (ver `filtros()`).
      * @param  array<int, string>  $columnas
      * @param  iterable<int, array<int, string|int|float|null>>  $filas
      */
-    public static function xlsx(string $nombre, array $columnas, iterable $filas, ?string $titulo = null): StreamedResponse
+    public static function xlsx(string $nombre, array $columnas, iterable $filas, ?string $titulo = null, ?string $subtitulo = null): StreamedResponse
     {
-        return response()->streamDownload(function () use ($columnas, $filas, $titulo): void {
+        $cabecera = [
+            __('Universidad de El Salvador · Facultad Multidisciplinaria Oriental'),
+            implode(' · ', array_filter([$titulo, $subtitulo])),
+            __('Generado el :f por :u', ['f' => now()->format('d/m/Y H:i'), 'u' => auth()->user()?->fullName() ?? '—']),
+        ];
+
+        return response()->streamDownload(function () use ($columnas, $filas, $titulo, $cabecera): void {
             $libro = new Writer;
             $libro->openToFile('php://output');
             if ($titulo !== null) {
                 // El nombre de la hoja no admite : \ / ? * [ ] y se corta en 31 caracteres.
                 $libro->getCurrentSheet()->setName(mb_substr(str_replace([':', '\\', '/', '?', '*', '[', ']'], '·', $titulo), 0, 31));
             }
+            $libro->addRow(Row::fromValues([$cabecera[0]], (new Style)->setFontBold()));
+            $libro->addRow(Row::fromValues([$cabecera[1]], (new Style)->setFontBold()));
+            $libro->addRow(Row::fromValues([$cabecera[2]]));
             $libro->addRow(Row::fromValues($columnas, (new Style)->setFontBold()));
             foreach ($filas as $fila) {
                 $libro->addRow(Row::fromValues($fila));
             }
             $libro->close();
         }, $nombre, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
+    }
+
+    /**
+     * Los filtros de una exportación en una línea, para el subtítulo: «Desde: 01/10/2026 · Búsqueda: Jan».
+     * Las fechas AAAA-MM-DD se escriben DD/MM/AAAA (RNF11); los vacíos no salen.
+     *
+     * @param  array<string, string|int|null>  $filtros  Etiqueta ya traducida => valor.
+     */
+    public static function filtros(array $filtros): string
+    {
+        $partes = collect($filtros)->reject(fn ($valor) => $valor === null || $valor === '')
+            ->map(fn ($valor, string $etiqueta) => $etiqueta.': '.(preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $valor) ? Carbon::parse((string) $valor)->format('d/m/Y') : $valor));
+
+        return $partes->isEmpty() ? __('Sin filtros') : $partes->implode(' · ');
     }
 
     /**

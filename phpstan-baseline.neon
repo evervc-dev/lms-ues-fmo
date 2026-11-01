@@ -643,12 +643,6 @@ parameters:
 			path: app/Modules/Reportes/Services/PanelService.php
 
 		-
-			message: '#^Method App\\Modules\\Reportes\\Services\\ReporteService\:\:generar\(\) should return array\{columnas\: array\<int, string\>, filas\: Illuminate\\Support\\Collection\<int, array\<int, mixed\>\>\} but returns array\{columnas\: array\{\(array\|string\), \(array\|string\), \(array\|string\), \(array\|string\), \(array\|string\)\}\|array\{\(array\|string\), \(array\|string\), \(array\|string\)\}, filas\: Illuminate\\Support\\Collection\<int, array\{string, mixed, string, \(array\|string\), string\}\>\|Illuminate\\Support\\Collection\<int, array\{string, mixed, mixed, mixed, mixed\}\>\|Illuminate\\Support\\Collection\<int, array\{string, mixed, int\}\>\}\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Modules/Reportes/Services/ReporteService.php
-
-		-
 			message: '#^Method App\\Modules\\Reportes\\Services\\ReporteService\:\:programados\(\) should return Illuminate\\Support\\Collection\<int, object\> but returns Illuminate\\Support\\Collection\<int, stdClass\>\.$#'
 			identifier: return.type
 			count: 1

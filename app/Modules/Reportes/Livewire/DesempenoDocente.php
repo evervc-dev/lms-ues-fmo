@@ -41,7 +41,7 @@ class DesempenoDocente extends Component
             ?? $desempeno->periodos()->firstWhere('status', 'active')?->name ?? '';
 
         return match ($formato) {
-            'xlsx' => Exportacion::xlsx($nombre.'.xlsx', $columnas, $filas, titulo: __('Desempeño docente')),
+            'xlsx' => Exportacion::xlsx($nombre.'.xlsx', $columnas, $filas, titulo: __('Desempeño docente'), subtitulo: $subtitulo),
             'pdf' => Exportacion::pdf($nombre.'.pdf', 'exportaciones.tabla', [
                 'titulo' => __('Desempeño docente'),
                 'subtitulo' => $subtitulo,

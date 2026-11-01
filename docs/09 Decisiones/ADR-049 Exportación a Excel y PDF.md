@@ -30,6 +30,13 @@ fuentes: ["Decisión del usuario (25/10/2026)"]
 
 Los PDF usan la hoja común `<x-exportacion.hoja>`, con el membrete de la facultad, la fecha, quién lo generó y el número de página. Dompdf no corre Tailwind ni JavaScript, así que esa hoja lleva su CSS aparte.
 
+**Formato común del Excel (31/10/2026, a pedido de la QA del rol Jefe):** todo `.xlsx` abre con tres filas de cabecera, con los mismos textos que el membrete del PDF:
+1. La facultad.
+2. El reporte con su período, su sección o sus filtros, en palabras («Asistencia por sección · Período 2026-II · Carrera ISI»).
+3. Quién lo generó y cuándo.
+
+Después van los encabezados de columna en negrita y los datos (`Exportacion::FILAS_DE_CABECERA`). El CSV no lleva cabecera: es el formato para procesar los datos con otro programa.
+
 ## Qué pantalla ofrece qué
 | Pantalla | Excel | PDF | CSV | Por qué |
 |---|:--:|:--:|:--:|---|
