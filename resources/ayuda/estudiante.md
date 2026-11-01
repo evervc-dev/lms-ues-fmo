@@ -34,6 +34,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 1. Al entrar verá primero sus **actividades pendientes** ordenadas por fecha y el **calendario**.
 2. Cada materia muestra una barra con su **avance**.
 3. En los recursos con casilla, márquela al terminar de leer («Ya lo leí»).
+4. Otros materiales se marcan **solos**: al abrirlos, al entregar una tarea, al sacar la nota mínima de un cuestionario o al escribir en un hilo del foro. La página del material le dice qué le falta («Se completa al obtener 6.0 o más en…»). Lo que ya está completado **no se vuelve atrás**.
 
 ## 6. Consultar los materiales de una materia
 

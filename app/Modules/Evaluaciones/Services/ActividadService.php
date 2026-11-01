@@ -5,6 +5,7 @@ namespace App\Modules\Evaluaciones\Services;
 use App\Models\User;
 use App\Modules\Calificaciones\Jobs\EvaluarRiesgoAcademico;
 use App\Modules\Calificaciones\Services\CalificacionService;
+use App\Modules\Evaluaciones\Events\EntregaRealizada;
 use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Database\Query\Builder;
@@ -133,7 +134,7 @@ class ActividadService
 
         $tardia = $estado === 'gracia';
         $ruta = $archivo->store("entregas/{$tarea->id}");
-        DbContext::run(function () use ($tarea, $seccionId, $duenio, $archivo, $ruta, $tardia, $estudiante) {
+        $entregaId = DbContext::run(function () use ($tarea, $seccionId, $duenio, $archivo, $ruta, $tardia, $estudiante): int {
             $intento = (int) DB::table('submissions')->where('assessment_id', $tarea->id)->where($duenio)->max('attempt_number') + 1;
             $id = DB::table('submissions')->insertGetId(['ulid' => (string) Str::ulid(), 'assessment_id' => $tarea->id, 'section_id' => $seccionId,
                 'enrollment_id' => $duenio['enrollment_id'] ?? null, 'team_id' => $duenio['team_id'] ?? null,
@@ -142,7 +143,12 @@ class ActividadService
                 'submitted_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
             DB::table('submission_files')->insert(['submission_id' => $id, 'path' => $ruta, 'original_name' => $archivo->getClientOriginalName(), 'bytes' => $archivo->getSize(), 'created_at' => now(), 'updated_at' => now()]);
             DB::table('submission_events')->insert(['submission_id' => $id, 'event_type' => 'submitted', 'actor_id' => $estudiante->id, 'occurred_at' => now()]);
+
+            return $id;
         }, 'submission.created');
+
+        // Se avisa fuera de la transacción (puede reintentarse) para los recursos que se completan al entregar (RF18).
+        EntregaRealizada::dispatch($entregaId);
     }
 
     public function cancelarEntrega(User $estudiante, int $seccionId, string $ulid): void
