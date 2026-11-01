@@ -19,7 +19,7 @@ Revisión del repositorio contra el vault al **31/10/2026**, rama `test`. Entreg
 Este documento lista **solo lo que falta**. El avance de las tareas vive en [[OpenProject]]; las decisiones, en la [[Bitácora]]; los planes de Contenidos y Calificaciones, en [[Planes de implementación pendientes]].
 
 > [!important] El cuello de botella no es el código
-> Las funciones que faltan son **17 casos de prueba repartidos en 11 RF**, no módulos enteros (eran 25 en 16 RF al empezar el 31/10). Lo que pone en riesgo el 25/11 son los **cuatro requisitos de release** de la [[Definition of Done]] —cobertura, k6, flujos en navegador y notas de versión— y dos bloqueos que no se resuelven programando: el **hosting de producción** y las **23 ADR sin ratificar**.
+> Las funciones que faltan son **13 casos de prueba repartidos en 7 RF**, no módulos enteros (eran 25 en 16 RF al empezar el 31/10; el mismo día se cerraron RF15-05, RF19-02, RF32-02 y RF21-01 contra el falso). Lo que pone en riesgo el 25/11 son los **cuatro requisitos de release** de la [[Definition of Done]] —cobertura, k6, flujos en navegador y notas de versión— y dos bloqueos que no se resuelven programando: el **hosting de producción** y las **23 ADR sin ratificar**.
 
 ## 1. Lo verificado en el repositorio
 
@@ -79,21 +79,21 @@ Verificación del 31/10, tras este PR: SQLite **1012 pasan**, 33 saltadas; **Pos
 
 ## 3. Falta la función, no solo la prueba
 
-Diecisiete casos. Ordenados por lo que de verdad cuestan.
+Trece casos pendientes (las filas tachadas se cerraron el 31/10). Ordenados por lo que de verdad cuestan.
 
 | RF | Casos | Qué falta | Tamaño | Hito |
 |---|---|---|---|---|
-| [[RF21]] Meet y videoconferencias | 01 | **No existe ningún `CalendarGateway` en `app/`.** La mitigación del plan (gateway con un *fake*) nunca se hizo. `perfil.google-calendar` sigue en construcción | **Grande** | H3 |
+| [[RF21]] Meet y videoconferencias | 01 ✅ | **`CalendarGateway` hecho el 31/10** con `CalendarFalso` y el job `CrearEventoDeClase` en la cola `google`: CP-RF21-01 automatizado contra el falso. **Falta la implementación de Google**: OAuth incremental del docente (`calendar.events`) y refresh token cifrado ([[ADR-018 Calendar con OAuth del docente]]); hoy está registrado `CalendarDesactivado`. `perfil.google-calendar` sigue en construcción | **Grande** | H3 |
 | [[RF06]] Períodos | 04 | Sincronizar el calendario de evaluaciones con Google Calendar. Mismo bloqueo que RF21 | Grande | H3 |
 | [[RF33]] KPIs docentes | 02, 03, 04 | Puntualidad (minutos entre el inicio programado y la apertura), tiempo de revisión y exportación. `DesempenoService` solo tiene `indicadores()` | Mediano | H3 |
 | [[RF13]] Acceso a recursos | 01, 02, 03 | `ContenidoService::analitica():441` **lee** `duration_seconds`, pero **nada lo escribe**: falta el latido con `visibilitychange` y separar «abrir» de «registrar» (Plan 8 de [[Planes de implementación pendientes]]) | Mediano | H2 |
 | [[RF10]] Oferta académica | 01, 02 | Egresados, períodos históricos y la fórmula oficial de proyección: hoy la pantalla avisa que es provisional | Mediano | H3 |
 | [[RF14]] Reutilización | 01, 02 | `importar()` comparte el mismo `file_path` (defecto real) y las fechas no quedan vacías: choca con `assessments.opens_at NOT NULL` (Plan 9) | Mediano | H2 |
-| [[RF15]] Tareas | 05 | La entrega grupal cuenta para todo el equipo | Mediano | H2 |
+| ~~[[RF15]] Tareas~~ | ~~05~~ | ✅ **Hecho el 31/10**: el docente arma los equipos, la entrega de uno cuenta para todos y la nota se copia con ajuste individual (`EquipoService`). RF15 → `implementado` | — | H2 |
 | [[RF18]] Progreso por unidad | 02 | `completion_rule`: su formato sigue sin ADR (Plan 5). El permiso `progreso.ver` está sembrado y sin uso | Mediano | H3 |
-| [[RF19]] Asistencia presencial | 02 | Importar Excel o CSV validando que el estudiante pertenezca al grupo (el lector ya existe, [[ADR-048 Lector propio de hojas para el reporte de Meet]]) | Chico | H2 |
+| ~~[[RF19]] Asistencia presencial~~ | ~~02~~ | ✅ **Hecho el 31/10**: importación por sesión (carné y estado) con vista previa; se rechazan las filas de quien no está en el grupo (`ImportacionAsistenciaService`). RF19 → `implementado` | — | H2 |
 | [[RF24]] Paneles | 02 | Medir que el panel carga en menos de 3 s ([[RNF03]]). Depende de k6 | Chico | H3 |
-| [[RF32]] Clases canceladas | 02 | El cambio de modalidad elige el método de asistencia: QR ([[RF20]]) o reporte de Meet ([[RF21]]) | Chico | H2 |
+| ~~[[RF32]] Clases canceladas~~ | ~~02~~ | ✅ **Hecho el 31/10**: con un cambio a virtual aprobado no se abre QR (va por el reporte de Meet); con uno a presencial, la sesión se abre presencial. RF32 → `implementado` | — | H2 |
 
 ## 4. Requisitos de release que no están listos
 
