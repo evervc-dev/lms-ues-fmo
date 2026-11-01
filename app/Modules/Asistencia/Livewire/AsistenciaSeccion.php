@@ -59,6 +59,10 @@ class AsistenciaSeccion extends Component
         $usuario = auth()->user();
         $seccion = $this->seccionId();
         $esEstudiante = $alcance->de($usuario, 'asistencia.ver') === 'P';
+        $modalidadHoy = $esEstudiante ? null : $asistencia->modalidadAprobada($seccion, now()->toDateString());
+        if ($modalidadHoy !== null) {
+            $this->modalidad = $modalidadHoy;
+        }
 
         return $this->paginaDeSeccion('modules.asistencia.asistencia-seccion', [
             'seccionId' => $seccion,
@@ -66,6 +70,7 @@ class AsistenciaSeccion extends Component
             'historial' => $esEstudiante ? $asistencia->historial($usuario, $seccion) : null,
             'sesiones' => $esEstudiante ? collect() : $asistencia->sesiones($usuario, $seccion),
             'abre' => $alcance->puedeEnSeccion($usuario, 'asistencia.sesion.abrir', $seccion),
+            'modalidadHoy' => $modalidadHoy,
             'estados' => AsistenciaService::ESTADOS,
             'metodos' => AsistenciaService::METODOS,
         ]);

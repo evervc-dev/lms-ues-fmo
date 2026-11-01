@@ -364,3 +364,54 @@ it('CP-RF32-03 la cancelación queda en la auditoría con su motivo, desde la so
         ->and($eventos->pluck('reason')->unique()->all())->toBe(['Fumigación del edificio.'])
         ->and($eventos->pluck('actor_user_id')->map(fn ($id) => (int) $id)->all())->toBe([$e['docente']->id, $e['coordinador']->id]);
 })->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'La auditoría la escriben los triggers, solo en PostgreSQL (ADR-033).');
+
+/** Un cambio de modalidad aprobado para hoy, del alcance indicado. */
+function cambioDeModalidadHoy(array $e, string $modalidad, string $alcance = 'section'): void
+{
+    DbContext::system(fn () => DB::table('class_cancellations')->insert([
+        'scope' => $alcance, 'section_id' => $alcance === 'section' ? $e['seccion'] : null, 'career_id' => $alcance === 'career' ? $e['isi'] : null,
+        'date' => now()->toDateString(), 'kind' => 'modality_change', 'new_modality' => $modalidad, 'reason' => 'Prueba de modalidad.',
+        'status' => 'approved', 'requested_by' => $e['docente']->id, 'approved_by' => $e['coordinador']->id, 'created_at' => now(), 'updated_at' => now(),
+    ]));
+}
+
+it('CP-RF32-02 con un cambio a virtual aprobado para hoy no se abre QR: la asistencia va por el reporte de Meet', function (string $alcance) {
+    $e = escenario();
+    cambioDeModalidadHoy($e, 'virtual', $alcance);
+    actingAs($e['docente']);
+
+    expect(fn () => app(AsistenciaService::class)->abrir($e['docente'], $e['seccion'], 10))
+        ->toThrow(ValidationException::class, 'reporte de Meet');
+    expect(DB::table('attendance_sessions')->count())->toBe(0);
+
+    Livewire::test(AsistenciaSeccion::class, ['seccion' => $e['ulid']])
+        ->assertSee('Hoy la clase es virtual')->assertDontSee('Abrir asistencia')->assertSee('Clases virtuales');
+})->with(['sección' => 'section', 'carrera' => 'career', 'facultad' => 'faculty']);
+
+it('CP-RF32-02 con un cambio a presencial aprobado para hoy la sesión se abre presencial con QR aunque se pida virtual', function () {
+    $e = escenario();
+    cambioDeModalidadHoy($e, 'in_person');
+    actingAs($e['docente']);
+
+    app(AsistenciaService::class)->abrir($e['docente'], $e['seccion'], 10, 'virtual');
+
+    expect(DB::table('attendance_sessions')->value('modality'))->toBe('in_person');
+    Livewire::test(AsistenciaSeccion::class, ['seccion' => $e['ulid']])->assertSet('modalidad', 'in_person')->assertSee('Hoy la clase es presencial');
+});
+
+it('CP-RF32-02 un cambio de modalidad de otro día, pendiente o de otra sección no cambia la sesión de hoy', function () {
+    $e = escenario();
+    DbContext::system(fn () => DB::table('class_cancellations')->insert([
+        ['scope' => 'section', 'section_id' => $e['seccion'], 'career_id' => null, 'date' => now()->addDay()->toDateString(), 'kind' => 'modality_change', 'new_modality' => 'virtual',
+            'reason' => 'Mañana.', 'status' => 'approved', 'requested_by' => $e['docente']->id, 'approved_by' => $e['coordinador']->id, 'created_at' => now(), 'updated_at' => now()],
+        ['scope' => 'section', 'section_id' => $e['seccion'], 'career_id' => null, 'date' => now()->toDateString(), 'kind' => 'modality_change', 'new_modality' => 'virtual',
+            'reason' => 'Sin aprobar.', 'status' => 'requested', 'requested_by' => $e['docente']->id, 'approved_by' => null, 'created_at' => now(), 'updated_at' => now()],
+        ['scope' => 'section', 'section_id' => $e['otra'], 'career_id' => null, 'date' => now()->toDateString(), 'kind' => 'modality_change', 'new_modality' => 'virtual',
+            'reason' => 'Otra sección.', 'status' => 'approved', 'requested_by' => $e['docente']->id, 'approved_by' => $e['coordinador']->id, 'created_at' => now(), 'updated_at' => now()],
+    ]));
+    actingAs($e['docente']);
+
+    app(AsistenciaService::class)->abrir($e['docente'], $e['seccion'], 10);
+
+    expect(DB::table('attendance_sessions')->value('modality'))->toBe('in_person');
+});
