@@ -20,6 +20,19 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-11-01 · RF15 · La rúbrica es parte de la tarea (ADR-065)
+- **Autor:** IA (Claude Code), a pedido del usuario
+- **OpenProject:** OP# pendiente · **PR:** → test · **Rama:** `evaluaciones-rf15-rubricas`
+- **Hecho:**
+  - `RubricaService` nuevo: `validar()`, `insertar()`, `criterios()`, `editable()` y `guardar()` (agrega, cambia o quita). Exige `tareas.gestionar` con alcance S.
+  - «Nueva tarea»: interruptor **Calificar con rúbrica** con el editor de criterios; `ActividadService::crearTarea()` recibe los criterios en vez de un id de rúbrica.
+  - Entregas: tarjeta **Rúbrica** para agregarla, cambiarla o quitarla hasta la primera calificación; después queda fija y lo dice.
+  - Se quitan la página `/rubricas`, su entrada en el menú, `CuestionarioService::rubricas()` y `crearRubrica()`, y el permiso `rubricas.gestionar` (seeder, Matriz RBAC y la migración `2026_11_01_000000_revoke_rubrics_manage_permission` para las bases ya sembradas).
+  - `DemoAcademicSeeder` crea una rúbrica por tarea (antes una por docente, compartida).
+- **CP cubiertos:** CP-RF15-06 con 5 pruebas nuevas en `RubricaDeTareaTest`. Se reemplazaron, con el visto bueno del usuario, dos pruebas de `EvaluacionesYNotasTest` que abrían `/rubricas`; `RevisionTest` arma la rúbrica en la tarea.
+- **Decisiones (del usuario, 01/11/2026):** la rúbrica se configura en la actividad, no en una vista aparte; la llevan las tareas (reportes, exposiciones, proyectos) y **no los exámenes parciales**; queda fija desde la primera calificación; se quitan la página y el permiso. Registrado en [[ADR-065 La rúbrica es parte de la tarea]] (pendiente), que complementa [[ADR-006 Rúbricas y calificación anónima]].
+- **Pendiente:** aceptar ADR-065. En staging, la migración quita el permiso, pero las tareas sembradas antes siguen compartiendo una rúbrica por docente hasta volver a sembrar; el bloqueo de edición las cubre. Después: [[RF14]], que copiará la rúbrica junto con su tarea.
+
 ### 2026-10-31 · RF09, RF17 · Lectura por cadena del cambio de grupo (ADR-062)
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** → test · **Rama:** `calificaciones-rf09-cadena-notas`

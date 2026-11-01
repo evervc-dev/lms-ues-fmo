@@ -28,6 +28,39 @@
         </x-ui.table>
     </x-ui.card>
 
+    {{-- RF15 (ADR-065): la rúbrica es de esta tarea; se agrega o se cambia hasta la primera calificación. --}}
+    <x-ui.card :titulo="__('Rúbrica')" :descripcion="$rubrica->isEmpty() ? __('Sin rúbrica: las entregas se califican con una nota directa de 0 a 10.') : __('La nota es la suma de los niveles elegidos en cada criterio.')">
+        <x-slot:acciones>
+            @if ($rubricaEditable)
+                @if ($rubrica->isNotEmpty())<x-ui.button tamano="sm" variante="fantasma" wire:click="quitarRubrica" wire:confirm="{{ __('La tarea se calificará con una nota directa. ¿Quitar la rúbrica?') }}">{{ __('Quitar') }}</x-ui.button>@endif
+                <x-ui.button tamano="sm" variante="secundario" wire:click="abrirRubrica">{{ $rubrica->isEmpty() ? __('Agregar rúbrica') : __('Editar rúbrica') }}</x-ui.button>
+            @endif
+        </x-slot:acciones>
+        @if ($rubrica->isNotEmpty())
+            <x-ui.table>
+                <x-slot:cabecera><th>{{ __('Criterio') }}</th>@foreach ($rubrica->first()->niveles as $n)<th class="text-right">{{ $n->name }}</th>@endforeach</x-slot:cabecera>
+                @foreach ($rubrica as $c)
+                    <tr wire:key="criterio-{{ $c->id }}"><td>{{ $c->name }}</td>@foreach ($c->niveles as $n)<td class="text-right">{{ rtrim(rtrim(number_format((float) $n->points, 2, '.', ''), '0'), '.') }}</td>@endforeach</tr>
+                @endforeach
+            </x-ui.table>
+        @endif
+        @unless ($rubricaEditable)
+            <p class="mt-3 text-xs text-texto-suave">{{ __('La tarea ya tiene calificaciones, así que la rúbrica quedó fija: todas las entregas se califican con la misma.') }}</p>
+        @endunless
+    </x-ui.card>
+
+    @if ($rubricaEditable)
+        <x-ui.modal nombre="rubrica" :titulo="__('Rúbrica de la tarea')" ancho="lg">
+            <form wire:submit="guardarRubrica" id="form-rubrica">
+                @include('modules.evaluaciones.partials.criterios-rubrica', ['modelo' => 'criteriosRubrica', 'criterios' => $criteriosRubrica])
+            </form>
+            <x-slot:pie>
+                <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'rubrica')">{{ __('Cancelar') }}</x-ui.button>
+                <x-ui.button type="submit" form="form-rubrica">{{ __('Guardar rúbrica') }}</x-ui.button>
+            </x-slot:pie>
+        </x-ui.modal>
+    @endif
+
     @if ($equipos !== null)
         <x-ui.card :titulo="__('Equipos')" :descripcion="__('Tarea grupal: arme los equipos con estudiantes de la sección. Lo que entregue un integrante cuenta para todo el equipo, y la nota se copia a cada uno.')">
             <div class="grid gap-5 lg:grid-cols-2">

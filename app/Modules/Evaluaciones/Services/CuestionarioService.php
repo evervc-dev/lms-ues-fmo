@@ -530,41 +530,4 @@ class CuestionarioService
             DB::afterCommit(fn () => EvaluarRiesgoAcademico::dispatch($seccion));
         }
     }
-
-    /**
-     * Rúbricas propias del docente (RF15).
-     *
-     * @return Collection<int, object>
-     */
-    public function rubricas(User $docente): Collection
-    {
-        $this->alcance->exigir($docente, 'rubricas.gestionar');
-
-        return DB::table('rubrics')->where('owner_id', $docente->id)->orderBy('title')->get()
-            ->each(fn ($r) => $r->criterios = DB::table('rubric_criteria')->where('rubric_id', $r->id)->orderBy('position')->get()
-                ->each(fn ($c) => $c->niveles = DB::table('rubric_levels')->where('criterion_id', $c->id)->orderByDesc('points')->get()));
-    }
-
-    /**
-     * Rúbrica con criterios de 3 niveles (Excelente 100 %, Bueno 70 %, Regular 40 % del máximo).
-     *
-     * @param  array<int, array{nombre: string, maximo: float}>  $criterios
-     */
-    public function crearRubrica(User $docente, string $titulo, array $criterios): void
-    {
-        $this->alcance->exigir($docente, 'rubricas.gestionar');
-        $total = array_sum(array_column($criterios, 'maximo'));
-        if ($criterios === [] || abs($total - 10) > 0.001) {
-            throw ValidationException::withMessages(['criterios' => __('Los puntos máximos de los criterios deben sumar 10 (suman :t).', ['t' => $total])]);
-        }
-        DbContext::run(function () use ($docente, $titulo, $criterios) {
-            $rubrica = DB::table('rubrics')->insertGetId(['owner_id' => $docente->id, 'title' => $titulo, 'created_at' => now(), 'updated_at' => now()]);
-            foreach (array_values($criterios) as $i => $c) {
-                $criterio = DB::table('rubric_criteria')->insertGetId(['rubric_id' => $rubrica, 'name' => $c['nombre'], 'max_points' => $c['maximo'], 'position' => $i, 'created_at' => now(), 'updated_at' => now()]);
-                foreach ([['Excelente', 1.0], ['Bueno', 0.7], ['Regular', 0.4]] as [$nivel, $factor]) {
-                    DB::table('rubric_levels')->insert(['criterion_id' => $criterio, 'name' => $nivel, 'points' => round($c['maximo'] * $factor, 2), 'created_at' => now(), 'updated_at' => now()]);
-                }
-            }
-        }, 'rubric.created');
-    }
 }

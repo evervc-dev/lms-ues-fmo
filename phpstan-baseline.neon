@@ -451,12 +451,6 @@ parameters:
 			path: app/Modules/Evaluaciones/Services/ActividadService.php
 
 		-
-			message: '#^Method App\\Modules\\Evaluaciones\\Services\\ActividadService\:\:entregas\(\) should return array\{tarea\: object, entregas\: Illuminate\\Support\\Collection\<int, object\>, anonima\: bool, rubrica\: Illuminate\\Support\\Collection\<int, object\>\} but returns array\{tarea\: mixed, entregas\: Illuminate\\Support\\Collection\<int, stdClass\>, anonima\: bool, rubrica\: Illuminate\\Support\\Collection\<\(int\|string\), mixed\>\}\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Modules/Evaluaciones/Services/ActividadService.php
-
-		-
 			message: '#^Method App\\Modules\\Evaluaciones\\Services\\ActividadService\:\:pendientes\(\) should return Illuminate\\Support\\Collection\<int, object\> but returns Illuminate\\Support\\Collection\<int, stdClass\>\.$#'
 			identifier: return.type
 			count: 1
@@ -494,12 +488,6 @@ parameters:
 
 		-
 			message: '#^Method App\\Modules\\Evaluaciones\\Services\\CuestionarioService\:\:monitor\(\) should return array\{cuestionario\: object, filas\: Illuminate\\Support\\Collection\<int, object\>, resumen\: array\{sin_empezar\: int, en_curso\: int, enviados\: int\}, finEfectivo\: Illuminate\\Support\\Carbon, topeExtra\: Illuminate\\Support\\Carbon, revisionDesde\: Illuminate\\Support\\Carbon, enVivo\: bool\} but returns array\{cuestionario\: object, filas\: Illuminate\\Support\\Collection\<int, stdClass\>, resumen\: array\{sin_empezar\: int\<0, max\>, en_curso\: int\<0, max\>, enviados\: int\<0, max\>\}, finEfectivo\: Illuminate\\Support\\Carbon, topeExtra\: Illuminate\\Support\\Carbon, revisionDesde\: Illuminate\\Support\\Carbon, enVivo\: bool\}\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Modules/Evaluaciones/Services/CuestionarioService.php
-
-		-
-			message: '#^Method App\\Modules\\Evaluaciones\\Services\\CuestionarioService\:\:rubricas\(\) should return Illuminate\\Support\\Collection\<int, object\> but returns Illuminate\\Support\\Collection\<int, stdClass\>\.$#'
 			identifier: return.type
 			count: 1
 			path: app/Modules/Evaluaciones/Services/CuestionarioService.php

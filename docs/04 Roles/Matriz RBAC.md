@@ -60,7 +60,6 @@ Roles: [[Administrador]] (Adm) · [[Jefe de Departamento]] (Jefe) · [[Coordinad
 | `banco-preguntas.gestionar` | | | | S | | | [[RF16]] |
 | `cuestionarios.gestionar` | | | | S | | | [[RF16]] |
 | `cuestionarios.resolver` | | | | | M | | [[RF16]] |
-| `rubricas.gestionar` | | | | S | | | [[RF15]], [[RF17]] |
 | `foros.participar` | | | | S | M | | [[RF30]] |
 | `foros.moderar` | | | | S | | | [[RF30]] |
 
@@ -130,7 +129,7 @@ Cada permiso de *Roles y permisos.pdf* y su nombre técnico. Sirve para revisar 
 | Estudiante | Marcar asistencia por QR y consultar historial | `asistencia.marcar`, `asistencia.ver` (P) | El token rota cada 10 s, no 5 s (ADR-028) |
 | Estudiante | Registrar y gestionar su dispositivo (token de dispositivo) | `dispositivo.registrar`, `dispositivo.solicitar-cambio` | |
 | Docente | Crear, modificar o eliminar módulos y archivos | `contenidos.gestionar`, `contenidos.reutilizar` (S) | |
-| Docente | Administrar banco de preguntas y matrices de evaluación | `banco-preguntas.gestionar`, `rubricas.gestionar`, `cuestionarios.gestionar`, `tareas.gestionar` | |
+| Docente | Administrar banco de preguntas y matrices de evaluación | `banco-preguntas.gestionar`, `cuestionarios.gestionar`, `tareas.gestionar` | La rúbrica se arma dentro de la tarea con `tareas.gestionar` ([[ADR-065 La rúbrica es parte de la tarea]]) |
 | Docente | Registrar notas, calificar con rúbricas, libro de calificaciones | `calificaciones.gestionar`, `calificaciones.corregir`, `actas.publicar` (S) | Incluye la calificación anónima |
 | Docente | Iniciar asistencia QR y configurar asistencia en Meet | `asistencia.sesion.abrir`, `asistencia.codigo-temporal.generar`, `videoconferencias.gestionar` | En Meet solo programa la clase y sube el reporte (ADR-003) |
 | Docente | Filtrar alumnos y enviar mensajes masivos | `mensajes.condicionales.enviar` | |

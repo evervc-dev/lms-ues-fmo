@@ -18,7 +18,6 @@ Inicio
 Mis secciones
 Pendientes de calificar (12)
 Bancos de preguntas
-Rúbricas
 ── Consultas ──
 Reportes
 ── Cuenta ──
@@ -58,8 +57,6 @@ Layout Aplicación · Docente
 │       ├── Nueva pregunta: opción múltiple · V/F · respuesta corta · ensayo
 │       ├── Tema, dificultad, respuestas aceptadas y justificación
 │       └── Compartir con otro docente
-├── Rúbricas .............................. /rubricas ......................... RF15
-│   └── Rúbrica → criterios × niveles con puntos
 ├── Reportes .............................. /reportes ......................... RF25
 │   └── Asistencia, notas y progreso de sus secciones → Excel o PDF
 ├── Notificaciones ........................ /notificaciones
