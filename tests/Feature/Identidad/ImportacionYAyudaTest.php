@@ -185,7 +185,7 @@ it('CP-RF25-01 limits a teacher report to their own sections and exports it as C
 it('CP-RF33-01 shows the department head the teacher performance of their department', function () {
     $e = escenario();
 
-    actingAs($e['jefe'])->get(route('desempeno-docente'))->assertOk()->assertSeeText([$e['docente']->last_name, 'Puntualidad']);
+    actingAs($e['jefe'])->get(route('desempeno-docente'))->assertOk()->assertSeeText([$e['docente']->last_name, 'Retraso', 'A tiempo']);
 });
 
 it('CP-RF04-23 la carga masiva rechaza la fila con un nombre sin espacios y normaliza las demás', function () {

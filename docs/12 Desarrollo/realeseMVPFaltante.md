@@ -79,13 +79,13 @@ Verificación del 31/10, tras este PR: SQLite **1012 pasan**, 33 saltadas; **Pos
 
 ## 3. Falta la función, no solo la prueba
 
-Ocho casos pendientes (las filas tachadas ya se cerraron: el 31/10, y RF14 y RF13 el 01/11). Ordenados por lo que de verdad cuestan.
+Cinco casos pendientes (las filas tachadas ya se cerraron: el 31/10, y RF14, RF13 y RF33 el 01/11). Ordenados por lo que de verdad cuestan.
 
 | RF | Casos | Qué falta | Tamaño | Hito |
 |---|---|---|---|---|
 | [[RF21]] Meet y videoconferencias | 01 ✅ | **`CalendarGateway` hecho el 31/10** con `CalendarFalso` y el job `CrearEventoDeClase` en la cola `google`: CP-RF21-01 automatizado contra el falso. **Falta la implementación de Google**: OAuth incremental del docente (`calendar.events`) y refresh token cifrado ([[ADR-018 Calendar con OAuth del docente]]); hoy está registrado `CalendarDesactivado`. `perfil.google-calendar` sigue en construcción | **Grande** | H3 |
 | [[RF06]] Períodos | 04 | Sincronizar el calendario de evaluaciones con Google Calendar. Mismo bloqueo que RF21 | Grande | H3 |
-| [[RF33]] KPIs docentes | 02, 03, 04 | Puntualidad (minutos entre el inicio programado y la apertura), tiempo de revisión y exportación. `DesempenoService` solo tiene `indicadores()` | Mediano | H3 |
+| ~~[[RF33]] KPIs docentes~~ | ~~02, 03, 04~~ | ✅ **Hecho el 01/11**: retraso en minutos respecto al horario (con % a tiempo), revisión hasta la publicación de la nota (con las sin publicar aparte) y exportación con esas columnas. RF33 → `implementado` | — | H3 |
 | ~~[[RF13]] Acceso a recursos~~ | ~~01, 02, 03~~ | ✅ **Hecho el 01/11**: la apertura se registra una vez (ventana de 5 min), la descarga como `download` y el tiempo con la pestaña visible por latidos de 30 s; el mapa de calor colorea por aperturas o por tiempo. RF13 → `implementado` | — | H2 |
 | [[RF10]] Oferta académica | 01, 02 | Egresados, períodos históricos y la fórmula oficial de proyección: hoy la pantalla avisa que es provisional | Mediano | H3 |
 | ~~[[RF14]] Reutilización~~ | ~~01, 02~~ | ✅ **Hecho el 01/11**: copia física de cada archivo, solo de un período anterior y una vez; las evaluaciones llegan sin programar y el docente las programa en Actividades ([[ADR-066 Evaluaciones sin programar al reutilizar]]). RF14 → `implementado` | — | H2 |
