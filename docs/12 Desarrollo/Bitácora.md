@@ -20,6 +20,18 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-11-01 · RF18 · Progreso por unidad y reglas de finalización
+- **Autor:** IA (Claude Code), a pedido del usuario
+- **OpenProject:** OP#441 · **PR:** [#101](https://github.com/0kev0/lms-ues/pull/101) → test · **Rama:** `calificaciones-rf18-progreso`
+- **Hecho:**
+  - `ProgresoService` (Contenidos): valida y describe en palabras las cuatro reglas (`opened`, `min_score`, `submission`, `forum_posts`), completa de forma retroactiva a quien ya las cumple y calcula el avance por unidad con el alcance de `progreso.ver`.
+  - Conectado a `ContenidoService`: `agregarRecurso()` guarda el modo y la regla, `cambiarRegla()` la edita y `registrarApertura()` solo completa con la regla `opened`. Al importar de un período anterior, la regla que apunta a otra sección no se copia.
+  - Eventos nuevos `EntregaRealizada` e `IntentoCalificado` (Evaluaciones) y cuatro listeners en Contenidos (cola `default`) para `NotasPublicadas`, `IntentoCalificado`, `EntregaRealizada` y `RespuestaPublicada`.
+  - Interfaz: paso «Cómo se completa» en Nuevo recurso, el texto de la regla para el estudiante y su edición para el docente en la página del recurso, y la pestaña **Progreso** de la Vista de sección.
+- **CP cubiertos:** CP-RF18-02 → `automatizado` (`ProgresoTest`, 7 pruebas con las cuatro reglas, la validación y el alcance por rol). RF18 → `implementado`; Plan 5 cerrado.
+- **Decisiones:** [[ADR-067 Formato de la regla de finalización de un recurso]]: una regla por recurso, se evalúa cuando ocurre el evento, lo completado **no se desmarca** y una regla que apunta a otra sección no se copia al importar.
+- **Pendiente:** capturas de las pantallas nuevas en los manuales; repetir la suite en PostgreSQL antes del PR de `test` a `main`.
+
 ### 2026-11-01 · RF33 · Indicadores de desempeño docente con las fórmulas del criterio
 - **Autor:** IA (Claude Code), a pedido del usuario
 - **OpenProject:** OP#509 (por confirmar) · **PR:** → test · **Rama:** `reportes-rf33-kpis-docentes`
