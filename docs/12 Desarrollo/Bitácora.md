@@ -20,6 +20,20 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-11-01 · RF06 · Calendario de evaluaciones con Google Calendar
+- **Autor:** IA (Claude Code), a pedido del usuario
+- **OpenProject:** OP#393 · **PR:** → test (sobre el de RF21) · **Rama:** `academica-rf06-calendario`
+- **Hecho:**
+  - `CalendarioPeriodoService`: agregar y eliminar fechas del calendario de evaluaciones (`period_calendar_events`) y sincronizarlas, con su estado en `google_sync_refs`.
+  - Jobs `SincronizarEventoDePeriodo` y `BorrarEventoDePeriodo` en la cola `google`; `CalendarGateway` suma `sincronizarEvento()` y `cancelarClase()` pasa a `borrarEvento()`.
+  - Tarjeta «Calendario de evaluaciones» en el Detalle del período, con el estado de cada fecha.
+  - El Administrador conecta su Calendar en Mi perfil › Google Calendar (la página acepta `videoconferencias.gestionar` o `periodos.gestionar`).
+- **CP cubiertos:** CP-RF06-04 → `automatizado` (`CalendarioPeriodoTest`). RF06 → `implementado`.
+- **Decisiones:** [[ADR-068 Calendario de evaluaciones en el calendario del Administrador]] (pendiente): un evento por fecha en el calendario del Administrador, invitados ocultos, sin fin = todo el día; no se modifica el calendario de un período cerrado.
+- **Pendiente:** el límite de invitados por evento de Google con un período grande; probarlo contra Google real en staging.
+
+---
+
 ### 2026-11-01 · RF21 · Google Calendar real con el OAuth del docente
 - **Autor:** IA (Claude Code), a pedido del usuario
 - **OpenProject:** OP#453 · **PR:** → test · **Rama:** `asistencia-rf21-google`
