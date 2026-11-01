@@ -39,11 +39,16 @@
             </x-slot:pie>
         </x-ui.modal>
     @else
-        @if ($abre)
-            <x-ui.card :titulo="__('Abrir asistencia')">
+        {{-- RF32: un cambio de modalidad aprobado para hoy decide el método de asistencia. --}}
+        @if ($abre && $modalidadHoy === 'virtual')
+            <x-ui.alert tipo="info" :titulo="__('Hoy la clase es virtual')">
+                {{ __('Hay un cambio de modalidad aprobado para hoy. La asistencia no se toma con QR: programe la clase virtual y suba el reporte de Meet en «Clases virtuales».') }}
+            </x-ui.alert>
+        @elseif ($abre)
+            <x-ui.card :titulo="__('Abrir asistencia')" :descripcion="$modalidadHoy === 'in_person' ? __('Hoy la clase es presencial por un cambio de modalidad aprobado: la asistencia se toma con QR.') : null">
                 <form wire:submit="abrir" class="flex flex-wrap items-end gap-3">
                     <x-ui.field :etiqueta="__('Vigencia (5 a 15 min)')" para="minutos" error="minutos"><x-ui.input id="minutos" type="number" min="5" max="15" wire:model="minutos" class="w-28" /></x-ui.field>
-                    <x-ui.field :etiqueta="__('Modalidad')" para="modalidad"><x-ui.select id="modalidad" wire:model="modalidad"><option value="in_person">{{ __('Presencial') }}</option><option value="virtual">{{ __('Virtual') }}</option></x-ui.select></x-ui.field>
+                    <x-ui.field :etiqueta="__('Modalidad')" para="modalidad" error="modalidad"><x-ui.select id="modalidad" wire:model="modalidad" :disabled="$modalidadHoy !== null"><option value="in_person">{{ __('Presencial') }}</option><option value="virtual">{{ __('Virtual') }}</option></x-ui.select></x-ui.field>
                     <x-ui.button type="submit" icono="qr-code">{{ __('Abrir asistencia') }}</x-ui.button>
                 </form>
             </x-ui.card>
