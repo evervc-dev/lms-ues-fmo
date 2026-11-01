@@ -4,6 +4,7 @@ namespace App\Modules\Comunicacion\Services;
 
 use App\Models\User;
 use App\Modules\Comunicacion\Jobs\EnviarMensajeMasivo;
+use App\Modules\Evaluaciones\Services\EquipoService;
 use App\Support\Alcance;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -77,7 +78,8 @@ class MensajeriaService
                 ?? throw ValidationException::withMessages(['item' => __('Esa actividad no recibe entregas.')]);
 
             $consulta
-                ->whereNotExists(fn ($q) => $q->from('submissions as s')->whereColumn('s.enrollment_id', 'e.id')
+                // Una entrega grupal cuenta para todo el equipo (RF15).
+                ->whereNotExists(fn ($q) => EquipoService::deMatriculaColumna($q->from('submissions as s'), 'e.id')
                     ->where('s.assessment_id', $evaluacion)->where('s.status', 'submitted'))
                 ->whereNotExists(fn ($q) => $q->from('quiz_attempts as q')->whereColumn('q.enrollment_id', 'e.id')
                     ->where('q.assessment_id', $evaluacion)->where('q.status', '!=', 'in_progress'));
