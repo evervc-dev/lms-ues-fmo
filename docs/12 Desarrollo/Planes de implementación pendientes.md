@@ -89,6 +89,9 @@ Con ADR pendiente: «en riesgo» (Plan 3), `completion_rule` (Plan 5) y las fech
 - **Decisiones abiertas:** aprobar las dos dependencias, el editor (Trix, Tiptap o Quill), las etiquetas permitidas y el disco `archivos` (ADR-020, pendiente).
 
 ### Plan 8 · RF13: seguimiento
+> [!success] Hecho el 01/11/2026 (rama `contenidos-rf13-seguimiento-recursos`)
+> Decisiones del usuario: cola `default`, latido cada 30 s y una ventana de 5 minutos para no contar dos veces la misma visita.
+
 - **Criterios:** CP-RF13-01, 02 y 03.
 - **Archivos:** job `RegistrarAccesoRecurso`; separar «abrir» (lectura) de «registrar», que hoy duplica la apertura en cada recarga; registrar la descarga como `download`; latido con Alpine y `visibilitychange` hacia una acción Livewire que guarda `duration_seconds` (sin API, RNF09); mapa de calor con tiempo real.
 - **Migraciones:** ninguna.

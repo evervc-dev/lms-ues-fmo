@@ -2,6 +2,21 @@
 <div class="flex flex-col gap-5">
     <x-seccion.encabezado :resumen="$resumen" :pestanas="$pestanas" />
 
+    @if ($esEstudiante)
+        {{-- RF13 (CP-RF13-02): cuenta los segundos con la pestaña visible y los envía cada :latido s, al ocultar la pestaña
+             y antes de salir con wire:navigate. Sin interfaz. --}}
+        <div class="hidden" aria-hidden="true"
+            x-data="{
+                visibles: 0,
+                reloj: null,
+                init() { this.reloj = setInterval(() => { if (document.visibilityState === 'visible' && ++this.visibles >= {{ $latido }}) this.enviar() }, 1000) },
+                destroy() { clearInterval(this.reloj) },
+                enviar() { if (this.visibles > 0) { this.$wire.latido(this.visibles); this.visibles = 0 } },
+            }"
+            x-on:visibilitychange.document="document.visibilityState === 'hidden' && enviar()"
+            x-on:livewire:navigating.document="enviar()"></div>
+    @endif
+
     <x-ui.card :titulo="$recurso->title" :descripcion="$recurso->unidad">
         <x-slot:acciones>
             @if ($esEstudiante && $recurso->completion_mode === 'manual')

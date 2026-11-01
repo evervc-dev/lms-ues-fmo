@@ -20,6 +20,19 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-11-01 · RF13 · Seguimiento de acceso a recursos
+- **Autor:** IA (Claude Code), a pedido del usuario
+- **OpenProject:** OP#421 (por confirmar) · **PR:** → test · **Rama:** `contenidos-rf13-seguimiento-recursos`
+- **Hecho:**
+  - Job `RegistrarAccesoRecurso` (cola `default`): apertura con ventana de 5 minutos, descarga y suma de tiempo en un solo `UPDATE`.
+  - `ContenidoService`: `abrir()` pasa a ser `recurso()`, de solo lectura, y se agregan `registrarApertura()`, `registrarDescarga()` y `registrarTiempo()` (tope de 35 s por envío).
+  - Corregido: la apertura se registraba en **cada petición Livewire** de la página y otra vez al cargar el PDF incrustado, y las descargas quedaban como `open`. El .zip de una carpeta no se registraba. `duration_seconds` nunca se escribía.
+  - Página del recurso: latido con Alpine cada 30 s con la pestaña visible, al ocultarla y antes de salir con `wire:navigate`; solo para el estudiante.
+  - Analítica: selector **Aperturas · Tiempo**, el tiempo en cada celda y la tarjeta de tiempo total.
+- **CP cubiertos:** CP-RF13-01, 02 y 03 → `automatizado` (8 pruebas en `SeguimientoRecursosTest`). El latido se probó una vez en Chromium: a los 30 s registró 30 segundos, sin errores de JavaScript. RF13 → `implementado`.
+- **Decisiones (del usuario, 01/11/2026):** latido cada 30 s, ventana de 5 minutos para no contar dos veces la misma visita, cola `default`. Sin ADR: son parámetros; quedan en las reglas de [[RF13]].
+- **Pendiente:** con 500 estudiantes a la vez, el latido son unas 17 peticiones por segundo; conviene incluirlo en el escenario de navegación de k6 ([[Pruebas de carga]]).
+
 ### 2026-11-01 · RF14 · Reutilización con evaluaciones sin programar (ADR-066)
 - **Autor:** IA (Claude Code), a pedido del usuario
 - **OpenProject:** OP#425 (por confirmar) · **PR:** → test · **Rama:** `contenidos-rf14-reutilizacion`, sobre `evaluaciones-rf15-rubricas`
