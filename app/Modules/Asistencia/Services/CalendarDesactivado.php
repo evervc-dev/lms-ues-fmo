@@ -15,4 +15,9 @@ class CalendarDesactivado implements CalendarGateway
     {
         return null;
     }
+
+    public function cancelarClase(User $docente, string $eventoId): ?bool
+    {
+        return null;
+    }
 }

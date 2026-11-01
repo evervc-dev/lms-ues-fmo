@@ -3,6 +3,7 @@
 namespace App\Modules\Asistencia\Livewire;
 
 use App\Modules\Asistencia\Services\CalendarConexionService;
+use App\Modules\Identidad\Livewire\Perfil;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -29,9 +30,10 @@ class GoogleCalendar extends Component
 
         return $this->pagina('modules.asistencia.google-calendar', [
             'usuario' => $usuario,
+            'pestanas' => Perfil::pestanas($usuario, 'google-calendar'),
             'habilitada' => $conexion->habilitada(),
             'conectado' => $conexion->conectado($usuario),
             'dominio' => $conexion->dominio(),
-        ]);
+        ], titulo: __('Mi perfil'));
     }
 }

@@ -1,6 +1,8 @@
 {{-- Mi perfil · Google Calendar (RF21, ADR-018, maqueta 52). --}}
 <div class="flex flex-col gap-5">
-    <x-ui.encabezado :titulo="__('Google Calendar')" :subtitulo="__('Al programar una clase virtual, el LMS crea el evento en su calendario con enlace de Meet e invita a los estudiantes matriculados.')" />
+    @include('modules.identidad.partials.perfil-encabezado')
+
+    <p class="text-sm text-texto-suave">{{ __('Al programar una clase virtual, el LMS crea el evento en su calendario con enlace de Meet e invita a los estudiantes matriculados.') }}</p>
 
     @error('google')
         <x-ui.alert tipo="error">{{ $message }}</x-ui.alert>

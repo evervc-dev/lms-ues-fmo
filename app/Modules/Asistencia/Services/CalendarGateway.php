@@ -19,4 +19,12 @@ interface CalendarGateway
      * @return array{evento: string, meet: string|null}|null El evento y su enlace de Meet, o null si la integración no está disponible.
      */
     public function crearClase(User $docente, string $titulo, Carbon $inicio, int $minutos, array $invitados): ?array;
+
+    /**
+     * Borra el evento de una clase cancelada y avisa a los invitados.
+     *
+     * @return bool|null true si se borró (o Google ya lo había borrado), false si no está en el calendario de ese
+     *                   docente, o null si la integración no está disponible para él.
+     */
+    public function cancelarClase(User $docente, string $eventoId): ?bool;
 }

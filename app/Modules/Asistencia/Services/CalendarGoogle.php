@@ -9,8 +9,9 @@ use Illuminate\Support\Str;
 
 /**
  * Google Calendar real (RF21, ADR-018): `events.insert` en el calendario principal del docente, con enlace de Meet
- * (`conferenceDataVersion=1`, `hangoutsMeet`) e invitación a los matriculados (`sendUpdates=all`). Se llama desde
- * el job `CrearEventoDeClase`, en la cola «google»; un error de Google se lanza para que el job reintente.
+ * (`conferenceDataVersion=1`, `hangoutsMeet`) e invitación a los matriculados (`sendUpdates=all`), y `events.delete`
+ * cuando se cancela la clase. Se llama desde los jobs `CrearEventoDeClase` y `CancelarEventoDeClase`, en la cola
+ * «google»; un error de Google se lanza para que el job reintente.
  *
  * Solo se invita a correos @ues.edu.sv. Si el docente no conectó su cuenta o Google revocó el permiso, devuelve
  * null y la clase queda programada sin evento.
@@ -48,5 +49,26 @@ class CalendarGoogle implements CalendarGateway
             ])->throw()->json();
 
         return ['evento' => (string) $evento['id'], 'meet' => $evento['hangoutLink'] ?? null];
+    }
+
+    /**
+     * `events.delete` con `sendUpdates=all`: Google avisa a los invitados que la clase se canceló. Un 404 indica que el
+     * evento no está en el calendario de este docente; un 410, que ya se había borrado.
+     */
+    public function cancelarClase(User $docente, string $eventoId): ?bool
+    {
+        $token = $this->conexion->tokenDeAcceso($docente);
+        if ($token === null) {
+            return null;
+        }
+
+        $respuesta = Http::withToken($token)->timeout(20)->withQueryParameters(['sendUpdates' => 'all'])
+            ->delete(self::EVENTOS.'/'.rawurlencode($eventoId));
+
+        return match (true) {
+            $respuesta->status() === 404 => false,
+            $respuesta->successful(), $respuesta->status() === 410 => true,
+            default => (bool) $respuesta->throw(),
+        };
     }
 }

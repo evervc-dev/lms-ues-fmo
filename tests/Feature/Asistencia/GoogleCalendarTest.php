@@ -1,7 +1,10 @@
 <?php
 
 use App\Models\User;
+use App\Modules\Asistencia\Jobs\CancelarEventoDeClase;
+use App\Modules\Asistencia\Services\AsistenciaService;
 use App\Modules\Asistencia\Services\CalendarConexionService;
+use App\Modules\Asistencia\Services\CalendarFalso;
 use App\Modules\Asistencia\Services\CalendarGateway;
 use App\Modules\Asistencia\Services\CalendarGoogle;
 use App\Modules\Asistencia\Services\ReporteMeetService;
@@ -166,6 +169,8 @@ it('CP-RF21-01 el callback con un state distinto no canjea el código', function
 
 it('CP-RF21-01 la página de Google Calendar es del docente y el estudiante recibe 403', function () {
     actingAs(usuarioCon('docente'))->get(route('perfil.google-calendar'))->assertOk()->assertSeeText(['Sin conectar', 'Conectar con Google']);
+    actingAs(usuarioCon('docente'))->get(route('perfil'))->assertOk()->assertSeeTextInOrder(['Datos personales', 'Google Calendar']);
+    actingAs(usuarioCon('estudiante'))->get(route('perfil'))->assertOk()->assertDontSeeText('Google Calendar');
     actingAs(usuarioCon('estudiante'))->get(route('perfil.google-calendar'))->assertForbidden();
     actingAs(usuarioCon('estudiante'))->get(route('perfil.google-calendar.conectar'))->assertForbidden();
 });
@@ -204,4 +209,58 @@ it('google:calendar-prueba rechaza correos fuera de @ues.edu.sv y cuentas sin co
     artisan('google:calendar-prueba', ['correo' => $docente->institutional_email])->expectsOutputToContain('no ha conectado')->assertFailed();
 
     Http::assertNothingSent();
+});
+
+it('CP-RF21-01 al aprobar la cancelación del día se borra el evento de la clase virtual y Google avisa a los invitados', function () {
+    $e = escenario();
+    conectarCalendar($e['docente']);
+    fakeGoogle();
+    actingAs($e['docente']);
+    $servicio = app(ReporteMeetService::class);
+    $cancelada = $servicio->programar($e['docente'], $e['seccion'], 'Recursividad', '2026-10-30 07:00', 90, null);
+    $otroDia = $servicio->programar($e['docente'], $e['seccion'], 'Pilas', '2026-10-29 07:00', 90, null);
+    Http::fake(['oauth2.googleapis.com/token' => Http::response(['access_token' => 'acceso-de-prueba']), 'www.googleapis.com/calendar/*' => Http::response(status: 204)]);
+
+    app(AsistenciaService::class)->solicitarCancelacion($e['docente'], $e['seccion'], '2026-10-30', 'cancellation', 'Fumigación del edificio.');
+    actingAs($e['coordinador']);
+    app(AsistenciaService::class)->resolverCancelacion($e['coordinador'], (int) DB::table('class_cancellations')->value('id'), true);
+
+    $borrados = Http::recorded(fn (Request $r) => $r->method() === 'DELETE');
+    expect($borrados)->toHaveCount(1)
+        ->and($borrados->first()[0]->url())->toContain('/events/evt123')->toContain('sendUpdates=all');
+    expect(DB::table('video_sessions')->where('id', $cancelada)->value('google_event_id'))->toBeNull()
+        ->and(DB::table('video_sessions')->where('id', $otroDia)->value('google_event_id'))->toBe('evt123');
+});
+
+it('CP-RF21-01 un cambio de modalidad no borra el evento de la clase virtual', function () {
+    $e = escenario();
+    $calendario = new CalendarFalso;
+    app()->instance(CalendarGateway::class, $calendario);
+    actingAs($e['docente']);
+    app(ReporteMeetService::class)->programar($e['docente'], $e['seccion'], 'Recursividad', '2026-10-30 07:00', 90, null);
+
+    app(AsistenciaService::class)->solicitarCancelacion($e['docente'], $e['seccion'], '2026-10-30', 'modality_change', 'Lluvia.', 'virtual');
+    actingAs($e['coordinador']);
+    app(AsistenciaService::class)->resolverCancelacion($e['coordinador'], (int) DB::table('class_cancellations')->value('id'), true);
+
+    expect($calendario->cancelados)->toBe([]);
+});
+
+it('CP-RF21-01 el evento de la clase cancelada se busca en el calendario de cada docente vigente de la sección', function () {
+    $e = escenario();
+    $coDocente = usuarioCon('docente');
+    DB::table('teaching_assignments')->insert(['section_id' => $e['seccion'], 'teacher_id' => $coDocente->id, 'is_responsible' => false, 'started_at' => '2026-07-01', 'created_at' => now(), 'updated_at' => now()]);
+    conectarCalendar($e['docente']);
+    conectarCalendar($coDocente);
+    $clase = DbContext::system(fn () => DB::table('video_sessions')->insertGetId(['section_id' => $e['seccion'], 'topic' => 'Árboles', 'starts_at' => '2026-10-30 07:00',
+        'duration_minutes' => 60, 'google_event_id' => 'evt-co', 'created_at' => now(), 'updated_at' => now()]));
+    Http::fake([
+        'oauth2.googleapis.com/token' => Http::response(['access_token' => 'acceso-de-prueba']),
+        'www.googleapis.com/calendar/*' => Http::sequence()->push(['error' => ['code' => 404]], 404)->pushStatus(204),
+    ]);
+
+    (new CancelarEventoDeClase($clase))->handle(app(CalendarGateway::class));
+
+    expect(Http::recorded(fn (Request $r) => $r->method() === 'DELETE'))->toHaveCount(2);
+    expect(DB::table('video_sessions')->where('id', $clase)->value('google_event_id'))->toBeNull();
 });
