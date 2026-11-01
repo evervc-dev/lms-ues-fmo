@@ -136,12 +136,12 @@ Las tres pruebas del examen están **en inglés y sin su ID `CP-RFxx`**, contra 
 | 3 | **Los 14 RNF están en `borrador`** | Ninguno aceptado ni verificado |
 | 4 | **Manuales en `esqueleto`** | Los 6 de rol, la [[Guía de bienvenida]] y [[Despliegue]]. La QA ya lo reportó (A-03, A-05): la Ayuda **expone notas internas de desarrollo** al usuario final ([[RNF13]]) |
 | 5 | **H-01 sin reproducir** | Único hallazgo de gravedad **Alta** abierto: recuadro negro al exportar «Estudiantes en riesgo» a PDF. Primer paso: confirmar qué versión sirve staging |
-| 6 | **33 pruebas se saltan fuera de PostgreSQL** | Triggers, RLS, CHECK y EXCLUDE. El 31/10 se hizo una pasada completa en **PostgreSQL 17 con 4 procesos: 1008 pasan, 5 saltadas** (solo las de RLS, que `rlsNoVerificable()` salta porque el rol `lms` es superusuario). Hay que repetirla antes de cada `main` ([[RNF14]]) |
+| 6 | **33 pruebas se saltan fuera de PostgreSQL** | Triggers, RLS, CHECK y EXCLUDE. El 31/10 se hizo una pasada completa en **PostgreSQL 17 con 4 procesos: 1008 pasan, 5 saltadas** (solo las de RLS, que `rlsNoVerificable()` salta porque el rol `lms` es superusuario). Hay que repetirla antes de cada `main` ([[RNF14]]). **El 31/10 se verificó la de RLS con un rol no superusuario (`lms_app`): pasa**; la receta está en la [[Estrategia de pruebas]] |
 | 7 | **Sin CI** | Toda la verificación es manual antes de cada PR ([[ADR-061 Verificación local sin GitHub Actions]]) |
 
 ## 6. Documentación por corregir (sin escribir código)
 
-- **[[RF05]] y [[RF26]] están `en-desarrollo` con 0 casos pendientes** → pasan a `implementado`. Lleva el conteo de 20 a **22 de 34 RF**. Y **[[RF09]] ya no tiene ningún caso pendiente**, con CP-RF09-08 cerrado: también le toca revisar su estado.
+- ~~**[[RF05]], [[RF26]] y [[RF09]] en `en-desarrollo` con 0 casos pendientes**~~ → **pasaron a `implementado` el 31/10**: hay **23 de 35 RF** implementados (el vault tiene RF01 a RF35; las cuentas anteriores decían 34). Cada caso no sustituido tiene su prueba y pasa: SQLite 52 y PostgreSQL 55. Las de RLS de [[RF05]] (CP-RF05-03) solo corren en PostgreSQL con un rol que no sea superusuario ni evite la RLS; se verificaron así con un rol `lms_app` (`NOSUPERUSER NOBYPASSRLS`). `CP-RF09.md` pasa de `pendiente` a `automatizado`.
 - ~~**[[RF04]], [[RF07]], [[RF08]] y [[RF25]] están `implementado` pero con casos `pendiente`**~~ — **resuelto el 31/10** (sección 2): los cuatro quedaron sin casos pendientes, así que su `implementado` ya es cierto.
 - **RF36 y ADR-056 no existen como documento.** El código y la prueba sí: `PerfilContextualService`, `tests/Feature/Identidad/PerfilContextualTest.php` y la rama `identidad-rf36-perfiles`; la [[Matriz RBAC]] los cita en `perfiles.ver`. **Hoy es la única funcionalidad del sistema sin especificación.** Faltan `RF36.md`, `CP-RF36.md` y `ADR-056 Visibilidad contextual de perfiles`.
 - **90 casos en `automatizado`** esperan una corrida verificada (con PostgreSQL) para pasar a `pasa`. Es trabajo de H4, pero mientras tanto el avance se ve peor de lo que es.
@@ -153,7 +153,7 @@ Las tres pruebas del examen están **en inglés y sin su ID `CP-RFxx`**, contra 
 ### Esta semana, antes de que arranque H2 el 3/11
 1. ~~Las pruebas de la sección 2~~ → **hecho el 31/10**: cierra los casos sueltos de [[RF04]], [[RF07]], [[RF08]] y [[RF25]].
 2. **Instalar pcov** y correr `composer check` completo. Sigue siendo lo primero.
-3. Cambiar el estado de **[[RF05]] y [[RF26]]** y corregir los cuatro RF que mienten. Con la sección 2 cerrada, **[[RF04]], [[RF07]], [[RF08]] y [[RF25]] ya no tienen casos pendientes**: su `implementado` por fin es cierto.
+3. ~~Cambiar el estado de [[RF05]] y [[RF26]]~~ → **hecho el 31/10**, junto con [[RF09]]. Con la sección 2 cerrada, [[RF04]], [[RF07]], [[RF08]] y [[RF25]] ya no tienen casos pendientes: su `implementado` es cierto.
 4. Escribir **RF36, CP-RF36 y ADR-056**.
 5. Convocar la **votación de las ADR pendientes**, que con ADR-062, ADR-063 y ADR-064 ya son **23**. No se puede hacer en código ni dejar para el 24/11.
 6. ~~El defecto de `phpunit.xml` (sección 4.5)~~ → **corregido el 31/10**. Queda el cuelgue de `ResolverExamenTest`.
