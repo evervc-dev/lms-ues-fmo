@@ -16,7 +16,13 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 
 ## 3. Revisar el desempeño docente
 
-1. En **Desempeño docente** verá puntualidad, recursos subidos y tiempo de revisión por docente; puede exportarlos.
+1. En **Desempeño docente** verá, por docente del período elegido:
+   - **Retraso:** minutos promedio entre el inicio de la clase y la apertura de la asistencia, y el % de sesiones abiertas a tiempo (hasta 15 min después).
+   - **Recursos** subidos a sus secciones.
+   - **Revisión:** horas promedio desde la entrega hasta la publicación de la nota, y cuántas entregas siguen **sin publicar**.
+   - **Notas publicadas** de las actividades ya cerradas.
+
+   Puede ordenarlos y exportarlos a Excel, PDF o CSV. Son informativos: no califican al docente.
 
 ## 4. Autorizar el cierre del departamento
 

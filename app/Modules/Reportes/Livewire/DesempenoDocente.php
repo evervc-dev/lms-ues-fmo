@@ -32,9 +32,9 @@ class DesempenoDocente extends Component
     public function exportar(string $formato, DesempenoService $desempeno): StreamedResponse
     {
         $periodo = $this->periodoElegido($desempeno);
-        $columnas = [__('Docente'), __('Departamento'), __('Secciones'), __('Puntualidad %'), __('Recursos'), __('Revisión (h)'), __('Notas publicadas %')];
+        $columnas = [__('Docente'), __('Departamento'), __('Secciones'), __('Retraso (min)'), __('A tiempo %'), __('Recursos'), __('Revisión (h)'), __('Sin publicar'), __('Notas publicadas %')];
         $filas = $desempeno->indicadores(auth()->user(), $periodo)
-            ->map(fn (object $f) => [$f->last_name.', '.$f->first_name, $f->departamento, $f->secciones, $f->puntualidad, $f->recursos, $f->revisionHoras, $f->publicadas])
+            ->map(fn (object $f) => [$f->last_name.', '.$f->first_name, $f->departamento, $f->secciones, $f->retraso, $f->aTiempo, $f->recursos, $f->revisionHoras, $f->sinPublicar, $f->publicadas])
             ->values()->all();
         $nombre = 'desempeno-docente-'.now()->format('Y-m-d');
         $subtitulo = $desempeno->periodos()->firstWhere('id', $periodo)?->name
@@ -64,14 +64,18 @@ class DesempenoDocente extends Component
     public function render(DesempenoService $desempeno): View
     {
         $filas = $desempeno->indicadores(auth()->user(), $this->periodoElegido($desempeno));
-        $filas = in_array($this->orden, ['puntualidad', 'recursos', 'publicadas'], true) ? $filas->sortByDesc($this->orden)->values()
-            : ($this->orden === 'revisionHoras' ? $filas->sortBy(fn ($f) => $f->revisionHoras ?? INF)->values() : $filas);
+        // Más es mejor en a tiempo, recursos y publicadas; menos es mejor en retraso y revisión (sin dato, al final).
+        $filas = match (true) {
+            in_array($this->orden, ['aTiempo', 'recursos', 'publicadas'], true) => $filas->sortByDesc($this->orden)->values(),
+            in_array($this->orden, ['retraso', 'revisionHoras'], true) => $filas->sortBy(fn ($f) => $f->{$this->orden} ?? INF)->values(),
+            default => $filas,
+        };
 
         return $this->pagina('modules.reportes.desempeno', [
             'filas' => $filas,
             'periodos' => $desempeno->periodos(),
             'promedios' => [
-                'puntualidad' => $filas->whereNotNull('puntualidad')->avg('puntualidad'),
+                'retraso' => $filas->whereNotNull('retraso')->avg('retraso'),
                 'recursos' => $filas->avg('recursos'),
                 'revision' => $filas->whereNotNull('revisionHoras')->avg('revisionHoras'),
             ],
