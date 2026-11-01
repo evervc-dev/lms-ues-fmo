@@ -87,7 +87,7 @@ La [[Definition of Done]] exige cuatro cosas extra para un release a `main`. **N
 | 3 | **Trámites con TI de la UES** | **Cliente OAuth de producción**: pantalla Interna, Calendar API y las URI de producción y staging (`/auth/google/callback` y `/perfil/google-calendar/callback`); hoy se usa el cliente del equipo. **SMTP institucional**: sin él no sale ningún correo. **Reporte de asistencia de Meet**: confirmar que la edición de Workspace lo genera ([[ADR-003 Asistencia virtual por reporte de Meet]]) |
 | 4 | **Los 14 RNF están en `borrador`** | Ninguno aceptado ni verificado. [[RNF09]] nombra Drive: el único uso en los RF es incrustar enlaces ([[RF12]], automatizado); [[Almacenamiento de archivos]] descartó Drive como almacenamiento |
 | 5 | ~~**Los 8 manuales en `esqueleto`**~~ | ✅ **Redactados el 01/11** (`revisado`): los 6 de rol, la [[Guía de bienvenida]] y [[Despliegue]], con los nombres reales de menús y botones y una tabla de problemas frecuentes. La Ayuda ya no muestra notas internas (A-03, A-05). **Faltan las capturas** (`capturas: pendientes`) |
-| 6 | **H-01 sin reproducir** | Único hallazgo de gravedad **Alta** abierto: recuadro negro al exportar «Estudiantes en riesgo» a PDF. Primer paso: confirmar qué versión sirve staging |
+| 6 | ~~**H-01 sin reproducir**~~ | ✅ **Corregido el 01/11**: era el error de Livewire por falta de memoria al armar un PDF de 822 filas (262 MB contra 256 MB en staging). El PDF se corta en 500 filas con un aviso que manda al Excel |
 | 7 | **Pruebas que solo corren en PostgreSQL** | 34 se saltan en SQLite (triggers, RLS, CHECK, EXCLUDE). Hay que correr la suite en PostgreSQL 17 con 4 procesos antes de cada `main` ([[RNF14]]); las de RLS, con un rol no superusuario (receta en la [[Estrategia de pruebas]]) |
 | 8 | **[[OpenProject]] sin actualizar** | Sin `OP_TOKEN` en el entorno no se registraron los estados de OP#441, OP#453 y OP#393, los PR #101 a #104 fusionados ni los defectos de estas sesiones |
 
@@ -108,7 +108,7 @@ La [[Definition of Done]] exige cuatro cosas extra para un release a `main`. **N
 5. Decidir el **calendario por ámbito** (sección 3).
 
 ### H2 · 3–11/11
-Flujos de navegador **1 y 3**; arreglar el cuelgue de `ResolverExamenTest` y poner los IDs `CP-RFxx` a las pruebas del examen. Reproducir y cerrar **H-01**. Escribir **RF36, CP-RF36 y ADR-056**. El calendario por ámbito, si se aprueba.
+Flujos de navegador **1 y 3**; arreglar el cuelgue de `ResolverExamenTest` y poner los IDs `CP-RFxx` a las pruebas del examen. Escribir **RF36, CP-RF36 y ADR-056**. El calendario por ámbito, si se aprueba.
 
 ### H3 · 12–17/11
 Los **4 escenarios de k6** (cierran CP-RF24-02). [[RF10]] si la universidad entrega la fórmula; si no, declararlo **fuera del 1.0** antes del congelamiento.

@@ -23,8 +23,8 @@
         td.num, th.num { text-align: right; }
         tr.total td { background: #f1f1f2; font-weight: bold; }
         .vacio { color: #696969; font-style: italic; padding: 12px 0; }
+        .nota { background: #fff7e6; border: 1px solid #f0c36d; color: #6b4a00; padding: 6px 8px; margin: 0 0 8px; }
         footer { position: fixed; bottom: -1.2cm; left: 0; right: 0; font-size: 7.5pt; color: #696969; }
-        footer .pagina:after { content: counter(page) " / " counter(pages); }
     </style>
 </head>
 <body>
@@ -40,7 +40,6 @@
 
     <footer>
         {{ __('Generado el :f por :u', ['f' => now()->timezone('America/El_Salvador')->format('d/m/Y H:i'), 'u' => auth()->user()?->fullName() ?? '—']) }}
-        · <span class="pagina"></span>
     </footer>
 </body>
 </html>

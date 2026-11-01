@@ -30,6 +30,15 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-11-01 · H-01 · PDF de «Estudiantes en riesgo» sin memoria
+- **Autor:** IA (Claude Code), a pedido del usuario
+- **OpenProject:** sin OP# (hallazgo H-01 de la QA del Administrador) · **PR:** → test · **Rama:** `reportes-h01-pdf-memoria`
+- **Hecho:** reproducido con los datos de la demo: dompdf pedía **262 MB** para las 822 alertas y el `memory_limit` de staging es **256 MB**; la petición moría y Livewire tapaba la pantalla con su modal de error, el «recuadro negro». `Exportacion::pdf()` corta las tablas en `FILAS_PDF = 500` (142 MB, unas 23 páginas) con un aviso que manda al Excel o al CSV, que llevan todas las filas, y numera las páginas con dompdf («Página X de Y»; el contador CSS `pages` salía «1 / 0»).
+- **Decisiones:** cortar el PDF en vez de subir el `memory_limit`: la memoria de dompdf crece con las filas (la fuente no la baja) y un PDF de cientos de páginas no sirve para imprimir.
+- **Pendiente:** nada.
+
+---
+
 ### 2026-11-01 · RF06 · Calendario de evaluaciones con Google Calendar
 - **Autor:** IA (Claude Code), a pedido del usuario
 - **OpenProject:** OP#393 · **PR:** → test (sobre el de RF21) · **Rama:** `academica-rf06-calendario`
