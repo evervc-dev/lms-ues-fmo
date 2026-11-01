@@ -108,7 +108,7 @@ Stitch respetó la paleta UES, el español de usted y la regla de no mostrar nom
 | H1 | Entregas de una tarea (calificar, anónima) | `/secciones/{s}/tareas/{t}/entregas` | E4 |
 | H1 | Nuevo cuestionario (reglas, tiempo y navegación) | `/secciones/{s}/cuestionarios/crear` | E4 |
 | H1 | Bancos de preguntas (listado) | `/bancos-de-preguntas` | E4 |
-| H1 | Rúbricas | `/rubricas` | E4 |
+| H1 | ~~Rúbricas~~ (quitada: la rúbrica se arma en la tarea, [[ADR-065 La rúbrica es parte de la tarea]]) | ~~`/rubricas`~~ | E4 |
 | H1 | Pestaña Asistencia (sesiones del docente) | `/secciones/{s}/asistencia` | E5 |
 
 También falta el modal **Mensajear a estudiantes que…** ([[RF31]]), que va dentro de *20 Libro de calificaciones*.

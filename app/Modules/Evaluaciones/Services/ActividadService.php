@@ -25,7 +25,7 @@ class ActividadService
 {
     public const POLITICAS = ['strict' => 'Cierre estricto', 'grace' => 'Gracia sin penalización', 'grace_penalty' => 'Gracia con penalización'];
 
-    public function __construct(private Alcance $alcance, private ProrrogaService $prorrogas, private CalificacionService $calificaciones, private EquipoService $equipos) {}
+    public function __construct(private Alcance $alcance, private ProrrogaService $prorrogas, private CalificacionService $calificaciones, private EquipoService $equipos, private RubricaService $rubricas) {}
 
     /**
      * Actividades de la sección por cómputo. Para el estudiante, el estado de su entrega o intento.
@@ -158,7 +158,7 @@ class ActividadService
     }
 
     /**
-     * @param  array{componente: int, titulo: string, instrucciones?: string|null, abre: string, cierra: string, peso: float, politica: string, gracia?: string|null, penalizacion?: int, extensiones: array<int, string>, mb: int, intentos: int, anonima: bool, grupal: bool, rubrica?: int|null}  $datos
+     * @param  array{componente: int, titulo: string, instrucciones?: string|null, abre: string, cierra: string, peso: float, politica: string, gracia?: string|null, penalizacion?: int, extensiones: array<int, string>, mb: int, intentos: int, anonima: bool, grupal: bool, criterios?: array<int, array{nombre: string, maximo: float}>}  $datos
      */
     public function crearTarea(User $docente, int $seccionId, array $datos): string
     {
@@ -167,14 +167,20 @@ class ActividadService
         if (Carbon::parse($datos['cierra'])->lte(Carbon::parse($datos['abre']))) {
             throw ValidationException::withMessages(['cierra' => __('El cierre debe ser posterior a la apertura.')]);
         }
+        // La rúbrica se arma con la tarea (ADR-065); sin criterios, la tarea se califica con nota directa.
+        $criterios = $datos['criterios'] ?? [];
+        if ($criterios !== []) {
+            $this->rubricas->validar($criterios);
+        }
 
-        return DbContext::run(function () use ($seccionId, $datos) {
+        return DbContext::run(function () use ($docente, $seccionId, $datos, $criterios) {
             $item = DB::table('grade_items')->insertGetId(['component_id' => $datos['componente'], 'section_id' => $seccionId, 'item_type' => 'assignment', 'title' => $datos['titulo'],
                 'weight_percent' => $datos['peso'], 'is_published' => false, 'created_at' => now(), 'updated_at' => now()]);
+            $rubrica = $criterios === [] ? null : $this->rubricas->insertar($docente->id, $datos['titulo'], $criterios);
             $ulid = (string) Str::ulid();
             $id = DB::table('assessments')->insertGetId(['ulid' => $ulid, 'section_id' => $seccionId, 'grade_item_id' => $item, 'assessment_type' => 'assignment',
                 'title' => $datos['titulo'], 'instructions' => $datos['instrucciones'] ?? null, 'opens_at' => $datos['abre'], 'closes_at' => $datos['cierra'],
-                'max_attempts' => max(1, $datos['intentos']), 'rubric_id' => $datos['rubrica'] ?? null, 'is_anonymous' => $datos['anonima'], 'created_at' => now(), 'updated_at' => now()]);
+                'max_attempts' => max(1, $datos['intentos']), 'rubric_id' => $rubrica, 'is_anonymous' => $datos['anonima'], 'created_at' => now(), 'updated_at' => now()]);
             DB::table('assignment_settings')->insert(['assessment_id' => $id, 'is_group' => $datos['grupal'], 'late_policy' => $datos['politica'],
                 'grace_until' => $datos['politica'] === 'strict' ? null : ($datos['gracia'] ?? null), 'late_penalty_percent' => $datos['politica'] === 'grace_penalty' ? (int) ($datos['penalizacion'] ?? 0) : 0,
                 'allowed_extensions' => json_encode(array_values($datos['extensiones'])), 'max_file_mb' => $datos['mb']]);
@@ -184,13 +190,64 @@ class ActividadService
     }
 
     /**
+     * Evaluaciones copiadas de un período anterior que aún no tienen fechas ni cómputo (RF14, ADR-066). Solo las ve el
+     * docente de la sección: para el estudiante no existen hasta que se programan.
+     *
+     * @return Collection<int, \stdClass>
+     */
+    public function sinProgramar(User $docente, int $seccionId): Collection
+    {
+        if (! $this->alcance->puedeEnSeccion($docente, 'tareas.gestionar', $seccionId) && ! $this->alcance->puedeEnSeccion($docente, 'cuestionarios.gestionar', $seccionId)) {
+            return collect();
+        }
+
+        return DB::table('assessments as a')->leftJoin('assignment_settings as s', 's.assessment_id', '=', 'a.id')
+            ->where('a.section_id', $seccionId)->whereNull('a.grade_item_id')->orderBy('a.id')
+            ->get(['a.id', 'a.ulid', 'a.assessment_type', 'a.title', 'a.rubric_id', 's.late_policy']);
+    }
+
+    /**
+     * Programa una evaluación copiada (RF14): fechas, cómputo y peso, con las mismas reglas que al crearla. Una tarea con
+     * período de gracia pide también la fecha de gracia.
+     *
+     * @param  array{abre: string, cierra: string, componente: int, peso: float, gracia?: string|null}  $datos
+     *
+     * @throws ValidationException
+     */
+    public function programar(User $docente, int $seccionId, string $ulid, array $datos): void
+    {
+        $evaluacion = DB::table('assessments as a')->leftJoin('assignment_settings as s', 's.assessment_id', '=', 'a.id')
+            ->where('a.section_id', $seccionId)->where('a.ulid', $ulid)->whereNull('a.grade_item_id')
+            ->first(['a.id', 'a.assessment_type', 'a.title', 's.late_policy']) ?? abort(404);
+        abort_unless($this->alcance->puedeEnSeccion($docente, $evaluacion->assessment_type === 'quiz' ? 'cuestionarios.gestionar' : 'tareas.gestionar', $seccionId), 403);
+        $this->validarPeso((int) $datos['componente'], $seccionId, (float) $datos['peso']);
+        if (Carbon::parse($datos['cierra'])->lte(Carbon::parse($datos['abre']))) {
+            throw ValidationException::withMessages(['cierra' => __('El cierre debe ser posterior a la apertura.')]);
+        }
+        $conGracia = $evaluacion->assessment_type === 'assignment' && $evaluacion->late_policy !== 'strict';
+        if ($conGracia && blank($datos['gracia'] ?? null)) {
+            throw ValidationException::withMessages(['gracia' => __('La tarea tiene período de gracia: indique hasta cuándo.')]);
+        }
+
+        DbContext::run(function () use ($seccionId, $evaluacion, $datos, $conGracia) {
+            $item = DB::table('grade_items')->insertGetId(['component_id' => $datos['componente'], 'section_id' => $seccionId, 'item_type' => $evaluacion->assessment_type,
+                'title' => $evaluacion->title, 'weight_percent' => $datos['peso'], 'is_published' => false, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('assessments')->where('id', $evaluacion->id)->update(['grade_item_id' => $item, 'opens_at' => $datos['abre'], 'closes_at' => $datos['cierra'], 'updated_at' => now()]);
+            if ($conGracia) {
+                DB::table('assignment_settings')->where('assessment_id', $evaluacion->id)->update(['grace_until' => $datos['gracia']]);
+            }
+        }, 'assessment.scheduled');
+    }
+
+    /**
      * Entregas para calificar. En evaluaciones anónimas, sin nombres hasta publicar las notas (ADR-006).
      *
-     * @return array{tarea: object, entregas: Collection<int, object>, anonima: bool, rubrica: Collection<int, object>}
+     * @return array{tarea: object, entregas: Collection<int, \stdClass>, anonima: bool, rubrica: Collection<int, \stdClass>, rubricaEditable: bool}
      */
     public function entregas(User $docente, int $seccionId, string $ulid): array
     {
         abort_unless($this->alcance->puedeEnSeccion($docente, 'calificaciones.gestionar', $seccionId), 403);
+        /** @var \stdClass $tarea */
         $tarea = $this->tarea($docente, $seccionId, $ulid)['tarea'];
         $anonima = (bool) $tarea->is_anonymous && ! $tarea->is_published;
 
@@ -216,10 +273,10 @@ class ActividadService
             }
         });
 
-        $rubrica = $tarea->rubric_id ? DB::table('rubric_criteria')->where('rubric_id', $tarea->rubric_id)->orderBy('position')->get()
-            ->each(fn ($c) => $c->niveles = DB::table('rubric_levels')->where('criterion_id', $c->id)->orderByDesc('points')->get()) : collect();
+        $rubricaId = $tarea->rubric_id !== null ? (int) $tarea->rubric_id : null;
 
-        return ['tarea' => $tarea, 'entregas' => $entregas, 'anonima' => $anonima, 'rubrica' => $rubrica];
+        return ['tarea' => $tarea, 'entregas' => $entregas, 'anonima' => $anonima, 'rubrica' => $this->rubricas->criterios($rubricaId),
+            'rubricaEditable' => $this->rubricas->editable((int) $tarea->item_id, $rubricaId)];
     }
 
     /**

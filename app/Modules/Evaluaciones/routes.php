@@ -10,7 +10,6 @@ use App\Modules\Evaluaciones\Livewire\NuevaPregunta;
 use App\Modules\Evaluaciones\Livewire\NuevaTarea;
 use App\Modules\Evaluaciones\Livewire\NuevoCuestionario;
 use App\Modules\Evaluaciones\Livewire\Pendientes;
-use App\Modules\Evaluaciones\Livewire\Rubricas;
 use App\Modules\Evaluaciones\Livewire\Tarea;
 use Illuminate\Support\Facades\Route;
 
@@ -27,5 +26,4 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/bancos-de-preguntas', Bancos::class)->middleware('permission:banco-preguntas.gestionar')->name('bancos-de-preguntas');
     Route::livewire('/bancos-de-preguntas/{banco}/preguntas/crear', NuevaPregunta::class)->middleware('permission:banco-preguntas.gestionar')->whereNumber('banco')->name('bancos-de-preguntas.pregunta');
     Route::livewire('/bancos-de-preguntas/{banco}', Banco::class)->middleware('permission:banco-preguntas.gestionar')->whereNumber('banco')->name('bancos-de-preguntas.show');
-    Route::livewire('/rubricas', Rubricas::class)->middleware('permission:rubricas.gestionar')->name('rubricas');
 });

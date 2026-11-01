@@ -300,7 +300,6 @@ class DemoAcademicSeeder extends Seeder
     private function seedAssessmentsAndGrades(Collection $sections, Collection $enrollments, array $units): void
     {
         $templates = DB::table('grading_component_templates')->where('period_id', $this->period)->orderBy('number')->get();
-        $rubrics = [];
         $banks = [];
         $items = [
             1 => [['Tarea 1', 'assignment', 40, '2026-08-03 07:00', '2026-08-24 23:59', 'strict'], ['Parcial 1', 'quiz', 60, '2026-09-01 08:00', '2026-09-01 10:00', null]],
@@ -310,7 +309,6 @@ class DemoAcademicSeeder extends Seeder
 
         foreach ($sections as $section) {
             $teacher = $section->teacher;
-            $rubrics[$teacher] ??= $this->rubric($teacher);
             $bankKey = "{$teacher}-{$section->subject_id}";
             $banks[$bankKey] ??= $this->bank($teacher, $section);
             if (isset($section->coTeacher)) {
@@ -324,11 +322,13 @@ class DemoAcademicSeeder extends Seeder
 
                 foreach ($items[$template->number] as [$title, $type, $weight, $opens, $closes, $policy]) {
                     $published = $template->number === 1;
+                    // ADR-065: cada tarea con rúbrica tiene la suya; Tarea 2 se califica con nota directa.
+                    $rubric = $type === 'assignment' && $title !== 'Tarea 2' ? $this->rubric($teacher, $title) : null;
                     $itemId = DB::table('grade_items')->insertGetId(['component_id' => $componentId, 'section_id' => $section->id, 'unit_id' => $units[$section->id][min(3, $template->number)],
                         'item_type' => $type, 'title' => $title, 'weight_percent' => $weight, 'is_published' => $published] + $this->stamps(now()->parse('2026-07-27')));
                     $assessmentId = DB::table('assessments')->insertGetId(['ulid' => (string) Str::ulid(), 'section_id' => $section->id, 'grade_item_id' => $itemId,
                         'assessment_type' => $type, 'title' => $title, 'instructions' => "Indicaciones de {$title} de {$section->subject}.",
-                        'opens_at' => $opens, 'closes_at' => $closes, 'max_attempts' => 1, 'rubric_id' => $type === 'assignment' && $title !== 'Tarea 2' ? $rubrics[$teacher]['id'] : null,
+                        'opens_at' => $opens, 'closes_at' => $closes, 'max_attempts' => 1, 'rubric_id' => $rubric['id'] ?? null,
                         'is_anonymous' => $title === 'Tarea 2'] + $this->stamps(now()->parse('2026-07-27')));
 
                     if ($type === 'assignment') {
@@ -338,7 +338,7 @@ class DemoAcademicSeeder extends Seeder
                         if ($title === 'Proyecto final') {
                             $this->teams($assessmentId, $sectionEnrollments);
                         }
-                        $this->submissions($assessmentId, $section, $itemId, $sectionEnrollments, $title, $opens, $closes, $rubrics[$teacher], $teacher);
+                        $this->submissions($assessmentId, $section, $itemId, $sectionEnrollments, $title, $opens, $closes, $rubric, $teacher);
                     } else {
                         DB::table('quiz_settings')->insert(['assessment_id' => $assessmentId, 'time_limit_minutes' => 60, 'autosave_seconds' => 30,
                             'navigation' => $title === 'Parcial 1' ? 'linear' : 'free', 'review_published' => $title === 'Parcial 1']);
@@ -357,9 +357,9 @@ class DemoAcademicSeeder extends Seeder
     /**
      * @return array{id: int, criteria: array<int, array{id: int, max: float, levels: array<int, array{id: int, points: float}>}>}
      */
-    private function rubric(int $teacher): array
+    private function rubric(int $teacher, string $title): array
     {
-        $rubricId = DB::table('rubrics')->insertGetId(['owner_id' => $teacher, 'title' => 'Rúbrica de tareas'] + $this->stamps());
+        $rubricId = DB::table('rubrics')->insertGetId(['owner_id' => $teacher, 'title' => $title] + $this->stamps());
         $criteria = [];
         foreach ([['Contenido y exactitud', 4], ['Formato y presentación', 3], ['Puntualidad y orden', 3]] as $position => [$name, $max]) {
             $criterionId = DB::table('rubric_criteria')->insertGetId(['rubric_id' => $rubricId, 'name' => $name, 'max_points' => $max, 'position' => $position] + $this->stamps());
@@ -407,9 +407,9 @@ class DemoAcademicSeeder extends Seeder
 
     /**
      * @param  Collection<int, object>  $enrollments
-     * @param  array{id: int, criteria: array<int, array{id: int, max: float, levels: array<int, array{id: int, points: float}>}>}  $rubric
+     * @param  array{id: int, criteria: array<int, array{id: int, max: float, levels: array<int, array{id: int, points: float}>}>}|null  $rubric
      */
-    private function submissions(int $assessmentId, object $section, int $itemId, Collection $enrollments, string $title, string $opens, string $closes, array $rubric, int $teacher): void
+    private function submissions(int $assessmentId, object $section, int $itemId, Collection $enrollments, string $title, string $opens, string $closes, ?array $rubric, int $teacher): void
     {
         if ($title === 'Proyecto final') {
             return; // Aún no abre.
@@ -433,7 +433,7 @@ class DemoAcademicSeeder extends Seeder
             $skill = $this->skill[$enrollment->student_id] ?? 0.7;
             $points = 0.0;
             $scores = [];
-            foreach ($rubric['criteria'] as $criterion) {
+            foreach ($rubric['criteria'] ?? [] as $criterion) {
                 $level = $skill > 0.8 ? 0 : ($skill > 0.55 ? 1 : 2);
                 $level = max(0, min(2, $level + (mt_rand(1, 5) === 1 ? 1 : 0)));
                 $points += $criterion['levels'][$level]['points'];

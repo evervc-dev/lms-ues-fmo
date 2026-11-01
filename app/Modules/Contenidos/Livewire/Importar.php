@@ -9,7 +9,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 /**
- * Importar de un período anterior (RF14, maqueta 39).
+ * Importar de un período anterior (RF14, maqueta 39): unidades, recursos y evaluaciones; estas llegan sin programar.
  */
 #[Layout('layouts::app')]
 class Importar extends Component
@@ -21,8 +21,12 @@ class Importar extends Component
     public function importar(ContenidoService $contenidos): void
     {
         $this->validate(['origen' => 'required|integer'], [], ['origen' => 'sección de origen']);
-        $n = $contenidos->importar(auth()->user(), (int) $this->origen, $this->seccionId());
-        session()->flash('aviso', ['tipo' => 'exito', 'mensaje' => trans_choice('{0} No había recursos para copiar.|{1} Se copió 1 recurso.|[2,*] Se copiaron :count recursos.', $n)]);
+        $copiado = $contenidos->importar(auth()->user(), (int) $this->origen, $this->seccionId());
+        $mensaje = trans_choice('{0} No había recursos para copiar.|{1} Se copió 1 recurso.|[2,*] Se copiaron :count recursos.', $copiado['recursos']);
+        if ($copiado['evaluaciones'] > 0) {
+            $mensaje .= ' '.trans_choice('{1} Se copió 1 evaluación: prográmela en Actividades.|[2,*] Se copiaron :count evaluaciones: prográmelas en Actividades.', $copiado['evaluaciones']);
+        }
+        session()->flash('aviso', ['tipo' => 'exito', 'mensaje' => $mensaje]);
         $this->redirectRoute('secciones.contenidos', ['seccion' => $this->seccion], navigate: true);
     }
 

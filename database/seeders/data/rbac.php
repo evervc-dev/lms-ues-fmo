@@ -43,7 +43,6 @@ return [
         'banco-preguntas.gestionar' => ['docente' => 'S'],
         'cuestionarios.gestionar' => ['docente' => 'S'],
         'cuestionarios.resolver' => ['estudiante' => 'M'],
-        'rubricas.gestionar' => ['docente' => 'S'],
         'foros.participar' => ['docente' => 'S', 'estudiante' => 'M'],
         'foros.moderar' => ['docente' => 'S'],
         'calificaciones.ver' => ['coordinador' => 'C', 'docente' => 'S', 'estudiante' => 'P'],

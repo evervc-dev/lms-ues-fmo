@@ -113,7 +113,7 @@ Un usuario puede tener **varios roles** (el Coordinador de ISI también es docen
 |---|---|---|---|
 | 1 | — | Todos | Inicio |
 | 2 | **Estudio** | Estudiante | Escanear QR · Mis materias · Mis notas · Mi asistencia |
-| 3 | **Docencia** | Docente | Mis secciones · Pendientes de calificar · Bancos de preguntas · Rúbricas |
+| 3 | **Docencia** | Docente | Mis secciones · Pendientes de calificar · Bancos de preguntas |
 | 4 | **Coordinación** | Coordinador | Supervisión de aulas · Carga académica · Matrícula · Importar estudiantes · Actas por validar · Clases canceladas |
 | 5 | **Jefatura** | Jefe de Departamento | Secciones del departamento · Cierre del período · Desempeño docente |
 | 6 | **Administración** | Administrador | Usuarios · Roles y permisos · Períodos · Catálogo · Carga académica · Matrícula · Áreas de asistencia · Clases canceladas · Integraciones · Colas |

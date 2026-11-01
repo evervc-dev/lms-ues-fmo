@@ -5,6 +5,7 @@ namespace App\Modules\Evaluaciones\Livewire;
 use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Modules\Evaluaciones\Services\ActividadService;
 use App\Modules\Evaluaciones\Services\EquipoService;
+use App\Modules\Evaluaciones\Services\RubricaService;
 use App\Support\Navegacion\PaginaDeSeccion;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\ValidationException;
@@ -14,7 +15,8 @@ use Livewire\Component;
 
 /**
  * Entregas de una tarea (RF15): calificar con rúbrica o nota directa, anónimo si aplica. En una tarea grupal,
- * el docente arma los equipos aquí y puede ajustar la nota de un integrante.
+ * el docente arma los equipos aquí y puede ajustar la nota de un integrante. La rúbrica de la tarea se agrega o se
+ * cambia aquí hasta la primera calificación (ADR-065).
  */
 #[Layout('layouts::app')]
 class Entregas extends Component
@@ -43,6 +45,9 @@ class Entregas extends Component
     public ?float $notaIntegrante = null;
 
     public string $motivoAjuste = '';
+
+    /** @var array<int, array{nombre: string, maximo: float|string}> */
+    public array $criteriosRubrica = [];
 
     public function mount(string $tarea): void
     {
@@ -112,6 +117,49 @@ class Entregas extends Component
         $final = $actividades->ajustarIntegrante(auth()->user(), $this->seccionId(), (int) $this->entregaId, (int) $this->matriculaAjuste, $this->notaIntegrante, $this->motivoAjuste);
         $this->dispatch('cerrar-modal', 'ajustar-integrante');
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Nota del integrante ajustada a :n.', ['n' => number_format($final, 2)]));
+    }
+
+    public function abrirRubrica(ActividadService $actividades): void
+    {
+        $rubrica = $actividades->entregas(auth()->user(), $this->seccionId(), $this->tareaUlid)['rubrica'];
+        $this->criteriosRubrica = $rubrica->isEmpty()
+            ? [['nombre' => '', 'maximo' => 4], ['nombre' => '', 'maximo' => 3], ['nombre' => '', 'maximo' => 3]]
+            : $rubrica->map(fn ($c) => ['nombre' => $c->name, 'maximo' => (float) $c->max_points])->values()->all();
+        $this->resetValidation();
+        $this->dispatch('abrir-modal', 'rubrica');
+    }
+
+    public function agregarCriterio(): void
+    {
+        $this->criteriosRubrica[] = ['nombre' => '', 'maximo' => 0];
+    }
+
+    public function quitarCriterio(int $indice): void
+    {
+        if (count($this->criteriosRubrica) > 1) {
+            unset($this->criteriosRubrica[$indice]);
+            $this->criteriosRubrica = array_values($this->criteriosRubrica);
+        }
+    }
+
+    public function guardarRubrica(RubricaService $rubricas): void
+    {
+        $this->validate(['criteriosRubrica.*.nombre' => 'required|string|max:150', 'criteriosRubrica.*.maximo' => 'required|numeric|min:0.5|max:10'],
+            [], ['criteriosRubrica.*.nombre' => 'criterio', 'criteriosRubrica.*.maximo' => 'puntos']);
+        $rubricas->guardar(auth()->user(), $this->seccionId(), $this->tareaUlid,
+            array_map(fn ($c) => ['nombre' => $c['nombre'], 'maximo' => (float) $c['maximo']], $this->criteriosRubrica));
+        $this->dispatch('cerrar-modal', 'rubrica');
+        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Rúbrica guardada.'));
+    }
+
+    public function quitarRubrica(RubricaService $rubricas): void
+    {
+        try {
+            $rubricas->guardar(auth()->user(), $this->seccionId(), $this->tareaUlid, []);
+            $this->dispatch('aviso', tipo: 'exito', mensaje: __('La tarea se calificará con nota directa.'));
+        } catch (ValidationException $e) {
+            $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
+        }
     }
 
     private function tareaId(ActividadService $actividades): int

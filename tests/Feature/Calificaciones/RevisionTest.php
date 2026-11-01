@@ -96,10 +96,9 @@ function cerrarCuestionarioEn(string $ulid, Carbon $cuando): void
 function tareaConRubricaCalificada(array $e, bool $publicar = true): array
 {
     actingAs($e['docente']);
-    app(CuestionarioService::class)->crearRubrica($e['docente'], 'Rúbrica de informe', [['nombre' => 'Contenido', 'maximo' => 6], ['nombre' => 'Forma', 'maximo' => 4]]);
-    $rubrica = (int) DB::table('rubrics')->value('id');
     Livewire::test(NuevaTarea::class, ['seccion' => $e['ulid']])->set('titulo', 'Informe')->set('componente', computoUnico($e))->set('peso', 50)
-        ->set('abre', now()->subDay()->format('Y-m-d\TH:i'))->set('cierra', now()->addDay()->format('Y-m-d\TH:i'))->set('extensiones', 'pdf')->set('rubrica', $rubrica)
+        ->set('abre', now()->subDay()->format('Y-m-d\TH:i'))->set('cierra', now()->addDay()->format('Y-m-d\TH:i'))->set('extensiones', 'pdf')
+        ->set('conRubrica', true)->set('criterios', [['nombre' => 'Contenido', 'maximo' => 6], ['nombre' => 'Forma', 'maximo' => 4]])
         ->call('guardar')->assertHasNoErrors();
     $ulid = (string) DB::table('assessments')->where('title', 'Informe')->value('ulid');
 

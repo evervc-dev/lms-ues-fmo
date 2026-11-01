@@ -27,7 +27,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 2. Arrastre archivos a la unidad; en los PDF elija **descargar** o **ver en la plataforma**.
 3. Agregue carpetas, páginas con el editor de texto, enlaces y videos.
 4. Lo que elimine va a la **papelera** y puede restaurarlo durante 30 días.
-5. Use **Importar de un período anterior** para traer unidades, materiales y bancos.
+5. Use **Importar de un período anterior** para traer unidades, materiales, tareas y cuestionarios de una sección de un ciclo anterior. Las tareas y los cuestionarios llegan **sin programar**: en **Actividades**, use **Programar** para darles fechas, cómputo y peso. Hasta entonces, los estudiantes no los ven. Cada sección se importa una sola vez.
 
 > [!example] Captura pendiente
 > Pantalla: organizar su curso.
@@ -37,7 +37,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 
 1. Defina título, descripción, fechas, intentos, extensiones y peso permitidos, y si es individual o grupal.
 2. Elija la **política de entrega**: cierre estricto, gracia sin penalización o gracia con penalización de X %.
-3. Opcional: asocie una **rúbrica** para calcular la nota automáticamente.
+3. Opcional: marque **Calificar con rúbrica** y escriba sus criterios con los puntos de cada uno (deben sumar 10). La nota se calcula sola con los niveles que elija. Sirve para reportes, exposiciones o proyectos; los exámenes no llevan rúbrica. También puede agregarla o cambiarla después, en **Entregas**, mientras nadie tenga nota.
 
 > [!example] Captura pendiente
 > Pantalla: crear una tarea.
