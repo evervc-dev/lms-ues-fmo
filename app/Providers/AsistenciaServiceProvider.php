@@ -4,13 +4,16 @@ namespace App\Providers;
 
 use App\Modules\Asistencia\Events\ClaseCancelada;
 use App\Modules\Asistencia\Listeners\ReevaluarAlertasPorCancelacion;
+use App\Modules\Asistencia\Services\CalendarConexionService;
 use App\Modules\Asistencia\Services\CalendarDesactivado;
 use App\Modules\Asistencia\Services\CalendarGateway;
+use App\Modules\Asistencia\Services\CalendarGoogle;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Event;
 
 /**
  * Módulo Asistencia (ADR-017): componentes Livewire, rutas, la reevaluación de alertas tras una cancelación (RF22) y
- * Google Calendar (RF21), desactivado hasta que exista el cliente OAuth.
+ * Google Calendar (RF21, ADR-018), que se activa con `GOOGLE_CALENDAR_ENABLED` y el cliente OAuth configurado.
  */
 class AsistenciaServiceProvider extends ModuloServiceProvider
 {
@@ -23,7 +26,9 @@ class AsistenciaServiceProvider extends ModuloServiceProvider
     {
         parent::register();
 
-        $this->app->bind(CalendarGateway::class, CalendarDesactivado::class);
+        $this->app->bind(CalendarGateway::class, fn (Application $app) => $app->make(CalendarConexionService::class)->habilitada()
+            ? $app->make(CalendarGoogle::class)
+            : new CalendarDesactivado);
     }
 
     public function boot(): void

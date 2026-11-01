@@ -34,6 +34,12 @@ return [
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI', '/auth/google/callback'),
         'allowed_domain' => env('GOOGLE_ALLOWED_DOMAIN', 'ues.edu.sv'),
+        // RF21 (ADR-018): eventos de Calendar con el permiso OAuth del docente, con el mismo cliente. Apagado hasta
+        // que el cliente tenga habilitada la Calendar API y registrada la URI de redirección.
+        'calendar' => [
+            'enabled' => (bool) env('GOOGLE_CALENDAR_ENABLED', false),
+            'redirect' => env('GOOGLE_CALENDAR_REDIRECT_URI', '/perfil/google-calendar/callback'),
+        ],
     ],
 
     'slack' => [
