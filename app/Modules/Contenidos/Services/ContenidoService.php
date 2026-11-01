@@ -377,12 +377,19 @@ class ContenidoService
     }
 
     /**
-     * @throws AuthorizationException
+     * «Ya lo leí» (RF18, CP-RF18-01). Solo vale para un recurso **manual** y vivo de esa sección: el id lo manda el
+     * navegador, así que un recurso con regla automática no se puede completar por aquí sin cumplirla (ADR-067).
+     *
+     * @throws AuthorizationException|ValidationException
      */
     public function marcarLeido(User $usuario, int $seccionId, int $recursoId): void
     {
         $matricula = $this->matricula($usuario, $seccionId)
             ?? throw new AuthorizationException(__('Solo puede marcar materiales de las asignaturas en las que está matriculado.'));
+        $recurso = $this->recursoDeSeccion($seccionId, $recursoId)->whereNull('deleted_at')->first(['id', 'completion_mode']) ?? abort(404);
+        if ($recurso->completion_mode !== 'manual') {
+            throw ValidationException::withMessages(['recurso' => __('Este material se completa solo, al cumplirse su regla.')]);
+        }
         $this->progreso->completar($matricula, $recursoId, 'manual');
     }
 

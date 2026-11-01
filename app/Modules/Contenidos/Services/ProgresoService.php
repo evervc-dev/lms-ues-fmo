@@ -41,8 +41,10 @@ class ProgresoService
     public function validarRegla(int $seccionId, array $regla): array
     {
         $tipo = (string) ($regla['type'] ?? '');
+        // La evaluación debe estar programada: sin cómputo no existe para el estudiante (ADR-066), así que una regla
+        // sobre ella sería imposible de cumplir y revelaría su título en la página del recurso.
         $deLaSeccion = fn (string $tipoEvaluacion) => DB::table('assessments')->where('id', (int) ($regla['assessment_id'] ?? 0))
-            ->where('section_id', $seccionId)->where('assessment_type', $tipoEvaluacion)->exists();
+            ->where('section_id', $seccionId)->where('assessment_type', $tipoEvaluacion)->whereNotNull('grade_item_id')->exists();
 
         return match ($tipo) {
             'opened' => ['type' => 'opened'],
@@ -67,7 +69,8 @@ class ProgresoService
      */
     public function opciones(int $seccionId): array
     {
-        $evaluaciones = DB::table('assessments')->where('section_id', $seccionId)->orderBy('title')->get(['id', 'title', 'assessment_type']);
+        $evaluaciones = DB::table('assessments')->where('section_id', $seccionId)->whereNotNull('grade_item_id')
+            ->orderBy('title')->get(['id', 'title', 'assessment_type']);
 
         return [
             'cuestionarios' => $evaluaciones->where('assessment_type', 'quiz')->values(),
@@ -83,6 +86,14 @@ class ProgresoService
      */
     public function describir(?array $regla): ?string
     {
+        // A medio llenar (el asistente de «Nuevo recurso» antes de elegir) no se describe: evita «la evaluación «»».
+        if (in_array($regla['type'] ?? null, ['min_score', 'submission'], true) && ! ($regla['assessment_id'] ?? null)) {
+            return null;
+        }
+        if (($regla['type'] ?? null) === 'forum_posts' && ! ($regla['thread_id'] ?? null)) {
+            return null;
+        }
+
         return match ($regla['type'] ?? null) {
             'opened' => __('Se completa al abrirlo.'),
             'min_score' => __('Se completa al obtener :n o más en «:e», cuando se publique la nota.', ['n' => number_format((float) $regla['min'], 1), 'e' => $this->titulo((int) $regla['assessment_id'])]),

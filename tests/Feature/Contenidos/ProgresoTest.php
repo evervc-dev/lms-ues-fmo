@@ -2,6 +2,7 @@
 
 use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Modules\Comunicacion\Services\ForoService;
+use App\Modules\Contenidos\Livewire\ContenidosSeccion;
 use App\Modules\Contenidos\Livewire\Progreso;
 use App\Modules\Contenidos\Services\ProgresoService;
 use App\Modules\Evaluaciones\Services\ActividadService;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 use function Pest\Laravel\actingAs;
 
@@ -92,6 +94,23 @@ it('CP-RF18-02 solo cuenta el recurso automático cuando se cumple la regla de n
     app(CalificacionService::class)->publicar($e['docente'], $q['item']);
 
     expect(DB::table('resource_progress')->where('enrollment_id', $e['matricula'])->where('resource_id', $recurso['id'])->value('origin'))->toBe('rule');
+});
+
+it('CP-RF18-02 «ya lo leí» no completa un recurso con regla automática, aunque lo pida el navegador', function () {
+    $e = escenario();
+    $q = evaluacionDeProgreso($e);
+    $recurso = recursoConRegla($e, ['type' => 'min_score', 'assessment_id' => $q['evaluacion'], 'min' => 6.0]);
+    actingAs($e['estudiante']);
+
+    // El id lo manda el cliente: el Service tiene que rechazar el recurso automático.
+    Livewire::test(ContenidosSeccion::class, ['seccion' => $e['ulid']])->call('marcarLeido', $recurso['id'])
+        ->assertHasErrors('recurso');
+    expect(completado($e, $recurso['id']))->toBeFalse();
+
+    // Un recurso manual de otra sección tampoco se completa desde aquí.
+    $ajeno = recursoEnUnidad(unidadDeContenidos($e['otra'], 'Unidad de la otra sección'), ['title' => 'Lectura ajena']);
+    expect(fn () => contenidos()->marcarLeido($e['estudiante'], $e['seccion'], $ajeno['id']))->toThrow(HttpException::class);
+    expect(DB::table('resource_progress')->where('resource_id', $ajeno['id'])->exists())->toBeFalse();
 });
 
 it('CP-RF18-02 completa el recurso al escribir en el foro los mensajes que pide la regla', function () {

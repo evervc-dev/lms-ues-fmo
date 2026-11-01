@@ -79,7 +79,7 @@
         </x-ui.formulario.paso>
 
         <x-ui.formulario.paso :numero="3">
-            <x-ui.card :titulo="__('Cómo se completa')" :descripcion="__('Decide cuándo el recurso cuenta como completado en el avance del estudiante.')">
+            <x-ui.card :titulo="__('Cómo se completa')" :descripcion="__('Determina cuándo el recurso cuenta como completado en el avance del estudiante.')">
                 <div class="flex flex-col gap-4">
                     <x-ui.field :etiqueta="__('Forma de completarlo')" para="completion" error="completion"
                         :ayuda="__('A mano, el estudiante pulsa «Ya lo leí». Con una regla, la plataforma lo marca sola al cumplirse.')">

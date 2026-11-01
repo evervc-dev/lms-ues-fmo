@@ -31,7 +31,7 @@ Decidida por el usuario el 01/11/2026:
    | `submission` | `assessment_id` | hay una entrega de la tarea con estado `submitted` (en una tarea grupal, la del equipo) |
    | `forum_posts` | `thread_id`, `count` (1 a 20) | el estudiante tiene `count` mensajes **visibles** en ese hilo |
 
-2. **La evaluación y el hilo deben ser de la misma sección** que el recurso, y el tipo de evaluación debe coincidir (`quiz` para `min_score`, `assignment` para `submission`). Lo valida `ProgresoService::validarRegla()`, que normaliza la nota a un decimal; una regla inválida se rechaza con un mensaje en español.
+2. **La evaluación y el hilo deben ser de la misma sección** que el recurso, y el tipo de evaluación debe coincidir (`quiz` para `min_score`, `assignment` para `submission`). La evaluación debe estar además **programada** (con cómputo): una sin programar no existe para el estudiante ([[ADR-066 Evaluaciones sin programar al reutilizar]]), así que la regla sería imposible de cumplir y su título aparecería en la página del recurso. Lo valida `ProgresoService::validarRegla()`, que normaliza la nota a un decimal; una regla inválida se rechaza con un mensaje en español.
 
 3. **Se evalúa cuando ocurre el evento** (patrón Observer de [[RNF07]]), con listeners del módulo Contenidos en la cola `default`: `NotasPublicadas`, `IntentoCalificado` (nueva: la nota de un intento nace publicada si la actividad ya estaba publicada, y entonces no habrá un «publicar notas» posterior), `EntregaRealizada` (nueva) y `RespuestaPublicada`. La regla `opened` se resuelve en la propia apertura, sin cola.
 
@@ -50,3 +50,5 @@ Decidida por el usuario el 01/11/2026:
 - Pestaña **Progreso** de la Vista de sección con `progreso.ver` (alcance C del Coordinador, S del docente, P del estudiante).
 - **Sin migración:** `completion_mode` y `completion_rule` ya existían.
 - Una regla `min_score` sobre un cuestionario cuya nota nunca se publica no se cumple nunca: es deliberado, el estudiante ve en la página del recurso qué le falta.
+- `marcarLeido()` («ya lo leí») solo acepta recursos **manuales**: el id lo manda el navegador, así que sin esa comprobación un recurso con regla se completaría sin cumplirla.
+- Hoy ningún servicio borra evaluaciones ni hilos del foro, así que una regla no puede quedar huérfana. Si alguna vez se permite borrarlos, habrá que decidir qué pasa con la regla que los nombra: quedaría imposible de cumplir.
