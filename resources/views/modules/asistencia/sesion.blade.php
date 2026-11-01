@@ -52,6 +52,34 @@
         </x-ui.card>
 
         <div class="flex flex-col gap-5">
+            {{-- CP-RF19-02: con la sesión cerrada, la asistencia se puede cargar desde un archivo con carné y estado. --}}
+            @if (! $abierta)
+                <x-ui.card :titulo="__('Importar desde Excel o CSV')" :descripcion="__('Una fila por estudiante, con las columnas «Carné» y «Estado» (presente, tarde, ausente o justificada). Solo se aplican los matriculados en este grupo.')">
+                    @if ($previa === null)
+                        <form wire:submit="previsualizar" class="flex flex-col gap-3">
+                            <x-ui.field :etiqueta="__('Archivo')" para="archivo" error="archivo"><input id="archivo" type="file" wire:model="archivo" accept=".csv,.xlsx,.txt" class="text-sm" /></x-ui.field>
+                            <x-ui.button type="submit" variante="secundario" icono="arrow-up-tray" wire:loading.attr="disabled">{{ __('Ver vista previa') }}</x-ui.button>
+                        </form>
+                    @else
+                        @php($cambian = collect($previa['aplicables'])->filter(fn ($f) => $f['anterior'] !== $f['estado']))
+                        <p class="text-sm">{{ trans_choice('{1} 1 fila se aplica|[0,*] :count filas se aplican', count($previa['aplicables'])) }} · {{ trans_choice('{1} 1 cambia de estado|[0,*] :count cambian de estado', $cambian->count()) }}</p>
+                        @foreach ($cambian->take(15) as $f)
+                            <p class="py-0.5 text-xs">{{ $f['nombre'] }} · {{ $f['anterior'] ? __($estados[$f['anterior']]).' → ' : '' }}<x-ui.badge :color="$colores[$f['estado']]">{{ __($estados[$f['estado']]) }}</x-ui.badge></p>
+                        @endforeach
+                        @if ($previa['rechazadas'] !== [])
+                            <x-ui.alert class="mt-3" tipo="aviso" :titulo="trans_choice('{1} 1 fila rechazada|[2,*] :count filas rechazadas', count($previa['rechazadas']))">
+                                @foreach (array_slice($previa['rechazadas'], 0, 15) as $r)
+                                    <p class="text-xs">{{ __('Fila :n', ['n' => $r['fila']]) }} · {{ $r['carne'] }} · {{ $r['motivo'] }}</p>
+                                @endforeach
+                            </x-ui.alert>
+                        @endif
+                        <div class="mt-3 flex flex-wrap gap-2">
+                            <x-ui.button wire:click="importar" :disabled="$previa['aplicables'] === []">{{ __('Confirmar importación') }}</x-ui.button>
+                            <x-ui.button variante="fantasma" wire:click="descartarImportacion">{{ __('Descartar') }}</x-ui.button>
+                        </div>
+                    @endif
+                </x-ui.card>
+            @endif
             <x-ui.card :titulo="__('Rechazos de la sesión')">
                 @forelse ($rechazos as $r)
                     <p class="py-1 text-sm">{{ $r->first_name }} {{ $r->last_name }} · <x-ui.badge color="rojo">{{ __($motivos[$r->result] ?? $r->result) }}</x-ui.badge>@if ($r->distance_m) <span class="text-xs text-texto-suave">{{ $r->distance_m }} m</span>@endif</p>
