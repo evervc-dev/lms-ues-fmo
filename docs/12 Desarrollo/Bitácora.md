@@ -48,6 +48,19 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-10-31 · H2 adelantado · RF32-02, RF19-02, RF15-05 y CalendarGateway
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP# pendiente · **PR:** uno por rama → test
+- **Hecho:** cambio de modalidad que decide el método de asistencia (RF32), importación de asistencia por sesión (RF19), entrega grupal (RF15) y `CalendarGateway` con implementación falsa (RF21). También: `composer test` sin navegador, y RF05, RF26, RF09, RF15, RF19 y RF32 a `implementado` (**26 de 35**).
+- **CP cubiertos:** CP-RF32-02, CP-RF19-02, CP-RF15-05 y CP-RF21-01 (este, contra el falso), en `automatizado`.
+- **Decisiones del usuario (31/10/2026):**
+  - **Equipos (RF15):** los arma el docente; la nota del equipo se copia a cada integrante y el docente puede ajustar la de uno, con motivo. Volver a calificar copia otra vez a todos. Un equipo que ya entregó no se elimina.
+  - **Importar asistencia (RF19):** un archivo por sesión con «Carné» y «Estado», con vista previa; las filas de quien no está matriculado en el grupo se rechazan y el resto se aplica. Solo con la sesión cerrada.
+- **Decisiones de diseño:** una entrega grupal guarda `team_id` y deja `enrollment_id` vacío (CHECK `submissions_owner`); para saber si una matrícula entregó se usa `EquipoService::deMatricula()`. Con un cambio a virtual aprobado no se abre QR ([[ADR-003 Asistencia virtual por reporte de Meet]]). Calendar queda con `CalendarDesactivado` hasta el OAuth ([[ADR-018 Calendar con OAuth del docente]]): no se inventan enlaces de Meet.
+- **Pendiente:** la implementación de Google de `CalendarGateway`; pcov para medir la cobertura.
+
+---
+
 ### 2026-10-31 · QA sesión 5 · Respuesta al informe de los roles Jefe y Soporte
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** #83, #84 y este → test

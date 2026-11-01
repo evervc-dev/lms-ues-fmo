@@ -79,5 +79,12 @@ flowchart TB
 
 - Las pruebas de reglas propias de PostgreSQL (triggers, RLS, EXCLUDE, CHECK) usan `->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', …)`. En SQLite se saltan; con PostgreSQL corren.
 - Para correrlas en local con PostgreSQL: `DB_CONNECTION=pgsql DB_PORT=… DB_DATABASE=lms_test vendor/bin/pest tests/Feature`.
+- **Las de RLS** (CP-RF05-03) se saltan también en PostgreSQL si el usuario de la conexión es superusuario o tiene `BYPASSRLS` (`rlsNoVerificable()`), que es lo normal en una base local. Para verificarlas, con un rol aparte:
+  ```sql
+  CREATE ROLE lms_app LOGIN PASSWORD 'lms' NOSUPERUSER NOBYPASSRLS CREATEDB;
+  CREATE DATABASE lms_rls OWNER lms_app;
+  -- En lms_rls, como superusuario: CREATE EXTENSION citext; CREATE EXTENSION btree_gist; GRANT ALL ON SCHEMA public TO lms_app;
+  ```
+  y `DB_DATABASE=lms_rls DB_USERNAME=lms_app vendor/bin/pest --filter=CP-RF05-03` (sin `--parallel`).
 - Ejemplo vigente: `tests/Feature/Database/SchemaTest.php`, con tablas, únicos parciales, FK compuestas y vistas en ambos motores, y auditoría solo en PostgreSQL.
 - Las escrituras de prueba en tablas auditadas usan `DbContext::system()`.
