@@ -82,14 +82,14 @@ La [[Definition of Done]] exige cuatro cosas extra para un release a `main`. **N
 
 | # | Bloqueo | Por qué importa |
 |---|---|---|
-| 1 | **27 ADR en `pendiente`** de aceptar | ADR-020, 036, 039 a 044, 047, 049, 050, 052 a 055, 057 a 066 y 068, más la ADR-067 del PR #101. Varias sostienen reglas **ya implementadas** (por ejemplo [[ADR-052 Prerrequisitos exigidos al matricular]], [[ADR-054 Topes de la carga académica]], [[ADR-058 Fórmula del riesgo académico]], [[ADR-062 Notas y entregas en un cambio de grupo]]). El release iría sobre decisiones sin ratificar: hay que convocar la votación |
+| 1 | **27 ADR en `pendiente`** de aceptar | ADR-020, 036, 039 a 044, 047, 049, 050, 052 a 055 y 057 a 068. Varias sostienen reglas **ya implementadas** (por ejemplo [[ADR-052 Prerrequisitos exigidos al matricular]], [[ADR-054 Topes de la carga académica]], [[ADR-058 Fórmula del riesgo académico]], [[ADR-062 Notas y entregas en un cambio de grupo]]). El release iría sobre decisiones sin ratificar: hay que convocar la votación |
 | 2 | **Hosting de producción sin decidir** ([[ADR-020 Hosting y almacenamiento]]) | Staging existe, pero producción no tiene destino. Bloquea `Storage::disk('archivos')`, los respaldos ([[RNF04]]) y la disponibilidad ([[RNF03]]) |
 | 3 | **Trámites con TI de la UES** | **Cliente OAuth de producción**: pantalla Interna, Calendar API y las URI de producción y staging (`/auth/google/callback` y `/perfil/google-calendar/callback`); hoy se usa el cliente del equipo. **SMTP institucional**: sin él no sale ningún correo. **Reporte de asistencia de Meet**: confirmar que la edición de Workspace lo genera ([[ADR-003 Asistencia virtual por reporte de Meet]]) |
 | 4 | **Los 14 RNF están en `borrador`** | Ninguno aceptado ni verificado. [[RNF09]] nombra Drive: el único uso en los RF es incrustar enlaces ([[RF12]], automatizado); [[Almacenamiento de archivos]] descartó Drive como almacenamiento |
 | 5 | **Los 8 manuales en `esqueleto`** | Los 6 de rol, la [[Guía de bienvenida]] y [[Despliegue]]. La QA ya lo reportó (A-03, A-05): la Ayuda **expone notas internas de desarrollo** al usuario final ([[RNF13]]) |
 | 6 | **H-01 sin reproducir** | Único hallazgo de gravedad **Alta** abierto: recuadro negro al exportar «Estudiantes en riesgo» a PDF. Primer paso: confirmar qué versión sirve staging |
 | 7 | **Pruebas que solo corren en PostgreSQL** | 34 se saltan en SQLite (triggers, RLS, CHECK, EXCLUDE). Hay que correr la suite en PostgreSQL 17 con 4 procesos antes de cada `main` ([[RNF14]]); las de RLS, con un rol no superusuario (receta en la [[Estrategia de pruebas]]) |
-| 8 | **[[OpenProject]] sin actualizar** | Sin `OP_TOKEN` en el entorno: los estados de OP#441, OP#453 y OP#393 ni los PR #101 a #104 fusionados, ni los defectos de estas sesiones, se registraron |
+| 8 | **[[OpenProject]] sin actualizar** | Sin `OP_TOKEN` en el entorno no se registraron los estados de OP#441, OP#453 y OP#393, los PR #101 a #104 fusionados ni los defectos de estas sesiones |
 
 ## 6. Documentación por corregir (sin escribir código)
 
