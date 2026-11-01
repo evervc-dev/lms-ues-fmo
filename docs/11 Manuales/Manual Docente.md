@@ -26,8 +26,9 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 1. Cree **unidades** por semana, cómputo o tema.
 2. Arrastre archivos a la unidad; en los PDF elija **descargar** o **ver en la plataforma**.
 3. Agregue carpetas, páginas con el editor de texto, enlaces y videos.
-4. Lo que elimine va a la **papelera** y puede restaurarlo durante 30 días.
-5. Use **Importar de un período anterior** para traer unidades, materiales, tareas y cuestionarios de una sección de un ciclo anterior. Las tareas y los cuestionarios llegan **sin programar**: en **Actividades**, use **Programar** para darles fechas, cómputo y peso. Hasta entonces, los estudiantes no los ven. Cada sección se importa una sola vez.
+4. En **Cómo se completa** elija si el material lo marca el estudiante («Ya lo leí») o si se marca **solo** con una regla: al abrirlo, al obtener una nota mínima en un cuestionario de la sección, al entregar una tarea o al escribir N mensajes en un hilo del foro. Puede cambiarla después desde la página del material; al fijarla, quien ya la cumplía queda completado, y lo ya completado no se desmarca.
+5. Lo que elimine va a la **papelera** y puede restaurarlo durante 30 días.
+6. Use **Importar de un período anterior** para traer unidades, materiales, tareas y cuestionarios de una sección de un ciclo anterior. Las tareas y los cuestionarios llegan **sin programar**: en **Actividades**, use **Programar** para darles fechas, cómputo y peso. Hasta entonces, los estudiantes no los ven. Los materiales llegan **sin regla de finalización**: si el original se completaba con una nota mínima, una entrega o mensajes en el foro, la copia queda «a mano» y usted vuelve a fijar la regla con las actividades de la sección nueva. Cada sección se importa una sola vez.
 
 > [!example] Captura pendiente
 > Pantalla: organizar su curso.
@@ -136,3 +137,13 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 
 > [!example] Captura pendiente
 > Pantalla: ver el uso de sus materiales.
+
+## 14. Seguir el avance por unidad
+*Requisitos: [[RF18]]*
+
+1. En la pestaña **Progreso** verá, por estudiante, el porcentaje de materiales completados en cada unidad y en total. Las unidades sin materiales aparecen como «Sin materiales».
+2. Un material cuenta como completado cuando el estudiante lo marca o cuando se cumple la regla que usted fijó en **Cómo se completa**.
+3. El Coordinador de la carrera ve el mismo avance de sus secciones; el estudiante ve solo su propia fila.
+
+> [!example] Captura pendiente
+> Pantalla: seguir el avance por unidad.

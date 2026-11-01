@@ -34,6 +34,15 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-11-01 · RNF09 · Integraciones de solo lectura
+- **Autor:** IA (Claude Code), a pedido del usuario
+- **OpenProject:** sin OP# (defecto encontrado al revisar las integraciones del MVP) · **PR:** → test · **Rama:** `identidad-integraciones-env`
+- **Hecho:** la pantalla Integraciones guardaba cifradas en `integrations` unas credenciales que ningún código leía. Ahora muestra la configuración en uso de Google Workspace y del correo, sacada de `config/services.php` y `config/mail.php`, con el nombre de cada variable del `.env`; los secretos solo aparecen como «Definido» o «Vacío», y ya no ofrece guardar.
+- **Decisiones:** se mantiene la del 17/10 (RF01): las credenciales salen del `.env`. La tabla `integrations` queda en el ER sin uso; `DemoAcademicSeeder` todavía la siembra.
+- **Pendiente:** decidir si se elimina la tabla `integrations` del ER.
+
+---
+
 ### 2026-11-01 · RF21 · Google Calendar real con el OAuth del docente
 - **Autor:** IA (Claude Code), a pedido del usuario
 - **OpenProject:** OP#453 · **PR:** → test · **Rama:** `asistencia-rf21-google`
@@ -53,6 +62,20 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
   - Cliente OAuth de TI para producción (pantalla Interna, Calendar API, URI de producción y staging).
   - CP-RF06-04 (calendario de evaluaciones): decidir el calendario y la pantalla para definirlo.
   - La auditoría de `users` guarda el token cifrado en `old_values`/`new_values`, igual que el hash de la contraseña.
+
+---
+
+### 2026-11-01 · RF18 · Progreso por unidad y reglas de finalización
+- **Autor:** IA (Claude Code), a pedido del usuario
+- **OpenProject:** OP#441 · **PR:** [#101](https://github.com/0kev0/lms-ues/pull/101) → test · **Rama:** `calificaciones-rf18-progreso`
+- **Hecho:**
+  - `ProgresoService` (Contenidos): valida y describe en palabras las cuatro reglas (`opened`, `min_score`, `submission`, `forum_posts`), completa de forma retroactiva a quien ya las cumple y calcula el avance por unidad con el alcance de `progreso.ver`.
+  - Conectado a `ContenidoService`: `agregarRecurso()` guarda el modo y la regla, `cambiarRegla()` la edita y `registrarApertura()` solo completa con la regla `opened`. Al importar de un período anterior, la regla que apunta a otra sección no se copia.
+  - Eventos nuevos `EntregaRealizada` e `IntentoCalificado` (Evaluaciones) y cuatro listeners en Contenidos (cola `default`) para `NotasPublicadas`, `IntentoCalificado`, `EntregaRealizada` y `RespuestaPublicada`.
+  - Interfaz: paso «Cómo se completa» en Nuevo recurso, el texto de la regla para el estudiante y su edición para el docente en la página del recurso, y la pestaña **Progreso** de la Vista de sección.
+- **CP cubiertos:** CP-RF18-02 → `automatizado` (`ProgresoTest`, 7 pruebas con las cuatro reglas, la validación y el alcance por rol). RF18 → `implementado`; Plan 5 cerrado.
+- **Decisiones:** [[ADR-067 Formato de la regla de finalización de un recurso]]: una regla por recurso, se evalúa cuando ocurre el evento, lo completado **no se desmarca** y una regla que apunta a otra sección no se copia al importar.
+- **Pendiente:** capturas de las pantallas nuevas en los manuales; repetir la suite en PostgreSQL antes del PR de `test` a `main`.
 
 ---
 

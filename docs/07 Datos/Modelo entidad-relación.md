@@ -400,7 +400,7 @@ erDiagram
     text html_content "sanitized"
     varchar pdf_mode "download, viewer"
     varchar completion_mode "manual, automatic"
-    jsonb completion_rule "min_score, submission, forum_posts, opened"
+    jsonb completion_rule "ADR-067: one rule, type + keys"
     bigint source_resource_id FK "copied from"
     smallint position
     timestamptz deleted_at

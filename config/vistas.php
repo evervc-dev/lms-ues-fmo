@@ -63,6 +63,7 @@ return [
     'secciones.foro.hilo' => ['uri' => '/secciones/{seccion}/foro/{hilo}', 'permiso' => 'foros.participar', 'titulo' => 'Hilo', 'modulo' => 'Comunicacion', 'rf' => ['RF30'], 'op' => 499, 'seccion' => true, 'pestana' => 'secciones.foro', 'maqueta' => '41 Hilo del foro'],
     'secciones.estudiantes' => ['uri' => '/secciones/{seccion}/estudiantes', 'permiso' => 'matricula.gestionar', 'titulo' => 'Estudiantes', 'modulo' => 'Academica', 'rf' => ['RF09'], 'op' => 407, 'seccion' => true, 'maqueta' => '38 Estudiantes de la sección'],
     'secciones.participantes' => ['uri' => '/secciones/{seccion}/participantes', 'permiso' => 'perfiles.ver', 'titulo' => 'Participantes', 'modulo' => 'Academica', 'rf' => ['RF36'], 'op' => null, 'seccion' => true],
+    'secciones.progreso' => ['uri' => '/secciones/{seccion}/progreso', 'permiso' => 'progreso.ver', 'titulo' => 'Progreso', 'modulo' => 'Contenidos', 'rf' => ['RF18'], 'op' => 441, 'seccion' => true],
     'secciones.analitica' => ['uri' => '/secciones/{seccion}/analitica', 'permiso' => 'contenidos.analitica.ver', 'titulo' => 'Analítica', 'modulo' => 'Contenidos', 'rf' => ['RF13'], 'op' => 423, 'seccion' => true, 'maqueta' => '42 Analítica de la sección'],
 
     // Docencia
