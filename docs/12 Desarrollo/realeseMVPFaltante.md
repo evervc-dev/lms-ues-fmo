@@ -3,7 +3,7 @@ tipo: desarrollo
 estado: en-curso
 actualizado: 2026-11-01
 corte: 2026-11-01
-rama: academica-rf06-calendario
+rama: test
 entrega: 2026-11-25
 rf: ["[[RF06]]", "[[RF10]]", "[[RF18]]", "[[RF21]]", "[[RF24]]"]
 adr: ["[[ADR-018 Calendar con OAuth del docente]]", "[[ADR-020 Hosting y almacenamiento]]", "[[ADR-061 Verificación local sin GitHub Actions]]", "[[ADR-068 Calendario de evaluaciones en el calendario del Administrador]]"]
@@ -13,12 +13,12 @@ tags: [plan, release]
 
 # Lo que falta para el release MVP 1.0
 
-Revisión del repositorio contra el vault al **01/11/2026**, sobre la rama `academica-rf06-calendario` (que contiene `test` más RF21 y RF06). Entrega comprometida: **25/11/2026** ([[00 Plan de desarrollo]]). Quedan H2 (3–11/11), H3 (12–17/11), **congelado el 18/11** y H4 de estabilización: **24 días calendario**.
+Revisión del repositorio contra el vault al **01/11/2026**, rama `test` con los PR #101 a #104 fusionados. Entrega comprometida: **25/11/2026** ([[00 Plan de desarrollo]]). Quedan H2 (3–11/11), H3 (12–17/11), **congelado el 18/11** y H4 de estabilización: **24 días calendario**.
 
 Este documento lista **solo lo que falta**. El avance de las tareas vive en [[OpenProject]]; las decisiones, en la [[Bitácora]]; los planes de Contenidos y Calificaciones, en [[Planes de implementación pendientes]].
 
 > [!important] El cuello de botella no es el código
-> De funciones quedan **4 casos de prueba en 3 RF**, y dos de ellos esperan información o k6, no programación. Lo que pone en riesgo el 25/11 son los **cuatro requisitos de release** de la [[Definition of Done]] —cobertura, k6, flujos en navegador y notas de versión— y los bloqueos que no se resuelven programando: **27 ADR sin ratificar**, el **hosting de producción** y los **trámites con TI** (cliente OAuth y SMTP).
+> De funciones quedan **3 casos de prueba en 2 RF**, y los tres esperan información o k6, no programación. Lo que pone en riesgo el 25/11 son los **cuatro requisitos de release** de la [[Definition of Done]] —cobertura, k6, flujos en navegador y notas de versión— y los bloqueos que no se resuelven programando: **27 ADR sin ratificar**, el **hosting de producción** y los **trámites con TI** (cliente OAuth y SMTP).
 
 ## 1. Lo verificado en el repositorio
 
@@ -26,25 +26,25 @@ Este documento lista **solo lo que falta**. El avance de las tareas vive en [[Op
 |---|---|
 | `vendor/bin/pint --test` | ✅ `passed` |
 | `vendor/bin/phpstan analyse --level=5` | ✅ `No errors`, con **118 entradas** en `phpstan-baseline.neon` |
-| `php artisan test --parallel` (Unit, Feature, Arch) en SQLite | ✅ **1086 pasan, 34 saltadas** (01/11) |
+| `php artisan test --parallel` (Unit, Feature, Arch) en SQLite | ✅ **1095 pasan, 34 saltadas** (01/11, con #101 a #104 fusionados) |
 | La misma suite en **PostgreSQL** | ⚠️ Última corrida el 31/10 (PostgreSQL 18 local, 4 procesos: 1040 pasan). **Falta repetirla** con lo fusionado desde entonces |
 | Pruebas de navegador | QR, examen (sin verificar el 01/11) y reporte de Meet (✅ 01/11) |
 | Vistas de `config/vistas.php` con componente real | ✅ **Todas**: `perfil.google-calendar` se hizo el 01/11 |
-| Pruebas definidas | **908** bloques `it/test` en 72 archivos |
-| Casos del vault | **129 `pasa` · 106 `automatizado` · 4 `pendiente`** (+ 2 `sustituido`, de 241) |
-| RF | **31 `implementado`** · 3 `en-desarrollo` ([[RF10]], [[RF18]], [[RF24]]) · 1 `descartado` ([[RF02]]), de 35 |
-| Permisos de la [[Matriz RBAC]] sin uso en el código | 1: `progreso.ver`, que usa [[RF18]] en el PR #101 |
+| Pruebas definidas | **917** bloques `it/test` en 73 archivos |
+| Casos del vault | **129 `pasa` · 107 `automatizado` · 3 `pendiente`** (+ 2 `sustituido`, de 241) |
+| RF | **32 `implementado`** · 2 `en-desarrollo` ([[RF10]], [[RF24]]) · 1 `descartado` ([[RF02]]), de 35 |
+| Permisos de la [[Matriz RBAC]] sin uso en el código | Ninguno: `progreso.ver` lo usa [[RF18]] desde el 01/11 |
 
-## 2. PR abiertos por fusionar en `test`
+## 2. ✅ Fusionado en `test` el 01/11
 
-| PR | Qué trae | Verificación |
-|---|---|---|
-| **#101** [[RF18]] (OP#441) | Progreso por unidad y reglas de finalización ([[ADR-067 Formato de la regla de finalización de un recurso]]); cierra CP-RF18-02 | En su rama |
-| **#102** [[RF21]] (OP#453) | Google Calendar real con el OAuth del docente, solo @ues.edu.sv; borrado del evento al cancelar la clase; flujo de navegador 5 | SQLite: 1076 pasan |
-| **#103** [[RNF09]] | Integraciones de solo lectura con la configuración del `.env` | SQLite: 1056 pasan |
-| **#104** [[RF06]] (OP#393) | Calendario de evaluaciones en el calendario del Administrador ([[ADR-068 Calendario de evaluaciones en el calendario del Administrador]]). **Va después del #102** | SQLite: 1086 pasan |
+| PR | Qué trae |
+|---|---|
+| **#101** [[RF18]] (OP#441) | Progreso por unidad y reglas de finalización ([[ADR-067 Formato de la regla de finalización de un recurso]]); cierra CP-RF18-02 |
+| **#102** [[RF21]] (OP#453) | Google Calendar real con el OAuth del docente, solo @ues.edu.sv; borrado del evento al cancelar la clase; flujo de navegador 5 |
+| **#103** [[RNF09]] | Integraciones de solo lectura con la configuración del `.env` |
+| **#104** [[RF06]] (OP#393) | Calendario de evaluaciones en el calendario del Administrador ([[ADR-068 Calendario de evaluaciones en el calendario del Administrador]]) |
 
-Con los cuatro fusionados quedan **32 de 35 RF** implementados. Después: regresión en PostgreSQL 17 con 4 procesos y PR de `test` a `main`.
+Con los cuatro quedan **32 de 35 RF** implementados. Siguiente paso: regresión en **PostgreSQL 17** con 4 procesos y PR de `test` a `main`.
 
 ## 3. Funciones que faltan
 
@@ -52,7 +52,6 @@ Con los cuatro fusionados quedan **32 de 35 RF** implementados. Después: regres
 |---|---|---|---|---|
 | [[RF10]] Oferta académica | 01, 02 | Egresados, períodos históricos y la fórmula oficial de proyección; hoy la pantalla avisa que es provisional | **Información**: la fórmula y los datos los da la universidad. Si no llegan antes del 18/11, declararlo fuera del 1.0 | H3 |
 | [[RF24]] Paneles | 02 | Medir que el panel carga en menos de 3 s ([[RNF03]]) | **k6** (sección 4.2) | H3 |
-| [[RF18]] Progreso por unidad | 02 | Hecho | Fusionar el **#101** | H3 |
 | [[RF06]] Calendario por ámbito | — | **Pedido nuevo del 01/11**: que el Jefe (su departamento) y el Coordinador (su carrera) también gestionen y sincronicen fechas. Permiso nuevo `periodos.calendario.gestionar` (G/D/C), `department_id` y `career_id` en `period_calendar_events` y página «Calendario de evaluaciones» | **Plan presentado, espera aprobación**; cambia la [[Matriz RBAC]] y el ER (actualiza la ADR-068) | H2 |
 | RF36 Perfiles contextuales | — | El código y la prueba existen (`PerfilContextualService`, `PerfilContextualTest`), pero **no hay especificación**: faltan `RF36.md`, `CP-RF36.md` y `ADR-056 Visibilidad contextual de perfiles` | Solo documentación | H2 |
 
@@ -90,12 +89,12 @@ La [[Definition of Done]] exige cuatro cosas extra para un release a `main`. **N
 | 5 | **Los 8 manuales en `esqueleto`** | Los 6 de rol, la [[Guía de bienvenida]] y [[Despliegue]]. La QA ya lo reportó (A-03, A-05): la Ayuda **expone notas internas de desarrollo** al usuario final ([[RNF13]]) |
 | 6 | **H-01 sin reproducir** | Único hallazgo de gravedad **Alta** abierto: recuadro negro al exportar «Estudiantes en riesgo» a PDF. Primer paso: confirmar qué versión sirve staging |
 | 7 | **Pruebas que solo corren en PostgreSQL** | 34 se saltan en SQLite (triggers, RLS, CHECK, EXCLUDE). Hay que correr la suite en PostgreSQL 17 con 4 procesos antes de cada `main` ([[RNF14]]); las de RLS, con un rol no superusuario (receta en la [[Estrategia de pruebas]]) |
-| 8 | **[[OpenProject]] sin actualizar** | Sin `OP_TOKEN` en el entorno: los estados de OP#441, OP#453 y OP#393 y los defectos de estas sesiones no se registraron |
+| 8 | **[[OpenProject]] sin actualizar** | Sin `OP_TOKEN` en el entorno: los estados de OP#441, OP#453 y OP#393 ni los PR #101 a #104 fusionados, ni los defectos de estas sesiones, se registraron |
 
 ## 6. Documentación por corregir (sin escribir código)
 
 - **RF36, CP-RF36 y ADR-056** (sección 3): es la única funcionalidad del sistema sin especificación.
-- **106 casos en `automatizado`** esperan la corrida verificada en PostgreSQL para pasar a `pasa`.
+- **107 casos en `automatizado`** esperan la corrida verificada en PostgreSQL para pasar a `pasa`.
 - El [[Roadmap]] tiene **corte del 22/10** (`commit 5e7beed`) y da cifras muy desfasadas.
 - Decidir si la tabla `integrations` sigue en el ER: desde el PR #103 nadie la usa y `DemoAcademicSeeder` todavía la siembra.
 
@@ -103,7 +102,7 @@ La [[Definition of Done]] exige cuatro cosas extra para un release a `main`. **N
 
 ### Esta semana, antes de que arranque H2 el 3/11
 1. **Instalar pcov** y correr `composer check` completo. Sigue siendo lo primero.
-2. **Fusionar #101 a #104** (el #104 después del #102) y correr la regresión en **PostgreSQL 17** con 4 procesos.
+2. ~~Fusionar #101 a #104~~ → **hecho el 01/11**. Falta la regresión en **PostgreSQL 17** con 4 procesos y el PR de `test` a `main`.
 3. Convocar la **votación de las 27 ADR pendientes**.
 4. **Pedir a TI** el cliente OAuth de producción, el SMTP y la confirmación del reporte de Meet.
 5. Decidir el **calendario por ámbito** (sección 3).
@@ -119,7 +118,7 @@ Regresión final en PostgreSQL 17 (los `automatizado` → `pasa`), k6 en staging
 
 ## 8. Google Calendar: ya no es un riesgo de código
 
-El 31/10 era el riesgo singular del release: no existía ni una línea. El 01/11 quedó hecho (PR #102 y #104):
+El 31/10 era el riesgo singular del release: no existía ni una línea. El 01/11 quedó hecho y fusionado en `test` (PR #102 y #104):
 - El docente conecta su cuenta @ues.edu.sv en Mi perfil › Google Calendar; sus clases virtuales crean el evento con Meet e invitan a los matriculados; al cancelarse el día ([[RF32]]) el evento se borra ([[ADR-018 Calendar con OAuth del docente]]).
 - El Administrador sincroniza el calendario de evaluaciones del período ([[ADR-068 Calendario de evaluaciones en el calendario del Administrador]]).
 - **Probado contra Google real el 01/11** con `php artisan google:calendar-prueba` (evento con Meet creado).
@@ -128,9 +127,9 @@ Lo que queda: el **cliente OAuth de TI** (sección 5), probar la sincronización
 
 ## 9. Cerrado desde el 31/10
 
-Detalle en la [[Bitácora]] y en [[Respuesta al informe de QA (sesión 5, roles Jefe y Soporte)]].
+Todo fusionado en `test`. Detalle en la [[Bitácora]] y en [[Respuesta al informe de QA (sesión 5, roles Jefe y Soporte)]].
 - **31/10:** CP-RF04-22, CP-RF07-05, CP-RF07-07, CP-RF08-06, CP-RF25-04 y CP-RF25-05 (solo faltaba la prueba); CP-RF09-08 con [[ADR-062 Notas y entregas en un cambio de grupo]]; CP-RF09-05 → `sustituido` por [[ADR-037 Jerarquía de creación y asignación de roles]]; CP-RF15-05, CP-RF19-02 y CP-RF32-02; los hallazgos de la QA del Jefe y Soporte, salvo la reactivación de una matrícula retirada ([[ADR-063 Reactivar una matrícula retirada por error]], pendiente y sin implementar); el cuelgue de `composer test` por la suite de navegador.
-- **01/11:** [[RF13]], [[RF14]] ([[ADR-066 Evaluaciones sin programar al reutilizar]]) y [[RF33]] → `implementado`; [[RF18]] en el PR #101; [[RF21]] con Google Calendar real y el flujo de navegador 5; CP-RF06-04 ([[RF06]] → `implementado`); Integraciones de solo lectura.
+- **01/11:** [[RF13]], [[RF14]] ([[ADR-066 Evaluaciones sin programar al reutilizar]]), [[RF18]] y [[RF33]] → `implementado`; [[RF21]] con Google Calendar real y el flujo de navegador 5; CP-RF06-04 ([[RF06]] → `implementado`); Integraciones de solo lectura.
 
 ## 10. No verificado en esta revisión
 
