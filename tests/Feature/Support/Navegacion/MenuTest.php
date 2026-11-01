@@ -31,6 +31,14 @@ it('shows a student only the study and account groups', function () {
     ]);
 });
 
+it('gives the department head the academic load and the users screens they are allowed to use', function () {
+    $jefatura = menuDe(usuarioCon('jefe_departamento'))['Jefatura'];
+
+    expect($jefatura)->toContain('carga-academica', 'usuarios')
+        ->and(collect(app(Menu::class)->para(usuarioCon('jefe_departamento'))['grupos'])->firstWhere('titulo', 'Jefatura')['opciones'])
+        ->each(fn ($opcion) => $opcion->url->not->toBeNull());
+});
+
 it('joins the groups of a coordinator who also teaches', function () {
     $menu = menuDe(usuarioCon('coordinador', 'docente'));
 

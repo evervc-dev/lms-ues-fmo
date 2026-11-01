@@ -57,7 +57,7 @@ El informe los marca como «falta», y es correcto, pero no se perdieron: están
 | Egresados e histórico de la oferta (E-04, E-07) | [[RF10]], sin empezar |
 | Fórmula oficial de proyección (E-08) | [[RF10]]; el sistema ya avisa que la fórmula es provisional |
 | Cancelaciones por sección y revertirlas (X-01, X-06) | [[RF32]], en desarrollo |
-| Manuales incompletos con notas de desarrollo (A-03, A-05) | [[RNF13]]; la Ayuda se completa con capturas al final |
+| Manuales incompletos con notas de desarrollo (A-03, A-05) | ✅ 01/11: los 8 manuales redactados para el usuario final, sin notas internas; faltan las capturas |
 | Duración de 20 semanas del ciclo (P-06) | Pendiente de decidir: el reglamento la fija, pero no está en ningún RF |
 | Reabrir un período cerrado (P-10) | Pendiente de decidir: hoy el cierre es irreversible por diseño ([[RF34]]) |
 

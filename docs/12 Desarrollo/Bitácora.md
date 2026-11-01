@@ -20,6 +20,16 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-11-01 · RNF13 · Manuales para el usuario final
+- **Autor:** IA (Claude Code), a pedido del usuario
+- **OpenProject:** sin OP# · **PR:** → test · **Rama:** `docs-manuales-v1`
+- **Hecho:** los 6 manuales de rol, la Guía de bienvenida y Despliegue pasan de `esqueleto` a `revisado`. Se quitó la nota interna que la Ayuda mostraba al usuario (A-03, A-05); cada manual usa los nombres reales del menú y de los botones (sacados de las vistas), explica el alcance del rol y cierra con «Problemas frecuentes» con los mensajes exactos que ve el usuario. Se corrigió lo desactualizado: el Coordinador ya no importa estudiantes ([[ADR-047 Carreras visibles y carga masiva sin el Coordinador]]), la conexión con Google Calendar, las prórrogas, la revisión de notas y la justificación de faltas. La Guía usaba un correo real como ejemplo: ahora es ficticio.
+- **Defecto encontrado y corregido:** el Jefe tenía los permisos de **Carga académica** (asignar docentes, cupo) y **Usuarios** (dar roles), pero esas pantallas no estaban en su menú; se agregaron a «Jefatura» con una prueba en `MenuTest`.
+- **Decisiones:** Despliegue documenta lo que existe hoy (imagen Docker, `entrypoint.sh`) y marca lo que depende del hosting (ADR-020). Deja dicho que `spatie/laravel-backup` está decidido pero **no instalado**, con un volcado manual como respaldo provisional.
+- **Pendiente:** las capturas de cada sección (`capturas: pendientes`); instalar el respaldo automático.
+
+---
+
 ### 2026-11-01 · RF06 · Calendario de evaluaciones con Google Calendar
 - **Autor:** IA (Claude Code), a pedido del usuario
 - **OpenProject:** OP#393 · **PR:** → test (sobre el de RF21) · **Rama:** `academica-rf06-calendario`
