@@ -2,7 +2,7 @@
 <div class="flex flex-col gap-5">
     @include('modules.identidad.partials.perfil-encabezado')
 
-    <p class="text-sm text-texto-suave">{{ __('Al programar una clase virtual, el LMS crea el evento en su calendario con enlace de Meet e invita a los estudiantes matriculados.') }}</p>
+    <p class="text-sm text-texto-suave">{{ __('El LMS crea en su calendario los eventos de sus clases virtuales, con enlace de Meet, o del calendario de evaluaciones del período, e invita a los involucrados.') }}</p>
 
     @error('google')
         <x-ui.alert tipo="error">{{ $message }}</x-ui.alert>
@@ -27,7 +27,7 @@
             </div>
             <p class="mt-4 text-sm text-texto-suave">
                 {{ $conectado
-                    ? __('Sus clases virtuales nuevas crearán el evento en su calendario. Si escribe su propio enlace de Meet, se conserva.')
+                    ? __('Los eventos nuevos se crearán en su calendario. En una clase virtual, si escribe su propio enlace de Meet, se conserva.')
                     : __('Google le pedirá permiso para crear y editar eventos de su calendario. Sin conexión, sus clases virtuales se programan igual, sin evento.') }}
             </p>
         </x-ui.card>

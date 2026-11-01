@@ -44,7 +44,7 @@ class CancelarEventoDeClase implements ShouldQueue
             ->orderByDesc('is_responsible')->orderBy('id')->pluck('teacher_id');
 
         foreach (User::query()->whereIn('id', $docentes)->get()->sortBy(fn (User $u) => $docentes->search($u->id)) as $docente) {
-            if ($calendario->cancelarClase($docente, (string) $clase->google_event_id) === true) {
+            if ($calendario->borrarEvento($docente, (string) $clase->google_event_id) === true) {
                 DbContext::system(fn () => DB::table('video_sessions')->where('id', $clase->id)->update(['google_event_id' => null, 'updated_at' => now()]),
                     'video_session.calendar_cancelled');
 

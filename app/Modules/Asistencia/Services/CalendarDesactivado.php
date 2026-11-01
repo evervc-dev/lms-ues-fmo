@@ -16,7 +16,12 @@ class CalendarDesactivado implements CalendarGateway
         return null;
     }
 
-    public function cancelarClase(User $docente, string $eventoId): ?bool
+    public function sincronizarEvento(User $organizador, ?string $eventoId, string $titulo, Carbon $inicio, ?Carbon $fin, array $invitados): ?string
+    {
+        return null;
+    }
+
+    public function borrarEvento(User $docente, string $eventoId): ?bool
     {
         return null;
     }

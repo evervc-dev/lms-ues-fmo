@@ -87,7 +87,7 @@ class Perfil extends Component
             ['clave' => 'dispositivo', 'ruta' => 'perfil.dispositivo', 'etiqueta' => __('Dispositivo de asistencia'), 'visible' => $usuario->checkPermissionTo('dispositivo.registrar')],
             ['clave' => 'notificaciones', 'ruta' => 'perfil.notificaciones', 'etiqueta' => __('Notificaciones'), 'visible' => $usuario->checkPermissionTo('notificaciones.preferencias')],
             ['clave' => 'sesiones', 'ruta' => 'perfil.sesiones', 'etiqueta' => __('Sesiones'), 'visible' => $usuario->checkPermissionTo('perfil.sesiones.cerrar')],
-            ['clave' => 'google-calendar', 'ruta' => 'perfil.google-calendar', 'etiqueta' => __('Google Calendar'), 'visible' => $usuario->checkPermissionTo('videoconferencias.gestionar')],
+            ['clave' => 'google-calendar', 'ruta' => 'perfil.google-calendar', 'etiqueta' => __('Google Calendar'), 'visible' => $usuario->hasAnyPermission(['videoconferencias.gestionar', 'periodos.gestionar'])],
         ])->filter(fn ($p) => $p['visible'])
             ->map(fn ($p) => ['etiqueta' => $p['etiqueta'], 'url' => route($p['ruta']), 'activa' => $p['clave'] === $activa])->values()->all();
     }
