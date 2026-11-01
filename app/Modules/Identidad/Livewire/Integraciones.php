@@ -9,33 +9,13 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 /**
- * Integraciones (RNF09, maqueta 51).
+ * Integraciones (RNF09, maqueta 51): la configuración de Google Workspace y del correo que está en uso, de solo
+ * lectura; se cambia en el `.env` del servidor.
  */
 #[Layout('layouts::app')]
 class Integraciones extends Component
 {
     use PaginaLivewire;
-
-    /** @var array<string, array<string, string>> */
-    public array $datos = [];
-
-    public function mount(IntegracionService $integraciones): void
-    {
-        foreach ($integraciones->listar(auth()->user()) as $clave => $i) {
-            $this->datos[$clave] = collect($i['campos'])->map(fn ($c) => $c['valor'])->all();
-        }
-    }
-
-    public function guardar(string $clave, IntegracionService $integraciones): void
-    {
-        $integraciones->guardar(auth()->user(), $clave, $this->datos[$clave] ?? []);
-        foreach (IntegracionService::DEFINICION[$clave][1] as $campo => [, $secreto]) {
-            if ($secreto) {
-                $this->datos[$clave][$campo] = '';
-            }
-        }
-        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Configuración guardada (cifrada).'));
-    }
 
     public function render(IntegracionService $integraciones): View
     {
