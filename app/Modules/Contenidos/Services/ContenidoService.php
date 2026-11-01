@@ -3,6 +3,7 @@
 namespace App\Modules\Contenidos\Services;
 
 use App\Models\User;
+use App\Modules\Contenidos\Jobs\RegistrarAccesoRecurso;
 use App\Modules\Evaluaciones\Services\ReutilizacionService;
 use App\Support\Alcance;
 use App\Support\DbContext;
@@ -43,6 +44,12 @@ class ContenidoService
 
     /** Modos de un PDF: incrustado en la plataforma o solo descarga (RF11). */
     public const MODOS_PDF = ['viewer' => 'Ver en la plataforma', 'download' => 'Solo descargar'];
+
+    /** Cada cuántos segundos la página del recurso envía el tiempo visible (RF13; decidido por el usuario el 01/11/2026). */
+    public const LATIDO_SEGUNDOS = 30;
+
+    /** Máximo de segundos que se aceptan por envío: el latido más un margen por la demora de la red. */
+    public const TOPE_LATIDO = 35;
 
     public function __construct(private Alcance $alcance, private ReutilizacionService $reutilizacion) {}
 
@@ -263,30 +270,69 @@ class ContenidoService
     }
 
     /**
-     * Recurso con sus archivos. Al estudiante le registra la apertura (RF13) y, si es automático, lo completa (RF18).
+     * Recurso con sus archivos, sin registrar nada: la apertura se registra una sola vez al entrar a la página
+     * (registrarApertura), no en cada petición.
      *
-     * @return array{recurso: object, archivos: Collection<int, object>, completado: bool}
+     * @return array{recurso: \stdClass, archivos: Collection<int, \stdClass>, completado: bool}
      */
-    public function abrir(User $usuario, int $seccionId, string $ulid): array
+    public function recurso(User $usuario, int $seccionId, string $ulid): array
     {
         $this->exigirEnSeccion($usuario, 'contenidos.ver', $seccionId);
         $recurso = DB::table('resources')->join('units', 'units.id', '=', 'resources.unit_id')
             ->where('units.section_id', $seccionId)->where('resources.ulid', $ulid)->whereNull('resources.deleted_at')
             ->first(['resources.*', 'units.title as unidad']) ?? abort(404);
-
         $matricula = $this->matricula($usuario, $seccionId);
-        if ($matricula) {
-            DB::table('resource_access_logs')->insert(['resource_id' => $recurso->id, 'enrollment_id' => $matricula, 'event_type' => 'open', 'occurred_at' => now()]);
-            if ($recurso->completion_mode === 'automatic') {
-                $this->completar($matricula, (int) $recurso->id, 'rule');
-            }
-        }
 
         return [
             'recurso' => $recurso,
             'archivos' => DB::table('resource_files')->where('resource_id', $recurso->id)->orderBy('path')->get(['id', 'path', 'name', 'bytes']),
             'completado' => $matricula && DB::table('resource_progress')->where('enrollment_id', $matricula)->where('resource_id', $recurso->id)->exists(),
         ];
+    }
+
+    /**
+     * Registra en cola la apertura del recurso por un estudiante matriculado (RF13) y, si el recurso se completa al
+     * abrirlo, lo completa (RF18). A quien no está matriculado (el docente, por ejemplo) no se le registra nada.
+     */
+    public function registrarApertura(User $usuario, int $seccionId, \stdClass $recurso): void
+    {
+        $matricula = $this->matricula($usuario, $seccionId);
+        if ($matricula === null) {
+            return;
+        }
+        RegistrarAccesoRecurso::dispatch((int) $recurso->id, $matricula, 'open', now()->format('Y-m-d H:i:s.uP'));
+        if ($recurso->completion_mode === 'automatic') {
+            $this->completar($matricula, (int) $recurso->id, 'rule');
+        }
+    }
+
+    /**
+     * Registra en cola la descarga de un archivo o de una carpeta en .zip (RF13).
+     */
+    public function registrarDescarga(User $usuario, int $seccionId, int $recursoId): void
+    {
+        $matricula = $this->matricula($usuario, $seccionId);
+        if ($matricula !== null) {
+            RegistrarAccesoRecurso::dispatch($recursoId, $matricula, 'download', now()->format('Y-m-d H:i:s.uP'));
+        }
+    }
+
+    /**
+     * Suma el tiempo que el estudiante tuvo el recurso a la vista (RF13, CP-RF13-02). La página lo envía cada
+     * LATIDO_SEGUNDOS y al ocultar la pestaña; el servidor acepta como mucho TOPE_LATIDO por envío.
+     *
+     * @throws ValidationException
+     */
+    public function registrarTiempo(User $usuario, int $seccionId, string $ulid, int $segundos): void
+    {
+        if ($segundos < 1) {
+            throw ValidationException::withMessages(['segundos' => __('El tiempo debe ser de al menos un segundo.')]);
+        }
+        $recurso = $this->recurso($usuario, $seccionId, $ulid)['recurso'];
+        $matricula = $this->matricula($usuario, $seccionId);
+        if ($matricula !== null) {
+            RegistrarAccesoRecurso::dispatch((int) $recurso->id, $matricula, 'time', now()->format('Y-m-d H:i:s.uP'), min($segundos, self::TOPE_LATIDO));
+        }
     }
 
     /**
