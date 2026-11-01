@@ -119,10 +119,13 @@ Las tres pruebas del examen están **en inglés y sin su ID `CP-RFxx`**, contra 
 ### 4.4 Sin etiqueta semver ni notas de versión
 `git tag` está vacío y el repositorio no tiene CHANGELOG.
 
-### 4.5 El comando de verificación se cuelga (defecto nuevo, 31/10)
-`phpunit.xml:14-16` declara **`Browser` como testsuite por defecto**, así que `composer test` (`pest --parallel`) y `php artisan test` arrastran las pruebas de Playwright y **se quedan colgados sin decir por qué**: una corrida de `php artisan test` estuvo 29 minutos sin escribir una línea y hubo que matarla; un `composer test` en paralelo murió por *timeout* en `tests/Browser/ResolverExamenTest.php`. Es grave porque es el comando que [[Directrices de IA]] y la [[Definition of Done]] mandan correr antes de cada PR.
+### 4.5 ✅ El comando de verificación se colgaba (corregido el 31/10)
+`phpunit.xml` incluía la suite `Browser` en cualquier corrida sin filtro, así que `composer test`, `composer check` y `php artisan test` arrastraban las pruebas de Playwright y **se quedaban colgados sin decir por qué**: una corrida de `php artisan test` estuvo 29 minutos sin escribir una línea.
 
-**Mientras no se arregle:** verifique con `vendor/bin/pest --parallel --testsuite=Unit,Feature,Arch` (57 s) y deje `vendor/bin/pest tests/Browser` como paso aparte, que es justo como lo describe la [[Estrategia de pruebas]]. **Arreglo propuesto:** sacar `Browser` del `<testsuites>` por defecto o apuntar `composer test` a los tres suites. Falta registrarlo como Bug en [[OpenProject]].
+**Corregido:** `phpunit.xml` declara `defaultTestSuite="Unit,Feature,Arch"`. Sin argumentos se seleccionan 0 pruebas de navegador. `composer test` termina en **33 s** (1014 pasan, 33 saltadas). Las de navegador se corren aparte con `vendor/bin/pest tests/Browser`, `--testsuite=Browser` o `composer test:browser`, como ya decía la [[Estrategia de pruebas]].
+
+> [!warning] Sigue abierto otro defecto
+> `tests/Browser/ResolverExamenTest.php` **se cuelga solo**, sin salida, aunque se corra aparte (150 s sin escribir nada el 31/10); `AsistenciaQrTest.php` pasa en 9 s. Es el flujo crítico 4 de la sección 4.3.
 
 ## 5. Bloqueos que no se resuelven programando
 
@@ -153,7 +156,7 @@ Las tres pruebas del examen están **en inglés y sin su ID `CP-RFxx`**, contra 
 3. Cambiar el estado de **[[RF05]] y [[RF26]]** y corregir los cuatro RF que mienten. Con la sección 2 cerrada, **[[RF04]], [[RF07]], [[RF08]] y [[RF25]] ya no tienen casos pendientes**: su `implementado` por fin es cierto.
 4. Escribir **RF36, CP-RF36 y ADR-056**.
 5. Convocar la **votación de las ADR pendientes**, que con ADR-062, ADR-063 y ADR-064 ya son **23**. No se puede hacer en código ni dejar para el 24/11.
-6. Registrar en [[OpenProject]] el defecto de `phpunit.xml` (sección 4.5).
+6. ~~El defecto de `phpunit.xml` (sección 4.5)~~ → **corregido el 31/10**. Queda el cuelgue de `ResolverExamenTest`.
 
 ### H2 · 3–11/11
 [[RF13]], [[RF14]], CP-RF15-05, CP-RF19-02 y CP-RF32-02. **Arrancar `CalendarGateway` con un *fake* ya**, no en H3. Reproducir y cerrar **H-01**.
