@@ -26,10 +26,10 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/clases-canceladas', ClasesCanceladas::class)->middleware('permission:clases.cancelar')->name('clases-canceladas');
     Route::livewire('/areas-asistencia', AreasAsistencia::class)->middleware('permission:areas-asistencia.gestionar')->name('areas-asistencia');
 
-    // RF21 (ADR-018): conexión del docente con Google Calendar, solo con su cuenta @ues.edu.sv. El `state` va en la
+    // RF21 y RF06 (ADR-018): conexión del docente o del Administrador con Google Calendar, solo con su cuenta @ues.edu.sv. El `state` va en la
     // sesión contra CSRF; la validación del dominio y del correo está en CalendarConexionService.
-    Route::livewire('/perfil/google-calendar', GoogleCalendar::class)->middleware('permission:videoconferencias.gestionar')->name('perfil.google-calendar');
-    Route::middleware('permission:videoconferencias.gestionar')->group(function (): void {
+    Route::livewire('/perfil/google-calendar', GoogleCalendar::class)->middleware('permission:'.CalendarConexionService::PERMISOS)->name('perfil.google-calendar');
+    Route::middleware('permission:'.CalendarConexionService::PERMISOS)->group(function (): void {
         Route::get('/perfil/google-calendar/conectar', function (Request $request, CalendarConexionService $conexion) {
             if (! $conexion->habilitada()) {
                 return redirect()->route('perfil.google-calendar');

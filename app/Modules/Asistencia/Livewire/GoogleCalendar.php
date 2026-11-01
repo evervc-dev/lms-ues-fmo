@@ -10,8 +10,9 @@ use Livewire\Attributes\Layout;
 use Livewire\Component;
 
 /**
- * Mi perfil · Google Calendar (RF21, ADR-018, maqueta 52): el docente conecta su cuenta @ues.edu.sv para que sus
- * clases virtuales creen el evento con enlace de Meet, o la desconecta.
+ * Mi perfil · Google Calendar (RF21, RF06, ADR-018, maqueta 52): el docente conecta su cuenta @ues.edu.sv para que sus
+ * clases virtuales creen el evento con enlace de Meet, y el Administrador para sincronizar el calendario de
+ * evaluaciones del período; o la desconectan.
  */
 #[Layout('layouts::app')]
 class GoogleCalendar extends Component

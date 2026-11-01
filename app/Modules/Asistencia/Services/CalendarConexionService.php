@@ -21,6 +21,9 @@ class CalendarConexionService
 {
     public const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 
+    /** Conectan su calendario el docente (clases virtuales, RF21) y el Administrador (calendario de evaluaciones, RF06). */
+    public const PERMISOS = 'videoconferencias.gestionar|periodos.gestionar';
+
     private const AUTORIZACION = 'https://accounts.google.com/o/oauth2/v2/auth';
 
     private const TOKEN = 'https://oauth2.googleapis.com/token';
@@ -170,7 +173,8 @@ class CalendarConexionService
      */
     private function exigir(User $docente): void
     {
-        if (! $docente->checkPermissionTo('videoconferencias.gestionar') || ! $this->delDominio($docente->institutional_email)) {
+        $permitido = collect(explode('|', self::PERMISOS))->contains(fn (string $permiso) => $docente->checkPermissionTo($permiso));
+        if (! $permitido || ! $this->delDominio($docente->institutional_email)) {
             throw new AuthorizationException(__('No tiene permiso para conectar Google Calendar.'));
         }
     }
