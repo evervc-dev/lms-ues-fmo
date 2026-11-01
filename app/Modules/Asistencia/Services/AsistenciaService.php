@@ -135,6 +135,13 @@ class AsistenciaService
             throw ValidationException::withMessages(['minutos' => __('Ya hay una sesión de asistencia abierta en esta sección.')]);
         }
         $hoy = now()->toDateString();
+        // RF32: un cambio de modalidad aprobado para hoy fija el método. Virtual se registra con el reporte de Meet
+        // (RF21, ADR-003), no con QR; presencial abre el QR con el área, aunque el docente eligiera otra cosa.
+        $aprobada = $this->modalidadAprobada($seccionId, $hoy);
+        if ($aprobada === 'virtual') {
+            throw ValidationException::withMessages(['modalidad' => __('Hoy la clase es virtual por un cambio de modalidad aprobado: la asistencia se registra con el reporte de Meet, no con QR.')]);
+        }
+        $modalidad = $aprobada ?? $modalidad;
         // Acotada al CHECK de la tabla (5 a 30 s, ADR-028), que en SQLite no existe.
         $rotacion = min(30, max(5, (int) (json_decode((string) DB::table('system_settings')->where('key', 'qr_rotation_seconds_default')->value('value'), true) ?? 10)));
 
@@ -330,6 +337,24 @@ class AsistenciaService
         if ($aceptar) {
             EvaluarAlertasAsistencia::dispatch($seccionId);
         }
+    }
+
+    /**
+     * Modalidad que fija para la sección un cambio de modalidad aprobado en esa fecha (RF32), o null si no hay. Vale el
+     * de la sección, el de una carrera de su asignatura o el de toda la facultad; si hay varios, manda el más cercano.
+     */
+    public function modalidadAprobada(int $seccionId, string $fecha): ?string
+    {
+        $carreras = DB::table('sections')->join('career_subjects as cs', 'cs.subject_id', '=', 'sections.subject_id')
+            ->join('study_plans as sp', 'sp.id', '=', 'cs.study_plan_id')->where('sections.id', $seccionId)->pluck('sp.career_id');
+
+        $modalidad = DB::table('class_cancellations')->where('status', 'approved')->where('kind', 'modality_change')->whereDate('date', $fecha)
+            ->where(fn ($q) => $q->where('scope', 'faculty')
+                ->orWhere(fn ($s) => $s->where('scope', 'section')->where('section_id', $seccionId))
+                ->orWhere(fn ($c) => $c->where('scope', 'career')->whereIn('career_id', $carreras)))
+            ->orderByRaw("case scope when 'section' then 0 when 'career' then 1 else 2 end")->value('new_modality');
+
+        return $modalidad === null ? null : (string) $modalidad;
     }
 
     /**

@@ -34,8 +34,10 @@ class PanelService
         return [
             'pendientes' => DB::table('assessments as a')->join('sections', 'sections.id', '=', 'a.section_id')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
                 ->whereIn('a.section_id', $secciones)->where('a.closes_at', '>=', now())->where('a.opens_at', '<=', now()->addDays(14))
-                ->whereNotExists(fn ($q) => $q->from('submissions as s')->join('enrollments as e', 'e.id', '=', 's.enrollment_id')->whereColumn('s.assessment_id', 'a.id')
-                    ->where('e.student_id', $u->id)->where('s.status', 'submitted'))
+                // Propia o de su equipo: una entrega grupal cuenta para todos (RF15).
+                ->whereNotExists(fn ($q) => $q->from('submissions as s')->whereColumn('s.assessment_id', 'a.id')->where('s.status', 'submitted')
+                    ->where(fn ($w) => $w->whereIn('s.enrollment_id', DB::table('enrollments')->where('student_id', $u->id)->select('id'))
+                        ->orWhereIn('s.team_id', DB::table('team_members')->whereIn('enrollment_id', DB::table('enrollments')->where('student_id', $u->id)->select('id'))->select('team_id'))))
                 ->whereNotExists(fn ($q) => $q->from('quiz_attempts as q')->join('enrollments as e', 'e.id', '=', 'q.enrollment_id')->whereColumn('q.assessment_id', 'a.id')
                     ->where('e.student_id', $u->id)->where('q.status', '!=', 'in_progress'))
                 ->orderBy('a.closes_at')->limit(6)->get(['a.ulid', 'a.title', 'a.assessment_type', 'a.closes_at', 'sections.ulid as seccion', 'subjects.code']),

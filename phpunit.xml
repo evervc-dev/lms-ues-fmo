@@ -3,7 +3,10 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          colors="true"
+         defaultTestSuite="Unit,Feature,Arch"
 >
+    <!-- Browser queda fuera de la corrida por defecto: arrastraba Playwright a composer test y a php artisan test,
+         que se colgaban sin salida. Se corre aparte con vendor/bin/pest tests/Browser o composer test:browser. -->
     <testsuites>
         <testsuite name="Unit">
             <directory>tests/Unit</directory>

@@ -19,7 +19,7 @@ Revisión del repositorio contra el vault al **31/10/2026**, rama `test`. Entreg
 Este documento lista **solo lo que falta**. El avance de las tareas vive en [[OpenProject]]; las decisiones, en la [[Bitácora]]; los planes de Contenidos y Calificaciones, en [[Planes de implementación pendientes]].
 
 > [!important] El cuello de botella no es el código
-> Las funciones que faltan son **17 casos de prueba repartidos en 11 RF**, no módulos enteros (eran 25 en 16 RF al empezar el 31/10). Lo que pone en riesgo el 25/11 son los **cuatro requisitos de release** de la [[Definition of Done]] —cobertura, k6, flujos en navegador y notas de versión— y dos bloqueos que no se resuelven programando: el **hosting de producción** y las **23 ADR sin ratificar**.
+> Las funciones que faltan son **13 casos de prueba repartidos en 7 RF**, no módulos enteros (eran 25 en 16 RF al empezar el 31/10; el mismo día se cerraron RF15-05, RF19-02, RF32-02 y RF21-01 contra el falso). Lo que pone en riesgo el 25/11 son los **cuatro requisitos de release** de la [[Definition of Done]] —cobertura, k6, flujos en navegador y notas de versión— y dos bloqueos que no se resuelven programando: el **hosting de producción** y las **23 ADR sin ratificar**.
 
 ## 1. Lo verificado en el repositorio
 
@@ -79,21 +79,21 @@ Verificación del 31/10, tras este PR: SQLite **1012 pasan**, 33 saltadas; **Pos
 
 ## 3. Falta la función, no solo la prueba
 
-Diecisiete casos. Ordenados por lo que de verdad cuestan.
+Trece casos pendientes (las filas tachadas se cerraron el 31/10). Ordenados por lo que de verdad cuestan.
 
 | RF | Casos | Qué falta | Tamaño | Hito |
 |---|---|---|---|---|
-| [[RF21]] Meet y videoconferencias | 01 | **No existe ningún `CalendarGateway` en `app/`.** La mitigación del plan (gateway con un *fake*) nunca se hizo. `perfil.google-calendar` sigue en construcción | **Grande** | H3 |
+| [[RF21]] Meet y videoconferencias | 01 ✅ | **`CalendarGateway` hecho el 31/10** con `CalendarFalso` y el job `CrearEventoDeClase` en la cola `google`: CP-RF21-01 automatizado contra el falso. **Falta la implementación de Google**: OAuth incremental del docente (`calendar.events`) y refresh token cifrado ([[ADR-018 Calendar con OAuth del docente]]); hoy está registrado `CalendarDesactivado`. `perfil.google-calendar` sigue en construcción | **Grande** | H3 |
 | [[RF06]] Períodos | 04 | Sincronizar el calendario de evaluaciones con Google Calendar. Mismo bloqueo que RF21 | Grande | H3 |
 | [[RF33]] KPIs docentes | 02, 03, 04 | Puntualidad (minutos entre el inicio programado y la apertura), tiempo de revisión y exportación. `DesempenoService` solo tiene `indicadores()` | Mediano | H3 |
 | [[RF13]] Acceso a recursos | 01, 02, 03 | `ContenidoService::analitica():441` **lee** `duration_seconds`, pero **nada lo escribe**: falta el latido con `visibilitychange` y separar «abrir» de «registrar» (Plan 8 de [[Planes de implementación pendientes]]) | Mediano | H2 |
 | [[RF10]] Oferta académica | 01, 02 | Egresados, períodos históricos y la fórmula oficial de proyección: hoy la pantalla avisa que es provisional | Mediano | H3 |
 | [[RF14]] Reutilización | 01, 02 | `importar()` comparte el mismo `file_path` (defecto real) y las fechas no quedan vacías: choca con `assessments.opens_at NOT NULL` (Plan 9) | Mediano | H2 |
-| [[RF15]] Tareas | 05 | La entrega grupal cuenta para todo el equipo | Mediano | H2 |
+| ~~[[RF15]] Tareas~~ | ~~05~~ | ✅ **Hecho el 31/10**: el docente arma los equipos, la entrega de uno cuenta para todos y la nota se copia con ajuste individual (`EquipoService`). RF15 → `implementado` | — | H2 |
 | [[RF18]] Progreso por unidad | 02 | `completion_rule`: su formato sigue sin ADR (Plan 5). El permiso `progreso.ver` está sembrado y sin uso | Mediano | H3 |
-| [[RF19]] Asistencia presencial | 02 | Importar Excel o CSV validando que el estudiante pertenezca al grupo (el lector ya existe, [[ADR-048 Lector propio de hojas para el reporte de Meet]]) | Chico | H2 |
+| ~~[[RF19]] Asistencia presencial~~ | ~~02~~ | ✅ **Hecho el 31/10**: importación por sesión (carné y estado) con vista previa; se rechazan las filas de quien no está en el grupo (`ImportacionAsistenciaService`). RF19 → `implementado` | — | H2 |
 | [[RF24]] Paneles | 02 | Medir que el panel carga en menos de 3 s ([[RNF03]]). Depende de k6 | Chico | H3 |
-| [[RF32]] Clases canceladas | 02 | El cambio de modalidad elige el método de asistencia: QR ([[RF20]]) o reporte de Meet ([[RF21]]) | Chico | H2 |
+| ~~[[RF32]] Clases canceladas~~ | ~~02~~ | ✅ **Hecho el 31/10**: con un cambio a virtual aprobado no se abre QR (va por el reporte de Meet); con uno a presencial, la sesión se abre presencial. RF32 → `implementado` | — | H2 |
 
 ## 4. Requisitos de release que no están listos
 
@@ -119,10 +119,13 @@ Las tres pruebas del examen están **en inglés y sin su ID `CP-RFxx`**, contra 
 ### 4.4 Sin etiqueta semver ni notas de versión
 `git tag` está vacío y el repositorio no tiene CHANGELOG.
 
-### 4.5 El comando de verificación se cuelga (defecto nuevo, 31/10)
-`phpunit.xml:14-16` declara **`Browser` como testsuite por defecto**, así que `composer test` (`pest --parallel`) y `php artisan test` arrastran las pruebas de Playwright y **se quedan colgados sin decir por qué**: una corrida de `php artisan test` estuvo 29 minutos sin escribir una línea y hubo que matarla; un `composer test` en paralelo murió por *timeout* en `tests/Browser/ResolverExamenTest.php`. Es grave porque es el comando que [[Directrices de IA]] y la [[Definition of Done]] mandan correr antes de cada PR.
+### 4.5 ✅ El comando de verificación se colgaba (corregido el 31/10)
+`phpunit.xml` incluía la suite `Browser` en cualquier corrida sin filtro, así que `composer test`, `composer check` y `php artisan test` arrastraban las pruebas de Playwright y **se quedaban colgados sin decir por qué**: una corrida de `php artisan test` estuvo 29 minutos sin escribir una línea.
 
-**Mientras no se arregle:** verifique con `vendor/bin/pest --parallel --testsuite=Unit,Feature,Arch` (57 s) y deje `vendor/bin/pest tests/Browser` como paso aparte, que es justo como lo describe la [[Estrategia de pruebas]]. **Arreglo propuesto:** sacar `Browser` del `<testsuites>` por defecto o apuntar `composer test` a los tres suites. Falta registrarlo como Bug en [[OpenProject]].
+**Corregido:** `phpunit.xml` declara `defaultTestSuite="Unit,Feature,Arch"`. Sin argumentos se seleccionan 0 pruebas de navegador. `composer test` termina en **33 s** (1014 pasan, 33 saltadas). Las de navegador se corren aparte con `vendor/bin/pest tests/Browser`, `--testsuite=Browser` o `composer test:browser`, como ya decía la [[Estrategia de pruebas]].
+
+> [!warning] Sigue abierto otro defecto
+> `tests/Browser/ResolverExamenTest.php` **se cuelga solo**, sin salida, aunque se corra aparte (150 s sin escribir nada el 31/10); `AsistenciaQrTest.php` pasa en 9 s. Es el flujo crítico 4 de la sección 4.3.
 
 ## 5. Bloqueos que no se resuelven programando
 
@@ -133,12 +136,12 @@ Las tres pruebas del examen están **en inglés y sin su ID `CP-RFxx`**, contra 
 | 3 | **Los 14 RNF están en `borrador`** | Ninguno aceptado ni verificado |
 | 4 | **Manuales en `esqueleto`** | Los 6 de rol, la [[Guía de bienvenida]] y [[Despliegue]]. La QA ya lo reportó (A-03, A-05): la Ayuda **expone notas internas de desarrollo** al usuario final ([[RNF13]]) |
 | 5 | **H-01 sin reproducir** | Único hallazgo de gravedad **Alta** abierto: recuadro negro al exportar «Estudiantes en riesgo» a PDF. Primer paso: confirmar qué versión sirve staging |
-| 6 | **33 pruebas se saltan fuera de PostgreSQL** | Triggers, RLS, CHECK y EXCLUDE. El 31/10 se hizo una pasada completa en **PostgreSQL 17 con 4 procesos: 1008 pasan, 5 saltadas** (solo las de RLS, que `rlsNoVerificable()` salta porque el rol `lms` es superusuario). Hay que repetirla antes de cada `main` ([[RNF14]]) |
+| 6 | **33 pruebas se saltan fuera de PostgreSQL** | Triggers, RLS, CHECK y EXCLUDE. El 31/10 se hizo una pasada completa en **PostgreSQL 17 con 4 procesos: 1008 pasan, 5 saltadas** (solo las de RLS, que `rlsNoVerificable()` salta porque el rol `lms` es superusuario). Hay que repetirla antes de cada `main` ([[RNF14]]). **El 31/10 se verificó la de RLS con un rol no superusuario (`lms_app`): pasa**; la receta está en la [[Estrategia de pruebas]] |
 | 7 | **Sin CI** | Toda la verificación es manual antes de cada PR ([[ADR-061 Verificación local sin GitHub Actions]]) |
 
 ## 6. Documentación por corregir (sin escribir código)
 
-- **[[RF05]] y [[RF26]] están `en-desarrollo` con 0 casos pendientes** → pasan a `implementado`. Lleva el conteo de 20 a **22 de 34 RF**. Y **[[RF09]] ya no tiene ningún caso pendiente**, con CP-RF09-08 cerrado: también le toca revisar su estado.
+- ~~**[[RF05]], [[RF26]] y [[RF09]] en `en-desarrollo` con 0 casos pendientes**~~ → **pasaron a `implementado` el 31/10**: hay **23 de 35 RF** implementados (el vault tiene RF01 a RF35; las cuentas anteriores decían 34). Cada caso no sustituido tiene su prueba y pasa: SQLite 52 y PostgreSQL 55. Las de RLS de [[RF05]] (CP-RF05-03) solo corren en PostgreSQL con un rol que no sea superusuario ni evite la RLS; se verificaron así con un rol `lms_app` (`NOSUPERUSER NOBYPASSRLS`). `CP-RF09.md` pasa de `pendiente` a `automatizado`.
 - ~~**[[RF04]], [[RF07]], [[RF08]] y [[RF25]] están `implementado` pero con casos `pendiente`**~~ — **resuelto el 31/10** (sección 2): los cuatro quedaron sin casos pendientes, así que su `implementado` ya es cierto.
 - **RF36 y ADR-056 no existen como documento.** El código y la prueba sí: `PerfilContextualService`, `tests/Feature/Identidad/PerfilContextualTest.php` y la rama `identidad-rf36-perfiles`; la [[Matriz RBAC]] los cita en `perfiles.ver`. **Hoy es la única funcionalidad del sistema sin especificación.** Faltan `RF36.md`, `CP-RF36.md` y `ADR-056 Visibilidad contextual de perfiles`.
 - **90 casos en `automatizado`** esperan una corrida verificada (con PostgreSQL) para pasar a `pasa`. Es trabajo de H4, pero mientras tanto el avance se ve peor de lo que es.
@@ -150,10 +153,10 @@ Las tres pruebas del examen están **en inglés y sin su ID `CP-RFxx`**, contra 
 ### Esta semana, antes de que arranque H2 el 3/11
 1. ~~Las pruebas de la sección 2~~ → **hecho el 31/10**: cierra los casos sueltos de [[RF04]], [[RF07]], [[RF08]] y [[RF25]].
 2. **Instalar pcov** y correr `composer check` completo. Sigue siendo lo primero.
-3. Cambiar el estado de **[[RF05]] y [[RF26]]** y corregir los cuatro RF que mienten. Con la sección 2 cerrada, **[[RF04]], [[RF07]], [[RF08]] y [[RF25]] ya no tienen casos pendientes**: su `implementado` por fin es cierto.
+3. ~~Cambiar el estado de [[RF05]] y [[RF26]]~~ → **hecho el 31/10**, junto con [[RF09]]. Con la sección 2 cerrada, [[RF04]], [[RF07]], [[RF08]] y [[RF25]] ya no tienen casos pendientes: su `implementado` es cierto.
 4. Escribir **RF36, CP-RF36 y ADR-056**.
 5. Convocar la **votación de las ADR pendientes**, que con ADR-062, ADR-063 y ADR-064 ya son **23**. No se puede hacer en código ni dejar para el 24/11.
-6. Registrar en [[OpenProject]] el defecto de `phpunit.xml` (sección 4.5).
+6. ~~El defecto de `phpunit.xml` (sección 4.5)~~ → **corregido el 31/10**. Queda el cuelgue de `ResolverExamenTest`.
 
 ### H2 · 3–11/11
 [[RF13]], [[RF14]], CP-RF15-05, CP-RF19-02 y CP-RF32-02. **Arrancar `CalendarGateway` con un *fake* ya**, no en H3. Reproducir y cerrar **H-01**.

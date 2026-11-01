@@ -20,8 +20,16 @@
         </x-ui.card>
 
         @if ($esEstudiante)
-            <x-ui.card :titulo="__('Mi entrega')">
+            <x-ui.card :titulo="$tarea->is_group ? __('Entrega de mi equipo') : __('Mi entrega')">
                 <div class="flex flex-col gap-4 text-sm">
+                    {{-- RF15: en una tarea grupal, la entrega de cualquier integrante cuenta para todo el equipo. --}}
+                    @if ($tarea->is_group)
+                        @if ($equipo)
+                            <p><span class="font-medium">{{ __('Equipo :e', ['e' => $equipo->name]) }}:</span> {{ $equipo->integrantes->map(fn ($i) => $i->first_name.' '.$i->last_name)->join(', ') }}. {{ __('Lo que entregue cualquiera de ustedes cuenta para todo el equipo.') }}</p>
+                        @else
+                            <x-ui.alert tipo="info">{{ __('Es una tarea grupal y todavía no tiene equipo. Su docente arma los equipos; cuando le asigne uno, podrá entregar.') }}</x-ui.alert>
+                        @endif
+                    @endif
                     @if ($entrega)
                         <x-ui.alert :tipo="$entrega->is_late ? 'aviso' : 'exito'" :titulo="$entrega->is_late ? __('Entregada tarde') : __('Entregada')">
                             {{ $fecha($entrega->submitted_at) }} · {{ $archivos->pluck('original_name')->join(', ') }}

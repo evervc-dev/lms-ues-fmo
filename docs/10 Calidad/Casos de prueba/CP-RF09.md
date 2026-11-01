@@ -5,7 +5,7 @@ nombre: Gestión de matrícula en grupos
 prioridad: Media-Alta
 nivel: feature
 casos: 14
-estado: pendiente
+estado: automatizado
 ---
 
 # CP-RF09 · Gestión de matrícula en grupos

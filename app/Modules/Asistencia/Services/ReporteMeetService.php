@@ -3,6 +3,7 @@
 namespace App\Modules\Asistencia\Services;
 
 use App\Models\User;
+use App\Modules\Asistencia\Jobs\CrearEventoDeClase;
 use App\Modules\Asistencia\Jobs\EvaluarAlertasAsistencia;
 use App\Support\Alcance;
 use App\Support\DbContext;
@@ -99,10 +100,14 @@ class ReporteMeetService
             throw ValidationException::withMessages(['meetUrl' => __('El enlace debe ser de Google Meet (https://meet.google.com/…).')]);
         }
 
-        return (int) DbContext::run(fn () => DB::table('video_sessions')->insertGetId([
+        $id = (int) DbContext::run(fn () => DB::table('video_sessions')->insertGetId([
             'section_id' => $seccionId, 'topic' => trim($tema), 'starts_at' => $comienzo, 'duration_minutes' => $duracion,
             'status' => $this->estadoPorHora($comienzo, $duracion), 'meet_url' => $meetUrl, 'created_at' => now(), 'updated_at' => now(),
         ]), 'video_session.scheduled');
+        // CP-RF21-01: el evento de Calendar con Meet e invitados se crea en la cola «google», sin frenar al docente.
+        CrearEventoDeClase::dispatch($id, $docente->id)->afterCommit();
+
+        return $id;
     }
 
     /**

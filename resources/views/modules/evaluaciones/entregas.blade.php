@@ -10,7 +10,15 @@
             <x-slot:cabecera><th>{{ __('Estudiante') }}</th><th>{{ __('Entregada') }}</th><th>{{ __('Archivo') }}</th><th class="text-right">{{ __('Nota') }}</th><th></th></x-slot:cabecera>
             @foreach ($entregas as $e)
                 <tr wire:key="entrega-{{ $e->id }}">
-                    <td class="font-medium">{{ $e->nombre }}</td>
+                    <td class="font-medium">{{ $e->nombre }}
+                        {{-- RF15: cada integrante del equipo con su nota; se puede ajustar la de uno solo. --}}
+                        @if ($e->team_id && ! $anonima)
+                            @foreach ($e->integrantes as $i)
+                                <p class="text-xs font-normal text-texto-suave">{{ $i->last_name }}, {{ $i->first_name }} · {{ $i->score !== null ? number_format((float) $i->score, 2) : '—' }}
+                                    @if ($e->score !== null)<button type="button" class="text-marca-600 underline" wire:click="abrirAjuste({{ $e->id }}, {{ $i->matricula }})">{{ __('Ajustar') }}</button>@endif</p>
+                            @endforeach
+                        @endif
+                    </td>
                     <td>{{ \Illuminate\Support\Carbon::parse($e->submitted_at)->timezone('America/El_Salvador')->format('d/m/Y H:i') }} @if ($e->is_late)<x-ui.badge color="ambar">{{ __('Tardía') }}</x-ui.badge>@endif</td>
                     <td class="max-w-48 truncate text-texto-suave">{{ $e->archivo }}</td>
                     <td class="text-right">{{ $e->score !== null ? number_format((float) $e->score, 2) : '—' }}</td>
@@ -19,6 +27,51 @@
             @endforeach
         </x-ui.table>
     </x-ui.card>
+
+    @if ($equipos !== null)
+        <x-ui.card :titulo="__('Equipos')" :descripcion="__('Tarea grupal: arme los equipos con estudiantes de la sección. Lo que entregue un integrante cuenta para todo el equipo, y la nota se copia a cada uno.')">
+            <div class="grid gap-5 lg:grid-cols-2">
+                <div class="flex flex-col gap-2">
+                    @forelse ($equipos['equipos'] as $eq)
+                        <div wire:key="equipo-{{ $eq->id }}" class="rounded-lg p-3 ring-1 ring-borde">
+                            <p class="flex items-center justify-between gap-2 text-sm font-medium">{{ $eq->name }}
+                                @if ($eq->entrego)<x-ui.badge color="verde">{{ __('Entregó') }}</x-ui.badge>
+                                @else<x-ui.button tamano="sm" variante="fantasma" wire:click="eliminarEquipo({{ $eq->id }})" wire:confirm="{{ __('Sus integrantes quedarán sin equipo. ¿Eliminar el equipo?') }}">{{ __('Eliminar') }}</x-ui.button>@endif
+                            </p>
+                            <p class="text-xs text-texto-suave">{{ $eq->integrantes->map(fn ($i) => $i->last_name.', '.$i->first_name)->join(' · ') }}</p>
+                        </div>
+                    @empty
+                        <p class="text-sm text-texto-suave">{{ __('Aún no hay equipos.') }}</p>
+                    @endforelse
+                </div>
+                <form wire:submit="crearEquipo" class="flex flex-col gap-3">
+                    <x-ui.field :etiqueta="__('Nombre del equipo')" para="nombreEquipo" error="nombreEquipo" requerido><x-ui.input id="nombreEquipo" wire:model="nombreEquipo" maxlength="100" /></x-ui.field>
+                    <fieldset>
+                        <legend class="mb-1 text-sm font-medium">{{ __('Integrantes (sin equipo todavía)') }}</legend>
+                        @forelse ($equipos['sinEquipo'] as $m)
+                            <label wire:key="sin-equipo-{{ $m->matricula }}" class="flex items-center gap-2 py-0.5 text-sm"><input type="checkbox" wire:model="integrantes" value="{{ $m->matricula }}" /> {{ $m->last_name }}, {{ $m->first_name }} <span class="text-xs text-texto-suave">{{ $m->student_code }}</span></label>
+                        @empty
+                            <p class="text-sm text-texto-suave">{{ __('Todos los estudiantes ya tienen equipo.') }}</p>
+                        @endforelse
+                        @error('integrantes')<p class="text-xs font-medium text-red-700">{{ $message }}</p>@enderror
+                    </fieldset>
+                    <x-ui.button type="submit" variante="secundario" :disabled="$equipos['sinEquipo']->isEmpty()">{{ __('Crear equipo') }}</x-ui.button>
+                </form>
+            </div>
+        </x-ui.card>
+
+        <x-ui.modal nombre="ajustar-integrante" :titulo="__('Ajustar la nota de un integrante')">
+            <form wire:submit="ajustar" id="form-ajustar" class="flex flex-col gap-4">
+                <x-ui.field :etiqueta="__('Nota (0 a 10)')" para="notaIntegrante" error="notaIntegrante" requerido><x-ui.input id="notaIntegrante" type="number" step="0.1" min="0" max="10" wire:model="notaIntegrante" /></x-ui.field>
+                <x-ui.field :etiqueta="__('Motivo')" para="motivoAjuste" error="motivoAjuste" requerido><x-ui.textarea id="motivoAjuste" wire:model="motivoAjuste" rows="2" /></x-ui.field>
+                <p class="text-xs text-texto-suave">{{ __('Solo cambia la nota de este integrante. Si vuelve a calificar la entrega del equipo, la nota se copia otra vez a todos.') }}</p>
+            </form>
+            <x-slot:pie>
+                <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'ajustar-integrante')">{{ __('Cancelar') }}</x-ui.button>
+                <x-ui.button type="submit" form="form-ajustar">{{ __('Guardar') }}</x-ui.button>
+            </x-slot:pie>
+        </x-ui.modal>
+    @endif
 
     <x-ui.modal nombre="calificar" :titulo="__('Calificar entrega')" ancho="lg">
         <form wire:submit="calificar" id="form-calificar" class="flex flex-col gap-4">
