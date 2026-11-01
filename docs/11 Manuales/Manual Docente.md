@@ -132,7 +132,7 @@ Esqueleto por tareas, redactado de **usted**. Las capturas se agregan cuando exi
 ## 13. Ver el uso de sus materiales
 *Requisitos: [[RF13]]*
 
-1. En **Analítica del curso** verá el mapa de calor de recursos por estudiante: aperturas y tiempo.
+1. En **Analítica del curso** verá el mapa de calor de recursos por estudiante. Con **Aperturas · Tiempo** elige qué colorea el mapa; al pasar el cursor por una celda ve las dos cosas. El tiempo es el que el estudiante tuvo la página del recurso a la vista; volver antes de 5 minutos cuenta como la misma apertura.
 
 > [!example] Captura pendiente
 > Pantalla: ver el uso de sus materiales.

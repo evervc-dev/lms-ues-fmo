@@ -403,12 +403,6 @@ parameters:
 			path: app/Modules/Comunicacion/Services/NotificacionService.php
 
 		-
-			message: '#^Method App\\Modules\\Contenidos\\Services\\ContenidoService\:\:abrir\(\) should return array\{recurso\: object, archivos\: Illuminate\\Support\\Collection\<int, object\>, completado\: bool\} but returns array\{recurso\: stdClass, archivos\: Illuminate\\Support\\Collection\<int, stdClass\>, completado\: bool\}\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Modules/Contenidos/Services/ContenidoService.php
-
-		-
 			message: '#^Method App\\Modules\\Contenidos\\Services\\ContenidoService\:\:analitica\(\) should return array\{recursos\: Illuminate\\Support\\Collection\<int, object\>, estudiantes\: Illuminate\\Support\\Collection\<int, object\>, celdas\: array\<string, object\>\} but returns array\{recursos\: Illuminate\\Support\\Collection\<int, stdClass\>, estudiantes\: Illuminate\\Support\\Collection\<int, stdClass\>, celdas\: array\<string, stdClass\>\}\.$#'
 			identifier: return.type
 			count: 1
