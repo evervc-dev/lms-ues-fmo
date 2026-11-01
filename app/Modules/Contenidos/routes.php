@@ -6,6 +6,7 @@ use App\Modules\Contenidos\Livewire\ContenidosSeccion;
 use App\Modules\Contenidos\Livewire\Importar;
 use App\Modules\Contenidos\Livewire\NuevoRecurso;
 use App\Modules\Contenidos\Livewire\Papelera;
+use App\Modules\Contenidos\Livewire\Progreso;
 use App\Modules\Contenidos\Livewire\Recurso;
 use App\Modules\Contenidos\Services\ContenidoService;
 use Illuminate\Support\Facades\Route;
@@ -21,6 +22,7 @@ Route::middleware('auth')->group(function (): void {
     Route::livewire('/secciones/{seccion}/papelera', Papelera::class)->middleware('permission:contenidos.gestionar')->name('secciones.papelera');
     Route::livewire('/secciones/{seccion}/importar', Importar::class)->middleware('permission:contenidos.reutilizar')->name('secciones.importar');
     Route::livewire('/secciones/{seccion}/analitica', Analitica::class)->middleware('permission:contenidos.analitica.ver')->name('secciones.analitica');
+    Route::livewire('/secciones/{seccion}/progreso', Progreso::class)->middleware('permission:progreso.ver')->name('secciones.progreso');
 
     // Archivo de un recurso: se sirve desde el disco privado tras verificar el acceso a la sección. El PDF que se ve
     // incrustado es parte de la apertura de la página; lo demás es una descarga (RF13).

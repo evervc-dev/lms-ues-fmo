@@ -3,6 +3,7 @@
 namespace App\Modules\Contenidos\Livewire;
 
 use App\Modules\Contenidos\Services\ContenidoService;
+use App\Modules\Contenidos\Services\ProgresoService;
 use App\Support\Navegacion\FormularioPorPasos;
 use App\Support\Navegacion\PaginaDeSeccion;
 use Illuminate\Contracts\View\View;
@@ -39,6 +40,24 @@ class NuevoRecurso extends Component
 
     public string $pdf = 'viewer';
 
+    /** Cómo se completa el recurso (RF18): «manual» («ya lo leí») o «automatic» (con una regla). */
+    public string $completion = 'manual';
+
+    /** Tipo de regla automática: opened, min_score, submission o forum_posts (ADR-067). */
+    public string $reglaTipo = 'opened';
+
+    /** Cuestionario de la regla de nota mínima o tarea de la regla de entrega. */
+    public ?int $reglaEvaluacion = null;
+
+    /** Nota mínima de la regla, de 0 a 10. */
+    public string $reglaMinimo = '6.0';
+
+    /** Hilo del foro de la regla de mensajes. */
+    public ?int $reglaHilo = null;
+
+    /** Mensajes exigidos en el hilo, de 1 a 20. */
+    public int $reglaMensajes = 2;
+
     /** @var TemporaryUploadedFile|null */
     public $archivo = null;
 
@@ -62,6 +81,31 @@ class NuevoRecurso extends Component
         $this->unidadId = $unidad;
         // Comprueba el permiso y el alcance sobre la unidad antes de mostrar el formulario.
         $this->unidad($contenidos);
+    }
+
+    /**
+     * La página se completa al abrirla y el resto, a mano: es el punto de partida que el docente puede cambiar (RF18).
+     */
+    public function updatedTipo(string $valor): void
+    {
+        $this->completion = $valor === 'page' ? 'automatic' : 'manual';
+        $this->reglaTipo = 'opened';
+    }
+
+    /**
+     * La regla elegida, tal como la espera el Service (null si el recurso se completa a mano).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function regla(): ?array
+    {
+        return match ($this->completion === 'automatic' ? $this->reglaTipo : null) {
+            'opened' => ['type' => 'opened'],
+            'min_score' => ['type' => 'min_score', 'assessment_id' => $this->reglaEvaluacion, 'min' => $this->reglaMinimo],
+            'submission' => ['type' => 'submission', 'assessment_id' => $this->reglaEvaluacion],
+            'forum_posts' => ['type' => 'forum_posts', 'thread_id' => $this->reglaHilo, 'count' => $this->reglaMensajes],
+            default => null,
+        };
     }
 
     /**
@@ -91,6 +135,19 @@ class NuevoRecurso extends Component
                     'url' => 'nullable|url:http,https|max:2000',
                 ],
                 'atributos' => ['archivo' => __('archivo'), 'archivos' => __('carpeta'), 'texto' => __('contenido'), 'url' => __('enlace')],
+            ],
+            [
+                'titulo' => __('Cómo se completa'),
+                'descripcion' => __('A mano o con una regla.'),
+                'reglas' => [
+                    'completion' => 'required|in:manual,automatic',
+                    'reglaTipo' => 'required|in:'.implode(',', array_keys(ProgresoService::REGLAS)),
+                    'reglaEvaluacion' => 'nullable|integer',
+                    'reglaMinimo' => 'nullable|numeric|between:0,10',
+                    'reglaHilo' => 'nullable|integer',
+                    'reglaMensajes' => 'nullable|integer|between:1,20',
+                ],
+                'atributos' => ['completion' => __('forma de completarlo'), 'reglaTipo' => __('regla'), 'reglaMinimo' => __('nota mínima'), 'reglaMensajes' => __('cantidad de mensajes')],
             ],
             [
                 'titulo' => __('Revisar y publicar'),
@@ -127,6 +184,12 @@ class NuevoRecurso extends Component
      */
     protected function validarPaso(int $paso): void
     {
+        // La regla se valida contra la sección (el cuestionario, la tarea o el hilo deben ser suyos): lo hace el Service.
+        if ($paso === 3 && $this->completion === 'automatic') {
+            app(ProgresoService::class)->validarRegla($this->seccionId(), $this->regla() ?? []);
+
+            return;
+        }
         if ($paso !== 2) {
             return;
         }
@@ -151,20 +214,31 @@ class NuevoRecurso extends Component
     {
         $this->validarTodosLosPasos();
 
-        $contenidos->agregarRecurso(auth()->user(), $this->unidadId, [
-            'tipo' => $this->tipo, 'titulo' => $this->tituloRecurso, 'descripcion' => $this->descripcion ?: null,
-            'url' => $this->url ?: null, 'texto' => $this->texto, 'pdf' => $this->pdf, 'archivo' => $this->archivo,
-            'archivos' => $this->archivos, 'rutas' => $this->rutas,
-        ]);
+        // guardarPorPasos: si el Service rechaza la regla, el aviso se ve en vez de quedar oculto tras el resumen.
+        $publicado = $this->guardarPorPasos(function () use ($contenidos): bool {
+            $contenidos->agregarRecurso(auth()->user(), $this->unidadId, [
+                'tipo' => $this->tipo, 'titulo' => $this->tituloRecurso, 'descripcion' => $this->descripcion ?: null,
+                'url' => $this->url ?: null, 'texto' => $this->texto, 'pdf' => $this->pdf, 'archivo' => $this->archivo,
+                'archivos' => $this->archivos, 'rutas' => $this->rutas,
+                'completion' => $this->completion, 'regla' => $this->regla(),
+            ]);
+
+            return true;
+        });
+        if ($publicado !== true) {
+            return;
+        }
 
         session()->flash('aviso', ['tipo' => 'exito', 'mensaje' => __('Recurso publicado.')]);
         $this->redirectRoute('secciones.contenidos', ['seccion' => $this->seccion], navigate: true);
     }
 
-    public function render(ContenidoService $contenidos): View
+    public function render(ContenidoService $contenidos, ProgresoService $progreso): View
     {
-        return $this->paginaDeSeccion('modules.contenidos.nuevo-recurso', [
+        return $this->paginaDeSeccion('modules.contenidos.nuevo-recurso', $progreso->opciones($this->seccionId()) + [
             'unidad' => $this->unidad($contenidos),
+            'reglas' => ProgresoService::REGLAS,
+            'reglaEnPalabras' => $this->completion === 'automatic' ? $progreso->describir($this->regla()) : null,
             'tipos' => ContenidoService::TIPOS,
             'modosPdf' => ContenidoService::MODOS_PDF,
             'accept' => ContenidoService::accept(),
