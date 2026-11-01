@@ -20,6 +20,15 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-11-01 · RNF09 · Integraciones de solo lectura
+- **Autor:** IA (Claude Code), a pedido del usuario
+- **OpenProject:** sin OP# (defecto encontrado al revisar las integraciones del MVP) · **PR:** → test · **Rama:** `identidad-integraciones-env`
+- **Hecho:** la pantalla Integraciones guardaba cifradas en `integrations` unas credenciales que ningún código leía. Ahora muestra la configuración en uso de Google Workspace y del correo, sacada de `config/services.php` y `config/mail.php`, con el nombre de cada variable del `.env`; los secretos solo aparecen como «Definido» o «Vacío», y ya no ofrece guardar.
+- **Decisiones:** se mantiene la del 17/10 (RF01): las credenciales salen del `.env`. La tabla `integrations` queda en el ER sin uso; `DemoAcademicSeeder` todavía la siembra.
+- **Pendiente:** decidir si se elimina la tabla `integrations` del ER.
+
+---
+
 ### 2026-11-01 · RF33 · Indicadores de desempeño docente con las fórmulas del criterio
 - **Autor:** IA (Claude Code), a pedido del usuario
 - **OpenProject:** OP#509 (por confirmar) · **PR:** → test · **Rama:** `reportes-rf33-kpis-docentes`
