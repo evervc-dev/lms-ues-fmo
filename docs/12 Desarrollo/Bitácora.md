@@ -22,7 +22,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ### 2026-11-01 · RF18 · Progreso por unidad y reglas de finalización
 - **Autor:** IA (Claude Code), a pedido del usuario
-- **OpenProject:** OP#441 · **PR:** → test · **Rama:** `calificaciones-rf18-progreso`
+- **OpenProject:** OP#441 · **PR:** [#101](https://github.com/0kev0/lms-ues/pull/101) → test · **Rama:** `calificaciones-rf18-progreso`
 - **Hecho:**
   - `ProgresoService` (Contenidos): valida y describe en palabras las cuatro reglas (`opened`, `min_score`, `submission`, `forum_posts`), completa de forma retroactiva a quien ya las cumple y calcula el avance por unidad con el alcance de `progreso.ver`.
   - Conectado a `ContenidoService`: `agregarRecurso()` guarda el modo y la regla, `cambiarRegla()` la edita y `registrarApertura()` solo completa con la regla `opened`. Al importar de un período anterior, la regla que apunta a otra sección no se copia.
