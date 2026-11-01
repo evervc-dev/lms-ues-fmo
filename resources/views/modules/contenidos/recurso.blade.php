@@ -19,12 +19,24 @@
 
     <x-ui.card :titulo="$recurso->title" :descripcion="$recurso->unidad">
         <x-slot:acciones>
-            @if ($esEstudiante && $recurso->completion_mode === 'manual')
-                @if ($completado)<x-ui.badge color="verde">{{ __('Completado') }}</x-ui.badge>@else<x-ui.button tamano="sm" wire:click="marcarLeido">{{ __('Ya lo leí') }}</x-ui.button>@endif
+            @if ($esEstudiante)
+                @if ($completado)
+                    <x-ui.badge color="verde">{{ __('Completado') }}</x-ui.badge>
+                @elseif ($recurso->completion_mode === 'manual')
+                    <x-ui.button tamano="sm" wire:click="marcarLeido">{{ __('Ya lo leí') }}</x-ui.button>
+                @endif
             @endif
         </x-slot:acciones>
 
         @if ($recurso->description)<p class="mb-4 text-sm text-texto-suave">{{ $recurso->description }}</p>@endif
+
+        @if ($esEstudiante && ! $completado && $reglaEnPalabras)
+            {{-- Cómo se completa, en palabras (RF18): el estudiante no tiene que adivinar qué le falta. --}}
+            <p class="mb-4 flex items-start gap-2 rounded-lg bg-marca-50 p-3 text-sm text-texto">
+                <x-ui.icon name="check-circle" class="mt-0.5 size-4 shrink-0 text-marca-600" />
+                <span>{{ $reglaEnPalabras }}</span>
+            </p>
+        @endif
 
         @switch($recurso->resource_type)
             @case('video')
@@ -102,4 +114,63 @@
                 @endif
         @endswitch
     </x-ui.card>
+
+    @if ($gestiona)
+        <x-ui.card :titulo="__('Cómo se completa')" :descripcion="__('Lo que ya está completado no se desmarca al cambiar la regla.')">
+            <form wire:submit="cambiarRegla" class="flex flex-col gap-4">
+                <x-ui.field class="max-w-md" :etiqueta="__('Forma de completarlo')" para="completion" error="completion"
+                    :ayuda="__('A mano, el estudiante pulsa «Ya lo leí». Con una regla, la plataforma lo marca sola al cumplirse.')">
+                    <x-ui.select id="completion" wire:model.live="completion">
+                        <option value="manual">{{ __('A mano: el estudiante marca «Ya lo leí»') }}</option>
+                        <option value="automatic">{{ __('Con una regla: se marca solo') }}</option>
+                    </x-ui.select>
+                </x-ui.field>
+
+                @if ($completion === 'automatic')
+                    <x-ui.field class="max-w-md" :etiqueta="__('Regla')" para="reglaTipo" error="reglaTipo">
+                        <x-ui.select id="reglaTipo" wire:model.live="reglaTipo">
+                            @foreach ($reglas as $valor => $etiqueta)<option value="{{ $valor }}">{{ __($etiqueta) }}</option>@endforeach
+                        </x-ui.select>
+                    </x-ui.field>
+
+                    @if ($reglaTipo === 'min_score')
+                        <div class="grid max-w-xl gap-4 sm:grid-cols-2">
+                            <x-ui.field :etiqueta="__('Cuestionario')" para="reglaEvaluacion" error="reglaEvaluacion" requerido>
+                                <x-ui.select id="reglaEvaluacion" wire:model="reglaEvaluacion">
+                                    <option value="">{{ __('Elija un cuestionario…') }}</option>
+                                    @foreach ($cuestionarios as $c)<option value="{{ $c->id }}">{{ $c->title }}</option>@endforeach
+                                </x-ui.select>
+                            </x-ui.field>
+                            <x-ui.field :etiqueta="__('Nota mínima')" para="reglaMinimo" error="reglaMinimo" :ayuda="__('De 0 a 10. Se exige cuando la nota ya está publicada.')" requerido>
+                                <x-ui.input id="reglaMinimo" type="number" step="0.1" min="0" max="10" wire:model="reglaMinimo" />
+                            </x-ui.field>
+                        </div>
+                    @elseif ($reglaTipo === 'submission')
+                        <x-ui.field class="max-w-md" :etiqueta="__('Tarea')" para="reglaEvaluacion" error="reglaEvaluacion" :ayuda="__('En una tarea grupal cuenta la entrega del equipo.')" requerido>
+                            <x-ui.select id="reglaEvaluacion" wire:model="reglaEvaluacion">
+                                <option value="">{{ __('Elija una tarea…') }}</option>
+                                @foreach ($tareas as $t)<option value="{{ $t->id }}">{{ $t->title }}</option>@endforeach
+                            </x-ui.select>
+                        </x-ui.field>
+                    @elseif ($reglaTipo === 'forum_posts')
+                        <div class="grid max-w-xl gap-4 sm:grid-cols-2">
+                            <x-ui.field :etiqueta="__('Hilo del foro')" para="reglaHilo" error="reglaHilo" requerido>
+                                <x-ui.select id="reglaHilo" wire:model="reglaHilo">
+                                    <option value="">{{ __('Elija un hilo…') }}</option>
+                                    @foreach ($hilos as $h)<option value="{{ $h->id }}">{{ $h->title }}</option>@endforeach
+                                </x-ui.select>
+                            </x-ui.field>
+                            <x-ui.field :etiqueta="__('Mensajes del estudiante')" para="reglaMensajes" error="reglaMensajes" :ayuda="__('De 1 a 20.')" requerido>
+                                <x-ui.input id="reglaMensajes" type="number" min="1" max="20" wire:model="reglaMensajes" />
+                            </x-ui.field>
+                        </div>
+                    @endif
+
+                    @error('regla')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
+                @endif
+
+                <div><x-ui.button type="submit" tamano="sm" variante="secundario">{{ __('Guardar') }}</x-ui.button></div>
+            </form>
+        </x-ui.card>
+    @endif
 </div>

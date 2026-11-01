@@ -22,7 +22,7 @@ Plan 1 → Plan 2 → Plan 6 → Plan 8 → Plan 3 → Plan 4 → Plan 7 → Pla
 3. Cola, latido y deduplicación de aperturas (Plan 8).
 4. Aprobar las dependencias `mews/purifier`, ZipStream y una librería de exportación (Planes 4 y 7).
 
-Con ADR pendiente: «en riesgo» (Plan 3), `completion_rule` (Plan 5) y las fechas vacías de RF14 (Plan 9).
+Con ADR pendiente: «en riesgo» (Plan 3). El formato de `completion_rule` quedó en [[ADR-067 Formato de la regla de finalización de un recurso]] (Plan 5) y las fechas vacías de RF14, en [[ADR-066 Evaluaciones sin programar al reutilizar]] (Plan 9).
 
 ---
 
@@ -63,12 +63,11 @@ Con ADR pendiente: «en riesgo» (Plan 3), `completion_rule` (Plan 5) y las fech
 - **Decisión abierta:** la librería de Excel y PDF (necesita aprobación), el formato y las columnas.
 - **Pruebas:** CP-RF17-08 con el job; rol permitido y denegado.
 
-### Plan 5 · RF18: progreso por unidad
-- **Criterios:** CP-RF18-01 a 03.
-- **Archivos:** `ProgresoService` con el avance por unidad y por sección y el evaluador de `completion_rule`; barra por unidad en la vista de contenidos; vista de progreso del docente y del Coordinador con `progreso.ver` (hoy sembrado y sin uso); selector de modo y regla al crear un recurso.
-- **Dependencias:** eventos de entrega de tarea, de cuestionario y de mensaje de foro, que hoy no existen.
-- **Decisiones abiertas (ADR):** formato de `completion_rule` y si un recurso se desmarca cuando la regla deja de cumplirse.
-- **Migraciones:** ninguna probable.
+### Plan 5 · RF18: progreso por unidad — **hecho el 01/11/2026**
+- **Criterios:** CP-RF18-01 a 03, los tres automatizados.
+- **Hecho:** `ProgresoService` (reglas, descripción en palabras, evaluación retroactiva y avance por unidad); los eventos `EntregaRealizada` e `IntentoCalificado` con sus cuatro listeners en Contenidos; el paso «Cómo se completa» al publicar un recurso y su edición en la página del recurso; la pestaña **Progreso** con `progreso.ver`.
+- **Decisiones:** [[ADR-067 Formato de la regla de finalización de un recurso]] (una regla por recurso, se evalúa con el evento, lo completado no se desmarca, al importar la regla que apunta a otra sección no se copia).
+- **Migraciones:** ninguna: `completion_mode` y `completion_rule` ya existían.
 
 ## Contenidos
 

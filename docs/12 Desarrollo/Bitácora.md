@@ -29,6 +29,42 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-11-01 · RF21 · Google Calendar real con el OAuth del docente
+- **Autor:** IA (Claude Code), a pedido del usuario
+- **OpenProject:** OP#453 · **PR:** → test · **Rama:** `asistencia-rf21-google`
+- **Hecho:**
+  - `CalendarConexionService`: autorización incremental `calendar.events` con `access_type=offline`, con el mismo cliente del inicio de sesión; refresh token cifrado en `users.google_calendar_token`. Mi perfil › Google Calendar para conectar y desconectar (revoca en Google).
+  - `CalendarGoogle`: `events.insert` con Meet en el calendario del docente e invitación a los matriculados, y `events.delete` cuando se aprueba la cancelación del día (RF32) con el job `CancelarEventoDeClase` en la cola `google`.
+  - `php artisan google:calendar-prueba <correo>` y el paso de Calendar en `google:verificar`. Probado contra Google real el 01/11/2026.
+  - Flujo de navegador 5 (reporte de Meet) en `tests/Browser/ReporteMeetTest.php`.
+- **CP cubiertos:** CP-RF21-01 (Google simulado y prueba manual real), CP-RF21-04 en navegador. RF21 → `implementado`.
+- **Decisiones:**
+  - **Solo @ues.edu.sv:** el servidor valida `hd`, `email_verified`, la audiencia y que la cuenta autorizada sea la del docente; a los correos de otros dominios no se les invita.
+  - Se activa con `GOOGLE_CALENDAR_ENABLED`; apagado, todo sigue como antes. Si el docente no conectó su cuenta, la clase se programa sin evento.
+  - Si Google revoca el permiso (`invalid_grant`), se borra el token para pedirlo de nuevo.
+  - Al cancelar, el evento se busca en el calendario de cada docente vigente de la sección (primero el responsable), porque `video_sessions` no guarda quién lo creó.
+  - Un cambio de modalidad no borra el evento. Reprogramar (`events.patch`) queda fuera: la app no permite editar una clase virtual.
+- **Pendiente:**
+  - Cliente OAuth de TI para producción (pantalla Interna, Calendar API, URI de producción y staging).
+  - CP-RF06-04 (calendario de evaluaciones): decidir el calendario y la pantalla para definirlo.
+  - La auditoría de `users` guarda el token cifrado en `old_values`/`new_values`, igual que el hash de la contraseña.
+
+---
+
+### 2026-11-01 · RF18 · Progreso por unidad y reglas de finalización
+- **Autor:** IA (Claude Code), a pedido del usuario
+- **OpenProject:** OP#441 · **PR:** [#101](https://github.com/0kev0/lms-ues/pull/101) → test · **Rama:** `calificaciones-rf18-progreso`
+- **Hecho:**
+  - `ProgresoService` (Contenidos): valida y describe en palabras las cuatro reglas (`opened`, `min_score`, `submission`, `forum_posts`), completa de forma retroactiva a quien ya las cumple y calcula el avance por unidad con el alcance de `progreso.ver`.
+  - Conectado a `ContenidoService`: `agregarRecurso()` guarda el modo y la regla, `cambiarRegla()` la edita y `registrarApertura()` solo completa con la regla `opened`. Al importar de un período anterior, la regla que apunta a otra sección no se copia.
+  - Eventos nuevos `EntregaRealizada` e `IntentoCalificado` (Evaluaciones) y cuatro listeners en Contenidos (cola `default`) para `NotasPublicadas`, `IntentoCalificado`, `EntregaRealizada` y `RespuestaPublicada`.
+  - Interfaz: paso «Cómo se completa» en Nuevo recurso, el texto de la regla para el estudiante y su edición para el docente en la página del recurso, y la pestaña **Progreso** de la Vista de sección.
+- **CP cubiertos:** CP-RF18-02 → `automatizado` (`ProgresoTest`, 7 pruebas con las cuatro reglas, la validación y el alcance por rol). RF18 → `implementado`; Plan 5 cerrado.
+- **Decisiones:** [[ADR-067 Formato de la regla de finalización de un recurso]]: una regla por recurso, se evalúa cuando ocurre el evento, lo completado **no se desmarca** y una regla que apunta a otra sección no se copia al importar.
+- **Pendiente:** capturas de las pantallas nuevas en los manuales; repetir la suite en PostgreSQL antes del PR de `test` a `main`.
+
+---
+
 ### 2026-11-01 · RF33 · Indicadores de desempeño docente con las fórmulas del criterio
 - **Autor:** IA (Claude Code), a pedido del usuario
 - **OpenProject:** OP#509 (por confirmar) · **PR:** → test · **Rama:** `reportes-rf33-kpis-docentes`
