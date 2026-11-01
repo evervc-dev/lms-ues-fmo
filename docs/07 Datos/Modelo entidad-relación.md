@@ -448,8 +448,8 @@ erDiagram
     bigint grade_item_id FK
     varchar assessment_type "assignment, quiz"
     varchar title
-    timestamptz opens_at
-    timestamptz closes_at
+    timestamptz opens_at "null = sin programar (ADR-066)"
+    timestamptz closes_at "null = sin programar (ADR-066)"
     smallint max_attempts
     bigint rubric_id FK
     boolean is_anonymous "hide names until published"
@@ -1009,6 +1009,7 @@ erDiagram
 | Alerta única | `UNIQUE (enrollment_id, alert_type, grading_component_id) WHERE closed_at IS NULL` | [[RF22]] |
 | Prerrequisito sin autorreferencia | `CHECK (subject_id <> prerequisite_id)`; los ciclos se validan en el Service | [[RF07]] |
 | Fechas | `CHECK (end_date > start_date)`, `CHECK (closes_at > opens_at)`, `CHECK (grace_until >= closes_at)` | — |
+| Evaluación sin programar: las dos fechas o ninguna | `CHECK ((opens_at IS NULL) = (closes_at IS NULL))` | [[RF14]], [[ADR-066 Evaluaciones sin programar al reutilizar]] |
 
 ## Triggers ([[ADR-027 Base de datos híbrida]])
 | Trigger | Tablas | Qué hace |

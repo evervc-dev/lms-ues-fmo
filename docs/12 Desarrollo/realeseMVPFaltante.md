@@ -79,7 +79,7 @@ Verificación del 31/10, tras este PR: SQLite **1012 pasan**, 33 saltadas; **Pos
 
 ## 3. Falta la función, no solo la prueba
 
-Trece casos pendientes (las filas tachadas se cerraron el 31/10). Ordenados por lo que de verdad cuestan.
+Once casos pendientes (las filas tachadas ya se cerraron: el 31/10, y RF14 el 01/11). Ordenados por lo que de verdad cuestan.
 
 | RF | Casos | Qué falta | Tamaño | Hito |
 |---|---|---|---|---|
@@ -88,7 +88,7 @@ Trece casos pendientes (las filas tachadas se cerraron el 31/10). Ordenados por 
 | [[RF33]] KPIs docentes | 02, 03, 04 | Puntualidad (minutos entre el inicio programado y la apertura), tiempo de revisión y exportación. `DesempenoService` solo tiene `indicadores()` | Mediano | H3 |
 | [[RF13]] Acceso a recursos | 01, 02, 03 | `ContenidoService::analitica():441` **lee** `duration_seconds`, pero **nada lo escribe**: falta el latido con `visibilitychange` y separar «abrir» de «registrar» (Plan 8 de [[Planes de implementación pendientes]]) | Mediano | H2 |
 | [[RF10]] Oferta académica | 01, 02 | Egresados, períodos históricos y la fórmula oficial de proyección: hoy la pantalla avisa que es provisional | Mediano | H3 |
-| [[RF14]] Reutilización | 01, 02 | `importar()` comparte el mismo `file_path` (defecto real) y las fechas no quedan vacías: choca con `assessments.opens_at NOT NULL` (Plan 9) | Mediano | H2 |
+| ~~[[RF14]] Reutilización~~ | ~~01, 02~~ | ✅ **Hecho el 01/11**: copia física de cada archivo, solo de un período anterior y una vez; las evaluaciones llegan sin programar y el docente las programa en Actividades ([[ADR-066 Evaluaciones sin programar al reutilizar]]). RF14 → `implementado` | — | H2 |
 | ~~[[RF15]] Tareas~~ | ~~05~~ | ✅ **Hecho el 31/10**: el docente arma los equipos, la entrega de uno cuenta para todos y la nota se copia con ajuste individual (`EquipoService`). RF15 → `implementado` | — | H2 |
 | [[RF18]] Progreso por unidad | 02 | `completion_rule`: su formato sigue sin ADR (Plan 5). El permiso `progreso.ver` está sembrado y sin uso | Mediano | H3 |
 | ~~[[RF19]] Asistencia presencial~~ | ~~02~~ | ✅ **Hecho el 31/10**: importación por sesión (carné y estado) con vista previa; se rechazan las filas de quien no está en el grupo (`ImportacionAsistenciaService`). RF19 → `implementado` | — | H2 |

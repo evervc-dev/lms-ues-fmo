@@ -9,6 +9,46 @@
         </div>
     @endif
 
+    {{-- RF14 (ADR-066): evaluaciones copiadas de un período anterior; el estudiante no las ve hasta programarlas. --}}
+    @if ($sinProgramar->isNotEmpty())
+        <x-ui.card :titulo="__('Sin programar')" :descripcion="__('Copiadas de un período anterior. Asigne fechas, cómputo y peso: los estudiantes no las ven hasta que las programe.')">
+            <ul class="divide-y divide-borde">
+                @foreach ($sinProgramar as $a)
+                    <li class="flex flex-wrap items-center justify-between gap-3 py-3" wire:key="sin-programar-{{ $a->id }}">
+                        <span class="flex items-center gap-2 font-medium text-texto">
+                            <x-ui.icon :name="$a->assessment_type === 'quiz' ? 'clipboard-document-check' : 'document-chart-bar'" class="size-4 text-marca-600" />{{ $a->title }}
+                            <x-ui.badge color="ambar">{{ __('Sin programar') }}</x-ui.badge>
+                            @if ($a->rubric_id)<x-ui.badge>{{ __('Con rúbrica') }}</x-ui.badge>@endif
+                        </span>
+                        <x-ui.button tamano="sm" variante="secundario" icono="calendar-days" wire:click="abrirProgramar('{{ $a->ulid }}')">{{ __('Programar') }}</x-ui.button>
+                    </li>
+                @endforeach
+            </ul>
+        </x-ui.card>
+
+        <x-ui.modal nombre="programar" :titulo="__('Programar evaluación')">
+            <form wire:submit="programar" id="form-programar" class="flex flex-col gap-4">
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <x-ui.field :etiqueta="__('Abre')" para="abreP" error="abre" requerido><x-ui.input id="abreP" type="datetime-local" wire:model="abre" /></x-ui.field>
+                    <x-ui.field :etiqueta="__('Cierra')" para="cierraP" error="cierra" requerido><x-ui.input id="cierraP" type="datetime-local" wire:model="cierra" /></x-ui.field>
+                </div>
+                @if ($conGracia)
+                    <x-ui.field :etiqueta="__('Fecha límite de gracia')" para="graciaP" error="gracia" requerido><x-ui.input id="graciaP" type="datetime-local" wire:model="gracia" /></x-ui.field>
+                @endif
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <x-ui.field :etiqueta="__('Cómputo')" para="componenteP" error="componente" requerido>
+                        <x-ui.select id="componenteP" wire:model="componente"><option value="">{{ __('Elija…') }}</option>@foreach ($computos as $c)<option value="{{ $c->id }}">{{ $c->name }}</option>@endforeach</x-ui.select>
+                    </x-ui.field>
+                    <x-ui.field :etiqueta="__('Peso dentro del cómputo (%)')" para="pesoP" error="peso" requerido><x-ui.input id="pesoP" type="number" step="0.5" wire:model="peso" /></x-ui.field>
+                </div>
+            </form>
+            <x-slot:pie>
+                <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'programar')">{{ __('Cancelar') }}</x-ui.button>
+                <x-ui.button type="submit" form="form-programar">{{ __('Programar') }}</x-ui.button>
+            </x-slot:pie>
+        </x-ui.modal>
+    @endif
+
     @forelse ($computos as $c)
         <x-ui.card :titulo="$c->name.' · '.rtrim(rtrim(number_format((float) $c->weight_percent, 2, '.', ''), '0'), '.').' %'" :descripcion="\Illuminate\Support\Carbon::parse($c->starts_on)->format('d/m').' – '.\Illuminate\Support\Carbon::parse($c->ends_on)->format('d/m/Y')">
             @if ($c->actividades->isEmpty())
