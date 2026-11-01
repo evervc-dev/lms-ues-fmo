@@ -20,6 +20,16 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-11-01 · RF33 · Indicadores de desempeño docente con las fórmulas del criterio
+- **Autor:** IA (Claude Code), a pedido del usuario
+- **OpenProject:** OP#509 (por confirmar) · **PR:** → test · **Rama:** `reportes-rf33-kpis-docentes`
+- **Hecho:**
+  - `DesempenoService::puntualidad()`: minutos promedio de retraso (abrir antes cuenta 0) y % a tiempo (≤ 15 min). Compara con el bloque más cercano del día; excluye las sesiones de días sin clase. Antes solo daba el % y tomaba el primer bloque del día.
+  - `DesempenoService::revision()`: horas desde la entrega (último intento) hasta `grades.published_at`, con las entregas sin nota publicada aparte; en un equipo, la primera publicación entre sus integrantes. Antes medía hasta la *creación* de la nota y sobre una muestra de 500 filas.
+  - Panel y exportación: columnas Retraso, A tiempo, Revisión y Sin publicar; el aviso «Indicadores provisionales» pasa a explicar el cálculo.
+- **CP cubiertos:** CP-RF33-02, 03 y 04 → `automatizado` (`DesempenoDocenteTest` y una prueba nueva en `ExportacionesTest` que lee el Excel). RF33 → `implementado`.
+- **Decisiones (del usuario, 01/11/2026):** minutos y % a tiempo juntos; las entregas sin nota publicada se excluyen del promedio y se cuentan aparte; una sesión en un día sin clase no cuenta. Sin ADR: concretan lo que el criterio ya definía.
+
 ### 2026-11-01 · RF13 · Seguimiento de acceso a recursos
 - **Autor:** IA (Claude Code), a pedido del usuario
 - **OpenProject:** OP#421 (por confirmar) · **PR:** → test · **Rama:** `contenidos-rf13-seguimiento-recursos`

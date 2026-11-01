@@ -6,6 +6,7 @@ use App\Modules\Calificaciones\Livewire\NotasSeccion;
 use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Modules\Reportes\Livewire\DesempenoDocente;
 use App\Modules\Reportes\Livewire\Reportes;
+use App\Support\DbContext;
 use App\Support\Exportacion;
 use App\Support\HojaCalculo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -92,6 +93,23 @@ it('CP-RF33-05 exporta el desempeño docente a Excel y a PDF', function () {
     Livewire::test(DesempenoDocente::class)->call('exportar', 'xlsx')->assertFileDownloaded('desempeno-docente-'.now()->format('Y-m-d').'.xlsx');
     Livewire::test(DesempenoDocente::class)->call('exportar', 'pdf')->assertFileDownloaded('desempeno-docente-'.now()->format('Y-m-d').'.pdf');
     Livewire::test(DesempenoDocente::class)->call('exportar', 'csv')->assertFileDownloaded('desempeno-docente-'.now()->format('Y-m-d').'.csv');
+});
+
+it('CP-RF33-04 el Excel del desempeño docente lleva el retraso, la revisión y las entregas sin publicar', function () {
+    $e = escenario();
+    DbContext::system(fn () => DB::table('attendance_sessions')->insert(['ulid' => (string) str()->ulid(), 'section_id' => $e['seccion'], 'session_date' => '2026-08-10',
+        'status' => 'closed', 'opened_at' => '2026-08-10 07:20:00', 'closed_at' => '2026-08-10 08:00:00', 'opened_by' => $e['docente']->id, 'created_at' => now(), 'updated_at' => now()]));
+    actingAs($e['jefe']);
+
+    $ruta = enArchivo(descargado(Livewire::test(DesempenoDocente::class)->call('exportar', 'xlsx')), 'xlsx');
+    $hoja = HojaCalculo::leer($ruta, 'xlsx');
+    unlink($ruta);
+
+    $fila = collect($hoja)->first(fn (array $f) => ($f[0] ?? null) === $e['docente']->last_name.', '.$e['docente']->first_name);
+    expect($hoja[Exportacion::FILAS_DE_CABECERA])->toBe(['Docente', 'Departamento', 'Secciones', 'Retraso (min)', 'A tiempo %', 'Recursos', 'Revisión (h)', 'Sin publicar', 'Notas publicadas %'])
+        ->and((float) $fila[3])->toEqual(20.0)
+        ->and((float) $fila[4])->toEqual(0.0)
+        ->and((int) $fila[7])->toBe(0);
 });
 
 it('CP-RF06-06 exporta el período con sus cierres por departamento', function () {
