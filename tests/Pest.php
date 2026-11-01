@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Modules\Contenidos\Services\ContenidoService;
 use App\Support\DbContext;
+use App\Support\Navegacion\Vistas;
 use Database\Seeders\BaseSystemSeeder;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
@@ -217,4 +218,17 @@ function rlsNoVerificable(): bool
     $rol = DB::selectOne('select rolsuper, rolbypassrls from pg_roles where rolname = current_user');
 
     return (bool) ($rol->rolsuper || $rol->rolbypassrls);
+}
+
+/**
+ * Una vista del registro sin componente, para probar la ficha «En construcción» ahora que todas las del
+ * registro tienen pantalla real.
+ */
+function registrarVistaPendiente(): string
+{
+    config(['vistas.vista-pendiente' => ['uri' => '/vista-pendiente', 'permiso' => 'videoconferencias.gestionar', 'titulo' => 'Vista pendiente',
+        'modulo' => 'Asistencia', 'rf' => ['RF21'], 'op' => 455, 'migas' => ['perfil'], 'maqueta' => '52 Mi perfil · Google Calendar']]);
+    Vistas::registrarPendientes();
+
+    return 'vista-pendiente';
 }

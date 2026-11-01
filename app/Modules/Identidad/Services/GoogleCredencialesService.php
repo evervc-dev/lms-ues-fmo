@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Http;
  * consulta el documento de descubrimiento de Google y canjea un código inválido en el token endpoint.
  * Google valida el cliente antes que el código, así que `invalid_grant` confirma que el client_id y el secreto
  * son correctos, e `invalid_client` que no lo son. La URI de redirección solo se valida en un ingreso real.
+ * También revisa la configuración de Google Calendar (RF21), que usa el mismo cliente.
  */
 class GoogleCredencialesService
 {
@@ -78,7 +79,25 @@ class GoogleCredencialesService
             $this->paso('GOOGLE_CLIENT_SECRET', $secretoDefinido, $secretoDefinido ? __('Definido (no se muestra).') : __('Vacío.')),
             $this->paso('GOOGLE_REDIRECT_URI', str_ends_with($redirect, '/auth/google/callback'), $redirect),
             $this->paso('GOOGLE_ALLOWED_DOMAIN', config('services.google.allowed_domain') === 'ues.edu.sv', (string) config('services.google.allowed_domain')),
+            $this->calendar(),
         ];
+    }
+
+    /**
+     * Google Calendar (RF21, ADR-018) usa el mismo cliente: apagado no es un error. Encendido, la URI de redirección
+     * debe ser la del callback de Mi perfil; la Calendar API solo se prueba con un docente conectado
+     * (`php artisan google:calendar-prueba <correo>`).
+     *
+     * @return array{paso: string, ok: bool, detalle: string}
+     */
+    private function calendar(): array
+    {
+        if (! config('services.google.calendar.enabled')) {
+            return $this->paso('GOOGLE_CALENDAR_ENABLED', true, __('Desactivado: las clases virtuales no crean eventos.'));
+        }
+        $redirect = url((string) config('services.google.calendar.redirect'));
+
+        return $this->paso('GOOGLE_CALENDAR_REDIRECT_URI', str_ends_with($redirect, '/perfil/google-calendar/callback'), $redirect);
     }
 
     private function redirect(): string
