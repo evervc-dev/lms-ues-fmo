@@ -16,9 +16,10 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Lleva una fecha del calendario de evaluaciones a Google Calendar (RF06, CP-RF06-04): la crea en el calendario del
- * Administrador que sincronizó, o la actualiza si ya tenía evento, e invita a los involucrados del período. Va en la
- * cola «google» con reintentos. Idempotente: con `external_id` actualiza en vez de crear otro evento.
+ * Lleva una fecha del calendario de evaluaciones a Google Calendar (RF06, CP-RF06-04, ADR-068): la crea en el
+ * calendario de quien sincronizó —el Administrador las globales, el Jefe las de su departamento y el Coordinador las
+ * de su carrera—, o la actualiza si ya tenía evento, e invita a los involucrados **de ese ámbito**. Va en la cola
+ * «google» con reintentos. Idempotente: con `external_id` actualiza en vez de crear otro evento.
  */
 class SincronizarEventoDePeriodo implements ShouldQueue
 {
@@ -48,7 +49,10 @@ class SincronizarEventoDePeriodo implements ShouldQueue
 
         try {
             $id = $calendario->sincronizarEvento($organizador, $externo, (string) $evento->title, Carbon::parse($evento->starts_at),
-                $evento->ends_at === null ? null : Carbon::parse($evento->ends_at), CalendarioPeriodoService::involucrados((int) $evento->period_id));
+                $evento->ends_at === null ? null : Carbon::parse($evento->ends_at),
+                // Solo los del ámbito de la fecha (ADR-068): una fecha del departamento no invita a toda la universidad.
+                CalendarioPeriodoService::involucrados((int) $evento->period_id, $evento->department_id === null ? null : (int) $evento->department_id,
+                    $evento->career_id === null ? null : (int) $evento->career_id));
         } catch (Throwable $excepcion) {
             $this->guardar($referencia, ['sync_status' => 'failed', 'last_error' => Str::limit($excepcion->getMessage(), 500)]);
 

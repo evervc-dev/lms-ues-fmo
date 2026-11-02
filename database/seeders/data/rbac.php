@@ -20,6 +20,7 @@ return [
         'dispositivo.solicitar-cambio' => ['estudiante' => 'P'],
         'dispositivos.gestionar' => ['soporte_tecnico' => 'G'],
         'periodos.gestionar' => ['administrador' => 'G'],
+        'periodos.calendario.gestionar' => ['administrador' => 'G', 'jefe_departamento' => 'D', 'coordinador' => 'C'],
         'asignaturas.gestionar' => ['administrador' => 'G'],
         'carreras.ver' => ['jefe_departamento' => 'D', 'coordinador' => 'C'],
         'secciones.gestionar' => ['administrador' => 'G', 'coordinador' => 'C'],

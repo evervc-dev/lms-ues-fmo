@@ -72,62 +72,13 @@
         </x-ui.card>
     </div>
 
-    {{-- Calendario de evaluaciones y Google Calendar (RF06, CP-RF06-04). --}}
-    <x-ui.card :titulo="__('Calendario de evaluaciones')" :descripcion="__('Al sincronizar, cada fecha llega como evento al Google Calendar de los docentes y estudiantes del período. El evento queda en su calendario.')">
-        @if ($periodo->status !== 'closed')
-            <x-slot:acciones>
-                <x-ui.button variante="secundario" icono="plus" x-on:click="$dispatch('abrir-modal', 'agregar-fecha')">{{ __('Agregar fecha') }}</x-ui.button>
-                @if ($calendarHabilitado && $calendarConectado)
-                    <x-ui.button icono="calendar" wire:click="sincronizarCalendario" :disabled="$fechas->isEmpty()"
-                        wire:confirm="{{ __('Se enviará cada fecha a Google Calendar y Google avisará por correo a los docentes y estudiantes del período. ¿Continuar?') }}">{{ __('Sincronizar con Google Calendar') }}</x-ui.button>
-                @endif
-            </x-slot:acciones>
-        @endif
-        @if ($periodo->status !== 'closed' && $calendarHabilitado && ! $calendarConectado)
-            <x-ui.alert tipo="info" class="mb-4">
-                {{ __('Para sincronizar, conecte primero su Google Calendar.') }}
-                <a href="{{ route('perfil.google-calendar') }}" class="font-medium underline">{{ __('Ir a Mi perfil › Google Calendar') }}</a>
-            </x-ui.alert>
-        @endif
-        <x-ui.table :vacio="__('Aún no hay fechas en el calendario de evaluaciones.')">
-            <x-slot:cabecera><th>{{ __('Evento') }}</th><th>{{ __('Fecha') }}</th><th>{{ __('Google Calendar') }}</th>@if ($periodo->status !== 'closed')<th class="text-right">{{ __('Acciones') }}</th>@endif</x-slot:cabecera>
-            @foreach ($fechas as $f)
-                <tr wire:key="fecha-{{ $f->id }}">
-                    <td>{{ $f->title }}</td>
-                    <td class="whitespace-nowrap">
-                        {{ \Illuminate\Support\Carbon::parse($f->starts_at)->timezone(config('app.timezone'))->format($f->ends_at ? 'd/m/Y H:i' : 'd/m/Y') }}
-                        @if ($f->ends_at) – {{ \Illuminate\Support\Carbon::parse($f->ends_at)->timezone(config('app.timezone'))->format('d/m/Y H:i') }} @else <span class="text-texto-suave">· {{ __('todo el día') }}</span> @endif
-                    </td>
-                    <td>
-                        @switch($f->sync_status)
-                            @case('synced') <x-ui.badge color="verde">{{ __('Sincronizada') }}</x-ui.badge> @break
-                            @case('pending') <x-ui.badge color="azul">{{ __('Enviando…') }}</x-ui.badge> @break
-                            @case('failed') <x-ui.badge color="rojo" :title="$f->last_error">{{ __('Falló') }}</x-ui.badge>
-                                @if ($f->last_error)<p class="mt-1 max-w-xs text-xs text-red-700">{{ \Illuminate\Support\Str::limit($f->last_error, 120) }}</p>@endif
-                                @break
-                            @default <x-ui.badge color="gris">{{ __('Sin sincronizar') }}</x-ui.badge>
-                        @endswitch
-                    </td>
-                    @if ($periodo->status !== 'closed')
-                        <td class="text-right"><x-ui.button tamano="sm" variante="peligro" wire:click="eliminarFecha({{ $f->id }})"
-                            wire:confirm="{{ __('¿Eliminar esta fecha? Si estaba en Google Calendar, se borrará el evento y se avisará a los invitados.') }}">{{ __('Eliminar') }}</x-ui.button></td>
-                    @endif
-                </tr>
-            @endforeach
-        </x-ui.table>
+    {{-- El calendario de evaluaciones vive en su propia página (ADR-068): también lo gestionan el Jefe y el Coordinador. --}}
+    <x-ui.card :titulo="__('Calendario de evaluaciones')"
+        :descripcion="__('Las fechas de todo el período, de cada departamento y de cada carrera, y su sincronización con Google Calendar.')">
+        <x-slot:acciones>
+            <x-ui.button variante="secundario" icono="calendar" :href="route('periodos.calendario', ['periodo' => $periodo->id])">{{ __('Abrir el calendario') }}</x-ui.button>
+        </x-slot:acciones>
     </x-ui.card>
-
-    <x-ui.modal nombre="agregar-fecha" :titulo="__('Agregar fecha al calendario de evaluaciones')">
-        <form wire:submit="agregarFecha" id="form-agregar-fecha" class="flex flex-col gap-4">
-            <x-ui.field :etiqueta="__('Evento')" para="fecha-titulo" error="tituloFecha" requerido><x-ui.input id="fecha-titulo" wire:model="tituloFecha" maxlength="255" :placeholder="__('Primer parcial')" /></x-ui.field>
-            <x-ui.field :etiqueta="__('Inicio')" para="fecha-inicio" error="inicioFecha" requerido><x-ui.input id="fecha-inicio" type="datetime-local" wire:model="inicioFecha" /></x-ui.field>
-            <x-ui.field :etiqueta="__('Fin')" para="fecha-fin" error="finFecha" :ayuda="__('Déjelo vacío para un evento de todo el día.')"><x-ui.input id="fecha-fin" type="datetime-local" wire:model="finFecha" /></x-ui.field>
-        </form>
-        <x-slot:pie>
-            <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'agregar-fecha')">{{ __('Cancelar') }}</x-ui.button>
-            <x-ui.button type="submit" form="form-agregar-fecha">{{ __('Agregar') }}</x-ui.button>
-        </x-slot:pie>
-    </x-ui.modal>
 
     <x-ui.modal nombre="reabrir-periodo" :titulo="__('Reabrir período')">
         <form wire:submit="reabrir" id="form-reabrir" class="flex flex-col gap-4">
