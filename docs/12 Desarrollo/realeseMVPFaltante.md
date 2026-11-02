@@ -6,7 +6,7 @@ corte: 2026-11-01
 rama: test
 entrega: 2026-11-25
 rf: ["[[RF06]]", "[[RF10]]", "[[RF18]]", "[[RF21]]", "[[RF24]]"]
-adr: ["[[ADR-018 Calendar con OAuth del docente]]", "[[ADR-020 Hosting y almacenamiento]]", "[[ADR-061 Verificación local sin GitHub Actions]]", "[[ADR-068 Calendario de evaluaciones en el calendario del Administrador]]"]
+adr: ["[[ADR-018 Calendar con OAuth del docente]]", "[[ADR-020 Hosting y almacenamiento]]", "[[ADR-061 Verificación local sin GitHub Actions]]", "[[ADR-068 Calendario de evaluaciones por ámbito]]"]
 rnf: ["[[RNF03]]", "[[RNF09]]", "[[RNF10]]", "[[RNF13]]", "[[RNF14]]"]
 tags: [plan, release]
 ---
@@ -42,7 +42,7 @@ Este documento lista **solo lo que falta**. El avance de las tareas vive en [[Op
 | **#101** [[RF18]] (OP#441) | Progreso por unidad y reglas de finalización ([[ADR-067 Formato de la regla de finalización de un recurso]]); cierra CP-RF18-02 |
 | **#102** [[RF21]] (OP#453) | Google Calendar real con el OAuth del docente, solo @ues.edu.sv; borrado del evento al cancelar la clase; flujo de navegador 5 |
 | **#103** [[RNF09]] | Integraciones de solo lectura con la configuración del `.env` |
-| **#104** [[RF06]] (OP#393) | Calendario de evaluaciones en el calendario del Administrador ([[ADR-068 Calendario de evaluaciones en el calendario del Administrador]]) |
+| **#104** [[RF06]] (OP#393) | Calendario de evaluaciones en el calendario del Administrador ([[ADR-068 Calendario de evaluaciones por ámbito]]) |
 
 Con los cuatro quedan **32 de 35 RF** implementados. Siguiente paso: regresión en **PostgreSQL 17** con 4 procesos y PR de `test` a `main`.
 
@@ -52,7 +52,7 @@ Con los cuatro quedan **32 de 35 RF** implementados. Siguiente paso: regresión 
 |---|---|---|---|---|
 | [[RF10]] Oferta académica | 01, 02 | Egresados, períodos históricos y la fórmula oficial de proyección; hoy la pantalla avisa que es provisional | **Información**: la fórmula y los datos los da la universidad. Si no llegan antes del 18/11, declararlo fuera del 1.0 | H3 |
 | [[RF24]] Paneles | 02 | Medir que el panel carga en menos de 3 s ([[RNF03]]) | **k6** (sección 4.2) | H3 |
-| [[RF06]] Calendario por ámbito | — | **Pedido nuevo del 01/11**: que el Jefe (su departamento) y el Coordinador (su carrera) también gestionen y sincronicen fechas. Permiso nuevo `periodos.calendario.gestionar` (G/D/C), `department_id` y `career_id` en `period_calendar_events` y página «Calendario de evaluaciones» | **Plan presentado, espera aprobación**; cambia la [[Matriz RBAC]] y el ER (actualiza la ADR-068) | H2 |
+| ~~[[RF06]] Calendario por ámbito~~ | ~~09~~ | ✅ **Hecho el 01/11**: permiso `periodos.calendario.gestionar` (G/D/C), `department_id` y `career_id` en `period_calendar_events` con `CHECK` de exclusión, y la página «Calendario de evaluaciones». Cada quien sincroniza en **su propio** calendario e invita solo a su ámbito ([[ADR-068 Calendario de evaluaciones por ámbito]], ampliada). CP-RF06-09 nuevo | — | H2 |
 | RF36 Perfiles contextuales | — | El código y la prueba existen (`PerfilContextualService`, `PerfilContextualTest`), pero **no hay especificación**: faltan `RF36.md`, `CP-RF36.md` y `ADR-056 Visibilidad contextual de perfiles` | Solo documentación | H2 |
 
 ## 4. Requisitos de release que no están listos
@@ -120,7 +120,7 @@ Regresión final en PostgreSQL 17 (los `automatizado` → `pasa`), k6 en staging
 
 El 31/10 era el riesgo singular del release: no existía ni una línea. El 01/11 quedó hecho y fusionado en `test` (PR #102 y #104):
 - El docente conecta su cuenta @ues.edu.sv en Mi perfil › Google Calendar; sus clases virtuales crean el evento con Meet e invitan a los matriculados; al cancelarse el día ([[RF32]]) el evento se borra ([[ADR-018 Calendar con OAuth del docente]]).
-- El Administrador sincroniza el calendario de evaluaciones del período ([[ADR-068 Calendario de evaluaciones en el calendario del Administrador]]).
+- El Administrador sincroniza el calendario de evaluaciones del período ([[ADR-068 Calendario de evaluaciones por ámbito]]).
 - **Probado contra Google real el 01/11** con `php artisan google:calendar-prueba` (evento con Meet creado).
 
 Lo que queda: el **cliente OAuth de TI** (sección 5), probar la sincronización del período contra Google real en staging y vigilar el **límite de invitados por evento** de Google en un período grande.

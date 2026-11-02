@@ -2,9 +2,7 @@
 
 namespace App\Modules\Academica\Livewire;
 
-use App\Modules\Academica\Services\CalendarioPeriodoService;
 use App\Modules\Academica\Services\PeriodoService;
-use App\Modules\Asistencia\Services\CalendarConexionService;
 use App\Support\Exportacion;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
@@ -14,8 +12,8 @@ use Livewire\Component;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Detalle del período (RF06, RF34): etapas, cómputos, calendario de evaluaciones con Google Calendar (CP-RF06-04),
- * cierres departamentales y reapertura.
+ * Detalle del período (RF06, RF34): etapas, cómputos, cierres departamentales y reapertura. El calendario de
+ * evaluaciones tiene su propia página, porque también lo gestionan el Jefe y el Coordinador (ADR-068).
  */
 #[Layout('layouts::app')]
 class PeriodoDetalle extends Component
@@ -25,12 +23,6 @@ class PeriodoDetalle extends Component
     public int $periodoId;
 
     public string $motivo = '';
-
-    public string $tituloFecha = '';
-
-    public string $inicioFecha = '';
-
-    public ?string $finFecha = null;
 
     public function mount(int $periodo): void
     {
@@ -78,44 +70,6 @@ class PeriodoDetalle extends Component
         $this->dispatch('cerrar-modal', 'reabrir-periodo');
     }
 
-    /**
-     * Agrega una fecha al calendario de evaluaciones (CP-RF06-04). El formato se valida aquí; las fechas del período,
-     * en el servicio.
-     */
-    public function agregarFecha(CalendarioPeriodoService $calendario): void
-    {
-        $this->finFecha = blank($this->finFecha) ? null : $this->finFecha;
-        $this->validate([
-            'tituloFecha' => 'required|string|min:3|max:255',
-            'inicioFecha' => 'required|date',
-            'finFecha' => 'nullable|date',
-        ], [], ['tituloFecha' => 'evento', 'inicioFecha' => 'inicio', 'finFecha' => 'fin']);
-
-        try {
-            $calendario->agregar(auth()->user(), $this->periodoId, $this->tituloFecha, str_replace('T', ' ', $this->inicioFecha), $this->finFecha === null ? null : str_replace('T', ' ', $this->finFecha));
-        } catch (ValidationException $e) {
-            $this->setErrorBag(collect($e->errors())->mapWithKeys(fn ($m, $campo) => [['inicio' => 'inicioFecha', 'fin' => 'finFecha'][$campo] ?? 'tituloFecha' => $m])->all());
-
-            return;
-        }
-        $this->reset('tituloFecha', 'inicioFecha', 'finFecha');
-        $this->dispatch('cerrar-modal', 'agregar-fecha');
-        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Fecha agregada al calendario de evaluaciones.'));
-    }
-
-    public function eliminarFecha(int $evento, CalendarioPeriodoService $calendario): void
-    {
-        $this->intentar(fn () => $calendario->eliminar(auth()->user(), $evento), __('Fecha eliminada. Si estaba en Google Calendar, se avisará a los invitados.'));
-    }
-
-    public function sincronizarCalendario(CalendarioPeriodoService $calendario): void
-    {
-        $this->intentar(function () use ($calendario): void {
-            $n = $calendario->sincronizar(auth()->user(), $this->periodoId);
-            $this->dispatch('aviso', tipo: 'exito', mensaje: trans_choice('{1} Se está enviando 1 fecha a Google Calendar.|[2,*] Se están enviando :count fechas a Google Calendar.', $n));
-        }, null);
-    }
-
     private function intentar(callable $accion, ?string $mensaje): void
     {
         try {
@@ -128,14 +82,9 @@ class PeriodoDetalle extends Component
         }
     }
 
-    public function render(PeriodoService $periodos, CalendarioPeriodoService $calendario, CalendarConexionService $conexion): View
+    public function render(PeriodoService $periodos): View
     {
         $detalle = $periodos->detalle(auth()->user(), $this->periodoId);
-        $detalle += [
-            'fechas' => $calendario->eventos(auth()->user(), $this->periodoId),
-            'calendarHabilitado' => $conexion->habilitada(),
-            'calendarConectado' => $conexion->conectado(auth()->user()),
-        ];
 
         return $this->pagina('modules.academica.periodo-detalle', $detalle + ['etapas' => PeriodoService::ETAPAS, 'estados' => PeriodoService::ESTADOS],
             titulo: __('Período :nombre', ['nombre' => $detalle['periodo']->name]));

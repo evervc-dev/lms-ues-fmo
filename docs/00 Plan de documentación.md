@@ -210,7 +210,7 @@ Cada módulo tiene objetivo, funciones, tabla automática de RF, roles, entidade
 - [ ] [[ADR-020 Hosting y almacenamiento]]: dónde se hospeda y dónde se guardan los archivos.
 - [ ] Prioridades de RF29–RF33 (propuestas: RF29 Media-Alta, el resto Media).
 - [ ] 2 puntos de la [[Matriz RBAC]]: ¿el Jefe asigna docentes? ¿El Admin ve contenidos y notas?
-- [x] Calendario de evaluaciones del período: en el del Administrador ([[ADR-068 Calendario de evaluaciones en el calendario del Administrador]])
+- [x] Calendario de evaluaciones del período: en el del Administrador ([[ADR-068 Calendario de evaluaciones por ámbito]])
 - [ ] Revisar [[ADR-021 Monitoreo]] antes de producción.
 
 **Trámites con TI de la UES**

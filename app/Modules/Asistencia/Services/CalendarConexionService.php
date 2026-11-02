@@ -22,7 +22,7 @@ class CalendarConexionService
     public const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 
     /** Conectan su calendario el docente (clases virtuales, RF21) y el Administrador (calendario de evaluaciones, RF06). */
-    public const PERMISOS = 'videoconferencias.gestionar|periodos.gestionar';
+    public const PERMISOS = 'videoconferencias.gestionar|periodos.gestionar|periodos.calendario.gestionar';
 
     private const AUTORIZACION = 'https://accounts.google.com/o/oauth2/v2/auth';
 

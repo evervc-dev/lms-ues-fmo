@@ -20,6 +20,14 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 
 ---
 
+### 2026-11-01 · RF06 · Calendario de evaluaciones por ámbito (Jefe y Coordinador)
+- **Autor:** IA (Claude Code), a pedido del usuario
+- **OpenProject:** OP#393 · **PR:** → test · **Rama:** `academica-rf06-calendario-ambito`
+- **Hecho:** el calendario de evaluaciones deja de ser exclusivo del Administrador. Permiso nuevo `periodos.calendario.gestionar` (G/D/C), columnas `department_id` y `career_id` en `period_calendar_events` —anulables y excluyentes, con `CHECK`— y página propia «Calendario de evaluaciones» (`/calendario-evaluaciones/{periodo?}`), porque el Jefe y el Coordinador no entran al Detalle del período. Cada quien sincroniza con **su propio** Google Calendar e invita solo a los involucrados de su ámbito; todos ven las fechas globales y nadie modifica las de otro. El calendario salió del Detalle del período, que ahora enlaza a la página nueva.
+- **CP cubiertos:** CP-RF06-04 (ampliado), CP-RF06-09 (nuevo).
+- **Decisiones:** [[ADR-068 Calendario de evaluaciones por ámbito]], ampliada el mismo día de su creación: se eligió que **cada quien sincronice en su calendario** en vez de mandarlo todo al del Administrador, para que el alcance del permiso y el dueño del evento coincidan y nadie necesite el token de otro. Se dejó `periodos.gestionar` intacto a propósito: con ese permiso se cierra el período ([[RF34]]) y el Jefe no debe heredarlo. `periodos.calendario.gestionar` también abre Mi perfil › Google Calendar, porque sin conectar no hay sincronización.
+- **Pendiente:** un docente de dos carreras puede recibir dos invitaciones, una por Coordinador; hay que decirlo en el [[Manual Docente]]. ADR-068 sigue sin ratificar.
+
 ### 2026-11-01 · RNF13 · Manuales para el usuario final
 - **Autor:** IA (Claude Code), a pedido del usuario
 - **OpenProject:** sin OP# · **PR:** → test · **Rama:** `docs-manuales-v1`
@@ -48,7 +56,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
   - Tarjeta «Calendario de evaluaciones» en el Detalle del período, con el estado de cada fecha.
   - El Administrador conecta su Calendar en Mi perfil › Google Calendar (la página acepta `videoconferencias.gestionar` o `periodos.gestionar`).
 - **CP cubiertos:** CP-RF06-04 → `automatizado` (`CalendarioPeriodoTest`). RF06 → `implementado`.
-- **Decisiones:** [[ADR-068 Calendario de evaluaciones en el calendario del Administrador]] (pendiente): un evento por fecha en el calendario del Administrador, invitados ocultos, sin fin = todo el día; no se modifica el calendario de un período cerrado.
+- **Decisiones:** [[ADR-068 Calendario de evaluaciones por ámbito]] (pendiente): un evento por fecha en el calendario del Administrador, invitados ocultos, sin fin = todo el día; no se modifica el calendario de un período cerrado.
 - **Pendiente:** el límite de invitados por evento de Google con un período grande; probarlo contra Google real en staging.
 
 ---

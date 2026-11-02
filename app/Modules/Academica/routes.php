@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Academica\Livewire\CalendarioEvaluaciones;
 use App\Modules\Academica\Livewire\CargaAcademica;
 use App\Modules\Academica\Livewire\CarreraDetalle;
 use App\Modules\Academica\Livewire\Carreras;
@@ -24,6 +25,9 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('auth')->group(function (): void {
     Route::livewire('/periodos', Periodos::class)->middleware('permission:periodos.gestionar')->name('periodos');
     Route::livewire('/periodos/{periodo}', PeriodoDetalle::class)->middleware('permission:periodos.gestionar')->whereNumber('periodo')->name('periodos.show');
+    // RF06 (ADR-068): el Administrador, el Jefe y el Coordinador fijan las fechas de su ámbito. Sin período en la
+    // ruta se usa el vigente, porque el Jefe y el Coordinador no entran a la lista de períodos.
+    Route::livewire('/calendario-evaluaciones/{periodo?}', CalendarioEvaluaciones::class)->middleware('permission:periodos.calendario.gestionar')->whereNumber('periodo')->name('periodos.calendario');
     Route::livewire('/catalogo', Catalogo::class)->middleware('permission:asignaturas.gestionar')->name('catalogo');
     Route::livewire('/catalogo/estructura', Estructura::class)->middleware('permission:asignaturas.gestionar')->name('catalogo.estructura');
     // Jefe (D) y Coordinador (C): las carreras de su ámbito, con sus docentes, materias, grupos y horarios.

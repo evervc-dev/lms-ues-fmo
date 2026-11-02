@@ -41,7 +41,7 @@ sequenceDiagram
 - Cancelaciones: `events.delete` al aprobarse la cancelación del día ([[RF32]]). Reprogramar no existe: la app no permite editar una clase virtual.
 
 ## Calendario de evaluaciones del período
-[[RF06]]: en el calendario del **Administrador** que sincroniza, con el mismo OAuth, invitando a los docentes y estudiantes del período con la lista de invitados oculta ([[ADR-068 Calendario de evaluaciones en el calendario del Administrador]]).
+[[RF06]]: en el calendario del **Administrador** que sincroniza, con el mismo OAuth, invitando a los docentes y estudiantes del período con la lista de invitados oculta ([[ADR-068 Calendario de evaluaciones por ámbito]]).
 
 ## Trámite con TI de la UES
 1. Proyecto de Google Cloud de la universidad.
