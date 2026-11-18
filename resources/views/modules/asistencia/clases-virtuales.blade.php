@@ -23,9 +23,11 @@
                     <td class="whitespace-nowrap">{{ __(':n min', ['n' => $c->duration_minutes]) }}</td>
                     <td><x-ui.badge :color="$colorEstado[$c->status] ?? 'gris'">{{ __($estados[$c->status] ?? $c->status) }}</x-ui.badge></td>
                     <td class="whitespace-nowrap">
-                        @if ($c->meet_url)<a href="{{ $c->meet_url }}" target="_blank" rel="noopener" class="text-marca-700 underline">{{ __('Unirse a Meet') }}</a>@endif
-                        @if ($c->recording_url)<a href="{{ $c->recording_url }}" target="_blank" rel="noopener" class="ml-2 text-marca-700 underline">{{ __('Ver grabación') }}</a>@endif
-                        @if (! $c->meet_url && ! $c->recording_url)<span class="text-texto-suave">—</span>@endif
+                        {{-- La clase que ya terminó no invita a entrar a la llamada; queda la grabación (QA 17/11). --}}
+                        @php($enCurso = $c->status !== 'finished')
+                        @if ($c->meet_url && $enCurso)<a href="{{ $c->meet_url }}" target="_blank" rel="noopener" class="text-marca-700 underline">{{ __('Unirse a Meet') }}</a>@endif
+                        @if ($c->recording_url)<a href="{{ $c->recording_url }}" target="_blank" rel="noopener" @class(['text-marca-700 underline', 'ml-2' => $c->meet_url && $enCurso])>{{ __('Ver grabación') }}</a>@endif
+                        @if (! ($c->meet_url && $enCurso) && ! $c->recording_url)<span class="text-texto-suave">{{ $c->meet_url ? __('Clase finalizada') : '—' }}</span>@endif
                     </td>
                     @if ($gestiona)
                         <td class="text-right whitespace-nowrap">
@@ -61,6 +63,9 @@
             </x-slot:acciones>
 
             @error('reporte')<x-ui.alert tipo="error" class="mb-4">{{ $message }}</x-ui.alert>@enderror
+            @if ($previa['reporte']->meeting_date === null)
+                <x-ui.alert tipo="aviso" class="mb-4">{{ __('El informe no indica la fecha de la reunión, así que no se pudo verificar que sea el de esta clase. Revísela antes de confirmar.') }}</x-ui.alert>
+            @endif
             @if ($borrador && $previa['sin_asociar']->isNotEmpty())
                 <x-ui.alert tipo="aviso" class="mb-4">{{ __('Asigne o descarte las filas sin asociar para poder confirmar.') }}</x-ui.alert>
             @endif
@@ -133,7 +138,7 @@
         <x-ui.modal nombre="subir-reporte" :titulo="__('Subir reporte de Meet')">
             <form wire:submit="subir" id="form-subir-reporte" class="flex flex-col gap-4">
                 <x-ui.field :etiqueta="__('Reporte de asistencia')" para="virtual-archivo" error="archivo" requerido
-                    :ayuda="__('Descargue el reporte de asistencia de Meet (Hoja de cálculo de Google) como CSV o Excel (.xlsx). Máximo 5 MB.')">
+                    :ayuda="__('Descargue el reporte de asistencia de Meet (Hoja de cálculo de Google) como CSV o Excel (.xlsx), sin cambiarle el nombre: la fecha de la reunión viene en él. Máximo 5 MB.')">
                     <input id="virtual-archivo" type="file" wire:model="archivo" accept=".csv,.txt,.xlsx" class="text-sm">
                 </x-ui.field>
                 <p class="text-xs text-texto-suave">{{ __('Si la clase ya tenía un reporte, el nuevo lo reemplaza al confirmarlo.') }}</p>
