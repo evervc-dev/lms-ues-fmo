@@ -18,12 +18,16 @@
                         @else
                             {{ $m->first_name }} {{ $m->last_name }}
                         @endif
-                        <p class="text-xs text-texto-suave">{{ $m->student_code ?? $m->institutional_email }}</p>
+                        <p class="text-xs text-texto-suave">{{ $m->student_code ? mb_strtoupper($m->student_code) : $m->institutional_email }}</p>
                     </td>
                     <td><span class="font-semibold">{{ $m->code }}</span> · {{ $m->grupo }}</td>
                     <td>{{ $vias[$m->enrolled_via] ?? $m->enrolled_via }}</td>
                     <td><x-ui.badge :color="['active' => 'verde', 'withdrawn' => 'gris', 'transferred' => 'azul'][$m->status]">{{ ['active' => __('Activa'), 'withdrawn' => __('Retirada'), 'transferred' => __('Trasladada')][$m->status] }}</x-ui.badge></td>
-                    <td class="text-right">@if ($puedeRetirar && $m->status === 'active')<x-ui.button tamano="sm" variante="peligro" wire:click="confirmarRetiro({{ $m->id }})">{{ __('Retirar') }}</x-ui.button>@endif</td>
+                    <td class="text-right">@if ($puedeRetirar && $m->status === 'active')
+                        <x-ui.acciones-fila :etiqueta="__('Acciones de la matrícula')">
+                            <x-ui.dropdown.item icono="x-circle" peligro x-on:click="abierto = false" wire:click="confirmarRetiro({{ $m->id }})">{{ __('Retirar matrícula') }}</x-ui.dropdown.item>
+                        </x-ui.acciones-fila>
+                    @endif</td>
                 </tr>
             @endforeach
         </x-ui.table>
@@ -39,7 +43,7 @@
             @if ($candidatos->isNotEmpty())
                 <div class="flex flex-col gap-1">
                     @foreach ($candidatos as $c)
-                        <label class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-zinc-50"><input type="radio" wire:model.live="estudianteId" value="{{ $c->id }}" class="text-marca-600 focus:ring-marca-600"> {{ $c->first_name }} {{ $c->last_name }} <span class="text-texto-suave">{{ $c->student_code }}</span></label>
+                        <label class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-zinc-50"><input type="radio" wire:model.live="estudianteId" value="{{ $c->id }}" class="text-marca-600 focus:ring-marca-600"> {{ $c->first_name }} {{ $c->last_name }} <span class="text-texto-suave">{{ mb_strtoupper((string) $c->student_code) }}</span></label>
                     @endforeach
                 </div>
             @endif

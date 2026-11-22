@@ -13,9 +13,15 @@
                 <td><a href="{{ route('periodos.show', $p->id) }}" wire:navigate class="font-semibold text-texto hover:text-marca-700 hover:underline">{{ $p->name }}</a></td>
                 <td>{{ \Illuminate\Support\Carbon::parse($p->start_date)->format('d/m/Y') }} – {{ \Illuminate\Support\Carbon::parse($p->end_date)->format('d/m/Y') }}</td>
                 <td><x-ui.badge :color="['active' => 'verde', 'planned' => 'azul', 'closed' => 'gris'][$p->status]">{{ __($estados[$p->status]) }}</x-ui.badge></td>
-                <td>{{ $p->status === 'planned' ? __($etapas[$p->preparation_stage]) : '—' }}</td>
-                <td class="text-right">{{ $p->secciones }}</td>
-                <td class="text-right">{{ number_format($p->matriculas) }}</td>
+                {{-- QA admin 21/11: el período en curso mostraba «—»; ahora su etapa real y, el cerrado, «Concluido». --}}
+                <td>{{ $p->status === 'closed' ? __('Concluido') : __($etapas[$p->preparation_stage] ?? '—') }}</td>
+                @if ($p->status === 'closed' && (int) $p->secciones === 0)
+                    {{-- Un período cerrado sin grupos no tiene historial cargado (p. ej., la siembra del equipo): no son ceros reales. --}}
+                    <td colspan="2" class="text-right text-xs text-texto-suave" title="{{ __('El período se cerró sin grupos teóricos registrados en el sistema.') }}">{{ __('Sin historial en el sistema') }}</td>
+                @else
+                    <td class="text-right">{{ $p->secciones }}</td>
+                    <td class="text-right">{{ number_format($p->matriculas) }}</td>
+                @endif
                 {{-- P-01 (QA 27/10): la acción visible; antes solo el nombre llevaba al detalle. --}}
                 <td class="text-right"><x-ui.button tamano="sm" variante="secundario" :href="route('periodos.show', $p->id)">{{ $p->status === 'closed' ? __('Ver') : __('Gestionar') }}</x-ui.button></td>
             </tr>
@@ -40,11 +46,13 @@
                 x-text="semanas > 0 ? @js(__('Dura unas ')) + semanas + @js(__(' semanas.')) : @js(__('El fin debe ser después del inicio.'))"></p>
             <div class="rounded-lg bg-zinc-50 p-3 ring-1 ring-borde">
                 <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-texto-suave">{{ __('Cómputos que se crean') }}</p>
+                {{-- El ancho de cada tramo es lo que dura dentro del período; todos pesan 25 % (ADR-085). --}}
                 <div class="flex overflow-hidden rounded-md text-center text-xs font-medium text-white">
-                    <span class="bg-marca-600 py-1.5" style="width: 30%">{{ __('C1 · 30 %') }}</span>
-                    <span class="bg-marca-700 py-1.5" style="width: 30%">{{ __('C2 · 30 %') }}</span>
-                    <span class="bg-marca-800 py-1.5" style="width: 40%">{{ __('C3 · 40 %') }}</span>
+                    @foreach (\App\Modules\Academica\Services\PeriodoService::COMPUTOS as $numero => [$peso, $parte])
+                        <span @class(['py-1.5', 'bg-marca-600' => $numero % 2 === 1, 'bg-marca-800' => $numero % 2 === 0]) style="width: {{ $parte }}%">{{ __('C:n · :p %', ['n' => $numero, 'p' => $peso]) }}</span>
+                    @endforeach
                 </div>
+                <p class="mt-2 text-xs text-texto-suave">{{ __('Los cuatro pesan igual en la nota. El primero dura más (30 % del período), el segundo y el tercero lo mismo y el cuarto es el más corto.') }}</p>
                 <p class="mt-2 text-xs text-texto-suave">{{ __('Se crea en planificación. Los porcentajes son provisionales hasta el reglamento académico.') }}</p>
             </div>
         </form>
