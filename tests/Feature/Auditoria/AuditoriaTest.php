@@ -256,3 +256,14 @@ it('pagina la auditoría con «Anterior» y «Siguiente» en español, sin mostr
     actingAs($e['administrador'])->get(route('auditoria'))->assertOk()
         ->assertSeeText(['Anterior', 'Siguiente'])->assertDontSee('pagination.');
 });
+
+it('CP-RF20-13 no muestra distancia en un intento sin ubicación aunque la fila traiga una', function () {
+    $e = escenario();
+    DbContext::system(function () use ($e) {
+        $sesion = DB::table('attendance_sessions')->insertGetId(['ulid' => (string) str()->ulid(), 'section_id' => $e['seccion'], 'session_date' => now()->toDateString(), 'status' => 'closed', 'opened_by' => $e['docente']->id, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('attendance_scan_attempts')->insert(['session_id' => $sesion, 'student_id' => $e['estudiante']->id, 'result' => 'no_location', 'distance_m' => 2310, 'occurred_at' => now()]);
+    });
+    actingAs($e['soporte']);
+
+    Livewire::test(DiagnosticoAsistencia::class)->assertSee('Sin ubicación')->assertDontSee('2,310 m')->assertDontSee('2310 m');
+});
