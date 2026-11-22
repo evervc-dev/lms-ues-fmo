@@ -58,7 +58,8 @@ class RolesUsuario extends Component
                 'titulo' => __('Roles'),
                 'descripcion' => __('Marque los que tendrá la cuenta.'),
                 'reglas' => ['roles' => 'required|array|min:1', 'roles.*' => ['string', Rule::in(RolService::ROLES)]],
-                'atributos' => ['roles' => __('roles')],
+                // No __('roles'): esa clave es el archivo lang/es/roles.php y devuelve un arreglo (TypeError al validar).
+                'atributos' => ['roles' => __('los roles')],
             ],
             [
                 'titulo' => __('Asignaciones'),

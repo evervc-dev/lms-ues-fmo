@@ -494,3 +494,14 @@ it('CP-RF04-28 preselecciona el único departamento del Jefe', function () {
         ->assertOk()
         ->assertSet('departamentoCoordina', $e['dia']);
 });
+
+it('CP-RF04-08 al desmarcar todos los roles avisa que la cuenta necesita al menos uno, sin error 500', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(RolesUsuario::class, ['usuario' => $e['estudiante']->id])
+        ->set('roles', [])
+        ->call('siguiente')
+        ->assertHasErrors(['roles' => 'required'])
+        ->assertSet('paso', 1);
+});
