@@ -532,4 +532,14 @@ it('CP-RF04-29 sin LMS_ROLES_LAXOS, o en producción aunque esté activo, quitar
     expect(UsuarioService::rolesLaxos())->toBeFalse()
         ->and(fn () => $usuarios->cambiarRoles($e['administrador'], $e['docente']->id, ['coordinador'], ['coordinador' => ['carrera' => $e['isi']]]))
         ->toThrow(ValidationException::class, 'Tiene grupos teóricos asignados');
+it('CP-RF04-08 al desmarcar todos los roles avisa que la cuenta necesita al menos uno, sin error 500', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(RolesUsuario::class, ['usuario' => $e['estudiante']->id])
+        ->set('roles', [])
+        ->call('siguiente')
+        ->assertHasErrors(['roles' => 'required'])
+        ->assertSee(__('El usuario debe tener al menos un rol.'))
+        ->assertSet('paso', 1);
 });

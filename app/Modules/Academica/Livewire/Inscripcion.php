@@ -34,7 +34,7 @@ class Inscripcion extends Component
             ->when($this->soloConGrupos, fn ($c) => $c->filter(fn ($m) => $m->secciones > 0));
 
         return $this->pagina('modules.academica.inscripcion', [
-            // Por ciclo del plan: en un período solo salen los impares o los pares, así que son cinco grupos a lo sumo.
+            // Agrupadas por el ciclo del plan; salen todos los ciclos (ADR-088).
             // Dentro de cada ciclo, primero las que tienen grupo abierto: antes había que recorrerlas todas.
             'porCiclo' => $materias->groupBy('cycle')->map(fn ($grupo) => $grupo->sortBy(fn ($m) => [$m->secciones > 0 ? 0 : 1, $m->code])->values()),
             'total' => $materias->count(),

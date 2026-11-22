@@ -79,9 +79,13 @@
                             <p class="mt-1 text-xs text-texto-suave">{{ $usuario->last_login_at ? __('Último acceso: :f', ['f' => $usuario->last_login_at->timezone('America/El_Salvador')->format('d/m/Y H:i')]) : __('Nunca ha iniciado sesión') }}</p>
                         </div>
                     </div>
-                    @if ($controlTotal && $usuario->id !== auth()->id())
-                        <div class="mt-2 flex justify-end">
-                            @if ($usuario->is_active)
+                    @if (($controlTotal && $usuario->id !== auth()->id()) || in_array($usuario->id, $rolesEditables, true))
+                        <div class="mt-2 flex justify-end gap-2">
+                            @if (in_array($usuario->id, $rolesEditables, true))
+                                <x-ui.button tamano="sm" variante="fantasma" :href="route('usuarios.roles', ['usuario' => $usuario->id])">{{ __('Roles') }}</x-ui.button>
+                            @endif
+                            @if (! $controlTotal || $usuario->id === auth()->id())
+                            @elseif ($usuario->is_active)
                                 <x-ui.button tamano="sm" variante="peligro" wire:click="confirmarDesactivar({{ $usuario->id }})">{{ __('Desactivar') }}</x-ui.button>
                             @else
                                 <x-ui.button tamano="sm" variante="fantasma" wire:click="reactivar({{ $usuario->id }})" wire:confirm="{{ __('¿Reactivar la cuenta de :n? Volverá a poder entrar.', ['n' => $usuario->fullName()]) }}">{{ __('Reactivar') }}</x-ui.button>
@@ -122,7 +126,10 @@
                         <x-ui.badge :color="$usuario->is_active ? 'verde' : 'gris'">{{ $usuario->is_active ? __('Activo') : __('Inactivo') }}</x-ui.badge>
                     </td>
                     <td class="text-texto-suave">{{ $usuario->last_login_at?->timezone('America/El_Salvador')->format('d/m/Y H:i') ?? __('Nunca') }}</td>
-                    <td class="text-right">
+                    <td class="text-right whitespace-nowrap">
+                        @if (in_array($usuario->id, $rolesEditables, true))
+                            <x-ui.button tamano="sm" variante="fantasma" :href="route('usuarios.roles', ['usuario' => $usuario->id])">{{ __('Roles') }}</x-ui.button>
+                        @endif
                         @if ($controlTotal && $usuario->id !== auth()->id())
                             @if ($usuario->is_active)
                                 <x-ui.button tamano="sm" variante="peligro" wire:click="confirmarDesactivar({{ $usuario->id }})">{{ __('Desactivar') }}</x-ui.button>
