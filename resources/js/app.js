@@ -1,9 +1,13 @@
 import './bootstrap';
+import registrarAutofocusValidacion from './autofocus-validacion';
 import editorPaginas from './editor-paginas';
 import graficoReporte from './grafico-reporte';
 import lectorAsistencia from './lector-asistencia';
 import mapaArea from './mapa-area';
 import selectorCarpeta from './selector-carpeta';
+
+// Autofocus automático en el primer campo inválido de cualquier formulario tras validación
+registrarAutofocusValidacion();
 
 // Alpine lo arranca Livewire en DOMContentLoaded, después de este módulo.
 document.addEventListener('alpine:init', () => {

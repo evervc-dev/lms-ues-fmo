@@ -23,6 +23,28 @@ class Banco extends Component
 
     public ?int $colega = null;
 
+    public ?int $editandoPreguntaId = null;
+
+    public float $editandoPuntos = 1.0;
+
+    public function editarPuntos(int $preguntaId, float $puntosActuales): void
+    {
+        $this->editandoPreguntaId = $preguntaId;
+        $this->editandoPuntos = $puntosActuales;
+        $this->dispatch('abrir-modal', 'editar-puntos-modal');
+    }
+
+    public function guardarPuntos(CuestionarioService $cuestionarios): void
+    {
+        $this->validate(['editandoPuntos' => 'required|numeric|min:0.01|max:10']);
+        if ($this->editandoPreguntaId !== null) {
+            $cuestionarios->actualizarPuntosPregunta(auth()->user(), $this->bancoId, $this->editandoPreguntaId, $this->editandoPuntos);
+            $this->dispatch('cerrar-modal', 'editar-puntos-modal');
+            $this->reset('editandoPreguntaId', 'editandoPuntos');
+            $this->dispatch('aviso', tipo: 'exito', mensaje: __('Puntos de la pregunta actualizados.'));
+        }
+    }
+
     public function mount(int $banco): void
     {
         $this->bancoId = $banco;
