@@ -18,6 +18,13 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **Pendiente:** …
 ```
 
+### 2026-11-21 · — · Perfil de siembra «equipo»
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP# pendiente · **PR:** pendiente → test
+- **Hecho:** `EquipoSeeder` y `LMS_SEED_PERFIL=equipo`: estructura institucional, cuentas reales del equipo y admin.dev, roles al azar con `LMS_SEED_SEMILLA` (1 jefe, 1 coordinador, 3 docentes, resto estudiantes), matrículas sin notas ni asistencia y la superadmin de ADR-082 si `SUPERADMIN_PASSWORD` está puesta.
+- **CP cubiertos:** —
+- **Decisiones:** reparto y cuentas decididos por el usuario el 21/11/2026. La cuenta privilegiada es la superadmin de ADR-082 (no una cuenta de emergencia aparte).
+- **Pendiente:** —
 ### 2026-11-21 · RF04 · Roles laxos para pruebas en staging
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** pendiente → test
