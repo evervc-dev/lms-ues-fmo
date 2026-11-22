@@ -18,6 +18,12 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **Pendiente:** …
 ```
 
+### 2026-11-21 · RF06, RF08 · Asignar grupo desde la ficha y calendario por mes
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP# pendiente · **PR:** pendiente → test
+- **Hecho:** en la ficha de un docente activo, «Asignar grupo teórico» lista los grupos del alcance de quien asigna y usa `CargaAcademicaService::asignarDocente` (mismas reglas). El calendario de evaluaciones se ve por mes, dentro del período, con colores por ámbito; en el teléfono, puntos y la lista del mes. La lista con la sincronización queda debajo.
+- **CP cubiertos:** CP-RF08-14, CP-RF06-13.
+- **Decisiones:** —
 ### 2026-11-21 · RF07 · Desactivar una asignatura desactiva sus dependientes
 - **Autor:** IA (Claude Code), a pedido del equipo de pruebas
 - **OpenProject:** OP# pendiente · **PR:** pendiente → test
