@@ -209,6 +209,19 @@ La carpeta `docker/` empaqueta la app para un servidor (OP#518):
 
 **Coolify:** recurso *Docker Compose*, rama `main`, Base Directory `/`, Docker Compose Location `/docker/compose.yml`, dominio en el servicio `app`. Variables obligatorias: `APP_KEY` (`php artisan key:generate --show`), `DB_PASSWORD` y `REVERB_APP_SECRET`. Para la demo: `LMS_DEMO_SEED=true` y `LMS_DEV_LOGIN=true` (con `APP_ENV=staging`, el valor por defecto).
 
+**Volver a sembrar staging en Coolify con el perfil «equipo»:**
+
+1. En las variables del recurso, ponga `LMS_SEED_PERFIL=equipo` y, si quiere la superadmin, `SUPERADMIN_PASSWORD`. **El contenedor solo recibe las variables que lista `docker/compose.yml`**: una variable nueva de la app hay que agregarla también ahí, o la app nunca la ve.
+2. Redespliegue. Al arrancar, `artisan optimize` vuelve a cachear la configuración con los valores nuevos. Si cambia una variable sin redesplegar, corra `php artisan optimize:clear` en el contenedor.
+3. En la terminal del contenedor `app`:
+   ```bash
+   php artisan down
+   php artisan migrate:fresh --seed --force
+   php artisan up
+   ```
+   El modo mantenimiento evita que alguien entre con Google a mitad de la siembra: esa cuenta se crearía sin rol (ADR-038) y chocaría con la del equipo.
+4. Revise que la tabla final diga **«perfil equipo»** y unas 22 cuentas. Si dice «perfil demo», la variable no llegó al contenedor.
+
 **Local:** copie `docker/.env.example` a `docker/.env`, complete las claves y, desde la raíz:
 ```bash
 docker compose --project-directory . -f docker/compose.yml --env-file docker/.env up -d --build
