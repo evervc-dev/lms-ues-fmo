@@ -18,6 +18,14 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **Pendiente:** …
 ```
 
+### 2026-11-21 · RF04 · Roles laxos para pruebas en staging
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP# pendiente · **PR:** pendiente → test
+- **Hecho:** `LMS_ROLES_LAXOS` (`config/lms.php`, ignorada en producción). Con ella, `UsuarioService::cambiarRoles()` no exige limpiar antes: quitar Estudiante retira sus matrículas activas (con `enrollment_changes` y rechazo de solicitudes de cambio de grupo) y quitar Docente termina sus grupos de períodos no cerrados. La pantalla de roles avisa del modo.
+- **CP cubiertos:** CP-RF04-28.
+- **Decisiones:** retirar y terminar en vez de borrar en cascada: los triggers de ADR-027 impiden borrar matrículas, notas y asistencia (decidido por el usuario el 21/11/2026).
+- **Pendiente:** poner `LMS_ROLES_LAXOS=true` en el entorno de staging.
+
 ### 2026-11-21 · RF03, RF04 · Estudiante y Soporte Técnico son roles exclusivos
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** pendiente → test

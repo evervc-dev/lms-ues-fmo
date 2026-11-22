@@ -41,6 +41,7 @@ Casos derivados de los criterios de aceptación de [[RF04]]. Nivel: **feature**.
 | CP-RF04-25 | **Dado** filas de Docente o Coordinador, **cuando** se importan, **entonces** el Docente queda con el departamento de su carrera y el Coordinador con la carrera; sin carrera, la fila se rechaza. | automatizado |
 | CP-RF04-26 | **Dado** una fila que falla al crearse, **entonces** las demás se crean igual, el lote termina con sus conteos y se avisa a quien subió el archivo. | automatizado |
 | CP-RF04-27 | **Dado** una cuenta con el rol Estudiante o Soporte Técnico, **cuando** se le intenta sumar cualquier otro rol (Coordinador, Jefe, Administrador, Docente o el otro exclusivo), **entonces** se rechaza nombrando el choque; Docente, Coordinador, Jefe y Administrador sí se combinan entre sí ([[ADR-081 Estudiante y Soporte Técnico son roles exclusivos]]). | automatizado |
+| CP-RF04-28 | **Dado** `LMS_ROLES_LAXOS=true` fuera de producción, **cuando** se quita Estudiante o Docente a una cuenta con matrículas o grupos del período, **entonces** se retiran las matrículas y se terminan los grupos (sin borrar nada) y el rol se quita; sin la variable, o en producción, se rechaza como siempre. | automatizado |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF04-01 …')`.
 >
