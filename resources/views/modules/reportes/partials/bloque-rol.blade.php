@@ -115,15 +115,24 @@
         {{-- Las etiquetas dicen de quién y de qué es cada cifra: antes «Asistencia» o «Matrícula» no
              aclaraban si eran de los docentes o de los estudiantes (revisión del rol Jefe de departamento). --}}
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <x-ui.stat :etiqueta="__('Matrículas activas de estudiantes')" :valor="number_format($b['matricula'])" icono="users"
-                :detalle="trans_choice('{1} 1 grupo teórico|[0,*] :count grupos teóricos', $b['secciones']).' · '.__('una por estudiante y materia')" />
-            <x-ui.stat :etiqueta="__('Asistencia de estudiantes')" :valor="$b['asistencia'] !== null ? $b['asistencia'].' %' : '—'" icono="clipboard-document-check"
-                :tono="$b['asistencia'] !== null && $b['asistencia'] < 85 ? 'aviso' : 'exito'"
-                :detalle="__('Marcas de los matriculados en estos grupos teóricos; no incluye la de los docentes')" />
-            <x-ui.stat :etiqueta="__('Matrículas de estudiantes en riesgo')" :valor="$b['riesgo']" icono="exclamation-triangle" :tono="$b['riesgo'] ? 'error' : 'exito'"
-                :detalle="__('Asistencia bajo el 75 % o riesgo de reprobar por notas')" />
-            <x-ui.stat :etiqueta="__('Grupos teóricos sin docente asignado')" :valor="$b['sinDocente']" icono="user-plus" :tono="$b['sinDocente'] ? 'aviso' : 'exito'"
-                :detalle="trans_choice('{0} Todos tienen docente|{1} 1 grupo teórico por asignar|[2,*] :count grupos teóricos por asignar', $b['sinDocente'])" />
+            {{-- Rótulos cortos y el detalle abajo (QA Jefe 21/11); las explicaciones van en gris, el verde solo dice «todo bien». --}}
+            <x-ui.stat :etiqueta="__('Matrículas activas')" :valor="number_format($b['matricula'])" icono="users"
+                :detalle="__('De estudiantes, una por materia').' · '.trans_choice('{1} 1 grupo teórico|[0,*] :count grupos teóricos', $b['secciones'])" />
+            <x-ui.stat :etiqueta="__('Asistencia')" :valor="$b['asistencia'] !== null ? $b['asistencia'].' %' : '—'" icono="clipboard-document-check"
+                :tono="$b['asistencia'] !== null && $b['asistencia'] < 85 ? 'aviso' : 'neutro'"
+                :detalle="__('De los estudiantes matriculados; no incluye la de los docentes')" />
+            <x-ui.stat :etiqueta="__('En riesgo')" :valor="$b['riesgo']" icono="exclamation-triangle" :tono="$b['riesgo'] ? 'error' : 'neutro'"
+                :detalle="__('Matrículas con asistencia bajo el 75 % o riesgo de reprobar por notas')" />
+            @php($vaACarga = $b['sinDocente'] > 0 && auth()->user()->checkPermissionTo('secciones.asignar-docente'))
+            @if ($vaACarga)
+                {{-- Lleva a Carga académica filtrada por «Sin docente» (QA admin 21/11). --}}
+                <a href="{{ route('carga-academica', ['estado' => 'sin_docente']) }}" wire:navigate class="rounded-xl transition hover:ring-2 hover:ring-marca-200">
+            @endif
+            <x-ui.stat :etiqueta="__('Sin docente')" :valor="$b['sinDocente']" icono="user-plus" :tono="$b['sinDocente'] ? 'aviso' : 'exito'"
+                :detalle="$vaACarga ? __('Grupos teóricos por asignar · ver en Carga académica') : trans_choice('{0} Todos los grupos teóricos tienen docente|{1} 1 grupo teórico por asignar|[2,*] :count grupos teóricos por asignar', $b['sinDocente'])" />
+            @if ($vaACarga)
+                </a>
+            @endif
         </div>
         @if ($rol === 'coordinador')
             <x-ui.card class="mt-4" :titulo="__('Pendientes de decisión')">
@@ -143,7 +152,20 @@
                     <x-ui.button class="mt-3" tamano="sm" variante="secundario" :href="route('cierre')">{{ __('Ir al cierre') }}</x-ui.button>
                 </x-ui.card>
                 <x-ui.card :titulo="__('Auditoría reciente')" :descripcion="__('Últimos cambios registrados en su departamento.')">
-                    @forelse ($b['auditoria'] as $a)<p class="py-1 font-mono text-xs">{{ $fecha($a->occurred_at)->format('d/m H:i') }} · {{ $a->event_type ?: $a->entity_type }}</p>@empty<p class="text-sm text-texto-suave">{{ __('Sin eventos.') }}</p>@endforelse
+                    {{-- En frases: quién, qué y sobre quién (QA Jefe 21/11); antes solo «user.roles_changed». --}}
+                    @forelse ($b['auditoria'] as $a)
+                        <p class="border-b border-zinc-100 py-1.5 text-sm last:border-0">
+                            <span class="text-xs text-texto-suave">{{ $fecha($a->occurred_at)->format('d/m H:i') }}</span>
+                            · <span class="font-medium">{{ $a->actor ?: __('El sistema') }}</span>:
+                            {{ \App\Modules\Auditoria\Services\AuditoriaService::evento($a->event_type) }}
+                            <span class="text-texto-suave">({{ $a->sobre ?: \App\Modules\Auditoria\Services\AuditoriaService::entidad($a->entity_type).($a->entity_id ? ' #'.$a->entity_id : '') }})</span>
+                        </p>
+                    @empty
+                        <p class="text-sm text-texto-suave">{{ __('Sin eventos.') }}</p>
+                    @endforelse
+                    @if (auth()->user()->checkPermissionTo('auditoria.ver'))
+                        <x-ui.button class="mt-3" tamano="sm" variante="secundario" :href="route('auditoria')">{{ __('Ver la auditoría') }}</x-ui.button>
+                    @endif
                 </x-ui.card>
             </div>
         @else
@@ -157,7 +179,7 @@
 
     @case('soporte_tecnico')
         <div class="grid gap-3 sm:grid-cols-3">
-            <a href="{{ route('dispositivos') }}" wire:navigate><x-ui.stat :etiqueta="__('Solicitudes de teléfono pendientes')" :valor="$b['solicitudes']" icono="device-phone-mobile" :tono="$b['solicitudes'] ? 'aviso' : 'exito'" /></a>
+            <a href="{{ route('dispositivos') }}" wire:navigate><x-ui.stat :etiqueta="__('Cambios de teléfono pendientes')" :valor="$b['solicitudes']" icono="device-phone-mobile" :tono="$b['solicitudes'] ? 'aviso' : 'exito'" /></a>
             <a href="{{ route('asistencia.diagnostico') }}" wire:navigate><x-ui.stat :etiqueta="__('Rechazos de asistencia de hoy')" :valor="array_sum($b['rechazosHoy'])" icono="signal" :tono="array_sum($b['rechazosHoy']) ? 'aviso' : 'exito'" /></a>
             @can('usuarios.ver')
                 <a href="{{ route('usuarios', ['rol' => 'estudiante', 'telefono' => 'sin']) }}" wire:navigate><x-ui.stat :etiqueta="__('Estudiantes sin teléfono')" :valor="$b['sinTelefono']" icono="exclamation-triangle" :detalle="__('Ver quiénes son')" /></a>
@@ -169,13 +191,13 @@
         {{-- Las tarjetas solas dejaban la pantalla casi vacía: debajo va el trabajo del día, para entrar a
              resolver sin pasar antes por el menú (revisión de diseño del 25/10/2026). --}}
         <div class="mt-4 grid gap-4 lg:grid-cols-2">
-            <x-ui.card :titulo="__('Solicitudes de teléfono por resolver')" :descripcion="__('De la más antigua a la más reciente.')">
+            <x-ui.card :titulo="__('Cambios de teléfono por resolver')" :descripcion="__('De la más antigua a la más reciente.')">
                 <x-slot:acciones><x-ui.button tamano="sm" variante="fantasma" :href="route('dispositivos')">{{ __('Ver todas') }}</x-ui.button></x-slot:acciones>
                 @forelse ($b['pendientes'] as $p)
                     <a href="{{ route('dispositivos') }}" wire:navigate class="flex items-start justify-between gap-3 border-b border-borde py-2 text-sm last:border-0 hover:text-marca-700">
                         <span class="min-w-0">
                             <span class="font-medium">{{ $p->first_name }} {{ $p->last_name }}</span>
-                            <span class="block truncate text-xs text-texto-suave">{{ $p->student_code ?? '' }} · {{ $p->reason }}</span>
+                            <span class="block truncate text-xs text-texto-suave">{{ mb_strtoupper((string) $p->student_code) }} · {{ $p->reason }}</span>
                         </span>
                         <span class="whitespace-nowrap text-xs text-texto-suave">{{ $fecha($p->created_at)->diffForHumans() }}</span>
                     </a>
@@ -192,7 +214,7 @@
                     <div class="flex items-center justify-between gap-3 border-b border-borde py-2 text-sm last:border-0">
                         <span class="min-w-0">
                             <span class="font-medium">{{ $r->first_name }} {{ $r->last_name }}</span>
-                            <span class="block truncate text-xs text-texto-suave">{{ $r->student_code ?? '' }}{{ $r->asignatura ? ' · '.$r->asignatura : '' }} · {{ $fecha($r->occurred_at)->format('d/m H:i') }}</span>
+                            <span class="block truncate text-xs text-texto-suave">{{ mb_strtoupper((string) $r->student_code) }}{{ $r->asignatura ? ' · '.$r->asignatura : '' }} · {{ $fecha($r->occurred_at)->format('d/m H:i') }}</span>
                         </span>
                         <x-ui.badge color="rojo">{{ __(\App\Modules\Asistencia\Services\DiagnosticoService::MOTIVOS[$r->result] ?? $r->result) }}</x-ui.badge>
                     </div>
