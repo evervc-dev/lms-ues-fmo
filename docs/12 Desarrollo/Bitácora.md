@@ -18,6 +18,14 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **Pendiente:** …
 ```
 
+### 2026-11-22 · RF04 · La ficha muestra solo los perfiles de los roles actuales
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP# pendiente · **PR:** pendiente → test
+- **Hecho:** a una cuenta que fue estudiante y hoy es solo docente, la ficha le seguía mostrando «Estudiante · ISI · Plan 98 · ciclo 9 · carné …»: al quitar un rol, su perfil se conserva como historial y la vista lo mostraba solo por existir. Ahora `UsuarioService::ficha()` y `PerfilService::datos()` arman cada bloque (estudiante, docente, coordinador, jefe y el teléfono de asistencia) solo si la cuenta tiene hoy ese rol. Si se le devuelve el rol, el historial vuelve a verse.
+- **CP cubiertos:** CP-RF04-12 (prueba nueva).
+- **Decisiones:** del usuario el 22/11/2026: solo la información del perfil ligado al rol actual.
+- **Pendiente:** —
+
 ### 2026-11-21 · RF09, RF17, RF18, RF20, RF27, RF29 · Correcciones de la revisión UX/UI del rol Estudiante
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** pendiente → test
