@@ -26,10 +26,13 @@ trait PaginaDeSeccion
     protected function paginaDeSeccion(string $vista, array $datos = []): View
     {
         $resumen = app(SeccionService::class)->resumen($this->seccion) ?? abort(404);
+        $pestanas = Vistas::pestanas(auth()->user(), $this->seccion, $this->rutaActual);
 
+        // La miga del grupo lleva a la primera pestaña que el usuario puede abrir: Contenidos no es de todos (el Jefe
+        // ve Estudiantes y Participantes) y enlazarla a ciegas daba 403.
         return $this->pagina($vista, $datos + [
             'resumen' => $resumen,
-            'pestanas' => Vistas::pestanas(auth()->user(), $this->seccion, $this->rutaActual),
-        ], [['etiqueta' => $resumen['titulo'], 'url' => route('secciones.contenidos', ['seccion' => $this->seccion])]]);
+            'pestanas' => $pestanas,
+        ], [['etiqueta' => $resumen['titulo'], 'url' => $pestanas[0]['url'] ?? null]]);
     }
 }
