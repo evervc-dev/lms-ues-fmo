@@ -26,7 +26,14 @@
         <x-ui.button variante="secundario" :href="route('mi-asistencia')">{{ __('Ver mi asistencia') }}</x-ui.button>
     @else
 
-    <div class="relative flex aspect-square flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl bg-marca-950 p-6 text-center text-white">
+    {{-- En una computadora no se ofrece el escáner: se marca con el teléfono autorizado (RF27, ADR-045). --}}
+    <div x-show="esComputadora" x-cloak>
+        <x-ui.alert tipo="info" :titulo="__('Abra esta página desde su teléfono')">
+            {{ __('El escáner de QR solo funciona en el teléfono que registró en Mi perfil. Si no tiene teléfono, pida a su docente un código temporal y escríbalo abajo.') }}
+        </x-ui.alert>
+    </div>
+
+    <div x-show="! esComputadora" class="relative flex aspect-square flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl bg-marca-950 p-6 text-center text-white">
         <video id="lector-qr-video" x-ref="video" x-show="estado === 'leyendo'" x-cloak muted playsinline class="absolute inset-0 size-full object-cover"></video>
 
         {{-- Visor: dónde poner el QR, y su contorno en verde cuando se detecta. --}}
