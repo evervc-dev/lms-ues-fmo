@@ -18,6 +18,14 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **Pendiente:** …
 ```
 
+### 2026-11-21 · RF03 · La superadmin es la cuenta de emergencia
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP# pendiente · **PR:** pendiente → test
+- **Hecho:** `AccesoLocalService::crearCuentaSuperadmin()` marca la cuenta con `is_emergency`. En staging (PostgreSQL), sembrar con `SUPERADMIN_PASSWORD` fallaba por el CHECK `users_password_only_emergency`; las pruebas corren en SQLite, que no lo aplica.
+- **CP cubiertos:** CP-RF03-08 (ampliado: la regla del CHECK se comprueba en cualquier motor y hay un caso de otra cuenta de emergencia).
+- **Decisiones:** superadmin = cuenta de emergencia ([[ADR-082 Cuenta superadministradora de solo lectura total]]).
+- **Pendiente:** correr la suite en PostgreSQL 17; este error lo habría detectado.
+
 ### 2026-11-21 · — · Perfil de siembra «equipo»
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** pendiente → test
