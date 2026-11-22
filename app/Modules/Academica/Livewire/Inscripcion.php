@@ -28,7 +28,7 @@ class Inscripcion extends Component
         $materias = $matricula->materiasInscribibles(auth()->user(), $this->buscar);
 
         return $this->pagina('modules.academica.inscripcion', [
-            // Por ciclo del plan: en un período solo salen los impares o los pares, así que son cinco grupos a lo sumo.
+            // Agrupadas por el ciclo del plan; salen todos los ciclos (ADR-084).
             'porCiclo' => $materias->groupBy('cycle'),
             'total' => $materias->count(),
             'buscando' => trim($this->buscar) !== '',

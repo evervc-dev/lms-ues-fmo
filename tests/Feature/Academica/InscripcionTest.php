@@ -93,21 +93,30 @@ function inscripcionClave(User $actor, int $asignatura, ?string $clave = null): 
     return inscripcion()->generarClave($actor, $asignatura, null, $clave);
 }
 
-it('CP-RF29-03 no acepta la clave de una asignatura de otra carrera ni de un ciclo de otra paridad, sin contarla como intento fallido', function () {
+it('CP-RF29-03 no acepta la clave de una asignatura de otra carrera, sin contarla como intento fallido', function () {
     $e = escenario();
     $ajena = inscripcionMateria($e, 'FIS215', plan: inscripcionOtroPlan($e), departamento: $e['dcnm']);
     $claveAjena = inscripcionClave(inscripcionJefeDe($e['dcnm']), $ajena['asignatura']);
-    $clavePrn = inscripcionClave($e['coordinador'], $e['prn']);
     DbContext::system(fn () => DB::table('enrollments')->where('id', $e['matricula'])->update(['status' => 'withdrawn']));
     actingAs($e['estudiante']);
 
     expect(fn () => inscripcion()->automatricular($e['estudiante'], $ajena['asignatura'], $claveAjena, $ajena['seccion']))
-        ->toThrow(ValidationException::class, 'La materia no corresponde a su carrera y ciclo.')
-        ->and(fn () => inscripcion()->automatricular($e['estudiante'], $e['prn'], $clavePrn, $e['seccion']))
-        ->toThrow(ValidationException::class, 'La materia no corresponde a su carrera y ciclo.');
+        ->toThrow(ValidationException::class, 'La materia no es del plan de su carrera.');
 
     expect(RateLimiter::attempts('automatricula:'.$e['estudiante']->id))->toBe(0)
         ->and(DB::table('enrollments')->where('student_id', $e['estudiante']->id)->where('status', 'active')->exists())->toBeFalse();
+});
+
+it('CP-RF29-03 acepta la clave de una materia de su plan de un ciclo de otra paridad (ADR-084)', function () {
+    $e = escenario();
+    $clavePrn = inscripcionClave($e['coordinador'], $e['prn']);
+    DbContext::system(fn () => DB::table('enrollments')->where('id', $e['matricula'])->update(['status' => 'withdrawn']));
+    actingAs($e['estudiante']);
+
+    // PRN115 es del ciclo 1 del plan y el período del escenario es ciclo II.
+    inscripcion()->automatricular($e['estudiante'], $e['prn'], $clavePrn, $e['seccion']);
+
+    expect(DB::table('enrollments')->where('student_id', $e['estudiante']->id)->where('section_id', $e['seccion'])->where('status', 'active')->exists())->toBeTrue();
 });
 
 it('CP-RF29-03 la clave de otra asignatura de su carrera no sirve para esta', function () {
@@ -124,7 +133,7 @@ it('CP-RF29-03 la clave de otra asignatura de su carrera no sirve para esta', fu
     expect(DB::table('enrollments')->where('section_id', $bdd['seccion'])->exists())->toBeFalse();
 });
 
-it('CP-RF29-08 lista solo las asignaturas de la carrera del estudiante y de la paridad del ciclo en curso', function () {
+it('CP-RF29-08 lista las asignaturas del plan de la carrera del estudiante, de cualquier ciclo', function () {
     $e = escenario();
     $bdd = inscripcionMateria($e, 'BDD115');
     inscripcionMateria($e, 'SIS415', ciclo: 4, inicio: '15:00', fin: '16:40');
@@ -135,14 +144,14 @@ it('CP-RF29-08 lista solo las asignaturas de la carrera del estudiante y de la p
 
     $materias = inscripcion()->materiasInscribibles($e['estudiante'])->keyBy('code');
 
-    expect($materias->keys()->all())->toBe(['BDD115', 'SIS415'])
+    expect($materias->keys()->all())->toBe(['PRN115', 'BDD115', 'ANS315', 'SIS415'])
         ->and($materias['BDD115']->tiene_clave)->toBeTrue()
         ->and($materias['SIS415']->tiene_clave)->toBeFalse()
         ->and($materias['BDD115']->inscrito)->toBeFalse();
 
     Livewire::test(Inscripcion::class)
-        ->assertSee(['Inscripción de materias', 'Ciclo II', 'BDD115', 'SIS415', 'Inscripción no habilitada'])
-        ->assertDontSee(['PRN115', 'ANS315', 'FIS215']);
+        ->assertSee(['Inscripción de materias', 'Ciclo II', 'PRN115', 'BDD115', 'ANS315', 'SIS415', 'Inscripción no habilitada'])
+        ->assertDontSee('FIS215');
 });
 
 it('CP-RF29-08 el ciclo sale del mes central del período y del parámetro ciclo_ii_mes_inicio', function () {
@@ -160,8 +169,9 @@ it('CP-RF29-08 el ciclo sale del mes central del período y del parámetro ciclo
     inscripcionMesCicloDos(11);
     actingAs($e['estudiante']);
 
+    // El ciclo ya no filtra las materias (ADR-084): la lista es la misma en los dos ciclos.
     expect($periodos->ciclo())->toBe(1)
-        ->and(inscripcion()->materiasInscribibles($e['estudiante'])->pluck('code')->all())->toBe(['PRN115']);
+        ->and(inscripcion()->materiasInscribibles($e['estudiante'])->pluck('code')->all())->toBe(['PRN115', 'BDD115']);
 });
 
 it('CP-RF29-08 abre «Inscripción de materias» al estudiante y no al docente', function () {
@@ -208,13 +218,13 @@ it('CP-RF29-09 exige la clave y el grupo en el formulario de inscripción', func
         ->call('inscribirme')->assertHasErrors(['clave' => 'required', 'seccionElegida' => 'required']);
 });
 
-it('CP-RF29-09 no abre una asignatura de otra carrera ni de un ciclo de otra paridad', function () {
+it('CP-RF29-09 no abre una asignatura de otra carrera, y sí una de su plan de otro ciclo', function () {
     $e = escenario();
     $ajena = inscripcionMateria($e, 'FIS215', plan: inscripcionOtroPlan($e), departamento: $e['dcnm']);
     actingAs($e['estudiante']);
 
     $this->get(route('inscripcion.show', ['asignatura' => $ajena['asignatura']]))->assertNotFound();
-    $this->get(route('inscripcion.show', ['asignatura' => $e['prn']]))->assertNotFound();
+    $this->get(route('inscripcion.show', ['asignatura' => $e['prn']]))->assertOk();
 });
 
 it('CP-RF29-10 una clave escrita a mano funciona y deja sin efecto la anterior', function (string $rol) {
