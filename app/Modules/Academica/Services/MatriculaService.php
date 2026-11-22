@@ -102,9 +102,9 @@ class MatriculaService
     }
 
     /**
-     * Asignaturas que el estudiante puede inscribir (RF29, ADR-050): las del plan de su carrera activa con la
-     * paridad del ciclo en curso (ciclo I: ciclos impares del plan; ciclo II: pares). Cada fila trae cuántos grupos
-     * abiertos tiene en el período, si tiene clave vigente y si ya está inscrito.
+     * Asignaturas que el estudiante puede inscribir (RF29, ADR-050 y ADR-088): las del plan de su carrera activa, de
+     * cualquier ciclo del plan (ADR-088 quitó la regla de paridad). Cada fila trae cuántos grupos abiertos tiene en el
+     * período, si tiene clave vigente y si ya está inscrito.
      *
      * @return Collection<int, object>
      */
@@ -116,8 +116,6 @@ class MatriculaService
         if ($periodo === null || $plan === null) {
             return collect();
         }
-        $paridad = PeriodoService::ciclo($periodo) === 2 ? 0 : 1;
-
         $abiertas = DB::table('sections')->where('period_id', $periodo)->where('status', 'open')
             ->groupBy('subject_id')->selectRaw('subject_id, count(*) as total')->pluck('total', 'subject_id');
         $conClave = $this->clavesVigentes($periodo)->pluck('subject_id')->map(fn ($id) => (int) $id)->all();
@@ -130,7 +128,6 @@ class MatriculaService
 
         return DB::table('career_subjects')->join('subjects', 'subjects.id', '=', 'career_subjects.subject_id')
             ->where('career_subjects.study_plan_id', $plan)->where('subjects.is_active', true)
-            ->whereRaw('career_subjects.cycle % 2 = ?', [$paridad])
             ->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw("lower(subjects.code) like ? escape '\\'", [$patron])
                 ->orWhereRaw(Busqueda::sinTildes('subjects.name')." like ? escape '\\'", [$patron])))
             ->orderBy('career_subjects.cycle')->orderBy('subjects.code')
@@ -176,7 +173,7 @@ class MatriculaService
             throw ValidationException::withMessages(['clave' => __('Demasiados intentos con claves no válidas. Intente de nuevo en :min minutos.', ['min' => (int) ceil(RateLimiter::availableIn($limite) / 60)])]);
         }
         if (! $this->materiasInscribibles($estudiante)->contains('id', $asignaturaId)) {
-            throw ValidationException::withMessages(['clave' => __('La materia no corresponde a su carrera y ciclo.')]);
+            throw ValidationException::withMessages(['clave' => __('La materia no es del plan de su carrera.')]);
         }
         $periodo = (int) PeriodoService::activoId();
 

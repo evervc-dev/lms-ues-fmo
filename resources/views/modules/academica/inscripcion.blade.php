@@ -1,9 +1,9 @@
-{{-- Inscripción de materias (RF29, ADR-050): materias de la carrera del estudiante para el período en curso,
-     buscables y agrupadas por el ciclo del plan. «Ciclo» queda solo para el nivel del plan; el semestre es el
-     período («2026-II»), como en el resto de la plataforma (revisión UX del rol Estudiante). --}}
+{{-- Inscripción de materias (RF29, ADR-050, ADR-088): todas las materias del plan de la carrera del estudiante, de
+     cualquier ciclo, buscables y agrupadas por el ciclo del plan. «Ciclo» queda solo para el nivel del plan; el
+     semestre es el período («2026-II»), como en el resto de la plataforma (revisión UX del rol Estudiante). --}}
 <div class="flex flex-col gap-5">
     <x-ui.encabezado :titulo="__('Inscripción de materias')"
-        :subtitulo="$periodo ? ($plan ? __('Período :p · materias de su :plan que se imparten en este período.', ['p' => $periodo, 'plan' => $plan]) : __('Período :p · materias de su carrera que se imparten en este período.', ['p' => $periodo])) : __('No hay un período en curso.')" />
+        :subtitulo="$periodo ? ($plan ? __('Período :p · materias de su :plan, de todos los ciclos.', ['p' => $periodo, 'plan' => $plan]) : __('Período :p · materias del plan de su carrera, de todos los ciclos.', ['p' => $periodo])) : __('No hay un período en curso.')" />
 
     @if ($plazo['vencido'])
         <x-ui.alert tipo="aviso">{{ __('El plazo de inscripción terminó el :fecha. Si necesita inscribirse, pida una prórroga a su coordinador.', ['fecha' => $plazo['fecha']->format('d/m/Y')]) }}</x-ui.alert>
@@ -27,7 +27,7 @@
                 </x-ui.empty-state>
             @else
                 <x-ui.empty-state icono="book-open" :titulo="__('No hay materias para inscribir')">
-                    {{ __('Su carrera no tiene materias de este ciclo o no hay un período en curso. Si cree que es un error, consulte a su coordinador.') }}
+                    {{ __('El plan de su carrera no tiene materias o no hay un período en curso. Si cree que es un error, consulte a su coordinador.') }}
                 </x-ui.empty-state>
             @endif
         </x-ui.card>
