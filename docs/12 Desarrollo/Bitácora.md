@@ -18,6 +18,14 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **Pendiente:** …
 ```
 
+### 2026-11-21 · — · Perfil de siembra «equipo»
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP# pendiente · **PR:** pendiente → test
+- **Hecho:** `EquipoSeeder` y `LMS_SEED_PERFIL=equipo`: estructura institucional, cuentas reales del equipo y admin.dev, roles al azar con `LMS_SEED_SEMILLA` (1 jefe, 1 coordinador, 3 docentes, resto estudiantes), matrículas sin notas ni asistencia y cuenta de emergencia desde el entorno.
+- **CP cubiertos:** —
+- **Decisiones:** reparto y cuentas decididos por el usuario el 21/11/2026. La cuenta de emergencia se siembra sin el 2FA de ADR-007, que sigue pendiente.
+- **Pendiente:** el inicio de sesión de la cuenta de emergencia (ADR-007).
+
 ### 2026-11-21 · RF03, RF04 · Estudiante y Soporte Técnico son roles exclusivos
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** pendiente → test
