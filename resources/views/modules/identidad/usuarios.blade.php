@@ -85,7 +85,10 @@
                         <x-ui.badge :color="$usuario->is_active ? 'verde' : 'gris'">{{ $usuario->is_active ? __('Activo') : __('Inactivo') }}</x-ui.badge>
                     </td>
                     <td class="text-texto-suave">{{ $usuario->last_login_at?->timezone('America/El_Salvador')->format('d/m/Y H:i') ?? '—' }}</td>
-                    <td class="text-right">
+                    <td class="text-right whitespace-nowrap">
+                        @if (in_array($usuario->id, $rolesEditables, true))
+                            <x-ui.button tamano="sm" variante="fantasma" :href="route('usuarios.roles', ['usuario' => $usuario->id])">{{ __('Roles') }}</x-ui.button>
+                        @endif
                         @if ($controlTotal && $usuario->id !== auth()->id())
                             @if ($usuario->is_active)
                                 <x-ui.button tamano="sm" variante="peligro" wire:click="confirmarDesactivar({{ $usuario->id }})">{{ __('Desactivar') }}</x-ui.button>

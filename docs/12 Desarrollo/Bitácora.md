@@ -18,6 +18,14 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **Pendiente:** …
 ```
 
+### 2026-11-21 · RF29, RF04, RF08 · Correcciones de staging (tarde)
+- **Autor:** IA (Claude Code), a pedido del equipo de pruebas
+- **OpenProject:** OP# pendiente · **PR:** pendiente → test
+- **Hecho:** la inscripción lista todo el plan sin paridad; la miga del grupo teórico lleva a una pestaña permitida (antes, 403 al Jefe); la lista de usuarios muestra «Roles» a quien puede cambiarlos; el choque de aula ya no da error 500.
+- **CP cubiertos:** CP-RF29-03, 08 y 09 (ajustados), CP-RF04-29, CP-RF36-07 (miga), CP-RF08-03 (choque de aula).
+- **Decisiones:** [[ADR-084 La inscripción lista todo el plan sin la regla de paridad]] (pendiente). El Jefe sigue sin crear ni desactivar cuentas (ADR-037).
+- **Pendiente:** grupos sembrados que no salen en `/matricula`: falta el diagnóstico de los datos de staging.
+
 ### 2026-11-21 · RF07 · Desactivar una asignatura desactiva sus dependientes
 - **Autor:** IA (Claude Code), a pedido del equipo de pruebas
 - **OpenProject:** OP# pendiente · **PR:** pendiente → test

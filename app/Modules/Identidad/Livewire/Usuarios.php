@@ -2,6 +2,7 @@
 
 namespace App\Modules\Identidad\Livewire;
 
+use App\Models\User;
 use App\Modules\Identidad\Services\JerarquiaService;
 use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\Navegacion\PaginaLivewire;
@@ -16,6 +17,8 @@ use Livewire\WithPagination;
 /**
  * Usuarios (RF04, maqueta 29, ADR-037). Administrador: todo; Soporte: crea estudiantes (y docentes con permiso);
  * Jefe: ve su personal; Coordinador: importa estudiantes de su carrera.
+ *
+ * @property-read LengthAwarePaginator<int, User> $usuarios
  */
 #[Layout('layouts::app')]
 class Usuarios extends Component
@@ -92,6 +95,10 @@ class Usuarios extends Component
             'puedeCrear' => $jerarquia->puedeCrear($actor),
             'importa' => $actor->checkPermissionTo('usuarios.importar'),
             'controlTotal' => $jerarquia->controlTotal($actor),
+            // Cuentas de la página cuyos roles puede cambiar (el Jefe, las de su departamento: ADR-037).
+            'rolesEditables' => collect($this->usuarios->items())
+                ->filter(fn ($usuario) => $usuario->id !== $actor->id && $jerarquia->puedeCambiarRoles($actor, $usuario))
+                ->pluck('id')->all(),
         ]);
     }
 }
