@@ -18,6 +18,14 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **Pendiente:** …
 ```
 
+### 2026-11-22 · RF07 · Una asignatura va en un solo plan de cada carrera
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP# pendiente · **PR:** pendiente → test
+- **Hecho:** las materias se mezclaban entre el Plan 25 y el Plan 98 de ISI. El seeder siembra cada plan con sus propias asignaturas (ciclos 1-3 en el Plan 25, el resto en el Plan 98, con su equivalente en el otro plan) y prerrequisitos solo dentro del plan. `CatalogoService` rechaza poner una asignatura en dos planes de la misma carrera, y el formulario desactiva la carrera ya elegida. La demo deja a `estudiante.dev` solo en materias de su plan y abre la sesión QR en BAD115-02.
+- **CP cubiertos:** CP-RF07-27.
+- **Decisiones:** [[ADR-089 Una asignatura va en un solo plan de cada carrera]] (pendiente).
+- **Pendiente:** aceptar la ADR-089; en bases ya sembradas, separar los planes con el script de tinker.
+
 ### 2026-11-22 · RF15 · Prórrogas a varios estudiantes, con buscador por nombre o carné
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** pendiente → test
