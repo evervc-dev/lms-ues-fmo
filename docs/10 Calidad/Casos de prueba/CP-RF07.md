@@ -4,7 +4,7 @@ rf: "[[RF07]]"
 nombre: Gestión de asignaturas
 prioridad: Alta
 nivel: feature
-casos: 20
+casos: 21
 estado: automatizado
 ---
 
@@ -40,5 +40,6 @@ Casos derivados de los criterios de aceptación de [[RF07]]. Nivel: **feature**.
 | CP-RF07-24 | **Dado** el Administrador, **cuando** crea una carrera en un departamento con su primer plan, o agrega un plan a una carrera, **entonces** quedan creados y auditados; un código o un nombre de plan repetido se rechaza. El Jefe y el Coordinador no pueden (403). | automatizado |
 | CP-RF07-25 | **Dado** una asignatura en un plan de estudios, **cuando** se eligen sus prerrequisitos, **entonces** solo se ofrecen las materias de ese plan, y guardar uno de otro pensum se rechaza nombrándolo. | automatizado |
 | CP-RF07-26 | **Dado** el Administrador (o el Jefe con una materia de su departamento) en el detalle de una carrera, **cuando** pulsa una materia, **entonces** abre su ficha en el Catálogo, que muestra los grupos del período con su docente, horario e inscritos. Quien no gestiona el catálogo no ve el enlace. | automatizado |
+| CP-RF07-27 | **Dado** una asignatura, **cuando** se intenta ponerla en dos planes de la misma carrera, **entonces** se rechaza; en planes de carreras distintas sí se permite ([[ADR-089 Una asignatura va en un solo plan de cada carrera]]). | automatizado |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF07-01 …')`.

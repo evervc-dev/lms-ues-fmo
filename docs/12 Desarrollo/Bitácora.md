@@ -25,6 +25,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **CP cubiertos:** CP-RF21-10, CP-RF21-11.
 - **Decisiones:** [[ADR-090 Editar y cancelar una clase virtual]] (pendiente).
 - **Pendiente:** aceptar la ADR-090.
+
 ### 2026-11-22 · RF07 · Crear departamentos desde Departamentos
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** pendiente → test
@@ -32,6 +33,14 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **CP cubiertos:** CP-RF07-22 (ampliado).
 - **Decisiones:** —
 - **Pendiente:** —
+
+### 2026-11-22 · RF07 · Una asignatura va en un solo plan de cada carrera
+- **Autor:** IA (Claude Code), a pedido del equipo
+- **OpenProject:** OP# pendiente · **PR:** pendiente → test
+- **Hecho:** las materias se mezclaban entre el Plan 25 y el Plan 98 de ISI. El seeder siembra cada plan con sus propias asignaturas (ciclos 1-3 en el Plan 25, el resto en el Plan 98, con su equivalente en el otro plan) y prerrequisitos solo dentro del plan. `CatalogoService` rechaza poner una asignatura en dos planes de la misma carrera, y el formulario desactiva la carrera ya elegida. La demo deja a `estudiante.dev` solo en materias de su plan y abre la sesión QR en BAD115-02.
+- **CP cubiertos:** CP-RF07-27.
+- **Decisiones:** [[ADR-089 Una asignatura va en un solo plan de cada carrera]] (pendiente).
+- **Pendiente:** aceptar la ADR-089; en bases ya sembradas, separar los planes con el script de tinker.
 
 ### 2026-11-22 · RF15 · Prórrogas a varios estudiantes, con buscador por nombre o carné
 - **Autor:** IA (Claude Code), a pedido del equipo
@@ -126,6 +135,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **CP cubiertos:** —
 - **Decisiones:** reparto y cuentas decididos por el usuario el 21/11/2026. La cuenta privilegiada es la superadmin de ADR-082 (no una cuenta de emergencia aparte).
 - **Pendiente:** —
+
 ### 2026-11-21 · RF04 · Roles laxos para pruebas en staging
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** pendiente → test
@@ -133,6 +143,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **CP cubiertos:** CP-RF04-29.
 - **Decisiones:** retirar y terminar en vez de borrar en cascada: los triggers de ADR-027 impiden borrar matrículas, notas y asistencia (decidido por el usuario el 21/11/2026).
 - **Pendiente:** poner `LMS_ROLES_LAXOS=true` en el entorno de staging.
+
 ### 2026-11-21 · RF06, RF08 · Asignar grupo desde la ficha y calendario por mes
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** pendiente → test
@@ -350,6 +361,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **Decisiones:** ninguna ADR nueva.
 - **Pendiente:** del informe quedan fuera, por decisión del usuario, el `token_expired` del QR y el nombre que
   no se refresca desde Google.
+
 ### 2026-11-18 · RF17, RF20, RF21 · Nota acumulada, asistencia ya marcada y enlace de Meet
 - **Autor:** IA (Claude Code), a pedido del usuario
 - **OpenProject:** OP# pendiente · **PR:** → test
@@ -529,6 +541,7 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
 - **Corregido de paso:** [[RF09]] seguía diciendo que Soporte Técnico no inscribe, afirmación que [[ADR-037 Jerarquía de creación y asignación de roles]] (punto 6) reemplazó y que es la que originó el CP-RF09-05 obsoleto. El PHPDoc de `MatriculaService::aprobarCambio()` también seguía declarando el asunto como pendiente.
 - **Deuda de tipado:** `phpstan-baseline.neon` baja de 126 a 124. El cambio sacó 6 errores de genéricos y se arreglaron de raíz (patrón `@template TNota of object`, anotación real del retorno de `boleta()` y un `map()` con closure tipada sustituido por `foreach`); dos entradas del baseline quedaron obsoletas y se quitaron.
 - **Pendiente:** aceptar ADR-062. El avance por unidad de [[RF18]] tendrá que decidir qué hace con la cadena cuando exista `ProgresoService`.
+
 ### 2026-10-31 · RF04, RF07, RF08, RF09, RF25 · Casos que solo esperaban su prueba
 - **Autor:** IA (Claude Code), a pedido del equipo
 - **OpenProject:** OP# pendiente · **PR:** → test
