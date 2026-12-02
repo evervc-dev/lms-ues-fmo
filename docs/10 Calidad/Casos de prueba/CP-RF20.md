@@ -33,7 +33,7 @@ Casos derivados de los criterios de aceptación de [[RF20]]. Nivel: **browser + 
 | CP-RF20-17 | **Dado** la marca de salida, **cuando** un estudiante no marcó ninguna, **entonces** queda Ausente; la entrada que el docente marca a mano a quien llegó tarde vale como marca (con salida, Presente; sin ella, Tarde) y la justificada no cambia. | automatizado |
 | CP-RF20-18 | **Dado** una sesión en la que el docente no abre la salida, **entonces** solo cuenta la entrada. | automatizado |
 | CP-RF20-19 | **Dado** el docente de la sección, **cuando** abre la salida, **entonces** se abre una sola vez, el mismo día y solo en presencial (otro docente o un estudiante reciben 403); la pantalla de la sesión y la proyección la anuncian. | automatizado |
-| CP-RF20-20 | **Dado** la marca de salida, **entonces** el código temporal marca la salida y los intentos del QR se cuentan de nuevo. | automatizado |
+| CP-RF20-20 | **Dado** la marca de salida, **entonces** el código temporal marca la salida y los intentos del QR se cuentan de nuevo. El docente genera un código para cada estudiante y el contador de cada uno empieza completo (QA 01/12, [[ADR-095 Vigencia del código temporal de asistencia]]). | automatizado |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF20-01 …')`.
 >

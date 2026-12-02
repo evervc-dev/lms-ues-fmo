@@ -98,7 +98,7 @@ Al entrar verá de un vistazo lo que tiene que hacer:
 2. Revise la **fecha límite**, los tipos de archivo permitidos y el tamaño máximo.
 3. Adjunte su archivo y pulse **Enviar entrega**.
 4. Mientras la tarea esté abierta y el docente todavía no la haya calificado, puede pulsar **Cancelar entrega** y volver a entregar. Una entrega ya calificada no se cancela.
-5. Si la tarea tiene **periodo de gracia**, podrá entregar después de la fecha límite, pero la entrega queda como tardía y puede tener descuento.
+5. Si la tarea tiene **periodo de gracia**, podrá entregar después de la fecha límite, pero la entrega queda como tardía y puede tener descuento, según la rúbrica de la tarea.
 6. En una tarea **en equipo**, basta con que entregue un integrante: la entrega cuenta para todos.
 
 > [!example] Captura pendiente
@@ -107,12 +107,12 @@ Al entrar verá de un vistazo lo que tiene que hacer:
 ## 9. Resolver un cuestionario
 *Requisitos: [[RF16]]*
 
-1. En **Actividades**, abra el cuestionario y pulse **Comenzar intento**.
+1. En **Actividades**, abra el cuestionario y pulse **Comenzar intento**. Si el examen pide **clave**, escriba la que le dé su docente.
 2. El tiempo lo lleva el servidor: sigue corriendo aunque cierre la página.
 3. Sus respuestas se guardan solas cada 30 segundos; arriba verá «Guardado».
 4. Si se cae el internet, verá un aviso. **No cierre la página**: sus respuestas se guardan al reconectar.
 5. Muévase con **◀ Anterior** y **Siguiente ▶**. Si el cuestionario es de «una pregunta a la vez», no podrá regresar.
-6. Cuando el docente publique la revisión, verá la explicación de cada respuesta.
+6. La página del cuestionario le dice cuándo cierra y desde cuándo puede ver su nota y solicitar revisión. Desde entonces verá la explicación de cada respuesta.
 
 > [!example] Captura pendiente
 > Pantalla: resolver un cuestionario.
@@ -124,7 +124,7 @@ Al entrar verá de un vistazo lo que tiene que hacer:
 2. Abra **Escanear QR** y apunte al código que proyecta el docente. Permita que el navegador use la cámara y la ubicación.
 3. El código **cambia cada 10 segundos**: escanee el que está en pantalla, no una foto.
 4. La asistencia queda abierta entre 5 y 15 minutos y usted tiene **3 intentos**.
-5. Si no puede escanear, pida al docente un **código temporal**: escríbalo en **Ingresar código temporal**. Dura 30 segundos y solo sirve para usted.
+5. Si no puede escanear, pida al docente un **código temporal**: escríbalo en **Ingresar código temporal**. Dura 2 minutos y solo sirve para usted.
 6. Algunos docentes piden también la **marca de salida** al final de la clase: vuelva a escanear el QR (tiene otros 3 intentos). Verá «Entrada registrada: 1 de 2. Marque la salida.» y, al marcarla, «Entrada y salida: 2 de 2». Si marca solo la entrada o solo la salida, queda con **tardanza**.
 
 > [!example] Captura pendiente

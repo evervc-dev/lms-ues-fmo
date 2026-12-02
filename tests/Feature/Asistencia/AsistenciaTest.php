@@ -127,13 +127,20 @@ it('CP-RF19-01 el docente marca a mano presente, ausente o tardanza', function (
     expect($registro->status)->toBe($estado)->and($registro->method)->toBe('manual');
 })->with(['present', 'absent', 'late']);
 
-it('CP-RF28-01 rechaza un código temporal con más de 30 s', function () {
+it('CP-RF28-01 rechaza un código temporal vencido y acepta uno dentro de su vigencia (ADR-095)', function () {
     $e = escenario();
     $sesion = sesionAbierta($e);
-    $codigo = app(AsistenciaService::class)->generarCodigo($e['docente'], $e['seccion'], $sesion, $e['matricula']);
-    $this->travel(31)->seconds();
+    $asistencia = app(AsistenciaService::class);
+    expect(AsistenciaService::vigenciaCodigo())->toBe(120);
 
-    expect(fn () => app(AsistenciaService::class)->usarCodigo($e['estudiante'], $codigo))->toThrow(ValidationException::class);
+    $codigo = $asistencia->generarCodigo($e['docente'], $e['seccion'], $sesion, $e['matricula']);
+    $this->travel(121)->seconds();
+    expect(fn () => $asistencia->usarCodigo($e['estudiante'], $codigo))->toThrow(ValidationException::class, 'El código venció');
+
+    $codigo = $asistencia->generarCodigo($e['docente'], $e['seccion'], $sesion, $e['matricula']);
+    $this->travel(90)->seconds();
+    expect(fn () => $asistencia->usarCodigo($e['estudiante'], '000000'))->toThrow(ValidationException::class, 'no es correcto')
+        ->and($asistencia->usarCodigo($e['estudiante'], $codigo)['salida'])->toBeFalse();
 });
 
 it('CP-RF19-04 requires a reason to correct a record and closes the session marking the rest absent', function () {

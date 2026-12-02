@@ -28,5 +28,7 @@ Casos derivados de los criterios de aceptación de [[RF16]]. Nivel: **browser + 
 | CP-RF16-11 | **Dado** un archivo con preguntas de los 4 tipos, **cuando** lo sube, **entonces** ve cuántas se importarán y por tipo; al confirmar se crean todas con sus opciones, la correcta y las respuestas aceptadas. | automatizado |
 | CP-RF16-12 | **Dado** un archivo con alguna fila inválida (sin tipo, sin opción correcta, sin respuestas aceptadas…), **cuando** lo sube, **entonces** ve cada error con su número de fila y no se importa ninguna pregunta. Otro docente sin acceso al banco no puede importar a él. | automatizado |
 | CP-RF16-13 | **Dado** un intento terminado con la revisión visible, **cuando** el estudiante lo abre, **entonces** ve cuántas preguntas acertó, cuántas falló, cuántas fueron parciales y cuántas faltan por calificar; antes de que la revisión sea visible no ve el resumen. | automatizado |
+| CP-RF16-14 | **Dado** un examen con espera 0, **entonces** la nota y la solicitud de revisión están disponibles en cuanto cierra; con espera N, N minutos después; sin espera propia, la global de 10 min ([[ADR-096 Espera de revisión y clave por examen]]). | automatizado |
+| CP-RF16-15 | **Dado** un examen con clave, **entonces** solo empieza con la clave correcta, el docente la ve para dictarla, el estudiante no la ve, retomar el intento no la pide y cinco claves erradas bloquean un minuto ([[ADR-096 Espera de revisión y clave por examen]]). | automatizado |
 
 > Al automatizar un caso, nombra la prueba Pest con su ID: `it('CP-RF16-01 …')`.

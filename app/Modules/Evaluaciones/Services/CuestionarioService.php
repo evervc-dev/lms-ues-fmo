@@ -11,7 +11,9 @@ use App\Support\Alcance;
 use App\Support\DbContext;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -187,7 +189,7 @@ class CuestionarioService
      * Con `verificacion` es la verificación de lectura de una lección (RF38, ADR-091): sin cómputo ni peso, sin ítem de
      * calificación (no suma a la nota) y sin preguntas de ensayo, que dejarían al docente calificando algo que no cuenta.
      *
-     * @param  array{componente?: int|null, titulo: string, instrucciones?: string|null, abre: string, cierra: string, peso?: float|null, minutos: int, intentos: int, navegacion: string, banco: int, cantidad: int, tema?: string|null, verificacion?: bool}  $datos
+     * @param  array{componente?: int|null, titulo: string, instrucciones?: string|null, abre: string, cierra: string, peso?: float|null, minutos: int, intentos: int, navegacion: string, banco: int, cantidad: int, tema?: string|null, verificacion?: bool, espera?: int|null, clave?: string|null}  $datos
      */
     public function crearCuestionario(User $docente, int $seccionId, array $datos): string
     {
@@ -219,7 +221,7 @@ class CuestionarioService
                 'instructions' => $datos['instrucciones'] ?? null, 'opens_at' => $datos['abre'], 'closes_at' => $datos['cierra'], 'max_attempts' => max(1, $datos['intentos']),
                 'is_anonymous' => false, 'created_at' => now(), 'updated_at' => now()]);
             DB::table('quiz_settings')->insert(['assessment_id' => $id, 'time_limit_minutes' => $datos['minutos'], 'autosave_seconds' => 30, 'navigation' => $datos['navegacion'],
-                'review_published' => false, 'is_reading_check' => $verificacion]);
+                'review_published' => false, 'is_reading_check' => $verificacion] + self::ajustesDeAcceso($datos));
             DB::table('quiz_question_rules')->insert(['assessment_id' => $id, 'bank_id' => $datos['banco'], 'topic' => $datos['tema'] ?? null, 'quantity' => $datos['cantidad'], 'created_at' => now(), 'updated_at' => now()]);
 
             return $ulid;
@@ -227,7 +229,7 @@ class CuestionarioService
     }
 
     /**
-     * @param  array{componente: int, titulo: string, instrucciones?: string|null, abre: string, cierra: string, peso: float, minutos: int, intentos: int, navegacion: string, banco?: int|null, cantidad?: int|null, tema?: string|null}  $datos
+     * @param  array{componente: int, titulo: string, instrucciones?: string|null, abre: string, cierra: string, peso: float, minutos: int, intentos: int, navegacion: string, banco?: int|null, cantidad?: int|null, tema?: string|null, espera?: int|null, clave?: string|null}  $datos
      */
     public function actualizarCuestionario(User $docente, int $seccionId, string $ulid, array $datos): void
     {
@@ -279,7 +281,7 @@ class CuestionarioService
             DB::table('quiz_settings')->where('assessment_id', $c->id)->update([
                 'time_limit_minutes' => $datos['minutos'],
                 'navigation' => $datos['navegacion'],
-            ]);
+            ] + self::ajustesDeAcceso($datos));
 
             if (isset($datos['banco'])) {
                 DB::table('quiz_question_rules')->where('assessment_id', $c->id)->update([
@@ -293,6 +295,44 @@ class CuestionarioService
     }
 
     /**
+     * Columnas de la espera de revisión y de la clave del examen (ADR-096) que trae `$datos`. Una clave ausente no se
+     * toca; una vacía la quita. La espera va de 0 a 1440 minutos; ausente, queda la global (ADR-040).
+     *
+     * @param  array<string, mixed>  $datos
+     * @return array<string, mixed>
+     */
+    private static function ajustesDeAcceso(array $datos): array
+    {
+        $columnas = [];
+        if (array_key_exists('espera', $datos)) {
+            $espera = $datos['espera'];
+            if ($espera !== null && ((int) $espera < 0 || (int) $espera > 1440)) {
+                throw ValidationException::withMessages(['espera' => __('La espera para ver la nota va de 0 a 1440 minutos.')]);
+            }
+            $columnas['review_delay_minutes'] = $espera === null ? null : (int) $espera;
+        }
+        if (array_key_exists('clave', $datos)) {
+            $clave = trim((string) $datos['clave']);
+            if ($clave !== '' && (mb_strlen($clave) < 4 || mb_strlen($clave) > 30)) {
+                throw ValidationException::withMessages(['clave' => __('La clave del examen tiene entre 4 y 30 caracteres.')]);
+            }
+            $columnas['access_code_encrypted'] = $clave === '' ? null : Crypt::encryptString($clave);
+        }
+
+        return $columnas;
+    }
+
+    /**
+     * Clave del examen en claro para el docente (ADR-096), o null si no tiene.
+     */
+    public static function claveDelExamen(int $cuestionarioId): ?string
+    {
+        $cifrada = DB::table('quiz_settings')->where('assessment_id', $cuestionarioId)->value('access_code_encrypted');
+
+        return $cifrada === null ? null : Crypt::decryptString((string) $cifrada);
+    }
+
+    /**
      * @return array{cuestionario: object, regla: ?object, intentosCount: int}
      */
     public function cuestionarioParaEditar(User $docente, int $seccionId, string $ulid): array
@@ -302,7 +342,7 @@ class CuestionarioService
             ->leftJoin('grade_items as g', 'g.id', '=', 'a.grade_item_id')
             ->where('a.section_id', $seccionId)->where('a.ulid', $ulid)->where('a.assessment_type', 'quiz')
             ->where(fn ($q) => $q->whereNotNull('a.grade_item_id')->orWhere('s.is_reading_check', true))
-            ->first(['a.*', 's.time_limit_minutes', 's.navigation', 's.is_reading_check', 'g.component_id', 'g.weight_percent', 'g.id as item_id']) ?? abort(404);
+            ->first(['a.*', 's.time_limit_minutes', 's.navigation', 's.is_reading_check', 's.review_delay_minutes', 'g.component_id', 'g.weight_percent', 'g.id as item_id']) ?? abort(404);
 
         $regla = DB::table('quiz_question_rules')->where('assessment_id', $c->id)->first();
         $intentosCount = DB::table('quiz_attempts')->where('assessment_id', $c->id)->count();
@@ -324,7 +364,7 @@ class CuestionarioService
         $c = DB::table('assessments as a')->join('quiz_settings as s', 's.assessment_id', '=', 'a.id')->leftJoin('grade_items as g', 'g.id', '=', 'a.grade_item_id')
             ->where('a.section_id', $seccionId)->where('a.ulid', $ulid)->where('a.assessment_type', 'quiz')
             ->where(fn ($q) => $q->whereNotNull('a.grade_item_id')->orWhere('s.is_reading_check', true))
-            ->first(['a.*', 's.time_limit_minutes', 's.navigation', 's.review_published', 's.is_reading_check', 'g.weight_percent', 'g.is_published', 'g.id as item_id']) ?? abort(404);
+            ->first(['a.*', 's.time_limit_minutes', 's.navigation', 's.review_published', 's.is_reading_check', 's.review_delay_minutes', 's.access_code_encrypted', 'g.weight_percent', 'g.is_published', 'g.id as item_id']) ?? abort(404);
         $matricula = $this->actividades->matricula($usuario, $seccionId);
         $gestiona = $this->alcance->puedeEnSeccion($usuario, 'cuestionarios.gestionar', $seccionId);
         $prorroga = $matricula ? $this->prorrogas->vigente($matricula, (int) $c->id, 'submission') : null;
@@ -333,10 +373,17 @@ class CuestionarioService
             $estado = 'abierta';
         }
 
+        // La clave cifrada no sale del servicio: el estudiante solo sabe si se le pide; el docente la ve para dictarla.
+        $pideClave = $c->access_code_encrypted !== null;
+        $clave = $gestiona && $pideClave ? Crypt::decryptString((string) $c->access_code_encrypted) : null;
+        unset($c->access_code_encrypted);
+
         return [
             'cuestionario' => $c,
             'estado' => $estado,
             'prorroga' => $prorroga,
+            'pideClave' => $pideClave,
+            'claveExamen' => $clave,
             'aciertos' => $gestiona && $estado === 'cerrada' ? $this->aciertos((int) $c->id) : collect(),
             'preguntas' => (int) DB::table('quiz_question_rules')->where('assessment_id', $c->id)->sum('quantity'),
             'misIntentos' => $matricula ? DB::table('quiz_attempts')->where('assessment_id', $c->id)->where('enrollment_id', $matricula)->orderBy('attempt_number')->get() : collect(),
@@ -369,7 +416,7 @@ class CuestionarioService
     /**
      * Inicia (o retoma) el intento: sortea las preguntas según las reglas y fija el límite en el servidor.
      */
-    public function iniciar(User $estudiante, int $seccionId, string $ulid): string
+    public function iniciar(User $estudiante, int $seccionId, string $ulid, ?string $clave = null): string
     {
         $this->alcance->exigir($estudiante, 'cuestionarios.resolver');
         $datos = $this->cuestionario($estudiante, $seccionId, $ulid);
@@ -392,6 +439,7 @@ class CuestionarioService
         if ($leccion !== null && ! DB::table('resource_progress')->where('resource_id', $leccion)->where('enrollment_id', $matricula)->exists()) {
             throw ValidationException::withMessages(['intento' => __('Primero complete la lectura de la lección.')]);
         }
+        $this->exigirClave((int) $c->id, (int) $estudiante->id, $clave);
 
         return DbContext::run(function () use ($c, $matricula, $datos, $prorroga) {
             $inicio = now();
@@ -413,6 +461,30 @@ class CuestionarioService
 
             return $ulid;
         }, 'quiz_attempt.started');
+    }
+
+    /**
+     * Un examen con clave (ADR-096) solo empieza si el estudiante la escribe bien. Retomar un intento en curso no la
+     * pide. Cinco errores seguidos bloquean un minuto, para que no se adivine probando.
+     *
+     * @throws ValidationException
+     */
+    private function exigirClave(int $cuestionarioId, int $estudianteId, ?string $clave): void
+    {
+        $esperada = self::claveDelExamen($cuestionarioId);
+        if ($esperada === null) {
+            return;
+        }
+        $llave = "clave-examen:{$cuestionarioId}:{$estudianteId}";
+        if (RateLimiter::tooManyAttempts($llave, 5)) {
+            throw ValidationException::withMessages(['clave' => __('Demasiados intentos con una clave incorrecta. Espere :s segundos.', ['s' => RateLimiter::availableIn($llave)])]);
+        }
+        if ($clave === null || ! hash_equals($esperada, trim($clave))) {
+            RateLimiter::hit($llave, 60);
+
+            throw ValidationException::withMessages(['clave' => $clave === null || trim($clave) === '' ? __('Este examen pide una clave para empezar: pídasela a su docente.') : __('La clave del examen no es correcta.')]);
+        }
+        RateLimiter::clear($llave);
     }
 
     /**
@@ -489,10 +561,20 @@ class CuestionarioService
     }
 
     /**
-     * Minutos tras el cierre en que la corrección se muestra sola y se aceptan solicitudes de revisión (ADR-040).
+     * Minutos tras el cierre en que la corrección se muestra sola y se aceptan solicitudes de revisión (ADR-040). Con
+     * el cuestionario, la espera que eligió el docente en ese examen (ADR-096); sin ella, la global.
      */
-    public static function demoraRevision(): int
+    public static function demoraRevision(?object $cuestionario = null): int
     {
+        if ($cuestionario !== null && isset($cuestionario->id)) {
+            $propia = property_exists($cuestionario, 'review_delay_minutes')
+                ? $cuestionario->review_delay_minutes
+                : DB::table('quiz_settings')->where('assessment_id', $cuestionario->id)->value('review_delay_minutes');
+            if ($propia !== null) {
+                return (int) $propia;
+            }
+        }
+
         return (int) (json_decode((string) DB::table('system_settings')->where('key', 'quiz_review_delay_minutes')->value('value'), true) ?? 10);
     }
 
@@ -517,7 +599,7 @@ class CuestionarioService
      */
     public static function revisionDesde(object $cuestionario): Carbon
     {
-        return self::finEfectivo($cuestionario)->addMinutes(self::demoraRevision());
+        return self::finEfectivo($cuestionario)->addMinutes(self::demoraRevision($cuestionario));
     }
 
     /**
@@ -631,7 +713,7 @@ class CuestionarioService
             'resumen' => $resumen,
             'finEfectivo' => $fin,
             'topeExtra' => Carbon::parse($c->closes_at)->addMinutes(self::TIEMPO_EXTRA_MAXIMO),
-            'revisionDesde' => $fin->copy()->addMinutes(self::demoraRevision()),
+            'revisionDesde' => $fin->copy()->addMinutes(self::demoraRevision($c)),
             // Se actualiza solo mientras el cuestionario está abierto o queda alguien respondiendo.
             'enVivo' => $resumen['en_curso'] > 0 || now()->between(Carbon::parse($c->opens_at), Carbon::parse($c->closes_at)),
         ];
