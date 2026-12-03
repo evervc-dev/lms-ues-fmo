@@ -104,7 +104,7 @@ it('CP-RF15-06 la rúbrica se agrega, se cambia o se quita en la tarea hasta la 
     expect($rubricaDe())->not->toBeNull();
 
     // Al cambiarla se reemplaza: la anterior no queda suelta.
-    $pantalla->call('abrirRubrica')->assertSet('criteriosRubrica', [['nombre' => 'Contenido', 'maximo' => 10.0]])
+    $pantalla->call('abrirRubrica')->assertSet('criteriosRubrica', [['nombre' => 'Contenido', 'maximo' => 10.0, 'puntualidad' => false, 'tardia' => 0.0]])
         ->set('criteriosRubrica', [['nombre' => 'Contenido', 'maximo' => 7], ['nombre' => 'Forma', 'maximo' => 3]])->call('guardarRubrica')->assertHasNoErrors();
     expect(DB::table('rubrics')->count())->toBe(1)->and(DB::table('rubric_criteria')->where('rubric_id', $rubricaDe())->count())->toBe(2);
 
@@ -179,4 +179,59 @@ it('CP-RF15-10 al cambiar una nota el calificador abre con los puntos y la retro
     $pantalla->call('moverA', -1)->assertSet('entregaId', $primera)
         ->assertSet('puntos', [$criterios['Contenido'] => 5.0, $criterios['Forma'] => 3.0])->assertSet('comentario', 'Buen análisis, cuide la ortografía.');
     expect((float) DB::table('grades')->where('enrollment_id', $e['matricula'])->value('score'))->toBe(8.0);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Entrega tardía definida en la rúbrica (QA 01/12, ADR-097)
+|--------------------------------------------------------------------------
+*/
+
+it('CP-RF15-11 el criterio de entrega a tiempo da todos sus puntos a la entrega puntual y los de tardía a la tardía', function (bool $tarde, float $nota) {
+    $e = escenario();
+    // Tardía: la tarea ya cerró y sigue en gracia. Sin viajar en el tiempo, que vence el archivo temporal de Livewire.
+    $cierre = $tarde ? now()->subHour() : now()->addDay();
+    $tarea = tareaInforme($e, ['cierra' => $cierre->format('Y-m-d\TH:i'), 'politica' => 'grace', 'gracia' => now()->addDays(3)->format('Y-m-d\TH:i'), 'conRubrica' => true, 'criterios' => [
+        ['nombre' => 'Contenido', 'maximo' => 8, 'puntualidad' => false, 'tardia' => 0],
+        ['nombre' => 'Entrega a tiempo', 'maximo' => 2, 'puntualidad' => true, 'tardia' => 0.5],
+    ]]);
+    $criterios = DB::table('rubric_criteria')->pluck('id', 'name')->all();
+    expect((float) DB::table('rubric_criteria')->where('id', $criterios['Entrega a tiempo'])->value('late_points'))->toBe(0.5)
+        ->and(DB::table('rubric_criteria')->where('id', $criterios['Contenido'])->value('late_points'))->toBeNull();
+
+    $entrega = entregaInforme($e, $tarea);
+    expect((bool) DB::table('submissions')->where('id', $entrega)->value('is_late'))->toBe($tarde);
+
+    actingAs($e['docente']);
+    // El docente no puede cambiar el criterio de puntualidad: aunque mande 2 puntos en una tardía, vale lo de la rúbrica.
+    Livewire::test(Entregas::class, ['seccion' => $e['ulid'], 'tarea' => $tarea])->call('abrir', $entrega)
+        ->assertSet('puntos.'.$criterios['Entrega a tiempo'], $tarde ? 0.5 : 2.0)
+        ->set('puntos', [$criterios['Contenido'] => 7, $criterios['Entrega a tiempo'] => 2])->call('calificar')->assertHasNoErrors();
+
+    expect((float) DB::table('grades')->value('score'))->toEqual($nota)
+        ->and((float) DB::table('submissions')->where('id', $entrega)->value('late_penalty_applied'))->toEqual(0.0);
+})->with([
+    'a tiempo' => [false, 9.0],
+    'tardía' => [true, 7.5],
+]);
+
+it('CP-RF15-11 rechaza dos criterios de entrega a tiempo y unos puntos de tardía mayores que el máximo', function () {
+    $rubricas = app(RubricaService::class);
+
+    expect(fn () => $rubricas->validar([['nombre' => 'A', 'maximo' => 5, 'tardia' => 1], ['nombre' => 'B', 'maximo' => 5, 'tardia' => 0]]))
+        ->toThrow(ValidationException::class, 'Solo un criterio')
+        ->and(fn () => $rubricas->validar([['nombre' => 'A', 'maximo' => 8, 'tardia' => null], ['nombre' => 'B', 'maximo' => 2, 'tardia' => 3]]))
+        ->toThrow(ValidationException::class, 'van de 0 a 2');
+});
+
+it('CP-RF15-11 el formulario de la tarea ya no ofrece el descuento por porcentaje y conserva el criterio al editar', function () {
+    $e = escenario();
+    $tarea = tareaInforme($e, ['conRubrica' => true, 'criterios' => [
+        ['nombre' => 'Contenido', 'maximo' => 9, 'puntualidad' => false, 'tardia' => 0],
+        ['nombre' => 'Entrega a tiempo', 'maximo' => 1, 'puntualidad' => true, 'tardia' => 0],
+    ]]);
+
+    Livewire::test(NuevaTarea::class, ['seccion' => $e['ulid']])->assertDontSee('Gracia con penalización')->assertSee('Acepta entregas tardías');
+    Livewire::test(NuevaTarea::class, ['seccion' => $e['ulid'], 'tarea' => $tarea])
+        ->assertSet('criterios.1.puntualidad', true)->assertSet('criterios.1.tardia', 0.0)->assertSet('criterios.0.puntualidad', false);
 });

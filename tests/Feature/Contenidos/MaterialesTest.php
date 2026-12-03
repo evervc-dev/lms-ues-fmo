@@ -114,7 +114,7 @@ it('CP-RF11-03 deja al docente cambiar el modo del PDF ya publicado y la vista p
     $archivo = route('secciones.recurso.archivo', ['seccion' => $e['ulid'], 'recurso' => $recurso['ulid']]);
     $ver = fn () => actingAs($e['estudiante'])->get(route('secciones.recurso', ['seccion' => $e['ulid'], 'recurso' => $recurso['ulid']]))->assertOk()->content();
 
-    expect($ver())->toMatch('~<(iframe|embed)[^>]*>~')->toContain($archivo);
+    expect($ver())->toContain('data-visor-pdf')->not->toMatch('~<(iframe|embed)[^>]*>~')->toContain($archivo);
 
     actingAs($e['docente']);
     Livewire::test(Recurso::class, ['seccion' => $e['ulid'], 'recurso' => $recurso['ulid']])
@@ -122,7 +122,7 @@ it('CP-RF11-03 deja al docente cambiar el modo del PDF ya publicado y la vista p
 
     expect(DB::table('resources')->where('id', $recurso['id'])->value('pdf_mode'))->toBe('download');
     $html = $ver();
-    expect($html)->not->toMatch('~<(iframe|embed)[^>]*>~')
+    expect($html)->not->toContain('data-visor-pdf')
         ->and($html)->toContain($archivo)
         ->and($html)->toContain('Descargar');
 });

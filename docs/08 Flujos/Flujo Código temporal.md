@@ -20,7 +20,7 @@ sequenceDiagram
   alt No
     L-->>D: Rechazo con motivo
   else Sí
-    L->>L: temporary_attendance_codes: 6 dígitos (hash), solo para X, vence en 30 s
+    L->>L: temporary_attendance_codes: 6 dígitos (hash), solo para X, vence en 2 min (ADR-095)
     L-->>D: Muestra el código con una cuenta regresiva
     D-->>E: Le dicta el código
     E->>L: Ingresa el código desde su sesión

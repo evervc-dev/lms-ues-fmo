@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ActividadService
 {
-    public const POLITICAS = ['strict' => 'Cierre estricto', 'grace' => 'Gracia sin penalización', 'grace_penalty' => 'Gracia con penalización'];
+    public const POLITICAS = ['strict' => 'Cierre estricto', 'grace' => 'Acepta entregas tardías', 'grace_penalty' => 'Gracia con penalización'];
 
     /**
      * Extensiones que el docente puede aceptar en una entrega, agrupadas para el formulario (RF15). Se eligen de
@@ -268,9 +268,7 @@ class ActividadService
         $rubricaEditable = $this->rubricas->editable((int) $tarea->grade_item_id, $tarea->rubric_id !== null ? (int) $tarea->rubric_id : null);
         $modalidadBloqueada = $entregasCount > 0 || DB::table('teams')->where('assessment_id', $tarea->id)->exists();
 
-        $criterios = $this->rubricas->criterios($tarea->rubric_id !== null ? (int) $tarea->rubric_id : null)
-            ->map(fn ($c) => ['nombre' => (string) $c->name, 'maximo' => (float) $c->max_points])
-            ->values()->all();
+        $criterios = RubricaService::aFormulario($this->rubricas->criterios($tarea->rubric_id !== null ? (int) $tarea->rubric_id : null));
 
         return [
             'tarea' => $tarea,
@@ -316,8 +314,7 @@ class ActividadService
         }
 
         if (! $rubricaEditable) {
-            $anteriores = $this->rubricas->criterios($tarea->rubric_id !== null ? (int) $tarea->rubric_id : null)
-                ->map(fn ($c) => ['nombre' => (string) $c->name, 'maximo' => (float) $c->max_points])->values()->all();
+            $anteriores = RubricaService::datos($this->rubricas->criterios($tarea->rubric_id !== null ? (int) $tarea->rubric_id : null));
             if (! ($datos['conRubrica'] ?? false) || $criterios != $anteriores) {
                 throw ValidationException::withMessages(['criterios' => __('La tarea ya tiene calificaciones: la rúbrica no se puede cambiar.')]);
             }
@@ -572,9 +569,12 @@ class ActividadService
         // Con rúbrica y puntos, la nota es su suma; sin puntos se admite la nota directa, como antes.
         if ($tarea->rubric_id && $puntos !== []) {
             // RF15: la nota es la suma de los puntos escritos, y ninguno pasa del máximo de su criterio.
-            $criterios = DB::table('rubric_criteria')->where('rubric_id', $tarea->rubric_id)->orderBy('position')->get(['id', 'name', 'max_points']);
+            $criterios = DB::table('rubric_criteria')->where('rubric_id', $tarea->rubric_id)->orderBy('position')->get(['id', 'name', 'max_points', 'late_points']);
             foreach ($criterios as $criterio) {
-                $valor = $puntos[$criterio->id] ?? null;
+                // El criterio de puntualidad (ADR-097) se asigna solo: todos sus puntos a tiempo, los de tardía si llegó tarde.
+                $valor = $criterio->late_points !== null
+                    ? ($entrega->is_late ? $criterio->late_points : $criterio->max_points)
+                    : ($puntos[$criterio->id] ?? null);
                 if (! is_numeric($valor) || (float) $valor < 0 || (float) $valor > (float) $criterio->max_points) {
                     throw ValidationException::withMessages(["puntos.{$criterio->id}" => __('«:c» va de 0 a :m.', [
                         'c' => $criterio->name, 'm' => rtrim(rtrim(number_format((float) $criterio->max_points, 2, '.', ''), '0'), '.')])]);

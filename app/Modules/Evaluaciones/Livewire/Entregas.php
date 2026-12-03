@@ -75,6 +75,12 @@ class Entregas extends Component
         // «Cambiar» abre con lo que ya tenía: antes el formulario salía vacío y había que volver a escribir todo.
         $previa = app(ActividadService::class)->calificacionDeEntrega(auth()->user(), $this->seccionId(), $entrega);
         $this->puntos = $previa['puntos'];
+        // El criterio de puntualidad (ADR-097) se muestra ya puesto: lo asigna el servidor según la fecha de entrega.
+        foreach (app(ActividadService::class)->entregas(auth()->user(), $this->seccionId(), $this->tareaUlid)['rubrica'] as $criterio) {
+            if ($criterio->late_points !== null) {
+                $this->puntos[(int) $criterio->id] = (float) ($fila->is_late ? $criterio->late_points : $criterio->max_points);
+            }
+        }
         $this->nota = $previa['puntos'] === [] ? $previa['nota'] : null;
         $this->comentario = (string) $previa['comentario'];
         $this->resetValidation();
@@ -176,15 +182,15 @@ class Entregas extends Component
     {
         $rubrica = $actividades->entregas(auth()->user(), $this->seccionId(), $this->tareaUlid)['rubrica'];
         $this->criteriosRubrica = $rubrica->isEmpty()
-            ? [['nombre' => '', 'maximo' => 4], ['nombre' => '', 'maximo' => 3], ['nombre' => '', 'maximo' => 3]]
-            : $rubrica->map(fn ($c) => ['nombre' => $c->name, 'maximo' => (float) $c->max_points])->values()->all();
+            ? [['nombre' => '', 'maximo' => 4, 'puntualidad' => false, 'tardia' => 0], ['nombre' => '', 'maximo' => 3, 'puntualidad' => false, 'tardia' => 0], ['nombre' => '', 'maximo' => 3, 'puntualidad' => false, 'tardia' => 0]]
+            : RubricaService::aFormulario($rubrica);
         $this->resetValidation();
         $this->dispatch('abrir-modal', 'rubrica');
     }
 
     public function agregarCriterio(): void
     {
-        $this->criteriosRubrica[] = ['nombre' => '', 'maximo' => 0];
+        $this->criteriosRubrica[] = ['nombre' => '', 'maximo' => 0, 'puntualidad' => false, 'tardia' => 0];
     }
 
     public function quitarCriterio(int $indice): void
@@ -197,10 +203,10 @@ class Entregas extends Component
 
     public function guardarRubrica(RubricaService $rubricas): void
     {
-        $this->validate(['criteriosRubrica.*.nombre' => 'required|string|max:150', 'criteriosRubrica.*.maximo' => 'required|numeric|min:0.5|max:10'],
-            [], ['criteriosRubrica.*.nombre' => 'criterio', 'criteriosRubrica.*.maximo' => 'puntos']);
-        $rubricas->guardar(auth()->user(), $this->seccionId(), $this->tareaUlid,
-            array_map(fn ($c) => ['nombre' => $c['nombre'], 'maximo' => (float) $c['maximo']], $this->criteriosRubrica));
+        $this->validate(['criteriosRubrica.*.nombre' => 'required|string|max:150', 'criteriosRubrica.*.maximo' => 'required|numeric|min:0.5|max:10',
+            'criteriosRubrica.*.tardia' => 'nullable|numeric|min:0|max:10'],
+            [], ['criteriosRubrica.*.nombre' => 'criterio', 'criteriosRubrica.*.maximo' => 'puntos', 'criteriosRubrica.*.tardia' => 'puntos por entrega tardía']);
+        $rubricas->guardar(auth()->user(), $this->seccionId(), $this->tareaUlid, RubricaService::deFormulario($this->criteriosRubrica));
         $this->dispatch('cerrar-modal', 'rubrica');
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Rúbrica guardada.'));
     }

@@ -34,6 +34,9 @@ class SesionAsistencia extends Component
 
     public ?string $codigo = null;
 
+    /** Vencimiento del código mostrado, en milisegundos Unix: el contador del modal lo lee en cada código nuevo. */
+    public ?int $codigoVence = null;
+
     /** Vigencia de la marca de salida (ADR-079). */
     public int $minutosSalida = 10;
 
@@ -85,6 +88,7 @@ class SesionAsistencia extends Component
     {
         try {
             $this->codigo = $asistencia->generarCodigo(auth()->user(), $this->seccionId(), $this->sesionUlid, $matricula);
+            $this->codigoVence = now()->addSeconds(AsistenciaService::vigenciaCodigo())->getTimestampMs();
             $this->dispatch('abrir-modal', 'codigo-temporal');
         } catch (ValidationException $e) {
             $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());

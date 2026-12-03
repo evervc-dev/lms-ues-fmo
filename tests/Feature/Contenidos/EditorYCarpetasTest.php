@@ -357,8 +357,8 @@ it('avisa dentro de la página cuando el archivo del recurso no está en el serv
     $recurso = DB::table('resources')->where('unit_id', $unidad)->first(['ulid', 'file_path']);
 
     actingAs($e['estudiante']);
-    Livewire::test(Recurso::class, ['seccion' => $e['ulid'], 'recurso' => $recurso->ulid])->assertSeeHtml('<iframe')->assertDontSee('El archivo no está disponible');
+    Livewire::test(Recurso::class, ['seccion' => $e['ulid'], 'recurso' => $recurso->ulid])->assertSeeHtml('data-visor-pdf')->assertDontSee('El archivo no está disponible');
 
     Storage::delete($recurso->file_path);
-    Livewire::test(Recurso::class, ['seccion' => $e['ulid'], 'recurso' => $recurso->ulid])->assertDontSeeHtml('<iframe')->assertSee('El archivo no está disponible');
+    Livewire::test(Recurso::class, ['seccion' => $e['ulid'], 'recurso' => $recurso->ulid])->assertDontSeeHtml('data-visor-pdf')->assertSee('El archivo no está disponible');
 });

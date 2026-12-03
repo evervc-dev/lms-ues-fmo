@@ -46,11 +46,11 @@ Una lección es un material (página, PDF u otro archivo) con un cuestionario co
 2. Escriba el título y las instrucciones, y elija el **cómputo** y el **peso dentro del cómputo**.
 3. Fije las fechas de apertura y cierre, los intentos, las extensiones permitidas (separadas por coma) y el peso máximo del archivo.
 4. Elija la **política de entrega**:
-   - cierre estricto;
-   - gracia sin penalización;
-   - gracia con penalización (%), con su **fecha límite de gracia**.
+   - **Cierre estricto**;
+   - **Acepta entregas tardías**, hasta la **fecha límite de gracia**. El descuento se define en la rúbrica (paso 6).
 5. Marque **Tarea grupal** si se entrega en equipo; después, en **Entregas**, use **Crear equipo**.
 6. Opcional: marque **Calificar con rúbrica** y escriba los criterios con sus puntos; deben sumar 10. Puede agregarla o cambiarla en **Entregas** mientras nadie tenga nota.
+   - Para descontar por tardanza, marque en un criterio **Es el criterio de entrega a tiempo** y escriba los **puntos si la entrega es tardía**. Ese criterio se asigna solo al calificar: todos sus puntos si se entregó a tiempo y los de tardía si no.
 7. Opcional: **Calificación anónima hasta publicar las notas**: verá «Estudiante 1, 2…» en lugar de los nombres.
 8. Pulse **Crear tarea**.
 
@@ -58,7 +58,11 @@ Una lección es un material (página, PDF u otro archivo) con un cuestionario co
 
 1. Primero arme las preguntas en **Bancos de preguntas** (menú Docencia): pulse **Nuevo banco** y agregue preguntas de opción múltiple, verdadero o falso, respuesta corta o ensayo. Escriba la **justificación** de la respuesta correcta: el estudiante la verá en la revisión.
 2. Puede **Compartir** un banco con otros docentes.
-3. En **Actividades**, pulse **Nuevo cuestionario**: elija cuántas preguntas sacar al azar de cada banco, el tiempo, los intentos y si la navegación es libre o de una pregunta a la vez. Pulse **Crear cuestionario**.
+3. En **Actividades**, pulse **Nuevo cuestionario**: elija cuántas preguntas sacar al azar de cada banco, el tiempo, los intentos y si la navegación es libre o de una pregunta a la vez.
+   - **Espera para ver la nota (min):** minutos después del cierre para que los estudiantes vean la corrección y soliciten revisión. Con 0, en cuanto cierra.
+   - **Clave para empezar (opcional):** si la escribe, el estudiante la necesitará para iniciar. La verá en la página del cuestionario para dictarla en clase.
+
+   Pulse **Crear cuestionario**.
 4. Mientras los estudiantes lo resuelven, la página del cuestionario muestra quién está en curso. Ahí puede darles tiempo extra, a los marcados o a todos los que están en curso.
 5. Los ensayos quedan en **Pendientes de calificar** (menú Docencia).
 
@@ -82,7 +86,7 @@ Una lección es un material (página, PDF u otro archivo) con un cuestionario co
    - Si no es la hora de clase del grupo (desde 15 minutos antes del inicio hasta 15 minutos después del fin), la plataforma le pide un **Motivo**, por ejemplo «Clase adelantada» o «Reposición de clase». Queda registrado y lo pueden ver su Coordinador y su Jefe.
 2. Pulse **Proyectar QR** y déjelo en pantalla todo el tiempo. El código cambia cada 10 segundos, así que una foto compartida no sirve.
 3. Los estudiantes marcan con su teléfono registrado y dentro del campus. Cada uno tiene 3 intentos.
-4. Si alguien no puede escanear, use **Código temporal**: dura 30 segundos y sirve solo para ese estudiante. También puede **Corregir** su registro a mano, con un motivo.
+4. Si alguien no puede escanear, use **Código temporal**: dura 2 minutos y sirve solo para ese estudiante. El contador del cuadro le muestra cuánto le queda. También puede **Corregir** su registro a mano, con un motivo.
 5. En **Rechazos de la sesión** verá cada intento fallido con su motivo (fuera del área, código vencido, otro teléfono).
 6. Pulse **Cerrar asistencia** al terminar; quien no marcó queda ausente.
 7. Si tomó la asistencia en papel, use **Importar desde Excel o CSV** con el carné y el estado: revise la **vista previa** y pulse **Confirmar importación**. Se rechazan las filas de quien no está en el grupo.

@@ -47,6 +47,16 @@
                                 @endforeach
                             </div>
                         </fieldset>
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            <x-ui.field :etiqueta="__('Espera para ver la nota (min)')" para="espera" error="espera"
+                                :ayuda="__('Minutos después del cierre para ver la corrección y solicitar revisión. Con 0, en cuanto cierra.')">
+                                <x-ui.input id="espera" type="number" min="0" max="1440" wire:model="espera" />
+                            </x-ui.field>
+                            <x-ui.field :etiqueta="__('Clave para empezar (opcional)')" para="clave" error="clave"
+                                :ayuda="__('Si la escribe, el estudiante la necesitará para iniciar el intento. Déjela vacía para no pedirla.')">
+                                <x-ui.input id="clave" type="text" maxlength="30" autocomplete="off" wire:model="clave" />
+                            </x-ui.field>
+                        </div>
                     </div>
                 </x-ui.card>
             </div>
