@@ -44,6 +44,9 @@
             @if (Route::has('ayuda') && auth()->check())
                 · <a href="{{ route('ayuda') }}" class="hover:underline">{{ __('Ayuda') }}</a>
             @endif
+            @if (Route::has('equipo'))
+                · <a href="{{ route('equipo') }}" class="hover:underline">{{ __('Equipo') }}</a>
+            @endif
         </p>
         <p>© {{ now()->year }} {{ __('Universidad de El Salvador · Facultad Multidisciplinaria Oriental') }}</p>
     </footer>
