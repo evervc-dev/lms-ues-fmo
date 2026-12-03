@@ -31,21 +31,6 @@
 <body class="min-h-full font-sans text-texto antialiased">
     @include('modules.identidad.equipo.'.$variante)
 
-    {{-- Selector de variante: flotante abajo, se navega con enlaces (sin JavaScript). --}}
-    <nav aria-label="{{ __('Variante de diseño') }}" class="fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
-        <ul class="flex gap-1 rounded-full bg-white/95 p-1 shadow-lg ring-1 ring-borde backdrop-blur">
-            @foreach ($variantes as $clave => $nombre)
-                <li>
-                    <a href="{{ route('equipo', ['variante' => $clave]) }}"
-                       @if ($clave === $variante) aria-current="page" @endif
-                       @class([
-                           'block rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:px-4 sm:text-sm',
-                           'bg-marca-600 text-white' => $clave === $variante,
-                           'text-texto-suave hover:bg-zinc-100 hover:text-texto' => $clave !== $variante,
-                       ])>{{ $nombre }}</a>
-                </li>
-            @endforeach
-        </ul>
-    </nav>
+    <x-ui.selector-variantes ruta="equipo" :variantes="$variantes" :actual="$variante" />
 </body>
 </html>

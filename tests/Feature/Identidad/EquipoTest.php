@@ -23,3 +23,11 @@ it('cambia entre las cuatro variantes de diseño con el escudo de la UES', funct
         ->assertSee('Vásquez')
         ->assertSee(route('equipo', ['variante' => 'mosaico']), false);
 })->with(['clasica', 'circular', 'mosaico', 'fichas', 'inexistente']);
+
+it('muestra el inicio de sesión en sus tres variantes con el botón de Google', function (string $variante) {
+    $this->get(route('login', ['variante' => $variante]))
+        ->assertOk()
+        ->assertSee('img/escudo-ues.svg')
+        ->assertSeeText('Iniciar sesión con Google')
+        ->assertSee(route('login', ['variante' => 'minima']), false);
+})->with(['clasica', 'dividida', 'minima', 'equipo', 'inexistente']);
