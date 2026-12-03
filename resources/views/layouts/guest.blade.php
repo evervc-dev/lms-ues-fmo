@@ -2,7 +2,6 @@
     Layout Invitado: inicio de sesión, «Entrar como…», escenarios de prueba, acceso de emergencia y
     páginas de error.
     <x-layouts::guest title="Iniciar sesión" ancho="md|lg|xl">contenido de la tarjeta</x-layouts::guest>
-    El slot opcional `despues` va fuera de la tarjeta, al final de la página (p. ej. un selector flotante).
 --}}
 @props(['title' => null, 'ancho' => 'md'])
 
@@ -51,7 +50,6 @@
         </p>
         <p>© {{ now()->year }} {{ __('Universidad de El Salvador · Facultad Multidisciplinaria Oriental') }}</p>
     </footer>
-    {{ $despues ?? '' }}
     <x-ui.toasts />
     @livewireScripts
 </body>
