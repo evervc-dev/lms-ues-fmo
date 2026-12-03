@@ -152,7 +152,7 @@ class RevisionService
     }
 
     /**
-     * Detalle para resolver: cada ítem con su contexto (pregunta y respuesta, criterio y niveles, o nota general).
+     * Detalle para resolver: cada ítem con su contexto (pregunta y respuesta, criterio y su máximo, o nota general).
      *
      * @return array{solicitud: object, items: Collection<int, object>, puedeResolver: bool}
      */
@@ -188,7 +188,7 @@ class RevisionService
             throw ValidationException::withMessages(['solicitud' => __('Esta solicitud ya fue resuelta.')]);
         }
         if ($this->actaPublicada($seccionId)) {
-            throw ValidationException::withMessages(['solicitud' => __('El acta de la sección ya se publicó: la nota solo la corrige el Coordinador.')]);
+            throw ValidationException::withMessages(['solicitud' => __('El acta del grupo teórico ya se publicó: la nota solo la corrige el Coordinador.')]);
         }
 
         $cambios = $this->validarDecisiones($detalle['items'], $decisiones);
@@ -216,10 +216,9 @@ class RevisionService
                         if ($entrega === null) {
                             throw ValidationException::withMessages(["decisiones.{$item->id}.valor" => __('La tarea no tiene una entrega a la que aplicar la rúbrica.')]);
                         }
-                        $nivel = DB::table('rubric_levels')->where('id', (int) $valor)->first(['id', 'points']);
                         DB::table('submission_rubric_scores')->updateOrInsert(['submission_id' => $entrega->id, 'criterion_id' => $item->rubric_criterion_id],
-                            ['level_id' => $nivel->id, 'points' => $nivel->points]);
-                        $puntosDespues = (float) $nivel->points;
+                            ['points' => round((float) $valor, 2)]);
+                        $puntosDespues = round((float) $valor, 2);
                     } else {
                         $general = (float) $valor;
                         $puntosDespues = $general;
@@ -286,7 +285,7 @@ class RevisionService
             return __('El período está cerrado.');
         }
         if ($this->actaPublicada((int) $actividad->section_id)) {
-            return __('El acta de la sección ya se publicó.');
+            return __('El acta del grupo teórico ya se publicó.');
         }
         // Un cuestionario se revisa cuando su corrección ya es visible: el cierre más la demora (ADR-040).
         if ($actividad->assessment_type === 'quiz' && ! CuestionarioService::revisionVisible($actividad)) {
@@ -361,9 +360,22 @@ class RevisionService
                     : collect(json_decode((string) $i->accepted_answers, true) ?: [])->join(' · ');
             }
             if ($i->tipo === 'criterio') {
-                $i->niveles = DB::table('rubric_levels')->where('criterion_id', $i->rubric_criterion_id)->orderByDesc('points')->get(['id', 'name', 'points']);
+                $i->maximo = (float) DB::table('rubric_criteria')->where('id', $i->rubric_criterion_id)->value('max_points');
             }
         });
+    }
+
+    /**
+     * Comprueba las decisiones sin resolver, para que el error salga en el paso donde está el campo y no al
+     * final, detrás del resumen (QA: «el botón Resolver no hace nada»).
+     *
+     * @param  array<int|string, array{cambiar?: bool|string|null, valor?: float|int|string|null, respuesta?: string|null}>  $decisiones
+     *
+     * @throws ValidationException
+     */
+    public function exigirDecisionesValidas(User $docente, int $seccionId, string $ulid, array $decisiones): void
+    {
+        $this->validarDecisiones($this->detalle($docente, $seccionId, $ulid)['items'], $decisiones);
     }
 
     /**
@@ -388,19 +400,20 @@ class RevisionService
             $valor = $decision['valor'] ?? null;
             $valido = match ($item->tipo) {
                 'pregunta' => is_numeric($valor) && (float) $valor >= 0 && (float) $valor <= 1,
-                'criterio' => is_numeric($valor) && DB::table('rubric_levels')->where('id', (int) $valor)->where('criterion_id', $item->rubric_criterion_id)->exists(),
+                'criterio' => is_numeric($valor) && (float) $valor >= 0
+                    && (float) $valor <= (float) DB::table('rubric_criteria')->where('id', $item->rubric_criterion_id)->value('max_points'),
                 default => is_numeric($valor) && (float) $valor >= 0 && (float) $valor <= 10,
             };
             if (! $valido) {
                 $errores["decisiones.{$item->id}.valor"] = match ($item->tipo) {
                     'pregunta' => __('Los puntos de la pregunta van de 0 a 1.'),
-                    'criterio' => __('Elija un nivel de este criterio.'),
+                    'criterio' => __('Los puntos del criterio van de 0 a :m.', ['m' => rtrim(rtrim(number_format((float) DB::table('rubric_criteria')->where('id', $item->rubric_criterion_id)->value('max_points'), 2, '.', ''), '0'), '.')]),
                     default => __('La nota va de 0 a 10.'),
                 };
 
                 continue;
             }
-            $cambios[(int) $item->id] = $item->tipo === 'criterio' ? (int) $valor : round((float) $valor, 2);
+            $cambios[(int) $item->id] = round((float) $valor, 2);
         }
         if ($errores !== []) {
             throw ValidationException::withMessages($errores);
@@ -419,7 +432,16 @@ class RevisionService
             return;
         }
         $nota = DB::table('grades')->join('assessments', 'assessments.grade_item_id', '=', 'grades.grade_item_id')
-            ->where('assessments.id', $solicitud->assessment_id)->where('grades.enrollment_id', $solicitud->enrollment_id)->first(['grades.id']);
+            ->where('assessments.id', $solicitud->assessment_id)->where('grades.enrollment_id', $solicitud->enrollment_id)->first(['grades.id', 'grades.grade_item_id', 'grades.score']);
+        // En una entrega grupal la rúbrica es del equipo: la nota nueva va a todos los integrantes que tenían la misma
+        // nota que el solicitante (D5). A quien le ajustaron la nota a mano (`ajustarIntegrante`) no se le toca.
+        $notas = [$nota->id];
+        if ($entrega?->team_id) {
+            $notas = DB::table('grades')->where('grade_item_id', $nota->grade_item_id)
+                ->whereIn('enrollment_id', DB::table('team_members')->where('team_id', $entrega->team_id)->select('enrollment_id'))
+                ->where(fn ($q) => $q->where('id', $nota->id)->orWhere('score', $nota->score))
+                ->pluck('id')->all();
+        }
 
         if ($solicitud->assessment_type === 'quiz' && $solicitud->quiz_attempt_id) {
             $this->cuestionarios->recalcularIntento((int) $solicitud->quiz_attempt_id);
@@ -427,18 +449,20 @@ class RevisionService
         $penalizacion = (float) ($entrega->late_penalty_applied ?? 0);
         if ($solicitud->assessment_type === 'assignment' && $entrega && $solicitud->rubric_id && $general === null) {
             $base = (float) DB::table('submission_rubric_scores')->where('submission_id', $entrega->id)->sum('points');
-            DB::table('grades')->where('id', $nota->id)->update(['score' => round($base * (1 - $penalizacion / 100), 2), 'score_before_penalty' => $base, 'updated_at' => now()]);
+            DB::table('grades')->whereIn('id', $notas)->update(['score' => round($base * (1 - $penalizacion / 100), 2), 'score_before_penalty' => $base, 'updated_at' => now()]);
         }
-        if ($general !== null) {
-            DB::table('grades')->where('id', $nota->id)->update(['score' => round($general, 2), 'score_before_penalty' => $general, 'updated_at' => now()]);
+        if ($general !== null && ($solicitud->assessment_type !== 'quiz' || DB::table('grade_review_items')->where('request_id', $solicitud->id)->whereNotNull('attempt_answer_id')->doesntExist())) {
+            DB::table('grades')->whereIn('id', $notas)->update(['score' => round($general, 2), 'score_before_penalty' => $general, 'updated_at' => now()]);
         }
     }
 
     private function actividad(int $seccionId, string $ulid): object
     {
-        return DB::table('assessments as a')->join('grade_items as g', 'g.id', '=', 'a.grade_item_id')->where('a.section_id', $seccionId)->where('a.ulid', $ulid)
+        return DB::table('assessments as a')->join('grade_items as g', 'g.id', '=', 'a.grade_item_id')
+            ->leftJoin('quiz_settings as s', 's.assessment_id', '=', 'a.id')
+            ->where('a.section_id', $seccionId)->where('a.ulid', $ulid)
             ->whereIn('a.assessment_type', ['assignment', 'quiz'])
-            ->first(['a.id', 'a.ulid', 'a.title', 'a.assessment_type', 'a.rubric_id', 'a.section_id', 'a.closes_at', 'g.id as item_id', 'g.is_published']) ?? abort(404);
+            ->first(['a.id', 'a.ulid', 'a.title', 'a.assessment_type', 'a.rubric_id', 'a.section_id', 'a.closes_at', 'g.id as item_id', 'g.is_published', 's.review_published']) ?? abort(404);
     }
 
     /**

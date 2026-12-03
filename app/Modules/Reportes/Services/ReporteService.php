@@ -4,6 +4,7 @@ namespace App\Modules\Reportes\Services;
 
 use App\Models\User;
 use App\Modules\Asistencia\Services\AsistenciaService;
+use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Modules\Reportes\Notifications\ReporteProgramado;
 use App\Support\Alcance;
 use App\Support\DbContext;
@@ -22,8 +23,8 @@ use Illuminate\Validation\ValidationException;
 class ReporteService
 {
     public const TIPOS = [
-        'asistencia' => 'Asistencia por sección',
-        'notas' => 'Notas por sección',
+        'asistencia' => 'Asistencia por grupo teórico',
+        'notas' => 'Notas por grupo teórico',
         'bajo_rendimiento' => 'Estudiantes en riesgo',
         'carga_docente' => 'Carga docente',
     ];
@@ -51,7 +52,7 @@ class ReporteService
         $carrera = $this->alcance->carrerasVisibles($usuario, 'reportes.ver')->contains('id', $carrera) ? $carrera : null;
 
         $secciones = $this->alcance->secciones(DB::table('sections')->where('period_id', $elegido?->id), $usuario, 'reportes.ver')
-            ->when($carrera !== null && $tipo !== 'bajo_rendimiento', fn ($q) => $q->whereIn('sections.subject_id', $this->alcance->asignaturasDeCarreras([(int) $carrera])))
+            ->when($carrera !== null && $tipo !== 'bajo_rendimiento', fn ($q) => $q->whereIn('sections.id', $this->alcance->seccionesDeCarreras([(int) $carrera])))
             ->pluck('sections.id');
         $base = fn () => DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')->whereIn('sections.id', $secciones)
             ->orderBy('subjects.code')->orderBy('sections.code');
@@ -60,7 +61,7 @@ class ReporteService
         /** @var array{columnas: array<int, string>, filas: Collection<int, array<int, mixed>>} $reporte */
         $reporte = match ($tipo) {
             'asistencia' => [
-                'columnas' => [__('Sección'), __('Asignatura'), __('Carrera'), __('Estudiantes'), __('Clases'), __('Asistencia %')],
+                'columnas' => [__('Grupo'), __('Asignatura'), __('Carrera'), __('Estudiantes'), __('Clases'), __('Asistencia %')],
                 'filas' => ($filas = $base()->get(['sections.id', 'sections.subject_id', 'subjects.code', 'subjects.name', 'sections.code as grupo',
                     DB::raw("(select count(*) from enrollments e where e.section_id = sections.id and e.status = 'active') as estudiantes"),
                     DB::raw('(select count(*) from attendance_sessions s where s.section_id = sections.id) as clases'),
@@ -68,7 +69,7 @@ class ReporteService
                     ->map(fn ($s) => [$s->code.' · '.$s->grupo, $s->name, $carreraDe($filas)[$s->subject_id] ?? '—', $s->estudiantes, $s->clases, $s->porcentaje]),
             ],
             'notas' => [
-                'columnas' => [__('Sección'), __('Asignatura'), __('Carrera'), __('Notas publicadas'), __('Promedio'), __('Notas < 6')],
+                'columnas' => [__('Grupo'), __('Asignatura'), __('Carrera'), __('Notas publicadas'), __('Promedio'), __('Notas < 6')],
                 'filas' => ($filas = $base()->get(['sections.id', 'sections.subject_id', 'subjects.code', 'subjects.name', 'sections.code as grupo',
                     DB::raw("(select count(*) from grades g where g.section_id = sections.id and g.status = 'published') as publicadas"),
                     DB::raw("(select round(avg(g.score), 2) from grades g where g.section_id = sections.id and g.status = 'published') as promedio"),
@@ -76,19 +77,27 @@ class ReporteService
                     ->map(fn ($s) => [$s->code.' · '.$s->grupo, $s->name, $carreraDe($filas)[$s->subject_id] ?? '—', $s->publicadas, $s->promedio, $s->bajas]),
             ],
             'bajo_rendimiento' => [
-                'columnas' => [__('Estudiante'), __('Carné'), __('Carrera'), __('Sección'), __('Alerta'), __('Desde')],
+                'columnas' => [__('Estudiante'), __('Carné'), __('Carrera'), __('Grupo'), __('Alerta'), __('Desde')],
                 'filas' => ($filas = DB::table('academic_alerts as a')->join('enrollments as e', 'e.id', '=', 'a.enrollment_id')->join('users as u', 'u.id', '=', 'e.student_id')
                     ->leftJoin('student_profiles as p', 'p.user_id', '=', 'u.id')->join('sections', 'sections.id', '=', 'e.section_id')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
-                    ->whereIn('e.section_id', $secciones)->whereNull('a.closed_at')
+                    // Una fila por matrícula con su alerta más grave: se guardan por umbral y cómputo (RF22) y el reporte
+                    // contaba alertas, no estudiantes. El preventivo del 85 % solo avisa al estudiante.
+                    ->whereIn('e.section_id', $secciones)->whereNull('a.closed_at')->whereIn('a.alert_type', AsistenciaService::ALERTAS_DEL_PERSONAL)
                     ->when($carrera !== null, fn ($q) => $q->whereExists(fn ($c) => $c->from('student_careers as sc')->whereColumn('sc.student_id', 'u.id')
                         ->where('sc.career_id', $carrera)->where('sc.status', 'active')))
-                    ->orderBy('u.last_name')->limit(2000)
-                    ->get(['u.id as estudiante', 'u.first_name', 'u.last_name', 'p.student_code', 'subjects.code', 'sections.code as grupo', 'a.alert_type', 'a.opened_at']))
-                    ->map(fn ($a) => [$a->last_name.', '.$a->first_name, $a->student_code, $this->carrerasDeEstudiantes($filas->pluck('estudiante')->all())[$a->estudiante] ?? '—',
-                        $a->code.' · '.$a->grupo, __(self::ALERTAS[$a->alert_type] ?? $a->alert_type), Carbon::parse($a->opened_at)->format('d/m/Y')]),
+                    ->groupBy('e.id', 'u.id', 'u.first_name', 'u.last_name', 'p.student_code', 'subjects.code', 'sections.code')
+                    ->orderBy('u.last_name')->orderBy('u.first_name')->limit(2000)
+                    ->get(['u.id as estudiante', 'u.first_name', 'u.last_name', 'p.student_code', 'subjects.code', 'sections.code as grupo',
+                        DB::raw('max('.AsistenciaService::gravedadSql().') as gravedad'), DB::raw('min(a.opened_at) as opened_at')]))
+                    ->pipe(function (Collection $filas) {
+                        $carreras = $this->carrerasDeEstudiantes($filas->pluck('estudiante')->all());
+
+                        return $filas->map(fn ($a) => [$a->last_name.', '.$a->first_name, mb_strtoupper((string) $a->student_code), $carreras[$a->estudiante] ?? '—',
+                            $a->code.' · '.$a->grupo, __(self::ALERTAS[AsistenciaService::alertaDeGravedad((int) $a->gravedad)] ?? '—'), Carbon::parse($a->opened_at)->format('d/m/Y')]);
+                    }),
             ],
             'carga_docente' => [
-                'columnas' => [__('Docente'), __('Secciones'), __('Estudiantes')],
+                'columnas' => [__('Docente'), __('Grupos'), __('Estudiantes')],
                 'filas' => DB::table('teaching_assignments as t')->join('users as u', 'u.id', '=', 't.teacher_id')->whereIn('t.section_id', $secciones)->whereNull('t.ended_at')
                     ->groupBy('u.id', 'u.first_name', 'u.last_name')->orderBy('u.last_name')
                     ->get(['u.first_name', 'u.last_name', DB::raw('count(*) as secciones'),
@@ -107,12 +116,12 @@ class ReporteService
      */
     public function periodos(): Collection
     {
-        return DB::table('academic_periods')->whereIn('status', ['active', 'closed'])->orderByDesc('start_date')->get(['id', 'name', 'status']);
+        return DB::table('academic_periods')->whereIn('status', ['active', 'closed'])->whereNull('archived_at')->orderByDesc('start_date')->get(['id', 'name', 'status']);
     }
 
     /**
      * Lo que dibuja el gráfico de cada reporte (R-11): una sola serie, la medida principal de cada fila; en
-     * «Estudiantes en riesgo», cuántas alertas abiertas hay de cada tipo. Las filas sin dato no se dibujan.
+     * «Estudiantes en riesgo», cuántas matrículas tienen cada tipo como su alerta más grave. Las filas sin dato no se dibujan.
      *
      * @param  Collection<int, array<int, mixed>>  $filas
      * @return array{titulo: string, etiquetas: array<int, string>, valores: array<int, float>, maximo: ?int, sufijo: string, enteros: bool, recortado: bool}
@@ -120,15 +129,26 @@ class ReporteService
     public static function grafico(string $tipo, Collection $filas): array
     {
         [$titulo, $etiqueta, $valor, $maximo, $sufijo] = match ($tipo) {
-            'asistencia' => [__('Asistencia por sección'), 0, 5, 100, ' %'],
-            'notas' => [__('Promedio de las notas publicadas por sección'), 0, 4, 10, ''],
+            'asistencia' => [__('Asistencia por grupo teórico'), 0, 5, 100, ' %'],
+            'notas' => [__('Promedio de las notas publicadas por grupo teórico'), 0, 4, 10, ''],
             'carga_docente' => [__('Estudiantes a cargo de cada docente'), 0, 2, null, ''],
-            default => [__('Alertas abiertas por tipo'), null, null, null, ''],
+            default => [__('Estudiantes por su alerta más grave'), null, null, null, ''],
         };
 
         $puntos = $etiqueta === null
             ? $filas->countBy(fn (array $f) => (string) $f[4])->map(fn (int $n, string $tipoAlerta) => [$tipoAlerta, $n])->values()
             : $filas->filter(fn (array $f) => $f[$valor] !== null)->map(fn (array $f) => [(string) $f[$etiqueta], (float) $f[$valor]])->values();
+
+        // Asistencia y notas: primero los más bajos, que son los que hay que atender, con la línea del mínimo. Antes
+        // salían 40 barras casi iguales en el orden de la tabla, sin valor ni referencia (revisión UX del 22/11/2026).
+        $umbral = match ($tipo) {
+            'asistencia' => 75.0,
+            'notas' => CalificacionService::notaMinima(),
+            default => null,
+        };
+        if ($umbral !== null) {
+            $puntos = $puntos->sortBy(fn (array $p) => $p[1])->values();
+        }
 
         return [
             'titulo' => $titulo,
@@ -136,6 +156,7 @@ class ReporteService
             'valores' => $puntos->take(self::BARRAS)->pluck(1)->map(fn ($v) => (float) $v)->all(),
             'maximo' => $maximo,
             'sufijo' => $sufijo,
+            'umbral' => $umbral,
             // Conteos (estudiantes, alertas): el eje va de uno en uno, sin decimales.
             'enteros' => in_array($tipo, ['carga_docente', 'bajo_rendimiento'], true),
             'recortado' => $puntos->count() > self::BARRAS,
@@ -183,7 +204,8 @@ class ReporteService
      */
     public function programados(User $usuario): Collection
     {
-        return DB::table('scheduled_reports')->where('user_id', $usuario->id)->orderBy('next_run_at')->get();
+        // Solo los tipos que existen: el job ya salta los demás y aquí salían con su clave interna en inglés.
+        return DB::table('scheduled_reports')->where('user_id', $usuario->id)->whereIn('report_type', array_keys(self::TIPOS))->orderBy('next_run_at')->get();
     }
 
     /**

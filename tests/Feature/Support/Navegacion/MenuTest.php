@@ -26,9 +26,17 @@ function menuDe(User $usuario): array
 it('shows a student only the study and account groups', function () {
     expect(menuDe(usuarioCon('estudiante')))->toBe([
         '—' => ['inicio'],
-        'Estudio' => ['escanear-qr', 'inscripcion', 'mis-materias', 'mis-notas', 'mi-asistencia'],
+        'Estudio' => ['escanear-qr', 'inscripcion', 'mis-materias', 'mis-notas', 'mi-plan', 'mi-asistencia', 'calendario-evaluaciones'],
         'Cuenta' => ['perfil', 'ayuda'],
     ]);
+});
+
+it('gives the department head the academic load and the users screens they are allowed to use', function () {
+    $jefatura = menuDe(usuarioCon('jefe_departamento'))['Jefatura'];
+
+    expect($jefatura)->toContain('carga-academica', 'usuarios')
+        ->and(collect(app(Menu::class)->para(usuarioCon('jefe_departamento'))['grupos'])->firstWhere('titulo', 'Jefatura')['opciones'])
+        ->each(fn ($opcion) => $opcion->url->not->toBeNull());
 });
 
 it('joins the groups of a coordinator who also teaches', function () {
@@ -63,12 +71,12 @@ it('hides an option when the role loses its permission', function () {
 it('marks options that still lead to an under-construction page', function () {
     config(['navegacion.grupos.0.opciones' => [
         ['clave' => 'inicio', 'etiqueta' => 'Inicio', 'ruta' => 'inicio', 'icono' => 'home'],
-        ['clave' => 'calendario', 'etiqueta' => 'Google Calendar', 'ruta' => 'perfil.google-calendar', 'icono' => 'calendar-days'],
+        ['clave' => 'calendario', 'etiqueta' => 'Vista pendiente', 'ruta' => registrarVistaPendiente(), 'icono' => 'calendar-days'],
     ]]);
     $opciones = collect(app(Menu::class)->para(usuarioCon('docente'))['grupos'][0]['opciones'])->keyBy('clave');
 
     expect($opciones['inicio']->pendiente)->toBeFalse()
-        ->and($opciones['calendario']->url)->toBe(route('perfil.google-calendar'))
+        ->and($opciones['calendario']->url)->toBe(route('vista-pendiente'))
         ->and($opciones['calendario']->pendiente)->toBeTrue();
 });
 
@@ -111,4 +119,13 @@ it('opens the external technical monitor in another tab, with its label and noti
 
     expect($html)->toMatch('/<a\s[^>]*href="'.preg_quote(route('horizon.index'), '/').'"[^>]*target="_blank"/')
         ->and($html)->toContain('Monitoreo técnico', '(se abre en otra pestaña)');
+});
+
+it('al Jefe le muestra una sola entrada de Matrícula y «Grupos teóricos» sin cortar', function () {
+    $e = escenario();
+    $jefatura = collect(app(Menu::class)->para($e['jefe'])['grupos'])->firstWhere('titulo', 'Jefatura')['opciones'];
+    $claves = array_map(fn (Opcion $o) => $o->clave, $jefatura);
+
+    expect($claves)->toContain('matricula')->not->toContain('claves-matricula')->not->toContain('plazos-matricula')
+        ->and(collect($jefatura)->firstWhere('clave', 'secciones-del-departamento')->etiqueta)->toBe('Grupos teóricos');
 });

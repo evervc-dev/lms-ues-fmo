@@ -6,6 +6,7 @@ use App\Modules\Academica\Services\MatriculaService;
 use App\Modules\Academica\Services\PeriodoService;
 use App\Modules\Identidad\Services\PerfilContextualService;
 use App\Support\Alcance;
+use App\Support\Busqueda;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
@@ -43,7 +44,7 @@ class Matricula extends Component
 
     public function inscribir(MatriculaService $matricula): void
     {
-        $this->validate(['estudianteId' => 'required|integer', 'seccionId' => 'required|integer'], [], ['estudianteId' => 'estudiante', 'seccionId' => 'sección']);
+        $this->validate(['estudianteId' => 'required|integer', 'seccionId' => 'required|integer'], [], ['estudianteId' => 'estudiante', 'seccionId' => 'grupo teórico']);
         $matricula->inscribir(auth()->user(), (int) $this->estudianteId, (int) $this->seccionId);
         $this->reset('estudianteBuscar', 'estudianteId', 'seccionId');
         $this->dispatch('cerrar-modal', 'inscribir');
@@ -69,11 +70,10 @@ class Matricula extends Component
     public function render(MatriculaService $matricula, Alcance $alcance, PerfilContextualService $perfiles): View
     {
         $usuario = auth()->user();
-        $termino = mb_strtolower(trim($this->estudianteBuscar));
+        $termino = trim($this->estudianteBuscar);
         $candidatos = mb_strlen($termino) < 2 ? collect() : $alcance->estudiantes(DB::table('users')->join('student_careers', 'student_careers.student_id', '=', 'users.id')
             ->leftJoin('student_profiles', 'student_profiles.user_id', '=', 'users.id')->where('student_careers.status', 'active')
-            ->where(fn ($q) => $q->whereRaw('lower(users.institutional_email) like ?', ["%{$termino}%"])->orWhereRaw('lower(student_profiles.student_code) like ?', ["%{$termino}%"])
-                ->orWhereRaw("lower(users.first_name || ' ' || users.last_name) like ?", ["%{$termino}%"])), $usuario, 'matricula.gestionar')
+            ->where(Busqueda::contiene($termino, ['users.institutional_email', 'student_profiles.student_code', "users.first_name || ' ' || users.last_name"])), $usuario, 'matricula.gestionar')
             ->limit(8)->get(['users.id', 'users.first_name', 'users.last_name', 'student_profiles.student_code']);
         $secciones = $alcance->secciones(DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
             ->where('sections.period_id', PeriodoService::activoId())->where('sections.status', 'open')
@@ -107,7 +107,7 @@ class Matricula extends Component
         return array_values(array_filter([
             ['etiqueta' => __('Estudiantes'), 'url' => route('matricula'), 'activa' => true],
             $usuario->checkPermissionTo('matricula.claves.gestionar') ? ['etiqueta' => __('Claves por asignatura'), 'url' => route('matricula.claves'), 'activa' => false] : null,
-            ['etiqueta' => __('Solicitudes de cambio de grupo'), 'url' => route('matricula.solicitudes'), 'activa' => false],
+            auth()->user()->checkPermissionTo('matricula.cambio.resolver') ? ['etiqueta' => __('Solicitudes de cambio de grupo'), 'url' => route('matricula.solicitudes'), 'activa' => false] : null,
             $usuario->hasAnyPermission(['matricula.plazo.gestionar', 'matricula.prorroga.otorgar']) ? ['etiqueta' => __('Plazos'), 'url' => route('matricula.plazos'), 'activa' => false] : null,
         ]));
     }

@@ -4,8 +4,10 @@ namespace App\Modules\Contenidos\Services;
 
 use App\Models\User;
 use App\Modules\Contenidos\Jobs\RegistrarAccesoRecurso;
+use App\Modules\Evaluaciones\Services\CuestionarioService;
 use App\Modules\Evaluaciones\Services\ReutilizacionService;
 use App\Support\Alcance;
+use App\Support\Busqueda;
 use App\Support\DbContext;
 use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -51,7 +53,30 @@ class ContenidoService
     /** Máximo de segundos que se aceptan por envío: el latido más un margen por la demora de la red. */
     public const TOPE_LATIDO = 35;
 
-    public function __construct(private Alcance $alcance, private ReutilizacionService $reutilizacion) {}
+    public function __construct(private Alcance $alcance, private ReutilizacionService $reutilizacion, private ProgresoService $progreso, private CuestionarioService $cuestionarios) {}
+
+    /** Tipos de recurso que pueden ser el material de una lección con cuestionario (RF38). */
+    public const TIPOS_LECCION = ['file', 'page'];
+
+    /**
+     * ¿La página puede saber que el estudiante llegó al final? Sí en una página y en un PDF abierto en el visor; no en
+     * un archivo que solo se descarga (Word, PowerPoint o un PDF en modo descarga): ahí basta el tiempo (ADR-091).
+     */
+    public static function finDetectable(\stdClass $recurso): bool
+    {
+        return $recurso->resource_type === 'page'
+            || ($recurso->resource_type === 'file' && ($recurso->pdf_mode ?? null) === 'viewer'
+                && Str::endsWith(mb_strtolower((string) $recurso->file_path), '.pdf'));
+    }
+
+    /**
+     * Cuestionario que exige completar la lectura de este recurso (RF38), o null si el recurso no es una lección.
+     */
+    public static function cuestionarioDeLeccion(int $recursoId): ?\stdClass
+    {
+        return DB::table('quiz_settings')->join('assessments', 'assessments.id', '=', 'quiz_settings.assessment_id')
+            ->where('quiz_settings.required_resource_id', $recursoId)->first(['assessments.id', 'assessments.ulid', 'assessments.title']);
+    }
 
     /**
      * Regla de validación del archivo: extensión declarada y mime real, más el tamaño máximo.
@@ -140,13 +165,13 @@ class ContenidoService
     {
         $this->exigirEnSeccion($usuario, 'contenidos.ver', $seccionId);
         $matricula = $this->matricula($usuario, $seccionId);
-        $buscar = mb_strtolower(trim($buscar));
+        $buscar = trim($buscar);
         $tipo = array_key_exists($tipo, self::TIPOS) ? $tipo : '';
         $tiposBuscados = $this->tiposPorEtiqueta($buscar);
 
         $recursos = DB::table('resources')->join('units', 'units.id', '=', 'resources.unit_id')
             ->where('units.section_id', $seccionId)->whereNull('resources.deleted_at')->whereNull('units.deleted_at')
-            ->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(resources.title) like ?', ["%{$buscar}%"])
+            ->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->where(Busqueda::contiene($buscar, ['resources.title']))
                 ->when($tiposBuscados !== [], fn ($q) => $q->orWhereIn('resources.resource_type', $tiposBuscados))))
             ->when($tipo !== '', fn ($q) => $q->where('resources.resource_type', $tipo))
             ->orderBy('resources.position')
@@ -172,7 +197,10 @@ class ContenidoService
     }
 
     /**
-     * @param  array{tipo: string, titulo: string, descripcion?: string|null, url?: string|null, texto?: string|null, pdf?: string|null, archivo?: UploadedFile|null, archivos?: array<int, UploadedFile>, rutas?: array<int, string>}  $datos
+     * @param  array{tipo: string, titulo: string, descripcion?: string|null, url?: string|null, texto?: string|null, pdf?: string|null, archivo?: UploadedFile|null, archivos?: array<int, UploadedFile>, rutas?: array<int, string>, completion?: string|null, regla?: array<string, mixed>|null, cuestionario?: array<string, mixed>|null}  $datos
+     *
+     * Con `cuestionario`, el recurso es una **lección** (RF38, ADR-091): un archivo o una página con lectura
+     * comprobada y un cuestionario nuevo que solo se intenta después de completarla. Todo se guarda o nada.
      *
      * @throws ValidationException
      */
@@ -180,6 +208,26 @@ class ContenidoService
     {
         $seccionId = (int) (DB::table('units')->where('id', $unidadId)->value('section_id') ?? abort(404));
         $this->exigirEnSeccion($usuario, 'contenidos.gestionar', $seccionId);
+        $leccion = $datos['cuestionario'] ?? null;
+        if ($leccion !== null) {
+            if (! $this->alcance->puedeEnSeccion($usuario, 'cuestionarios.gestionar', $seccionId)) {
+                throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+            }
+            if (! in_array($datos['tipo'], self::TIPOS_LECCION, true)) {
+                throw ValidationException::withMessages(['tipo' => __('Una lección lleva un archivo o una página.')]);
+            }
+            if (($datos['regla']['type'] ?? null) !== 'read') {
+                throw ValidationException::withMessages(['regla' => __('Una lección se completa con la lectura comprobada.')]);
+            }
+            $datos['completion'] = 'automatic';
+            // El cuestionario de una lección es una verificación de lectura: no suma a la nota (ADR-091).
+            $leccion = ['verificacion' => true] + $leccion;
+        }
+
+        // Cómo se completa el recurso (RF18, ADR-067): sin elección, la página se completa al abrirla y el resto, a mano.
+        // Se valida antes de subir nada: una regla inválida no debe dejar archivos huérfanos en el disco.
+        $modo = ($datos['completion'] ?? ($datos['tipo'] === 'page' ? 'automatic' : 'manual')) === 'automatic' ? 'automatic' : 'manual';
+        $regla = $modo === 'automatic' ? $this->progreso->validarRegla($seccionId, $datos['regla'] ?? ['type' => 'opened']) : null;
 
         $ulid = (string) Str::ulid();
         $ruta = null;
@@ -205,13 +253,13 @@ class ContenidoService
             $this->exigirUrlAdmitida((string) ($datos['url'] ?? ''));
         }
 
-        DbContext::run(function () use ($ulid, $unidadId, $datos, $ruta, $carpeta): void {
+        $guardar = fn (): int => DbContext::run(function () use ($ulid, $unidadId, $datos, $ruta, $carpeta, $modo, $regla): int {
             $recursoId = DB::table('resources')->insertGetId([
                 'ulid' => $ulid, 'unit_id' => $unidadId, 'resource_type' => $datos['tipo'], 'title' => $datos['titulo'],
                 'description' => $datos['descripcion'] ?? null, 'file_path' => $ruta, 'url' => $datos['url'] ?? null,
                 'html_content' => $datos['tipo'] === 'page' ? $this->saneado((string) ($datos['texto'] ?? '')) : null,
                 'pdf_mode' => $datos['tipo'] === 'file' ? ($datos['pdf'] ?? 'viewer') : null,
-                'completion_mode' => $datos['tipo'] === 'page' ? 'automatic' : 'manual',
+                'completion_mode' => $modo, 'completion_rule' => $regla === null ? null : json_encode($regla, JSON_UNESCAPED_UNICODE),
                 'position' => (int) DB::table('resources')->where('unit_id', $unidadId)->max('position') + 1,
                 'created_at' => now(), 'updated_at' => now(),
             ]);
@@ -222,7 +270,59 @@ class ContenidoService
                     'bytes' => $entrada['bytes'] ?? 0, 'created_at' => now(), 'updated_at' => now(),
                 ]);
             }
+
+            return $recursoId;
         }, 'resource.created');
+
+        try {
+            $recursoId = $leccion === null ? $guardar() : DB::transaction(function () use ($guardar, $usuario, $seccionId, $leccion): int {
+                $recursoId = $guardar();
+                $cuestionario = $this->cuestionarios->crearCuestionario($usuario, $seccionId, $leccion);
+                DbContext::run(fn () => DB::table('quiz_settings')->where('assessment_id', DB::table('assessments')->where('ulid', $cuestionario)->value('id'))
+                    ->update(['required_resource_id' => $recursoId]), 'lesson.created');
+
+                return $recursoId;
+            });
+        } catch (\Throwable $e) {
+            // El cuestionario se rechazó (banco sin preguntas, fechas, peso…): no queda el archivo huérfano en el disco.
+            if ($ruta !== null && $leccion !== null) {
+                Storage::delete($ruta);
+            }
+            throw $e;
+        }
+
+        // Quien ya cumple la regla queda al día desde el primer momento (RF18): no se le pide repetir lo hecho.
+        if ($regla !== null) {
+            $this->progreso->evaluarRecurso($recursoId);
+        }
+    }
+
+    /**
+     * Cómo se completa un recurso ya publicado (RF18, ADR-067): a mano o con una regla, que se evalúa en el momento
+     * para quienes ya la cumplen. Lo completado antes no se desmarca.
+     *
+     * @param  array<string, mixed>|null  $regla
+     *
+     * @throws ValidationException
+     */
+    public function cambiarRegla(User $usuario, int $seccionId, int $recursoId, string $modo, ?array $regla): void
+    {
+        $this->exigirEnSeccion($usuario, 'contenidos.gestionar', $seccionId);
+        $this->recursoDeSeccion($seccionId, $recursoId)->whereNull('deleted_at')->first(['id']) ?? abort(404);
+        if (! in_array($modo, ['manual', 'automatic'], true)) {
+            throw ValidationException::withMessages(['completion' => __('Elija cómo se completa el recurso.')]);
+        }
+        $normalizada = $modo === 'automatic' ? $this->progreso->validarRegla($seccionId, $regla ?? []) : null;
+
+        DbContext::run(fn () => $this->recursoDeSeccion($seccionId, $recursoId)->update([
+            'completion_mode' => $modo,
+            'completion_rule' => $normalizada === null ? null : json_encode($normalizada, JSON_UNESCAPED_UNICODE),
+            'updated_at' => now(),
+        ]), 'resource.completion_updated');
+
+        if ($normalizada !== null) {
+            $this->progreso->evaluarRecurso($recursoId);
+        }
     }
 
     /**
@@ -273,7 +373,7 @@ class ContenidoService
      * Recurso con sus archivos, sin registrar nada: la apertura se registra una sola vez al entrar a la página
      * (registrarApertura), no en cada petición.
      *
-     * @return array{recurso: \stdClass, archivos: Collection<int, \stdClass>, completado: bool}
+     * @return array{recurso: \stdClass, archivos: Collection<int, \stdClass>, completado: bool, disponible: bool}
      */
     public function recurso(User $usuario, int $seccionId, string $ulid): array
     {
@@ -282,11 +382,17 @@ class ContenidoService
             ->where('units.section_id', $seccionId)->where('resources.ulid', $ulid)->whereNull('resources.deleted_at')
             ->first(['resources.*', 'units.title as unidad']) ?? abort(404);
         $matricula = $this->matricula($usuario, $seccionId);
+        $archivos = DB::table('resource_files')->where('resource_id', $recurso->id)->orderBy('path')->get(['id', 'path', 'name', 'bytes']);
+        $ruta = (string) $recurso->file_path;
 
         return [
             'recurso' => $recurso,
-            'archivos' => DB::table('resource_files')->where('resource_id', $recurso->id)->orderBy('path')->get(['id', 'path', 'name', 'bytes']),
+            'archivos' => $archivos,
             'completado' => $matricula && DB::table('resource_progress')->where('enrollment_id', $matricula)->where('resource_id', $recurso->id)->exists(),
+            // Si el archivo no está en el disco, la página lo dice en vez de incrustar la página de error 404 (QA 04/11, D-02).
+            'disponible' => $ruta !== '' && ($recurso->resource_type === 'folder'
+                ? $archivos->contains(fn (\stdClass $a) => Storage::exists($ruta.'/'.$a->path))
+                : Storage::exists($ruta)),
         ];
     }
 
@@ -301,8 +407,9 @@ class ContenidoService
             return;
         }
         RegistrarAccesoRecurso::dispatch((int) $recurso->id, $matricula, 'open', now()->format('Y-m-d H:i:s.uP'));
-        if ($recurso->completion_mode === 'automatic') {
-            $this->completar($matricula, (int) $recurso->id, 'rule');
+        // Solo la regla «al abrirlo» se cumple aquí (RF18): las demás las resuelven los listeners con su evento.
+        if ((ProgresoService::regla($recurso)['type'] ?? null) === 'opened') {
+            $this->progreso->completar($matricula, (int) $recurso->id, 'rule');
         }
     }
 
@@ -330,19 +437,68 @@ class ContenidoService
         }
         $recurso = $this->recurso($usuario, $seccionId, $ulid)['recurso'];
         $matricula = $this->matricula($usuario, $seccionId);
-        if ($matricula !== null) {
-            RegistrarAccesoRecurso::dispatch((int) $recurso->id, $matricula, 'time', now()->format('Y-m-d H:i:s.uP'), min($segundos, self::TOPE_LATIDO));
+        if ($matricula === null) {
+            return;
         }
+        $trabajo = new RegistrarAccesoRecurso((int) $recurso->id, $matricula, 'time', now()->format('Y-m-d H:i:s.uP'), min($segundos, self::TOPE_LATIDO));
+        // En una lección (RF38) el tiempo decide si «Ya lo leí» procede: se suma al momento, sin esperar a la cola.
+        (ProgresoService::regla($recurso)['type'] ?? null) === 'read' ? dispatch_sync($trabajo) : dispatch($trabajo);
     }
 
     /**
-     * @throws AuthorizationException
+     * «Ya lo leí» (RF18, CP-RF18-01). Solo vale para un recurso **manual** y vivo de esa sección: el id lo manda el
+     * navegador, así que un recurso con regla automática no se puede completar por aquí sin cumplirla (ADR-067).
+     *
+     * @throws AuthorizationException|ValidationException
      */
     public function marcarLeido(User $usuario, int $seccionId, int $recursoId): void
     {
         $matricula = $this->matricula($usuario, $seccionId)
             ?? throw new AuthorizationException(__('Solo puede marcar materiales de las asignaturas en las que está matriculado.'));
-        $this->completar($matricula, $recursoId, 'manual');
+        $recurso = $this->recursoDeSeccion($seccionId, $recursoId)->whereNull('deleted_at')
+            ->first(['id', 'resource_type', 'file_path', 'pdf_mode', 'completion_mode', 'completion_rule']) ?? abort(404);
+        $regla = ProgresoService::regla($recurso);
+        // Lectura comprobada (RF38): «Ya lo leí» solo vale con el tiempo y, si se exige, la llegada al final.
+        if (($regla['type'] ?? null) === 'read') {
+            if (! $this->progreso->lectura($regla, $recursoId, $matricula, self::finDetectable($recurso))['cumple']) {
+                throw ValidationException::withMessages(['recurso' => __('Todavía no completa la lectura: revise el tiempo y llegue al final del material.')]);
+            }
+            $this->progreso->completar($matricula, $recursoId, 'rule');
+
+            return;
+        }
+        if ($recurso->completion_mode !== 'manual') {
+            throw ValidationException::withMessages(['recurso' => __('Este material se completa solo, al cumplirse su regla.')]);
+        }
+        $this->progreso->completar($matricula, $recursoId, 'manual');
+    }
+
+    /**
+     * El estudiante llegó al final del material de una lección (RF38): la última página del PDF o el final de la
+     * página. Se registra una sola vez y sin cola, porque «Ya lo leí» lo consulta enseguida.
+     */
+    public function registrarFinal(User $usuario, int $seccionId, string $ulid): void
+    {
+        $recurso = $this->recurso($usuario, $seccionId, $ulid)['recurso'];
+        $matricula = $this->matricula($usuario, $seccionId);
+        if ($matricula === null || ! self::finDetectable($recurso)) {
+            return;
+        }
+        $registros = DB::table('resource_access_logs')->where('resource_id', $recurso->id)->where('enrollment_id', $matricula);
+        if (! $registros->where('event_type', 'end')->exists()) {
+            DB::table('resource_access_logs')->insert(['resource_id' => $recurso->id, 'enrollment_id' => $matricula,
+                'event_type' => 'end', 'duration_seconds' => 0, 'occurred_at' => now()]);
+        }
+    }
+
+    /**
+     * Cuánto lleva leída la lección el estudiante (RF38). Para quien no está matriculado, todo en cero.
+     *
+     * @return array{segundos: int, minimo: int, alFinal: bool, exigeFinal: bool, cumple: bool}
+     */
+    public function lectura(User $usuario, int $seccionId, \stdClass $recurso): array
+    {
+        return $this->progreso->lectura(ProgresoService::regla($recurso), (int) $recurso->id, $this->matricula($usuario, $seccionId), self::finDetectable($recurso));
     }
 
     /**
@@ -540,10 +696,10 @@ class ContenidoService
     {
         $origen = $this->origenesParaImportar($usuario, $destinoId)->firstWhere('id', $origenId);
         if ($origen === null) {
-            throw new AuthorizationException(__('No puede copiar el contenido de esa sección.'));
+            throw new AuthorizationException(__('No puede copiar el contenido de ese grupo teórico.'));
         }
         if ((bool) $origen->importada) {
-            throw ValidationException::withMessages(['origen' => __('Ya importó el contenido de esa sección: no se copia dos veces.')]);
+            throw ValidationException::withMessages(['origen' => __('Ya importó el contenido de ese grupo teórico: no se copia dos veces.')]);
         }
 
         // Los archivos se copian dentro de la transacción; si algo falla, se borran las copias para no dejar huérfanos.
@@ -559,7 +715,7 @@ class ContenidoService
                         $ruta = $this->copiaDelArchivo($r, $destinoId, $ulid, $copias);
                         $id = DB::table('resources')->insertGetId(['ulid' => $ulid, 'unit_id' => $nueva, 'resource_type' => $r->resource_type, 'title' => $r->title,
                             'description' => $r->description, 'file_path' => $ruta, 'url' => $r->url, 'html_content' => $r->html_content, 'pdf_mode' => $r->pdf_mode,
-                            'completion_mode' => $r->completion_mode, 'completion_rule' => $r->completion_rule, 'source_resource_id' => $r->id, 'position' => $r->position,
+                            'completion_mode' => $this->modoCopiado($r), 'completion_rule' => $this->reglaCopiada($r), 'source_resource_id' => $r->id, 'position' => $r->position,
                             'created_at' => now(), 'updated_at' => now()]);
                         foreach (DB::table('resource_files')->where('resource_id', $r->id)->get() as $f) {
                             DB::table('resource_files')->insert(['resource_id' => $id, 'path' => $f->path, 'name' => $f->name, 'bytes' => $f->bytes, 'created_at' => now(), 'updated_at' => now()]);
@@ -639,7 +795,9 @@ class ContenidoService
             return [];
         }
 
-        return array_keys(array_filter(self::TIPOS, fn (string $etiqueta) => str_starts_with(mb_strtolower(__($etiqueta)), $buscar)));
+        $buscar = Busqueda::normalizar($buscar);
+
+        return array_keys(array_filter(self::TIPOS, fn (string $etiqueta) => str_starts_with(Busqueda::normalizar(__($etiqueta)), $buscar)));
     }
 
     /**
@@ -796,15 +954,26 @@ class ContenidoService
         return DB::table('units')->where('id', $unidadId)->where('section_id', $seccionId);
     }
 
+    /**
+     * Modo de finalización de la copia (ADR-067): una regla que apunta a una evaluación o a un hilo de la sección de
+     * origen no existe en la de destino, así que el recurso se copia manual y el docente vuelve a fijarla.
+     */
+    private function modoCopiado(\stdClass $recurso): string
+    {
+        return $this->reglaCopiada($recurso) === null ? 'manual' : 'automatic';
+    }
+
+    private function reglaCopiada(\stdClass $recurso): ?string
+    {
+        $regla = ProgresoService::regla($recurso);
+
+        return ($regla['type'] ?? null) === 'opened' ? json_encode(['type' => 'opened']) : null;
+    }
+
     private function matricula(User $usuario, int $seccionId): ?int
     {
         $id = DB::table('enrollments')->where('student_id', $usuario->id)->where('section_id', $seccionId)->where('status', 'active')->value('id');
 
         return $id === null ? null : (int) $id;
-    }
-
-    private function completar(int $matricula, int $recursoId, string $origen): void
-    {
-        DB::table('resource_progress')->insertOrIgnore(['resource_id' => $recursoId, 'enrollment_id' => $matricula, 'origin' => $origen, 'completed_at' => now()]);
     }
 }

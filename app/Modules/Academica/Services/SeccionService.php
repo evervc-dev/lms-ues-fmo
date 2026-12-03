@@ -3,8 +3,10 @@
 namespace App\Modules\Academica\Services;
 
 use App\Models\User;
+use App\Modules\Asistencia\Services\AsistenciaService;
 use App\Modules\Identidad\Services\PerfilContextualService;
 use App\Support\Alcance;
+use App\Support\Busqueda;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -48,14 +50,16 @@ class SeccionService
     public function listar(User $usuario, string $ambito, string $buscar = ''): Collection
     {
         abort_unless(in_array($ambito, $this->ambitos($usuario), true), 403);
-        $buscar = mb_strtolower(trim($buscar));
+        $buscar = trim($buscar);
 
         $consulta = DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
             ->join('academic_periods', 'academic_periods.id', '=', 'sections.period_id')->where('academic_periods.status', 'active')
-            ->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(subjects.code) like ?', ["%{$buscar}%"])->orWhereRaw('lower(subjects.name) like ?', ["%{$buscar}%"])))
-            ->select('sections.id', 'sections.ulid', 'sections.code as grupo', 'sections.max_capacity', 'subjects.code', 'subjects.name',
+            ->when($buscar !== '', fn ($q) => $q->where(Busqueda::contiene($buscar, ['subjects.code', 'subjects.name'])))
+            ->select('sections.id', 'sections.ulid', 'sections.code as grupo', 'sections.max_capacity', 'subjects.id as asignatura_id', 'subjects.code', 'subjects.name',
                 DB::raw("(select count(*) from enrollments e where e.section_id = sections.id and e.status = 'active') as inscritos"),
-                DB::raw('(select count(distinct a.enrollment_id) from academic_alerts a join enrollments e on e.id = a.enrollment_id where e.section_id = sections.id and a.closed_at is null) as alertas'))
+                // Estudiantes con alguna alerta que ve el personal (RF22): el preventivo del 85 % solo avisa al estudiante.
+                DB::raw('(select count(distinct a.enrollment_id) from academic_alerts a join enrollments e on e.id = a.enrollment_id where e.section_id = sections.id and a.closed_at is null'
+                    .' and '.AsistenciaService::gravedadSql().' > 0) as alertas'))
             ->orderBy('subjects.code')->orderBy('sections.code');
 
         $secciones = $this->alcance->secciones($consulta, $usuario, self::AMBITOS[$ambito])->get();
@@ -64,11 +68,15 @@ class SeccionService
             ->get(['section_id', DB::raw("users.first_name || ' ' || users.last_name as nombre")])->pluck('nombre', 'section_id');
         $dias = [1 => 'Lun', 2 => 'Mar', 3 => 'Mié', 4 => 'Jue', 5 => 'Vie', 6 => 'Sáb', 7 => 'Dom'];
         $horarios = DB::table('section_schedules')->leftJoin('classrooms', 'classrooms.id', '=', 'section_schedules.classroom_id')
-            ->whereIn('section_id', $secciones->pluck('id'))->orderBy('weekday')->get()->groupBy('section_id');
+            ->whereIn('section_id', $secciones->pluck('id'))->orderBy('weekday')->orderBy('start_time')->get()->groupBy('section_id');
 
-        return $secciones->each(function ($s) use ($docentes, $horarios, $dias) {
+        $planes = app(PlanesService::class)->etiquetas($secciones->pluck('asignatura_id'));
+
+        return $secciones->each(function ($s) use ($docentes, $horarios, $dias, $planes) {
             $s->docente = $docentes[$s->id] ?? null;
-            $s->horario = ($horarios[$s->id] ?? collect())->map(fn ($h) => $dias[$h->weekday].' '.substr($h->start_time, 0, 5))->implode(' · ');
+            $s->plan = $planes[$s->asignatura_id] ?? null;
+            // Con la hora de fin (QA Jefe y Estudiante 21/11): «Vie 07:00 · Vie 08:50» parecía un rango y eran dos inicios.
+            $s->horario = ($horarios[$s->id] ?? collect())->map(fn ($h) => $dias[$h->weekday].' '.substr($h->start_time, 0, 5).'–'.substr($h->end_time, 0, 5))->implode(' · ');
         });
     }
 
@@ -84,10 +92,12 @@ class SeccionService
         return DB::table('enrollments as e')->join('users as u', 'u.id', '=', 'e.student_id')->leftJoin('student_profiles as p', 'p.user_id', '=', 'u.id')
             ->where('e.section_id', $seccionId)->whereIn('e.status', ['active', 'withdrawn', 'transferred'])
             ->select('e.id', 'e.status', 'e.enrolled_via', 'u.first_name', 'u.last_name', 'u.institutional_email', 'p.student_code',
-                DB::raw("(select round(100.0 * sum(case when r.status in ('present', 'justified') then 1 when r.status = 'late' then 0.5 else 0 end) / count(*), 1) from attendance_records r where r.enrollment_id = e.id) as asistencia"),
+                DB::raw('(select '.AsistenciaService::porcentajeSql().' from attendance_records r where r.enrollment_id = e.id) as asistencia'),
                 DB::raw("(select round(avg(g.score), 1) from grades g where g.enrollment_id = e.id and g.status = 'published') as promedio"),
-                DB::raw('(select count(*) from academic_alerts a where a.enrollment_id = e.id and a.closed_at is null) as alertas'))
-            ->orderByRaw("case when e.status = 'active' then 0 else 1 end")->orderBy('u.last_name')->get();
+                // La alerta más grave de la matrícula, no cuántas hay: se guardan por umbral y cómputo (RF22).
+                DB::raw('(select max('.AsistenciaService::gravedadSql().') from academic_alerts a where a.enrollment_id = e.id and a.closed_at is null) as gravedad'))
+            ->orderByRaw("case when e.status = 'active' then 0 else 1 end")->orderBy('u.last_name')->get()
+            ->each(fn (object $e) => $e->alerta = AsistenciaService::alertaDeGravedad((int) $e->gravedad));
     }
 
     /**
@@ -108,8 +118,7 @@ class SeccionService
             ->where('e.section_id', $seccionId)->where('e.status', 'active')
             ->orderBy('u.last_name')->orderBy('u.first_name')->get(['u.id', 'u.first_name', 'u.last_name', 'u.avatar_url']);
         $coordinadores = DB::table('career_coordinators as cc')->join('users as u', 'u.id', '=', 'cc.user_id')->join('careers as c', 'c.id', '=', 'cc.career_id')
-            ->whereNull('cc.valid_to')->whereIn('cc.career_id', DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
-            ->where('career_subjects.subject_id', DB::table('sections')->where('id', $seccionId)->select('subject_id'))->select('study_plans.career_id'))
+            ->whereNull('cc.valid_to')->whereIn('cc.career_id', Alcance::carrerasDeSeccion($seccionId))
             ->orderBy('c.code')->get(['u.id', 'u.first_name', 'u.last_name', 'u.avatar_url', 'c.code as carrera']);
 
         $visibles = $this->perfiles->visibles($usuario, [...$docentes->pluck('id'), ...$estudiantes->pluck('id'), ...$coordinadores->pluck('id')]);
@@ -129,7 +138,7 @@ class SeccionService
     }
 
     /**
-     * @return array{ulid: string, titulo: string, codigo: string, asignatura: string, grupo: string, periodo: string, periodoCerrado: bool, docentes: array<int, string>, horario: array<int, string>}|null
+     * @return array{ulid: string, titulo: string, codigo: string, asignatura: string, plan: string|null, grupo: string, periodo: string, periodoCerrado: bool, docentes: array<int, string>, horario: array<int, string>}|null
      */
     public function resumen(string $ulid): ?array
     {
@@ -137,7 +146,7 @@ class SeccionService
             ->join('subjects', 'subjects.id', '=', 'sections.subject_id')
             ->join('academic_periods', 'academic_periods.id', '=', 'sections.period_id')
             ->where('sections.ulid', $ulid)
-            ->first(['sections.id', 'sections.ulid', 'sections.code as grupo', 'subjects.code', 'subjects.name', 'academic_periods.name as periodo', 'academic_periods.status']);
+            ->first(['sections.id', 'sections.ulid', 'sections.code as grupo', 'subjects.id as asignatura_id', 'subjects.code', 'subjects.name', 'academic_periods.name as periodo', 'academic_periods.status']);
 
         if ($seccion === null) {
             return null;
@@ -159,6 +168,9 @@ class SeccionService
             'titulo' => $seccion->code.' · '.$seccion->grupo,
             'codigo' => $seccion->code,
             'asignatura' => $seccion->name,
+            // El estudiante ve solo los planes de su carrera; el personal, todos (con la carrera si son varias).
+            'plan' => app(PlanesService::class)->deAsignatura((int) $seccion->asignatura_id,
+                auth()->user()?->hasRole('estudiante') ? app(PlanesService::class)->carrerasDelEstudiante((int) auth()->id()) : null),
             'grupo' => $seccion->grupo,
             'periodo' => $seccion->periodo,
             'periodoCerrado' => $seccion->status === 'closed',

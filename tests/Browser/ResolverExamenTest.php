@@ -29,7 +29,7 @@ function examenSubidoPorElDocente(array $e): array
     $cuestionarios->agregarPregunta($e['docente'], $banco, ['tipo' => 'multiple_choice', 'enunciado' => '¿Qué framework usa este LMS?', 'opciones' => ['Django', 'Laravel', 'Rails', 'Spring'], 'correcta' => 1]);
     $cuestionarios->agregarPregunta($e['docente'], $banco, ['tipo' => 'short_answer', 'enunciado' => '¿Qué gestor de base de datos usa producción?', 'aceptadas' => 'PostgreSQL, Postgres']);
     $ulid = $cuestionarios->crearCuestionario($e['docente'], $e['seccion'], ['titulo' => 'Examen de prueba', 'instrucciones' => 'Responda las 3 preguntas.', 'componente' => $componente, 'peso' => 30,
-        'abre' => now()->subMinutes(5), 'cierra' => now()->addHours(2), 'intentos' => 1, 'minutos' => 30, 'navegacion' => 'free', 'banco' => $banco, 'cantidad' => 3, 'tema' => null, 'dificultad' => null]);
+        'abre' => now()->subMinutes(5), 'cierra' => now()->addHours(2), 'intentos' => 1, 'minutos' => 30, 'navegacion' => 'free', 'banco' => $banco, 'cantidad' => 3, 'tema' => null]);
 
     return ['ulid' => $ulid, 'seccion' => $e['ulid']];
 }
@@ -42,7 +42,7 @@ it('lets the student solve the exam the teacher uploaded and grades it', functio
     $pagina = navegar(route('secciones.cuestionarios.show', ['seccion' => $examen['seccion'], 'cuestionario' => $examen['ulid']]))
         ->assertSee('Examen de prueba')
         ->assertSee('Responda las 3 preguntas.');
-    aceptarConfirmaciones($pagina)->click('Comenzar intento')->assertSee('Pregunta 1 de 3');
+    $pagina->click('Comenzar intento')->click('Empezar ahora')->assertSee('Pregunta 1 de 3');
     aceptarConfirmaciones($pagina);
 
     // Las preguntas salen en orden aleatorio: se responde según el tipo que tocó en cada posición.
@@ -59,7 +59,7 @@ it('lets the student solve the exam the teacher uploaded and grades it', functio
         }
     }
 
-    $pagina->click('Terminar intento')
+    $pagina->click('Terminar intento')->click('Terminar y enviar')
         ->assertSee('Intento enviado.')
         ->assertSee('Calificado')
         ->assertNoJavaScriptErrors();

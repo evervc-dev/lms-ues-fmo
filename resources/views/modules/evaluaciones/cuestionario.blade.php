@@ -7,6 +7,20 @@
     <x-seccion.encabezado :resumen="$resumen" :pestanas="$pestanas" />
 
     <x-ui.card :titulo="$cuestionario->title">
+        @if ($gestiona)
+            <x-slot:acciones>
+                <x-ui.button variante="secundario" tamano="sm" icono="pencil-square" :href="route('secciones.cuestionarios.editar', ['seccion' => $seccion, 'cuestionario' => $cuestionario->ulid])">
+                    {{ __('Editar') }}
+                </x-ui.button>
+            </x-slot:acciones>
+        @endif
+        @if ($leccion)
+            <p class="mb-4 flex items-center gap-2 rounded-lg bg-marca-50 p-3 text-sm">
+                <x-ui.icon name="book-open" class="size-4 shrink-0 text-marca-600" />
+                <span>{{ __('Es la verificación de lectura de una lección: no suma a la nota, y los estudiantes la intentan desde la lección después de completar la lectura.') }}
+                    <a href="{{ route('secciones.recurso', ['seccion' => $seccion, 'recurso' => $leccion]) }}" class="font-medium text-marca-700 hover:underline" wire:navigate>{{ __('Ver la lección') }}</a></span>
+            </p>
+        @endif
         @if ($cuestionario->instructions)<p class="mb-4 whitespace-pre-line text-sm">{{ $cuestionario->instructions }}</p>@endif
         <dl class="grid gap-3 text-sm sm:grid-cols-4">
             <div><dt class="text-texto-suave">{{ __('Abre') }}</dt><dd>{{ $fecha($cuestionario->opens_at) }}</dd></div>
@@ -14,6 +28,15 @@
             <div><dt class="text-texto-suave">{{ __('Tiempo') }}</dt><dd>{{ __(':n minutos', ['n' => $cuestionario->time_limit_minutes]) }}</dd></div>
             <div><dt class="text-texto-suave">{{ __('Preguntas · intentos') }}</dt><dd>{{ $preguntas }} · {{ $cuestionario->max_attempts }}</dd></div>
         </dl>
+        {{-- QA 01/12: la hora en que se ve la nota se confundía con el cierre. Se dicen por separado (ADR-096). --}}
+        @if (! $cuestionario->is_reading_check)
+            <p class="mt-3 text-sm text-texto-suave">{{ $revisionVisible
+                ? __('La corrección ya está disponible: puede ver su nota y solicitar revisión.')
+                : __('El examen cierra el :cierre. La nota y la revisión estarán disponibles desde el :desde.', ['cierre' => $fecha($cuestionario->closes_at), 'desde' => $fecha($revisionDesde)]) }}</p>
+        @endif
+        @if ($claveExamen !== null)
+            <p class="mt-2 text-sm">{{ __('Clave para empezar:') }} <span class="font-mono font-semibold tracking-widest">{{ $claveExamen }}</span></p>
+        @endif
         <p class="mt-3 text-xs text-texto-suave">{{ $cuestionario->navigation === 'linear' ? __('Una a una: no podrá volver a preguntas anteriores.') : __('Navegación libre entre preguntas.') }} {{ __('Sus respuestas se guardan solas.') }}</p>
 
         @if ($esEstudiante)
@@ -25,13 +48,14 @@
                         @else
                             <span class="flex items-center gap-3">
                                 @if ($revisionVisible)<a href="{{ route('intentos.show', $i->ulid) }}" class="text-sm font-medium text-marca-700 hover:underline">{{ __('Ver revisión') }}</a>@endif
-                                @if ($cuestionario->is_published && $i->score !== null)<span class="font-semibold">{{ number_format((float) $i->score, 1) }}</span>@endif
+                                @if (($cuestionario->is_published || $cuestionario->is_reading_check) && $i->score !== null)<span class="font-semibold">{{ number_format((float) $i->score, 1) }}</span>@endif
                             </span>
                         @endif
                     </div>
                 @endforeach
                 @if ($estado === 'abierta' && $misIntentos->where('status', 'in_progress')->isEmpty() && $misIntentos->count() < $cuestionario->max_attempts)
-                    <div><x-ui.button wire:click="comenzar" wire:confirm="{{ __('El tiempo empieza a correr al comenzar. ¿Continuar?') }}">{{ __('Comenzar intento') }}</x-ui.button></div>
+                    {{-- Modal propio en vez del confirm() del navegador (QA Estudiante 22/11). --}}
+                    <div><x-ui.button x-on:click="$dispatch('abrir-modal', 'comenzar-intento')">{{ __('Comenzar intento') }}</x-ui.button></div>
                 @elseif ($estado === 'proxima')
                     <p class="text-sm text-texto-suave">{{ __('El cuestionario aún no abre.') }}</p>
                 @endif
@@ -39,7 +63,8 @@
         @endif
     </x-ui.card>
 
-    @if ($esEstudiante && $misIntentos->where('status', '!=', 'in_progress')->isNotEmpty())
+    {{-- La verificación de lectura no tiene nota que revisar (ADR-091). --}}
+    @if ($esEstudiante && ! $cuestionario->is_reading_check && $misIntentos->where('status', '!=', 'in_progress')->isNotEmpty())
         <livewire:calificaciones.solicitud-revision :seccion="$seccion" :actividad="$cuestionario->ulid" :key="'revision-'.$cuestionario->ulid" />
     @endif
 
@@ -83,4 +108,23 @@
             </x-ui.card>
         @endif
     @endif
+    <x-ui.modal nombre="comenzar-intento" :titulo="__('¿Comenzar el intento?')" ancho="sm">
+        <div class="flex flex-col gap-3 text-sm">
+            <ul class="flex flex-col gap-1 text-texto">
+                <li>{{ __('Tiempo: :n minutos. Empieza a correr al comenzar y no se detiene si sale de la página.', ['n' => $cuestionario->time_limit_minutes]) }}</li>
+                <li>{{ __('Intentos: :usados de :max usados.', ['usados' => $misIntentos->count(), 'max' => $cuestionario->max_attempts]) }}</li>
+                <li>{{ $cuestionario->navigation === 'linear' ? __('Una a una: no podrá volver a preguntas anteriores.') : __('Puede moverse entre las preguntas.') }}</li>
+            </ul>
+            <p class="text-texto-suave">{{ __('Sus respuestas se guardan solas mientras responde.') }}</p>
+            @if ($pideClave)
+                <x-ui.field :etiqueta="__('Clave del examen')" para="claveExamen" error="clave" :ayuda="__('Se la da su docente al empezar el examen.')">
+                    <x-ui.input id="claveExamen" type="text" maxlength="30" autocomplete="off" wire:model="clave" wire:keydown.enter="comenzar" />
+                </x-ui.field>
+            @endif
+        </div>
+        <x-slot:pie>
+            <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'comenzar-intento')">{{ __('Todavía no') }}</x-ui.button>
+            <x-ui.button wire:click="comenzar" wire:loading.attr="disabled">{{ __('Empezar ahora') }}</x-ui.button>
+        </x-slot:pie>
+    </x-ui.modal>
 </div>

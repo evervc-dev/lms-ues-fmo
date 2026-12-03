@@ -2,9 +2,12 @@
 
 namespace App\Modules\Identidad\Livewire;
 
+use App\Models\User;
 use App\Modules\Identidad\Services\DispositivoService;
 use App\Modules\Identidad\Services\PerfilService;
 use App\Support\Navegacion\PaginaLivewire;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -12,7 +15,8 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /**
- * Mi perfil (maqueta 16): Datos personales · Dispositivo de asistencia · Notificaciones · Sesiones.
+ * Mi perfil (maqueta 16): Datos personales · Dispositivo de asistencia · Notificaciones · Sesiones, y la pestaña
+ * Google Calendar del docente, que es otro componente (RF21).
  * Cada pestaña tiene su ruta del registro de vistas (perfil, perfil.dispositivo, perfil.notificaciones, perfil.sesiones).
  */
 #[Layout('layouts::app')]
@@ -73,6 +77,23 @@ class Perfil extends Component
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Solicitud enviada. Soporte le avisará cuando la resuelva.'));
     }
 
+    /**
+     * Pestañas de Mi perfil según los permisos. «Google Calendar» es otro componente (RF21) con su propia ruta.
+     *
+     * @return list<array{etiqueta: string, url: string, activa: bool}>
+     */
+    public static function pestanas(User $usuario, string $activa): array
+    {
+        return collect([
+            ['clave' => 'datos', 'ruta' => 'perfil', 'etiqueta' => __('Datos personales'), 'visible' => true],
+            ['clave' => 'dispositivo', 'ruta' => 'perfil.dispositivo', 'etiqueta' => __('Dispositivo de asistencia'), 'visible' => $usuario->checkPermissionTo('dispositivo.registrar')],
+            ['clave' => 'notificaciones', 'ruta' => 'perfil.notificaciones', 'etiqueta' => __('Notificaciones'), 'visible' => $usuario->checkPermissionTo('notificaciones.preferencias')],
+            ['clave' => 'sesiones', 'ruta' => 'perfil.sesiones', 'etiqueta' => __('Sesiones'), 'visible' => $usuario->checkPermissionTo('perfil.sesiones.cerrar')],
+            ['clave' => 'google-calendar', 'ruta' => 'perfil.google-calendar', 'etiqueta' => __('Google Calendar'), 'visible' => $usuario->hasAnyPermission(['videoconferencias.gestionar', 'periodos.gestionar'])],
+        ])->filter(fn ($p) => $p['visible'])
+            ->map(fn ($p) => ['etiqueta' => $p['etiqueta'], 'url' => route($p['ruta']), 'activa' => $p['clave'] === $activa])->values()->all();
+    }
+
     public function render(PerfilService $perfil): View
     {
         $usuario = auth()->user();
@@ -81,21 +102,19 @@ class Perfil extends Component
         // explica cuándo no hay avisos configurables.
         $puedePreferencias = $usuario->checkPermissionTo('notificaciones.preferencias');
         $preferencias = $puedePreferencias && $this->pestana === 'notificaciones' ? $perfil->preferencias($usuario) : collect();
-        $pestanas = collect([
-            ['clave' => 'datos', 'ruta' => 'perfil', 'etiqueta' => __('Datos personales'), 'visible' => true],
-            ['clave' => 'dispositivo', 'ruta' => 'perfil.dispositivo', 'etiqueta' => __('Dispositivo de asistencia'), 'visible' => $usuario->checkPermissionTo('dispositivo.registrar')],
-            ['clave' => 'notificaciones', 'ruta' => 'perfil.notificaciones', 'etiqueta' => __('Notificaciones'), 'visible' => $puedePreferencias],
-            ['clave' => 'sesiones', 'ruta' => 'perfil.sesiones', 'etiqueta' => __('Sesiones'), 'visible' => $usuario->checkPermissionTo('perfil.sesiones.cerrar')],
-        ])->filter(fn ($p) => $p['visible'])
-            ->map(fn ($p) => ['etiqueta' => $p['etiqueta'], 'url' => route($p['ruta']), 'activa' => $p['clave'] === $this->pestana])->values()->all();
 
         return $this->pagina('modules.identidad.perfil', [
             'usuario' => $usuario,
-            'pestanas' => $pestanas,
+            'pestanas' => self::pestanas($usuario, $this->pestana),
             'datos' => $this->pestana === 'datos' ? $perfil->datos($usuario) : null,
             'preferencias' => $preferencias,
             'sesiones' => $this->pestana === 'sesiones' ? $perfil->sesiones($usuario) : null,
-            'dispositivo' => $this->pestana === 'dispositivo' ? $perfil->dispositivo($usuario) : null,
+            'dispositivo' => $dispositivo = ($this->pestana === 'dispositivo' ? $perfil->dispositivo($usuario) : null),
+            // En una computadora no se registra el teléfono: se muestra un QR que abre esta pantalla en el celular
+            // (revisión UX del rol Estudiante: ya llegó a Soporte una solicitud de quien lo registró «desde la compu»).
+            'qrTelefono' => $dispositivo && ! $dispositivo['activo']
+                ? (new QRCode(new QROptions(['outputBase64' => false, 'svgAddXmlHeader' => false, 'eccLevel' => 'M'])))->render(route('perfil.dispositivo'))
+                : null,
         ], titulo: __('Mi perfil'));
     }
 }

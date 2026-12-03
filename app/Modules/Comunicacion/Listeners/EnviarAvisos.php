@@ -15,11 +15,14 @@ use App\Modules\Calificaciones\Events\NotasPublicadas;
 use App\Modules\Calificaciones\Events\RevisionResuelta;
 use App\Modules\Calificaciones\Events\RevisionSolicitada;
 use App\Modules\Calificaciones\Events\RiesgoAcademicoDetectado;
+use App\Modules\Comunicacion\Events\HiloPublicado;
 use App\Modules\Comunicacion\Events\RespuestaPublicada;
 use App\Modules\Comunicacion\Notifications\Aviso;
 use App\Modules\Comunicacion\Services\NotificacionService;
 use App\Modules\Evaluaciones\Events\ProrrogaConcedida;
 use App\Modules\Evaluaciones\Events\RevisionCuestionarioPublicada;
+use App\Modules\Identidad\Events\ImportacionTerminada;
+use App\Support\Alcance;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -42,15 +45,15 @@ class EnviarAvisos
     }
 
     /**
-     * Avisa a los coordinadores vigentes de las carreras de la asignatura que el acta espera su validación (RF34).
+     * Avisa a los coordinadores vigentes de la carrera del grupo (ADR-074) que el acta espera su validación (RF34): solo
+     * ellos pueden validarla; antes se avisaba a los de todas las carreras con la materia y el enlace terminaba en 403.
      * La clave lleva la fecha de publicación: si el acta vuelve a publicarse tras una devolución, el aviso se repite.
      */
     public function actaPublicada(ActaPublicada $evento): void
     {
         $s = $this->seccionConActa($evento->seccionId);
         $coordinadores = DB::table('career_coordinators')->whereNull('valid_to')
-            ->whereIn('career_id', DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
-                ->where('career_subjects.subject_id', $s->subject_id)->select('study_plans.career_id'))
+            ->whereIn('career_id', Alcance::carrerasDeSeccion((int) $evento->seccionId))
             ->pluck('user_id');
 
         $this->enviar($coordinadores->unique()->all(), new Aviso('grade_sheet.published', __('Acta por validar: :c', ['c' => $s->code.'-'.$s->grupo]),
@@ -61,6 +64,21 @@ class EnviarAvisos
     /**
      * Avisa a los docentes vigentes de la sección que el Coordinador devolvió el acta, con el motivo (RF34).
      */
+    /**
+     * Terminó la carga masiva (RF04): se avisa a quien subió el archivo, con el enlace al informe del lote.
+     */
+    public function importacionTerminada(ImportacionTerminada $evento): void
+    {
+        $lote = DB::table('import_batches')->where('id', $evento->loteId)->first(['id', 'file_name', 'uploaded_by', 'valid_rows', 'error_rows']);
+        if (! $lote) {
+            return;
+        }
+
+        $this->enviar([(int) $lote->uploaded_by], new Aviso('users.import_finished', __('Carga masiva terminada: :f', ['f' => $lote->file_name]),
+            __('Se crearon :n cuentas; :e filas tienen errores.', ['n' => $lote->valid_rows, 'e' => $lote->error_rows]),
+            route('usuarios.lote', ['lote' => $lote->id]), 'users.import_finished:batch:'.$lote->id));
+    }
+
     public function actaDevuelta(ActaDevuelta $evento): void
     {
         $s = $this->seccionConActa($evento->seccionId);
@@ -170,6 +188,29 @@ class EnviarAvisos
      * Avisa al autor del mensaje respondido, o al autor del hilo si la respuesta va al hilo (RF30). Nadie recibe
      * aviso de su propia respuesta, ni de una respuesta que el docente ya ocultó.
      */
+    /**
+     * Hilo nuevo en el foro de una sección (RF30): se avisa a los estudiantes matriculados y a los docentes,
+     * menos a quien lo abrió. Antes solo se avisaba de las respuestas y el hilo pasaba inadvertido (QA 17/11).
+     */
+    public function hiloPublicado(HiloPublicado $evento): void
+    {
+        $t = DB::table('forum_threads as t')->join('sections', 'sections.id', '=', 't.section_id')
+            ->join('users as u', 'u.id', '=', 't.author_id')->where('t.id', $evento->hiloId)
+            ->first(['t.id', 't.title', 't.author_id', 't.section_id', 'sections.ulid', 'u.first_name', 'u.last_name']);
+
+        if ($t === null) {
+            return;
+        }
+
+        $destinatarios = DB::table('enrollments')->where('section_id', $t->section_id)->where('status', 'active')->pluck('student_id')
+            ->concat(DB::table('teaching_assignments')->where('section_id', $t->section_id)->whereNull('ended_at')->pluck('teacher_id'))
+            ->map(fn ($id) => (int) $id)->unique()->reject(fn (int $id) => $id === (int) $t->author_id)->values();
+
+        $this->enviar($destinatarios->all(), new Aviso('forum.thread', __('Tema nuevo en el foro: :t', ['t' => $t->title]),
+            __(':n abrió «:t» en el foro de su materia.', ['n' => trim($t->first_name.' '.$t->last_name), 't' => $t->title]),
+            route('secciones.foro.hilo', ['seccion' => $t->ulid, 'hilo' => $t->id]), 'forum.thread:'.$t->id));
+    }
+
     public function respuestaPublicada(RespuestaPublicada $evento): void
     {
         $r = DB::table('forum_posts as p')->join('forum_threads as t', 't.id', '=', 'p.thread_id')->join('sections', 'sections.id', '=', 't.section_id')

@@ -1,5 +1,4 @@
 {{-- Nueva pregunta de un banco (RF16, ADR-009, maqueta 32). Formulario por pasos. --}}
-@php($dificultades = ['easy' => __('Fácil'), 'medium' => __('Media'), 'hard' => __('Difícil')])
 
 <div class="flex flex-col gap-5">
     <x-ui.encabezado
@@ -16,8 +15,8 @@
                             <x-ui.select id="tipoP" wire:model.live="tipo">@foreach ($tipos as $v => $e)<option value="{{ $v }}">{{ __($e) }}</option>@endforeach</x-ui.select>
                         </x-ui.field>
                         <x-ui.field :etiqueta="__('Tema')" para="temaP"><x-ui.input id="temaP" wire:model="tema" /></x-ui.field>
-                        <x-ui.field :etiqueta="__('Dificultad')" para="dificultadP">
-                            <x-ui.select id="dificultadP" wire:model="dificultad">@foreach ($dificultades as $v => $e)<option value="{{ $v }}">{{ $e }}</option>@endforeach</x-ui.select>
+                        <x-ui.field :etiqueta="__('Puntos')" para="puntosP" error="puntos" requerido>
+                            <x-ui.input id="puntosP" type="number" step="0.01" min="0.01" max="10" wire:model="puntos" />
                         </x-ui.field>
                     </div>
 
@@ -67,7 +66,7 @@
                     <div class="flex flex-wrap gap-1">
                         <x-ui.badge color="marca">{{ __($tipos[$tipo]) }}</x-ui.badge>
                         @if ($tema)<x-ui.badge>{{ $tema }}</x-ui.badge>@endif
-                        <x-ui.badge>{{ $dificultades[$dificultad] }}</x-ui.badge>
+                        <x-ui.badge color="verde">{{ __(':p pts', ['p' => rtrim(rtrim(number_format((float) $puntos, 2), '0'), '.')]) }}</x-ui.badge>
                     </div>
 
                     <div>

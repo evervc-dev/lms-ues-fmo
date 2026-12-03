@@ -17,8 +17,10 @@
             </div>
             @if ($verPerfil || $editaDatos || $cambiaRoles || $concedeCrearDocente)
                 <x-slot:acciones>
+                    {{-- Jerarquía: las acciones de consulta y edición van con borde y «Roles y asignaciones», la principal,
+                         en rojo. «Perfil académico» (RF36) muestra notas, asistencia y grupos; no entra como el usuario. --}}
                     @if ($verPerfil)
-                        <x-ui.button variante="fantasma" icono="eye" :href="route('personas.show', ['usuario' => $usuario->id])">{{ __('Ver perfil') }}</x-ui.button>
+                        <x-ui.button variante="secundario" icono="eye" :href="route('personas.show', ['usuario' => $usuario->id])">{{ __('Perfil académico') }}</x-ui.button>
                     @endif
                     @if ($concedeCrearDocente)
                         <x-ui.button variante="secundario" icono="academic-cap" wire:click="permitirCrearDocentes({{ $creaDocentes ? 'false' : 'true' }})" wire:confirm="{{ $creaDocentes ? __('¿Retirar el permiso de crear docentes? El cambio queda en la auditoría.') : __('¿Permitir que esta persona cree cuentas de docente? El cambio queda en la auditoría.') }}">
@@ -38,11 +40,24 @@
 
     <div class="grid gap-5 lg:grid-cols-2">
         <x-ui.card :titulo="__('Asignaciones vigentes')">
+            @if ($asignaGrupos)
+                {{-- Atajo de RF08: asignar un grupo teórico sin ir a Carga académica. --}}
+                <x-slot:acciones>
+                    <x-ui.button tamano="sm" variante="secundario" icono="plus" wire:click="abrirAsignarGrupo">{{ __('Asignar grupo teórico') }}</x-ui.button>
+                </x-slot:acciones>
+            @endif
             <dl class="flex flex-col gap-3 text-sm">
                 @if ($estudiante)
-                    <div><dt class="text-texto-suave">{{ __('Estudiante') }}</dt><dd>{{ $estudiante->carrera }} · {{ $estudiante->plan }} · {{ __('ciclo :ciclo', ['ciclo' => $estudiante->ciclo]) }} · {{ __('carné :carne', ['carne' => $estudiante->carne]) }}</dd></div>
+                    <div>
+                        <dt class="text-texto-suave">{{ __('Estudiante') }}</dt>
+                        <dd>{{ $estudiante->carrera }} · {{ $estudiante->plan }} · {{ __('ciclo :ciclo', ['ciclo' => $estudiante->ciclo]) }} · {{ __('carné :carne', ['carne' => mb_strtoupper((string) $estudiante->carne)]) }}</dd>
+                        {{-- Atajo al paso de asignaciones: cuando un plan nuevo absorbe al anterior, o el estudiante cambia de carrera. --}}
+                        @if ($cambiaRoles && ! ($esEmergencia || $esPropio))
+                            <a href="{{ route('usuarios.roles', ['usuario' => $usuario->id, 'paso' => 'asignaciones']) }}" wire:navigate class="mt-1 inline-block text-xs font-medium text-marca-700 hover:underline">{{ __('Cambiar carrera, plan o ciclo') }}</a>
+                        @endif
+                    </div>
                     @isset($perfil['estudiante'])
-                        <div><dt class="text-texto-suave">{{ __('Año de ingreso') }}</dt><dd>{{ $perfil['estudiante']['ingreso'] ? $perfil['estudiante']['ingreso']['anio'].' ('.$perfil['estudiante']['ingreso']['periodo'].')' : '—' }}</dd></div>
+                        <div><dt class="text-texto-suave">{{ __('Año de ingreso') }}</dt><dd>{{ $perfil['estudiante']['ingreso'] ? $perfil['estudiante']['ingreso']['anio'].' ('.$perfil['estudiante']['ingreso']['periodo'].')' : __('No registrado') }}</dd></div>
                         <div>
                             <dt class="text-texto-suave">{{ __('Materias inscritas este período') }}</dt>
                             <dd class="mt-1 flex flex-wrap gap-1">
@@ -69,7 +84,7 @@
                         <div><dt class="text-texto-suave">{{ __('Carreras donde imparte') }}</dt><dd>{{ implode(', ', $perfil['docente']['carreras']) }}</dd></div>
                     @endif
                     <div>
-                        <dt class="text-texto-suave">{{ __('Secciones del período') }}</dt>
+                        <dt class="text-texto-suave">{{ __('Grupos teóricos del período') }}</dt>
                         <dd class="mt-1 flex flex-col gap-1">
                             @foreach ($perfil['docente']['materias'] ?? [] as $m)
                                 <p>{{ $m->code }} · {{ $m->grupo }} — {{ $m->name }}{{ $m->is_responsible ? '' : ' ('.__('co-docente').')' }}@if ($m->ciclos)<span class="text-texto-suave"> ({{ implode(', ', $m->ciclos) }})</span>@endif</p>
@@ -85,17 +100,21 @@
 
         <x-ui.card :titulo="__('Cuenta')">
             <dl class="grid grid-cols-2 gap-3 text-sm">
-                <div><dt class="text-texto-suave">{{ __('Último acceso') }}</dt><dd>{{ $usuario->last_login_at?->timezone('America/El_Salvador')->format('d/m/Y H:i') ?? '—' }}</dd></div>
+                <div><dt class="text-texto-suave">{{ __('Último acceso') }}</dt><dd>{{ $usuario->last_login_at?->timezone('America/El_Salvador')->format('d/m/Y H:i') ?? __('Nunca ha iniciado sesión') }}</dd></div>
                 <div><dt class="text-texto-suave">{{ __('Creada') }}</dt><dd>{{ $usuario->created_at?->timezone('America/El_Salvador')->format('d/m/Y') }}</dd></div>
-                @if ($verAccesos)
-                    <div><dt class="text-texto-suave">{{ __('Teléfono de asistencia') }}</dt><dd>{{ $dispositivo ? __('Registrado el :fecha', ['fecha' => \Illuminate\Support\Carbon::parse($dispositivo->created_at)->format('d/m/Y')]) : '—' }}</dd></div>
+                {{-- El teléfono de asistencia es del estudiante: a un docente no se le muestra «No registrado». --}}
+                @if ($verAccesos && in_array('estudiante', $rolesActuales, true))
+                    <div><dt class="text-texto-suave">{{ __('Teléfono de asistencia') }}</dt><dd>{{ $dispositivo ? __('Registrado el :fecha', ['fecha' => \Illuminate\Support\Carbon::parse($dispositivo->created_at)->format('d/m/Y')]) : __('No registrado') }}</dd></div>
                 @endif
-                <div><dt class="text-texto-suave">{{ __('Desactivada') }}</dt><dd>{{ $usuario->deactivated_at?->format('d/m/Y') ?? '—' }}</dd></div>
+                @if ($usuario->deactivated_at)
+                    <div><dt class="text-texto-suave">{{ __('Desactivada') }}</dt><dd>{{ $usuario->deactivated_at->format('d/m/Y') }}</dd></div>
+                @endif
             </dl>
         </x-ui.card>
     </div>
 
-    @if ($verAccesos)
+    {{-- Sin accesos, «Nunca ha iniciado sesión» ya lo dice la tarjeta Cuenta: no se dibuja una tabla vacía. --}}
+    @if ($verAccesos && $accesos->isNotEmpty())
         <x-ui.card :titulo="__('Últimos accesos')">
             <x-ui.table :vacio="__('Sin accesos registrados.')">
                 <x-slot:cabecera><th>{{ __('Fecha') }}</th><th>{{ __('IP') }}</th><th>{{ __('Resultado') }}</th></x-slot:cabecera>
@@ -108,6 +127,50 @@
                 @endforeach
             </x-ui.table>
         </x-ui.card>
+    @endif
+
+    @if ($asignaGrupos)
+        <x-ui.modal nombre="asignar-grupo" ancho="lg" :titulo="__('Asignar grupo teórico')" :subtitulo="__('A :n, en los grupos de su alcance.', ['n' => $usuario->fullName()])">
+            <div class="flex flex-col gap-4">
+                <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_12rem]">
+                    <x-ui.search wire:model.live.debounce.300ms="buscarGrupo" :placeholder="__('Buscar materia por código o nombre…')" />
+                    @if ($periodosGrupo->count() > 1)
+                        <x-ui.select wire:model.live="periodoGrupo" :aria-label="__('Período')">
+                            @foreach ($periodosGrupo as $p)<option value="{{ $p->id }}">{{ $p->name }}{{ $p->status === 'planned' ? ' · '.__('en preparación') : '' }}</option>@endforeach
+                        </x-ui.select>
+                    @endif
+                </div>
+                <label class="flex items-start gap-3 text-sm">
+                    <input type="checkbox" wire:model.live="responsableGrupo" class="mt-0.5 size-4 rounded border-borde text-marca-600 focus:ring-marca-600">
+                    <span class="flex flex-col"><span class="font-medium text-texto">{{ __('Como responsable') }}</span><span class="text-xs text-texto-suave">{{ __('Si el grupo ya tiene responsable, ese pasa a co-docente.') }}</span></span>
+                </label>
+                <ul class="flex max-h-96 flex-col divide-y divide-borde overflow-y-auto rounded-lg ring-1 ring-borde">
+                    @forelse ($gruposParaAsignar as $g)
+                        @php($yaEsta = $g->docentes->contains('id', $usuario->id))
+                        <li wire:key="grupo-{{ $g->id }}" class="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                            <div class="min-w-0 text-sm">
+                                <p class="font-medium text-texto"><span class="font-mono text-xs font-semibold">{{ $g->code }}</span> · {{ __('Grupo :g', ['g' => $g->grupo]) }} — {{ $g->name }}</p>
+                                <p class="text-xs text-texto-suave">
+                                    {{ $g->horario !== [] ? implode(' · ', $g->horario) : __('Sin horario') }}
+                                    · {{ $g->docentes->isEmpty() ? __('sin docente') : $g->docentes->map(fn ($d) => $d->first_name.' '.$d->last_name)->implode(', ') }}
+                                </p>
+                            </div>
+                            @if ($yaEsta)
+                                <x-ui.badge color="verde">{{ __('Ya lo imparte') }}</x-ui.badge>
+                            @else
+                                <x-ui.button tamano="sm" wire:click="asignarGrupo({{ $g->id }})" wire:loading.attr="disabled" wire:target="asignarGrupo({{ $g->id }})">{{ __('Asignar') }}</x-ui.button>
+                            @endif
+                        </li>
+                    @empty
+                        <li class="px-3 py-6 text-center text-sm text-texto-suave">{{ $buscarGrupo !== '' ? __('Ningún grupo coincide con la búsqueda.') : __('No hay grupos teóricos en su alcance para este período.') }}</li>
+                    @endforelse
+                </ul>
+                <p class="text-xs text-texto-suave">{{ __('Se rechaza si choca con el horario de otro grupo que ya imparte o si el grupo llegó al máximo de docentes.') }}</p>
+            </div>
+            <x-slot:pie>
+                <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'asignar-grupo')">{{ __('Listo') }}</x-ui.button>
+            </x-slot:pie>
+        </x-ui.modal>
     @endif
 
     @if ($editaDatos)

@@ -85,6 +85,8 @@ class UsuarioService
 
     /**
      * Ficha del usuario: roles, asignaciones vigentes, perfil académico, dispositivo y últimos accesos.
+     * Cada bloque se arma solo si la cuenta tiene hoy el rol: al quitar un rol, su perfil (p. ej. la carrera y el
+     * carné de estudiante) se conserva como historial y antes seguía saliendo en la ficha (QA 22/11/2026).
      *
      * @return array<string, mixed>
      */
@@ -97,31 +99,33 @@ class UsuarioService
         }
         $vigentes = $this->asignaciones->vigentes($usuarioId);
         $departamento = fn (?int $id): ?string => $id === null ? null : DB::table('departments')->where('id', $id)->value('name');
+        $roles = $usuario->roles->pluck('name')->all();
+        $tiene = fn (string $rol): bool => in_array($rol, $roles, true);
 
         return [
             'usuario' => $usuario,
             'rolesActuales' => $usuario->roles->pluck('name')->all(),
             'esEmergencia' => (bool) $usuario->is_emergency,
             'asignacion' => $vigentes,
-            'docenteEn' => $departamento($vigentes['departamentoDocente']),
-            'estudiante' => DB::table('student_careers')->join('careers', 'careers.id', '=', 'student_careers.career_id')
+            'docenteEn' => $tiene('docente') ? $departamento($vigentes['departamentoDocente']) : null,
+            'estudiante' => ! $tiene('estudiante') ? null : DB::table('student_careers')->join('careers', 'careers.id', '=', 'student_careers.career_id')
                 ->join('study_plans', 'study_plans.id', '=', 'student_careers.study_plan_id')
                 ->leftJoin('student_profiles', 'student_profiles.user_id', '=', 'student_careers.student_id')
                 ->where('student_careers.student_id', $usuarioId)->where('student_careers.status', 'active')
                 ->first(['careers.name as carrera', 'study_plans.name as plan', 'student_careers.current_cycle as ciclo', 'student_profiles.student_code as carne']),
-            'secciones' => DB::table('teaching_assignments')->join('sections', 'sections.id', '=', 'teaching_assignments.section_id')
+            'secciones' => ! $tiene('docente') ? collect() : DB::table('teaching_assignments')->join('sections', 'sections.id', '=', 'teaching_assignments.section_id')
                 ->join('subjects', 'subjects.id', '=', 'sections.subject_id')->join('academic_periods', 'academic_periods.id', '=', 'sections.period_id')
                 ->where('teacher_id', $usuarioId)->whereNull('ended_at')->where('academic_periods.status', 'active')
                 ->orderBy('subjects.code')->get(['subjects.code', 'subjects.name', 'sections.code as grupo', 'teaching_assignments.is_responsible']),
-            'coordina' => array_filter([$vigentes['carreraCoordina'] === null ? null : DB::table('careers')->where('id', $vigentes['carreraCoordina'])->value('name')]),
-            'dirige' => array_filter([$departamento($vigentes['departamentoJefatura'])]),
-            // El Jefe (alcance D) no ve el dispositivo ni los accesos (ADR-037).
-            'dispositivo' => $global ? DB::table('student_devices')->where('student_id', $usuarioId)->where('status', 'active')->first(['created_at', 'last_used_at']) : null,
+            'coordina' => ! $tiene('coordinador') ? [] : array_filter([$vigentes['carreraCoordina'] === null ? null : DB::table('careers')->where('id', $vigentes['carreraCoordina'])->value('name')]),
+            'dirige' => ! $tiene('jefe_departamento') ? [] : array_filter([$departamento($vigentes['departamentoJefatura'])]),
+            // El Jefe (alcance D) no ve el dispositivo ni los accesos (ADR-037). El teléfono de asistencia es del estudiante.
+            'dispositivo' => $global && $tiene('estudiante') ? DB::table('student_devices')->where('student_id', $usuarioId)->where('status', 'active')->first(['created_at', 'last_used_at']) : null,
             'accesos' => $global ? DB::table('login_history')->where('user_id', $usuarioId)->orderByDesc('occurred_at')->limit(10)
                 ->get(['occurred_at', 'ip_address', 'result', 'failure_reason']) : collect(),
             'verAccesos' => $global,
             // RF36 (CP-RF36-08): carreras y ciclo de las materias del docente; año de ingreso y materias del estudiante.
-            'perfil' => $this->perfiles->bloques($usuarioId, $usuario->roles->pluck('name')->all(), true),
+            'perfil' => $this->perfiles->bloques($usuarioId, $roles, true),
         ];
     }
 
@@ -269,7 +273,10 @@ class UsuarioService
         if (in_array('administrador', $quitados, true) && $this->esUltimoAdministrador($usuarioId)) {
             throw ValidationException::withMessages(['roles' => __('Es el último Administrador activo: asigne el rol a otra persona antes de quitárselo.')]);
         }
-        $this->exigirSinDependencias($usuarioId, $quitados);
+        $laxo = self::rolesLaxos();
+        if (! $laxo) {
+            $this->exigirSinDependencias($usuarioId, $quitados);
+        }
 
         $faltantes = [];
         foreach ($nuevos as $rol) {
@@ -281,7 +288,10 @@ class UsuarioService
             throw ValidationException::withMessages($faltantes);
         }
 
-        DbContext::run(function () use ($actor, $usuario, $roles, $quitados, $nuevos, $asignaciones) {
+        DbContext::run(function () use ($actor, $usuario, $roles, $quitados, $nuevos, $asignaciones, $laxo) {
+            if ($laxo) {
+                $this->liberarDependencias($actor, $usuario->id, $quitados);
+            }
             if ($quitados !== []) {
                 $usuario->removeRole($quitados);
             }
@@ -304,6 +314,50 @@ class UsuarioService
      *
      * @param  array<int, string>  $quitados
      */
+    /**
+     * Modo de pruebas (LMS_ROLES_LAXOS, nunca en producción): quitar un rol libera lo que lo retenía en vez de
+     * rechazar el cambio, para poder probar con la misma cuenta cambiándole el rol.
+     */
+    public static function rolesLaxos(): bool
+    {
+        return config('lms.roles_laxos') === true && ! app()->isProduction();
+    }
+
+    /**
+     * Libera, solo en modo de pruebas, lo que impide quitar un rol: retira las matrículas activas del estudiante
+     * (con su historial, como un retiro normal, y rechaza sus solicitudes de cambio de grupo) y termina hoy los
+     * grupos teóricos del docente. No borra nada: ADR-027 no deja borrar matrículas, notas ni asistencia. Al
+     * volver a darle el rol, la cuenta queda en blanco: sin matrículas ni grupos vigentes. Corre dentro del
+     * DbContext de cambiarRoles().
+     *
+     * @param  array<int, string>  $quitados
+     */
+    private function liberarDependencias(User $actor, int $usuarioId, array $quitados): void
+    {
+        $motivo = __('Modo de pruebas: se quitó el rol a la cuenta.');
+        if (in_array('estudiante', $quitados, true)) {
+            $matriculas = DB::table('enrollments')->join('academic_periods', 'academic_periods.id', '=', 'enrollments.period_id')
+                ->where('enrollments.student_id', $usuarioId)->where('enrollments.status', 'active')->where('academic_periods.status', '!=', 'closed')
+                ->pluck('enrollments.id');
+            // Con su propio evento: dentro del de cambiarRoles() quedaba «user.roles_changed» sobre una matrícula (QA admin 21/11).
+            DbContext::run(function () use ($matriculas, $motivo, $actor): void {
+                foreach ($matriculas as $matricula) {
+                    DB::table('enrollments')->where('id', $matricula)->update(['status' => 'withdrawn', 'updated_at' => now()]);
+                    DB::table('enrollment_changes')->insert(['enrollment_id' => $matricula, 'change_type' => 'withdrawn', 'reason' => $motivo, 'actor_id' => $actor->id, 'occurred_at' => now()]);
+                    DB::table('section_change_requests')->where('enrollment_id', $matricula)->where('status', 'pending')
+                        ->update(['status' => 'rejected', 'resolved_by' => $actor->id, 'resolved_at' => now(), 'updated_at' => now()]);
+                }
+            }, 'enrollment.withdrawn', $motivo);
+        }
+        if (in_array('docente', $quitados, true)) {
+            // Solo los de períodos no cerrados: el historial de quién impartió un período cerrado no se toca.
+            $abiertos = DB::table('sections')->join('academic_periods', 'academic_periods.id', '=', 'sections.period_id')
+                ->where('academic_periods.status', '!=', 'closed')->select('sections.id');
+            DbContext::run(fn () => DB::table('teaching_assignments')->where('teacher_id', $usuarioId)->whereNull('ended_at')->whereIn('section_id', $abiertos)
+                ->update(['ended_at' => now()->toDateString(), 'is_responsible' => false, 'updated_at' => now()]), 'section.teacher_removed', $motivo);
+        }
+    }
+
     private function exigirSinDependencias(int $usuarioId, array $quitados): void
     {
         if (in_array('docente', $quitados, true)) {
@@ -315,15 +369,23 @@ class UsuarioService
                 ->get(['subjects.code', 'sections.code as grupo'])->map(fn ($s) => $s->code.' · '.$s->grupo);
 
             if ($secciones->isNotEmpty()) {
-                throw ValidationException::withMessages(['roles' => __('Tiene secciones asignadas en el período (:secciones). Reasígnelas en Carga académica antes de quitar el rol Docente.', ['secciones' => $secciones->implode(', ')])]);
+                throw ValidationException::withMessages(['roles' => __('Tiene grupos teóricos asignados en el período (:secciones). Reasígnelos en Carga académica antes de quitar el rol Docente.', ['secciones' => $secciones->implode(', ')])]);
             }
         }
 
-        if (in_array('estudiante', $quitados, true)
-            && DB::table('enrollments')->join('academic_periods', 'academic_periods.id', '=', 'enrollments.period_id')
+        if (in_array('estudiante', $quitados, true)) {
+            // Se nombran las materias, como con los grupos del docente: el reporte de QA pedía saber cuáles retirar.
+            $materias = DB::table('enrollments')->join('academic_periods', 'academic_periods.id', '=', 'enrollments.period_id')
+                ->join('sections', 'sections.id', '=', 'enrollments.section_id')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
                 ->where('enrollments.student_id', $usuarioId)->where('enrollments.status', 'active')
-                ->where('academic_periods.status', '!=', 'closed')->exists()) {
-            throw ValidationException::withMessages(['roles' => __('Tiene matrículas activas. Retírelas antes de quitar el rol Estudiante.')]);
+                ->where('academic_periods.status', '!=', 'closed')
+                ->orderBy('subjects.code')->get(['subjects.code', 'sections.code as grupo'])->map(fn ($m) => $m->code.'-'.$m->grupo);
+
+            if ($materias->isNotEmpty()) {
+                throw ValidationException::withMessages(['roles' => trans_choice(
+                    '{1} Tiene 1 materia inscrita en el período (:materias). Retírela en Matrícula antes de quitar el rol Estudiante.|[2,*] Tiene :count materias inscritas en el período (:materias). Retírelas en Matrícula antes de quitar el rol Estudiante.',
+                    $materias->count(), ['materias' => $materias->implode(', ')])]);
+            }
         }
     }
 

@@ -64,9 +64,10 @@ it('el filtro de carrera solo ofrece las del alcance e ignora una carrera ajena'
         ->and($delJefe['carrera'])->toBeNull()
         ->and($delJefe['filas']->pluck('code')->all())->toBe(['PRN115']);
 
+    // Al Coordinador la carrera ajena lo lleva a la suya, no a «todas» (CP-RF10-03).
     actingAs($e['coordinador']);
     Livewire::withQueryParams(['carrera' => (string) $lma])->test(Oferta::class)
-        ->assertSet('filtroCarrera', '')
+        ->assertSet('filtroCarrera', (string) $e['isi'])
         ->assertDontSee('MAT115');
 });
 
@@ -79,7 +80,7 @@ it('el cierre explica al Jefe cuántas actas faltan y cuáles mientras el botón
     Livewire::test(Cierre::class)
         ->assertSee('Todavía no puede autorizar el cierre')
         ->assertSee('Falta 1 acta por validar de 1.')
-        ->assertSee('Secciones pendientes: PRN115-01.');
+        ->assertSee('Grupos pendientes: PRN115-01.');
 });
 
 it('con todas las actas validadas el cierre ya no muestra el aviso', function () {
@@ -99,7 +100,8 @@ it('el panel del Jefe dice que la asistencia y la matrícula son de los estudian
     $e = escenario();
 
     actingAs($e['jefe'])->get(route('inicio'))->assertOk()
-        ->assertSeeText(['Matrículas activas de estudiantes', 'Asistencia de estudiantes', 'no incluye la de los docentes', 'Secciones sin docente asignado'])
+        // QA Jefe 21/11: rótulos cortos; que son de los estudiantes lo dice el detalle.
+        ->assertSeeText(['Matrículas activas', 'De estudiantes, una por materia', 'De los estudiantes matriculados', 'no incluye la de los docentes', 'Sin docente'])
         ->assertDontSeeText('Matrícula del período');
 });
 
@@ -191,7 +193,8 @@ it('CP-RF25-08 los reportes dibujan un gráfico de la medida principal, sin las 
     expect(ReporteService::grafico('asistencia', $reportes->generar($e['administrador'], 'asistencia')['filas'])['valores'])->toBe([]);
 
     $riesgo = ReporteService::grafico('bajo_rendimiento', $reportes->generar($e['administrador'], 'bajo_rendimiento')['filas']);
-    expect(array_combine($riesgo['etiquetas'], $riesgo['valores']))->toEqual(['Riesgo de reprobar' => 1.0, 'Asistencia < 75 %' => 1.0]);
+    // Las dos alertas son de la misma matrícula: cuenta un estudiante, por su alerta más grave (QA 03/11).
+    expect(array_combine($riesgo['etiquetas'], $riesgo['valores']))->toEqual(['Asistencia < 75 %' => 1.0]);
 
     actingAs($e['administrador']);
     Livewire::withQueryParams(['tipo' => 'carga_docente'])->test(Reportes::class)
@@ -210,6 +213,22 @@ it('CP-RF25-06 el docente ve la carrera en sus reportes pero no tiene filtro de 
 it('la Ayuda escribe los avisos de los manuales con palabras y sin emojis', function () {
     $e = escenario();
 
-    actingAs($e['jefe'])->get(route('ayuda', ['manual' => 'bienvenida']))->assertOk()
+    actingAs($e['estudiante'])->get(route('ayuda', ['manual' => 'bienvenida']))->assertOk()
         ->assertSee('Atención: Solo un teléfono')->assertDontSee(['⚠️', '💡', 'ℹ️', '⛔', '✅']);
+});
+
+it('el panel del Jefe lleva «Sin docente» a Carga académica y muestra la auditoría en frases', function () {
+    $e = escenario();
+    if (DB::connection()->getDriverName() !== 'pgsql') {
+        DB::table('audit_logs')->insert(['occurred_at' => now(), 'department_id' => $e['dia'], 'event_type' => 'user.roles_changed', 'entity_type' => 'users',
+            'entity_id' => $e['docente']->id, 'action' => 'update', 'actor_user_id' => $e['administrador']->id]);
+    }
+    // MAT115 · 01 (de DCNM) no cuenta; se deja PRN115 · 01 sin docente para que el Jefe de DIA vea la tarjeta enlazada.
+    DbContext::system(fn () => DB::table('teaching_assignments')->where('section_id', $e['seccion'])->update(['ended_at' => now()->toDateString()]));
+
+    $pagina = actingAs($e['jefe'])->get(route('inicio'))->assertOk()
+        ->assertSee(route('carga-academica', ['estado' => 'sin_docente']), false);
+    if (DB::connection()->getDriverName() !== 'pgsql') {
+        $pagina->assertSeeText(['Cambiaron los roles de una cuenta', $e['docente']->first_name])->assertDontSeeText('user.roles_changed');
+    }
 });

@@ -14,6 +14,8 @@ use Livewire\WithPagination;
 
 /**
  * Catálogo de asignaturas (RF07): código único, créditos, departamento y prerrequisitos.
+ * El Administrador ve todo; el Jefe, solo las asignaturas de su departamento (ADR-072). Crear y editar van en su
+ * propia página (AsignaturaFormulario).
  */
 #[Layout('layouts::app')]
 class Catalogo extends Component
@@ -27,66 +29,39 @@ class Catalogo extends Component
     #[Url(except: '')]
     public string $departamento = '';
 
+    #[Url(except: '')]
+    public string $carrera = '';
+
     #[Url(as: 'creditos', except: '')]
     public string $filtroCreditos = '';
 
-    public ?int $editando = null;
-
-    public string $codigo = '';
-
-    public string $nombre = '';
-
-    public int $creditos = 4;
-
-    public ?int $departamentoId = null;
-
-    /** @var array<int, int|string> */
-    public array $prerrequisitos = [];
+    /** Ver las asignaturas archivadas (ADR-092) en vez de las activas. */
+    #[Url(as: 'archivadas', except: false)]
+    public bool $archivadas = false;
 
     public function updating(string $propiedad): void
     {
-        if (in_array($propiedad, ['buscar', 'departamento', 'filtroCreditos'], true)) {
+        if (in_array($propiedad, ['buscar', 'departamento', 'carrera', 'filtroCreditos'], true)) {
             $this->resetPage();
         }
     }
 
-    public function nueva(): void
+    public function updatedDepartamento(): void
     {
-        $this->reset('editando', 'codigo', 'nombre', 'creditos', 'departamentoId', 'prerrequisitos');
-        $this->resetValidation();
-        $this->dispatch('abrir-modal', 'asignatura');
+        if ($this->carrera !== '' && $this->departamento !== '') {
+            $deptoId = DB::table('departments')->where('code', $this->departamento)->value('id');
+            $pertenece = DB::table('careers')->where('id', (int) $this->carrera)->where('department_id', $deptoId)->exists();
+            if (! $pertenece) {
+                $this->carrera = '';
+            }
+        }
     }
 
-    public function editar(int $id): void
+    public function seleccionarDepartamento(string $codigo): void
     {
-        $a = DB::table('subjects')->where('id', $id)->first() ?? abort(404);
-        $this->editando = $id;
-        $this->codigo = $a->code;
-        $this->nombre = $a->name;
-        $this->creditos = (int) $a->credits;
-        $this->departamentoId = (int) $a->department_id;
-        $this->prerrequisitos = DB::table('subject_prerequisites')->where('subject_id', $id)->pluck('prerequisite_id')
-            ->map(fn ($p) => (string) $p)->all(); // Texto, como el `value` de las casillas, para que salgan marcadas.
-        $this->resetValidation();
-        $this->dispatch('abrir-modal', 'asignatura');
-    }
-
-    public function guardar(CatalogoService $catalogo): void
-    {
-        $this->validate([
-            'codigo' => 'required|string|max:12',
-            'nombre' => 'required|string|max:120',
-            'creditos' => 'required|integer|min:1|max:20',
-            'departamentoId' => 'required|integer|exists:departments,id',
-            'prerrequisitos' => 'array',
-        ], [], ['codigo' => 'código', 'nombre' => 'nombre', 'creditos' => 'créditos', 'departamentoId' => 'departamento']);
-
-        $catalogo->guardarAsignatura(auth()->user(), $this->editando, [
-            'codigo' => $this->codigo, 'nombre' => $this->nombre, 'creditos' => $this->creditos, 'departamento' => (int) $this->departamentoId,
-            'prerrequisitos' => array_map('intval', $this->prerrequisitos),
-        ]);
-        $this->dispatch('cerrar-modal', 'asignatura');
-        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Asignatura guardada.'));
+        $this->departamento = $codigo;
+        $this->updatedDepartamento();
+        $this->resetPage();
     }
 
     /**
@@ -105,20 +80,45 @@ class Catalogo extends Component
     public function alternarEstado(int $id, CatalogoService $catalogo): void
     {
         $activa = ! (bool) (DB::table('subjects')->where('id', $id)->value('is_active') ?? abort(404));
-        $catalogo->cambiarEstadoAsignatura(auth()->user(), $id, $activa);
-        $this->dispatch('aviso', tipo: 'exito', mensaje: $activa ? __('Asignatura reactivada.') : __('Asignatura desactivada: no se ofrecerá al crear secciones.'));
+        try {
+            $cascada = $catalogo->cambiarEstadoAsignatura(auth()->user(), $id, $activa);
+        } catch (ValidationException $e) {
+            $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
+
+            return;
+        }
+
+        $mensaje = match (true) {
+            $activa => __('Asignatura desarchivada. Las que dependen de ella se desarchivan aparte.'),
+            $cascada !== [] => __('Asignatura archivada junto con las que dependen de ella: :codigos. No se ofrecerán al crear grupos teóricos.', ['codigos' => implode(', ', $cascada)]),
+            default => __('Asignatura archivada: no se ofrecerá al crear grupos teóricos.'),
+        };
+        $this->dispatch('aviso', tipo: 'exito', mensaje: $mensaje);
     }
 
     public function render(CatalogoService $catalogo): View
     {
-        $asignaturas = $catalogo->asignaturas(auth()->user(), ['buscar' => $this->buscar, 'departamento' => $this->departamento, 'creditos' => $this->filtroCreditos]);
+        $actor = auth()->user();
+        $asignaturas = $catalogo->asignaturas($actor, [
+            'buscar' => $this->buscar,
+            'departamento' => $this->departamento,
+            'carrera' => $this->carrera,
+            'creditos' => $this->filtroCreditos,
+            'archivadas' => $this->archivadas, ]);
+
+        $ids = $asignaturas->pluck('id')->all();
 
         return $this->pagina('modules.academica.catalogo', [
             'asignaturas' => $asignaturas,
-            'prerrequisitosDe' => $catalogo->prerrequisitos($asignaturas->pluck('id')->all()),
-            'departamentos' => DB::table('departments')->orderBy('code')->get(['id', 'code', 'name']),
+            'prerrequisitosDe' => $catalogo->prerrequisitos($ids),
+            'carrerasDe' => $catalogo->carreras($actor, $ids),
+            'dependientesDe' => $catalogo->dependientesActivas($ids),
+            'veDepartamento' => $catalogo->veDepartamento($actor),
+            'gestionaEstructura' => $catalogo->gestionaEstructura($actor),
+            'departamentos' => $catalogo->departamentosGestionables($actor),
+            'conteosDepto' => $catalogo->conteosPorDepartamento($actor),
+            'carreras' => $catalogo->carrerasConPlanes($actor),
             'valoresCreditos' => DB::table('subjects')->distinct()->orderBy('credits')->pluck('credits'),
-            'todas' => DB::table('subjects')->orderBy('code')->get(['id', 'code', 'name']),
         ]);
     }
 }

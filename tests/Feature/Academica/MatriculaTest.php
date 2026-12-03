@@ -91,21 +91,18 @@ it('CP-RF09-02 rechaza la sección que choca en horario con otra matrícula acti
     expect(DB::table('enrollments')->where('section_id', $choca['seccion'])->exists())->toBeFalse();
 });
 
-it('CP-RF09-13 rechaza matricular sin el prerrequisito aprobado, nombrándolo, también a Soporte', function () {
+it('CP-RF09-03 matricula aunque falte el prerrequisito: no se validan (ADR-078)', function () {
     $e = escenario();
     $materia = matriculaOtraMateria($e, 'BDD115', '13:00', '14:40');
     DbContext::system(fn () => DB::table('subject_prerequisites')->insert(['subject_id' => $materia['asignatura'], 'prerequisite_id' => $e['mat']]));
+    actingAs($e['coordinador']);
 
-    foreach (['coordinador', 'soporte'] as $rol) {
-        actingAs($e[$rol]);
-        expect(fn () => matricula()->inscribir($e[$rol], $e['estudiante']->id, $materia['seccion']))
-            ->toThrow(ValidationException::class, 'Le falta aprobar MAT115 · Matemática I.');
-    }
+    matricula()->inscribir($e['coordinador'], $e['estudiante']->id, $materia['seccion']);
 
-    expect(DB::table('enrollments')->where('section_id', $materia['seccion'])->exists())->toBeFalse();
+    expect(DB::table('enrollments')->where('section_id', $materia['seccion'])->where('status', 'active')->exists())->toBeTrue();
 });
 
-it('CP-RF09-13 matricula cuando el prerrequisito está aprobado en un período cerrado', function () {
+it('CP-RF09-03 también matricula con el prerrequisito aprobado en un período cerrado', function () {
     $e = escenario();
     $materia = matriculaOtraMateria($e, 'BDD115', '13:00', '14:40');
     DbContext::system(function () use ($e, $materia) {
@@ -186,7 +183,7 @@ it('CP-RF29-02 informa que ninguna sección tiene cupo o que chocan, y no matric
 
     expect($opciones[$llena['seccion']]->llena)->toBeTrue()
         ->and($opciones[$choca]->choque)->toBe('PRN115 · 01')
-        ->and(fn () => matricula()->automatricular($e['estudiante'], $llena['asignatura'], $clave, $llena['seccion']))->toThrow(ValidationException::class, 'La sección está llena.')
+        ->and(fn () => matricula()->automatricular($e['estudiante'], $llena['asignatura'], $clave, $llena['seccion']))->toThrow(ValidationException::class, 'El grupo teórico está lleno.')
         ->and(fn () => matricula()->automatricular($e['estudiante'], $llena['asignatura'], $clave, $choca))->toThrow(ValidationException::class, 'Choca con el horario');
 
     expect(DB::table('enrollments')->where('student_id', $e['estudiante']->id)->where('subject_id', $llena['asignatura'])->exists())->toBeFalse();
@@ -201,7 +198,7 @@ it('CP-RF29-04 rechaza la sección llena aunque la clave sea correcta', function
     $clave = matriculaClave($e, $materia['asignatura']);
     actingAs($e['estudiante']);
 
-    expect(fn () => matricula()->automatricular($e['estudiante'], $materia['asignatura'], $clave, $materia['seccion']))->toThrow(ValidationException::class, 'La sección está llena.');
+    expect(fn () => matricula()->automatricular($e['estudiante'], $materia['asignatura'], $clave, $materia['seccion']))->toThrow(ValidationException::class, 'El grupo teórico está lleno.');
 
     expect(DB::table('enrollments')->where('section_id', $materia['seccion'])->count())->toBe(1);
 });
@@ -215,7 +212,7 @@ it('CP-RF29-06 la clave anterior deja de funcionar cuando el Coordinador o el Je
 
     // Con una clave válida y un grupo de otra materia, la clave se acepta y solo se rechaza el grupo: no matricula.
     expect(fn () => matricula()->automatricular($e['estudiante'], $materia['asignatura'], $anterior, $materia['seccion']))->toThrow(ValidationException::class, 'La clave no es válida o venció.')
-        ->and(fn () => matricula()->automatricular($e['estudiante'], $materia['asignatura'], $nueva, $e['otra']))->toThrow(ValidationException::class, 'Elija una de las secciones de la materia.');
+        ->and(fn () => matricula()->automatricular($e['estudiante'], $materia['asignatura'], $nueva, $e['otra']))->toThrow(ValidationException::class, 'Elija uno de los grupos teóricos de la materia.');
 
     actingAs($e[$rol]);
     matricula()->desactivarClave($e[$rol], $materia['asignatura']);
@@ -270,11 +267,11 @@ it('CP-RF09-10 avisa al estudiante cuando se aprueba o se rechaza su cambio de g
         'code' => '02', 'max_capacity' => 40, 'created_at' => now(), 'updated_at' => now()]));
     $solicitud = DbContext::system(fn () => DB::table('section_change_requests')->insertGetId(['enrollment_id' => $e['matricula'], 'target_section_id' => $destino,
         'justification' => 'Trabajo por la mañana', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]));
-    actingAs($e['coordinador']);
+    actingAs($e['jefe']);
 
     $aprobar
-        ? matricula()->aprobarCambio($e['coordinador'], $solicitud)
-        : matricula()->rechazarCambio($e['coordinador'], $solicitud, 'No hay cupo en ese horario.');
+        ? matricula()->aprobarCambio($e['jefe'], $solicitud)
+        : matricula()->rechazarCambio($e['jefe'], $solicitud, 'No hay cupo en ese horario.');
 
     $aprobar
         ? matriculaAvisoA($e, $e['estudiante']->id, 'Cambio de grupo: PRN115-02', 'ahora está en el grupo 02')
@@ -393,8 +390,8 @@ function matriculaCambioAprobado(array $e, int $matriculaId, int $destino): int
 {
     actingAs($e['estudiante']);
     matricula()->solicitarCambio($e['estudiante'], $matriculaId, $destino, 'Trabajo por las mañanas');
-    actingAs($e['coordinador']);
-    matricula()->aprobarCambio($e['coordinador'], (int) DB::table('section_change_requests')
+    actingAs($e['jefe']);
+    matricula()->aprobarCambio($e['jefe'], (int) DB::table('section_change_requests')
         ->where('enrollment_id', $matriculaId)->where('status', 'pending')->value('id'));
 
     return (int) DB::table('enrollments')->where('id', $matriculaId)->value('transferred_to_id');
@@ -419,7 +416,8 @@ it('CP-RF09-08 el cambio aprobado hereda el cómputo publicado, deja el historia
     $boleta = app(CalificacionService::class)->boleta($e['estudiante'], $dos);
     expect($boleta['heredadas']->get(1))->nota->toEqual(8.0)->grupo->toBe('01')->seccion_id->toBe($e['seccion'])->matricula_id->toBe($e['matricula'])
         ->and(app(CalificacionService::class)->notaComputo($boleta['computos']->firstWhere('number', 1), $boleta['notas'], true, $boleta['heredadas']))->toEqual(8.0)
-        ->and($boleta['final'])->toEqual(4.0);
+        // Acumulada: el cómputo 2 todavía no tiene notas, queda pendiente y no se promedia (QA 17/11).
+        ->and($boleta['final'])->toEqual(8.0);
 
     // 2. El historial: la matrícula vieja queda trasladada y enlazada con la nueva.
     $vieja = DB::table('enrollments')->where('id', $e['matricula'])->first();
@@ -441,7 +439,7 @@ it('CP-RF09-08 el cambio aprobado hereda el cómputo publicado, deja el historia
         ->and(DB::table('attendance_records')->where('enrollment_id', $nueva)->exists())->toBeFalse();
 });
 
-it('CP-RF09-08 registra el cambio de grupo en la auditoría, con el Coordinador como actor', function () {
+it('CP-RF09-08 registra el cambio de grupo en la auditoría, con el Jefe que lo aprobó como actor', function () {
     $e = escenario();
     $this->travelTo('2026-08-10 10:00');
     $dos = matriculaGrupoDos($e);
@@ -454,7 +452,8 @@ it('CP-RF09-08 registra el cambio de grupo en la auditoría, con el Coordinador 
 
     expect($auditoria->where('action', 'insert')->pluck('entity_id')->map(fn ($id) => (int) $id)->all())->toBe([$nueva])
         ->and($auditoria->where('action', 'update')->pluck('entity_id')->unique()->map(fn ($id) => (int) $id)->all())->toBe([$e['matricula']])
-        ->and($auditoria->pluck('actor_user_id')->unique()->map(fn ($id) => (int) $id)->all())->toBe([$e['coordinador']->id])
+        // El cambio de grupo lo resuelve el Jefe del departamento (ADR-078).
+        ->and($auditoria->pluck('actor_user_id')->unique()->map(fn ($id) => (int) $id)->all())->toBe([$e['jefe']->id])
         ->and(json_decode((string) $traslado->old_values, true)['status'])->toBe('active')
         ->and(json_decode((string) $traslado->new_values, true)['status'])->toBe('transferred');
 })->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'La auditoría por triggers solo existe en PostgreSQL.');

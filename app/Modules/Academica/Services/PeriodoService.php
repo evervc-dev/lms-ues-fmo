@@ -7,6 +7,7 @@ use App\Modules\Academica\Events\PeriodoReabierto;
 use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Support\Alcance;
 use App\Support\DbContext;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -38,6 +39,33 @@ class PeriodoService
      * 27/07 pero es ciclo II); si ese mes es igual o posterior a `ciclo_ii_mes_inicio` (8 por defecto) es el ciclo II.
      * Sin período (por defecto, el activo) devuelve 1.
      */
+    /**
+     * Períodos que se pueden preparar o trabajar: el que está en curso y los planificados (Ciclo de vida del período:
+     * el siguiente se prepara mientras otro está activo). El activo va primero.
+     *
+     * @return Collection<int, \stdClass>
+     */
+    public static function preparables(): Collection
+    {
+        return DB::table('academic_periods')->whereIn('status', ['active', 'planned'])
+            ->orderByRaw("case status when 'active' then 0 else 1 end")->orderBy('start_date')->get(['id', 'name', 'status'])
+            ->each(function (object $p): void {
+                $p->id = (int) $p->id;
+            });
+    }
+
+    /**
+     * El período pedido si es preparable; si no, el que está en curso o, sin él, el primero planificado.
+     */
+    public static function preparableOActivo(?int $periodoId): ?int
+    {
+        $preparables = self::preparables();
+
+        $elegido = $preparables->firstWhere('id', $periodoId) ?? $preparables->first();
+
+        return $elegido === null ? null : (int) $elegido->id;
+    }
+
     public static function ciclo(?int $periodoId = null): int
     {
         $periodoId ??= self::activoId();
@@ -55,14 +83,33 @@ class PeriodoService
     /**
      * @return Collection<int, object>
      */
-    public function listar(User $actor): Collection
+    public function listar(User $actor, bool $archivados = false): Collection
     {
         $this->alcance->exigir($actor, 'periodos.gestionar');
 
-        return DB::table('academic_periods as p')
+        // ADR-092: los archivados salen de la lista principal y se ven aparte.
+        return DB::table('academic_periods as p')->when($archivados, fn ($q) => $q->whereNotNull('p.archived_at'), fn ($q) => $q->whereNull('p.archived_at'))
             ->select('p.*', DB::raw('(select count(*) from sections s where s.period_id = p.id) as secciones'),
                 DB::raw("(select count(*) from enrollments e where e.period_id = p.id and e.status = 'active') as matriculas"))
             ->orderByDesc('start_date')->get();
+    }
+
+    /**
+     * Archiva o desarchiva un período (ADR-092). Solo se archiva uno cerrado: sale de la lista principal y de los
+     * selectores de informes, y su historial queda intacto.
+     *
+     * @throws ValidationException
+     */
+    public function archivar(User $actor, int $periodoId, bool $archivar): void
+    {
+        $this->alcance->exigir($actor, 'periodos.gestionar');
+        $periodo = DB::table('academic_periods')->where('id', $periodoId)->first(['status']) ?? abort(404);
+        if ($archivar && $periodo->status !== 'closed') {
+            throw ValidationException::withMessages(['estado' => __('Solo se archiva un período cerrado.')]);
+        }
+
+        DbContext::run(fn () => DB::table('academic_periods')->where('id', $periodoId)->update(['archived_at' => $archivar ? now() : null, 'updated_at' => now()]),
+            $archivar ? 'academic_period.archived' : 'academic_period.unarchived');
     }
 
     /**
@@ -87,7 +134,7 @@ class PeriodoService
         $fecha = fn (?string $f) => $f === null ? null : Carbon::parse($f)->timezone('America/El_Salvador')->format('d/m/Y H:i');
 
         return [
-            'columnas' => [__('Código'), __('Departamento'), __('Secciones'), __('Matrículas'), __('Cierre autorizado'), __('Autorizó')],
+            'columnas' => [__('Código'), __('Departamento'), __('Grupos'), __('Matrículas'), __('Cierre autorizado'), __('Autorizó')],
             'filas' => $detalle['cierres']->map(fn (object $c) => [
                 $c->code,
                 $c->name,
@@ -97,7 +144,7 @@ class PeriodoService
                 $c->autorizo,
             ])->values()->all(),
             'titulo' => __('Período :nombre', ['nombre' => $periodo->name]),
-            'subtitulo' => __(':inicio – :fin · :estado · :s secciones · :m matrículas', [
+            'subtitulo' => __(':inicio – :fin · :estado · :s grupos teóricos · :m matrículas', [
                 'inicio' => Carbon::parse($periodo->start_date)->format('d/m/Y'),
                 'fin' => Carbon::parse($periodo->end_date)->format('d/m/Y'),
                 'estado' => __(self::ESTADOS[$periodo->status] ?? $periodo->status),
@@ -134,7 +181,39 @@ class PeriodoService
     }
 
     /**
-     * Crea el período en planificación con tres cómputos de 30 %, 30 % y 40 % (provisionales, ADR-030).
+     * Cómputos de cada período (ADR-085): número => [peso en la nota, parte del período que dura]. Pesan igual; el primero
+     * dura más y el último menos. Los pesos siguen siendo provisionales hasta el reglamento académico (ADR-030).
+     *
+     * @var array<int, array{0: int, 1: int}>
+     */
+    public const COMPUTOS = [1 => [25, 30], 2 => [25, 25], 3 => [25, 25], 4 => [25, 20]];
+
+    /**
+     * Filas de grading_component_templates para un período, sin period_id. Cada cómputo empieza el día siguiente al fin
+     * del anterior y el último termina el último día del período.
+     *
+     * @return array<int, array{number: int, name: string, weight_percent: int, starts_on: string, ends_on: string}>
+     */
+    public static function plantillaComputos(string $inicio, string $fin): array
+    {
+        $desde = Carbon::parse($inicio)->startOfDay();
+        $hasta = Carbon::parse($fin)->startOfDay();
+        $dias = (int) $desde->diffInDays($hasta) + 1;
+        $filas = [];
+        $acumulado = 0;
+        $comienzo = $desde->copy();
+        foreach (self::COMPUTOS as $numero => [$peso, $parte]) {
+            $acumulado += $parte;
+            $termina = $numero === array_key_last(self::COMPUTOS) ? $hasta->copy() : $desde->copy()->addDays((int) round($dias * $acumulado / 100) - 1);
+            $filas[] = ['number' => $numero, 'name' => "Cómputo {$numero}", 'weight_percent' => $peso, 'starts_on' => $comienzo->toDateString(), 'ends_on' => $termina->toDateString()];
+            $comienzo = $termina->copy()->addDay();
+        }
+
+        return $filas;
+    }
+
+    /**
+     * Crea el período en planificación con los cuatro cómputos de la plantilla (ADR-085).
      */
     public function crear(User $actor, string $nombre, string $inicio, string $fin): int
     {
@@ -159,14 +238,8 @@ class PeriodoService
         return DbContext::run(function () use ($nombre, $inicio, $fin) {
             $id = DB::table('academic_periods')->insertGetId(['name' => $nombre, 'start_date' => $inicio, 'end_date' => $fin,
                 'status' => 'planned', 'preparation_stage' => 'planning', 'created_at' => now(), 'updated_at' => now()]);
-            $desde = Carbon::parse($inicio);
-            foreach ([[1, 30], [2, 30], [3, 40]] as [$numero, $peso]) {
-                DB::table('grading_component_templates')->insert([
-                    'period_id' => $id, 'number' => $numero, 'name' => "Cómputo {$numero}", 'weight_percent' => $peso,
-                    'starts_on' => $desde->copy()->addWeeks(($numero - 1) * 6)->toDateString(),
-                    'ends_on' => $numero === 3 ? $fin : $desde->copy()->addWeeks($numero * 6)->subDay()->toDateString(),
-                    'created_at' => now(), 'updated_at' => now(),
-                ]);
+            foreach (self::plantillaComputos($inicio, $fin) as $computo) {
+                DB::table('grading_component_templates')->insert($computo + ['period_id' => $id, 'created_at' => now(), 'updated_at' => now()]);
             }
 
             return $id;
@@ -183,6 +256,7 @@ class PeriodoService
         if ($periodo->status !== 'planned' || $siguiente === null) {
             throw ValidationException::withMessages(['etapa' => __('El período ya completó su preparación.')]);
         }
+        $this->exigirEtapaCumplida($periodoId, (string) $periodo->preparation_stage);
         DbContext::run(fn () => DB::table('academic_periods')->where('id', $periodoId)->update(['preparation_stage' => $siguiente, 'updated_at' => now()]), 'period.stage_changed');
 
         return $siguiente;
@@ -196,10 +270,47 @@ class PeriodoService
         if ($periodo->status !== 'planned' || $periodo->preparation_stage !== 'ready') {
             throw ValidationException::withMessages(['estado' => __('Solo se activa un período planificado que terminó su preparación.')]);
         }
-        if (DB::table('academic_periods')->where('status', 'active')->exists()) {
+        // La preparación pudo cambiar después de llegar a «Listo» (un grupo nuevo sin docente): se vuelve a comprobar.
+        $this->exigirEtapaCumplida($periodoId, 'teacher_assignment');
+
+        // Dos activaciones a la vez: el índice parcial de un solo período activo rechaza la segunda; se traduce.
+        try {
+            DbContext::run(function () use ($periodoId): void {
+                if (DB::table('academic_periods')->where('status', 'active')->lockForUpdate()->exists()) {
+                    throw ValidationException::withMessages(['estado' => __('Ya hay un período en curso: solo puede haber uno activo.')]);
+                }
+                DB::table('academic_periods')->where('id', $periodoId)->update(['status' => 'active', 'updated_at' => now()]);
+            }, 'period.activated');
+        } catch (QueryException) {
             throw ValidationException::withMessages(['estado' => __('Ya hay un período en curso: solo puede haber uno activo.')]);
         }
-        DbContext::run(fn () => DB::table('academic_periods')->where('id', $periodoId)->update(['status' => 'active', 'updated_at' => now()]), 'period.activated');
+    }
+
+    /**
+     * Condiciones para dejar una etapa de la preparación (Ciclo de vida del período académico):
+     * planificación → hay grupos teóricos (la oferta); horarios → cada grupo tiene horario con aula;
+     * asignación docente → cada grupo tiene docente. Antes se avanzaba y se activaba un período sin grupos.
+     *
+     * @throws ValidationException
+     */
+    private function exigirEtapaCumplida(int $periodoId, string $etapa): void
+    {
+        $grupos = DB::table('sections')->where('period_id', $periodoId);
+        if (! (clone $grupos)->exists()) {
+            throw ValidationException::withMessages(['etapa' => __('El período aún no tiene grupos teóricos: defina la oferta en la carga académica.')]);
+        }
+        if (in_array($etapa, ['schedule_definition', 'teacher_assignment'], true)) {
+            $sinHorario = (clone $grupos)->whereNotExists(fn ($q) => $q->from('section_schedules as h')->whereColumn('h.section_id', 'sections.id')->whereNotNull('h.classroom_id'))->count();
+            if ($sinHorario > 0) {
+                throw ValidationException::withMessages(['etapa' => trans_choice('{1} Falta 1 grupo teórico sin horario con aula.|[2,*] Faltan :count grupos teóricos sin horario con aula.', $sinHorario)]);
+            }
+        }
+        if ($etapa === 'teacher_assignment') {
+            $sinDocente = (clone $grupos)->whereNotExists(fn ($q) => $q->from('teaching_assignments as t')->whereColumn('t.section_id', 'sections.id')->whereNull('t.ended_at'))->count();
+            if ($sinDocente > 0) {
+                throw ValidationException::withMessages(['etapa' => trans_choice('{1} Falta 1 grupo teórico sin docente.|[2,*] Faltan :count grupos teóricos sin docente.', $sinDocente)]);
+            }
+        }
     }
 
     /**
@@ -226,6 +337,15 @@ class PeriodoService
                 ->orderBy('d.code')->pluck('d.name');
             if ($pendientes->isNotEmpty()) {
                 throw ValidationException::withMessages(['cierre' => __('Faltan departamentos por autorizar: :lista.', ['lista' => $pendientes->implode(', ')])]);
+            }
+            // Además de las autorizaciones, cada acta del período debe estar validada (RF34): una autorización no
+            // garantiza que después no se haya devuelto un acta.
+            $sinValidar = DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
+                ->leftJoin('grade_sheets as g', 'g.section_id', '=', 'sections.id')
+                ->where('sections.period_id', $periodoId)->where(fn ($q) => $q->whereNull('g.status')->orWhere('g.status', '!=', 'validated'))
+                ->orderBy('subjects.code')->get(['subjects.code', 'sections.code as grupo'])->map(fn ($s) => $s->code.'-'.$s->grupo);
+            if ($sinValidar->isNotEmpty()) {
+                throw ValidationException::withMessages(['cierre' => __('Hay actas sin validar: :lista.', ['lista' => $sinValidar->implode(', ')])]);
             }
 
             $congelados = $this->calificaciones->congelarResultados($periodoId);

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Academica\Livewire;
 
+use App\Modules\Academica\Livewire\Concerns\GestionaDepartamentos;
 use App\Modules\Academica\Services\CatalogoService;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
@@ -10,10 +11,12 @@ use Livewire\Component;
 
 /**
  * Departamentos, carreras, planes y aulas (RF07, ADR-034): los mantiene el Administrador.
+ * Los departamentos se crean, se editan (código y nombre) y se eliminan solo si nada los usa.
  */
 #[Layout('layouts::app')]
 class Estructura extends Component
 {
+    use GestionaDepartamentos;
     use PaginaLivewire;
 
     public string $aulaCodigo = '';

@@ -19,12 +19,6 @@ parameters:
 			path: app/Modules/Academica/Livewire/Catalogo.php
 
 		-
-			message: '#^Parameter \#1 \$array \(array\{0\: array\{etiqueta\: \(array\|string\), url\: string, activa\: false\}, 1\: array\{etiqueta\: \(array\|string\), url\: string, activa\: true\}, 2\: array\{etiqueta\: \(array\|string\), url\: string, activa\: false\}, 3\?\: array\{etiqueta\: \(array\|string\), url\: string, activa\: false\}\}\) of array_values is already a list, call has no effect\.$#'
-			identifier: arrayValues.list
-			count: 1
-			path: app/Modules/Academica/Livewire/ClavesMatricula.php
-
-		-
 			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,object\>\:\:map\(\) contains unresolvable type\.$#'
 			identifier: argument.unresolvableType
 			count: 1
@@ -217,7 +211,7 @@ parameters:
 			path: app/Modules/Asistencia/Services/AsistenciaService.php
 
 		-
-			message: '#^Method App\\Modules\\Asistencia\\Services\\AsistenciaService\:\:sesion\(\) should return array\{sesion\: object, estudiantes\: Illuminate\\Support\\Collection\<int, object\>, rechazos\: Illuminate\\Support\\Collection\<int, object\>, conteo\: array\<string, int\>, segundos\: int\} but returns array\{sesion\: stdClass\|null, estudiantes\: Illuminate\\Support\\Collection\<int, stdClass\>, rechazos\: Illuminate\\Support\\Collection\<int, stdClass\>, conteo\: array\<int\>, segundos\: int\<0, max\>\}\.$#'
+			message: '#^Method App\\Modules\\Asistencia\\Services\\AsistenciaService\:\:sesion\(\) should return array\{sesion\: object, estudiantes\: Illuminate\\Support\\Collection\<int, object\>, rechazos\: Illuminate\\Support\\Collection\<int, object\>, conteo\: array\<string, int\>, segundos\: int, soloLectura\: bool, fueraDeHorario\: bool, motivoFueraHorario\: string\|null\} but returns array\{sesion\: stdClass\|null, estudiantes\: Illuminate\\Support\\Collection\<int, stdClass\>, rechazos\: Illuminate\\Support\\Collection\<int, stdClass\>, conteo\: array\<int\>, segundos\: int\<0, max\>, soloLectura\: bool, fueraDeHorario\: bool, motivoFueraHorario\: string\|null\}\.$#'
 			identifier: return.type
 			count: 1
 			path: app/Modules/Asistencia/Services/AsistenciaService.php
@@ -479,12 +473,6 @@ parameters:
 			identifier: return.type
 			count: 1
 			path: app/Modules/Evaluaciones/Services/CuestionarioService.php
-
-		-
-			message: '#^Method App\\Modules\\Evaluaciones\\Services\\ProrrogaService\:\:deActividad\(\) should return array\{datosActividad\: object, prorrogas\: Illuminate\\Support\\Collection\<int, object\>, estudiantes\: Illuminate\\Support\\Collection\<int, object\>, tipos\: array\<string, string\>\} but returns array\{datosActividad\: object, prorrogas\: Illuminate\\Support\\Collection\<int, stdClass\>, estudiantes\: Illuminate\\Support\\Collection\<int, stdClass\>, tipos\: non\-empty\-array\{submission\?\: ''Entrega de la tarea'', review\?\: ''Plazo para pedir…''\}\}\.$#'
-			identifier: return.type
-			count: 1
-			path: app/Modules/Evaluaciones/Services/ProrrogaService.php
 
 		-
 			message: '#^Access to an undefined property App\\Modules\\Identidad\\Livewire\\CrearUsuario\:\:\$opciones\.$#'

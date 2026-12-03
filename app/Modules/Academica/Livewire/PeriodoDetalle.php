@@ -12,7 +12,8 @@ use Livewire\Component;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Detalle del período (RF06, RF34): etapas, cómputos, cierres departamentales y reapertura.
+ * Detalle del período (RF06, RF34): etapas, cómputos, cierres departamentales y reapertura. El calendario de
+ * evaluaciones tiene su propia página, porque también lo gestionan el Jefe y el Coordinador (ADR-068).
  */
 #[Layout('layouts::app')]
 class PeriodoDetalle extends Component

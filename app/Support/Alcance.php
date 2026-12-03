@@ -62,7 +62,7 @@ class Alcance
             'G' => $consulta,
             'D' => $consulta->whereIn($columna, DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
                 ->whereIn('subjects.department_id', $this->departamentos($usuario))->select('sections.id')),
-            'C' => $consulta->whereIn($columna, DB::table('sections')->whereIn('subject_id', $this->asignaturasDeCarreras($this->carreras($usuario)))->select('sections.id')),
+            'C' => $consulta->whereIn($columna, $this->seccionesDeCarreras($this->carreras($usuario))),
             'S' => $consulta->whereIn($columna, DB::table('teaching_assignments')->where('teacher_id', $usuario->id)->whereNull('ended_at')->select('section_id')),
             default => $consulta->whereIn($columna, DB::table('enrollments')->where('student_id', $usuario->id)->where('status', 'active')->select('section_id')),
         };
@@ -137,6 +137,30 @@ class Alcance
             ->when($alcance === 'D', fn ($q) => $q->whereIn('department_id', $this->departamentos($usuario)))
             ->when($alcance === 'C', fn ($q) => $q->whereIn('id', $this->carreras($usuario)))
             ->orderBy('code')->get(['id', 'code', 'name']);
+    }
+
+    /**
+     * Grupos teóricos de las carreras dadas: los de materias de sus planes de estudio. El grupo es de la asignatura y
+     * lo comparten todas las carreras que la llevan (ADR-080); `sections.career_id` solo dice qué carrera lo solicitó.
+     *
+     * @param  array<int, int>  $carreras
+     */
+    public function seccionesDeCarreras(array $carreras): Builder
+    {
+        return DB::table('sections')->whereIn('sections.subject_id', $this->asignaturasDeCarreras($carreras))->select('sections.id');
+    }
+
+    /**
+     * Carreras de un grupo: todas las que llevan su materia en un plan de estudios (ADR-080). Es la regla inversa de
+     * seccionesDeCarreras().
+     *
+     * @return array<int, int>
+     */
+    public static function carrerasDeSeccion(int $seccionId): array
+    {
+        return DB::table('sections')->join('career_subjects as cs', 'cs.subject_id', '=', 'sections.subject_id')
+            ->join('study_plans as sp', 'sp.id', '=', 'cs.study_plan_id')->where('sections.id', $seccionId)
+            ->pluck('sp.career_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 
     /**

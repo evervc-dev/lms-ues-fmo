@@ -3,6 +3,8 @@
 namespace App\Modules\Academica\Livewire;
 
 use App\Modules\Academica\Services\CarreraService;
+use App\Modules\Academica\Services\CatalogoService;
+use App\Support\Alcance;
 use App\Support\Navegacion\PaginaLivewire;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -30,7 +32,16 @@ class CarreraDetalle extends Component
     {
         $detalle = $carreras->detalle(auth()->user(), $this->carreraId);
 
-        return $this->pagina('modules.academica.carrera-detalle', $detalle,
+        // El Administrador llega desde un departamento: la miga intermedia lo devuelve a las carreras de ese departamento.
+        $intermedias = app(Alcance::class)->de(auth()->user(), 'carreras.ver') !== 'G' ? [] : [[
+            'etiqueta' => $detalle['carrera']->departamentoCodigo,
+            'url' => route('carreras', ['departamento' => $detalle['carrera']->department_id]),
+        ]];
+
+        // Quien gestiona el catálogo abre la ficha de cada materia desde aquí (su docente, planes y prerrequisitos).
+        $detalle['editables'] = app(CatalogoService::class)->editables(auth()->user(), $detalle['materias']->pluck('id')->map(fn ($id) => (int) $id)->all());
+
+        return $this->pagina('modules.academica.carrera-detalle', $detalle, intermedias: $intermedias,
             titulo: __('Carrera :nombre', ['nombre' => $detalle['carrera']->name]));
     }
 }

@@ -38,10 +38,10 @@ sequenceDiagram
 - El **refresh token se cifra** con el cast `encrypted` de Laravel.
 - Si Google lo revoca, se le pide al docente que vuelva a autorizar.
 - Las llamadas van en la cola `google`, con reintentos y retroceso exponencial, respetando la cuota.
-- Cambios y cancelaciones: `events.patch` y `events.delete`.
+- Cancelaciones: `events.delete` al aprobarse la cancelación del día ([[RF32]]). Reprogramar no existe: la app no permite editar una clase virtual.
 
-> [!question] Pendiente menor
-> El calendario de **evaluaciones del período** ([[RF06]]): ¿en el calendario de cada docente o en uno compartido de la carrera? El compartido necesitaría otra autorización.
+## Calendario de evaluaciones del período
+[[RF06]]: en el calendario del **Administrador** que sincroniza, con el mismo OAuth, invitando a los docentes y estudiantes del período con la lista de invitados oculta ([[ADR-068 Calendario de evaluaciones por ámbito]]).
 
 ## Trámite con TI de la UES
 1. Proyecto de Google Cloud de la universidad.

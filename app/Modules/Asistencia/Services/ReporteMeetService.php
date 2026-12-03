@@ -3,6 +3,8 @@
 namespace App\Modules\Asistencia\Services;
 
 use App\Models\User;
+use App\Modules\Asistencia\Jobs\ActualizarEventoDeClase;
+use App\Modules\Asistencia\Jobs\CancelarEventoDeClase;
 use App\Modules\Asistencia\Jobs\CrearEventoDeClase;
 use App\Modules\Asistencia\Jobs\EvaluarAlertasAsistencia;
 use App\Support\Alcance;
@@ -37,6 +39,9 @@ class ReporteMeetService
 
     public const EXTENSIONES = ['csv', 'txt', 'xlsx'];
 
+    /** Días de diferencia que se toleran cuando la fecha sale del nombre del archivo (una clase puede cruzar la medianoche). */
+    public const TOLERANCIA_DIAS = 1;
+
     public const ESTADOS = ['scheduled' => 'Programada', 'in_progress' => 'En curso', 'finished' => 'Finalizada'];
 
     /** Encabezados que se reconocen (normalizados: minúsculas y sin tildes), en español e inglés. */
@@ -45,13 +50,14 @@ class ReporteMeetService
         'nombre' => ['first name', 'nombre', 'name', 'nombre completo', 'participante', 'participant'],
         'apellido' => ['last name', 'apellido', 'apellidos'],
         'duracion' => ['duration', 'duracion', 'tiempo', 'tiempo de asistencia', 'attended duration'],
-        'entrada' => ['time joined', 'joined', 'joined at', 'first seen', 'hora de entrada', 'hora en que se unio', 'primera vez visto'],
+        'entrada' => ['time joined', 'joined', 'joined at', 'first seen', 'hora de entrada', 'hora en que se unio', 'hora a la que se unio',
+            'hora en la que se unio', 'hora de union', 'primera vez visto'],
     ];
 
     private const MESES = ['ene' => 1, 'jan' => 1, 'feb' => 2, 'mar' => 3, 'abr' => 4, 'apr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7,
         'ago' => 8, 'aug' => 8, 'sep' => 9, 'set' => 9, 'oct' => 10, 'nov' => 11, 'dic' => 12, 'dec' => 12];
 
-    public function __construct(private Alcance $alcance) {}
+    public function __construct(private Alcance $alcance, private CalendarConexionService $conexion) {}
 
     /**
      * Clases virtuales de la sección. Antes de devolverlas, guarda el estado que les toca por la hora.
@@ -81,24 +87,17 @@ class ReporteMeetService
 
     /**
      * Programa una clase virtual. `$inicio` llega en hora local con el formato 'Y-m-d H:i'.
+     *
+     * Con la integración de Google Calendar activa, el docente debe tener su Calendar conectado: el enlace de Meet y la
+     * invitación a los matriculados salen del evento (la pantalla ya no pide el enlace a mano, ADR-090).
      */
     public function programar(User $docente, int $seccionId, string $tema, string $inicio, int $duracion, ?string $meetUrl): int
     {
         $this->exigirEnSeccion($docente, 'videoconferencias.gestionar', $seccionId);
-        if ($duracion < self::DURACION_MIN || $duracion > self::DURACION_MAX) {
-            throw ValidationException::withMessages(['duracion' => __('La clase dura entre :min y :max minutos.', ['min' => self::DURACION_MIN, 'max' => self::DURACION_MAX])]);
+        if ($this->conexion->habilitada() && ! $this->conexion->conectado($docente)) {
+            throw ValidationException::withMessages(['calendar' => __('Conecte su Google Calendar para programar la clase: con él se crea el enlace de Meet y se invita a los estudiantes.')]);
         }
-        $comienzo = $this->fechaHora($inicio) ?? throw ValidationException::withMessages(['inicio' => __('Indique la fecha y la hora de la clase.')]);
-        $periodo = DB::table('sections')->join('academic_periods as p', 'p.id', '=', 'sections.period_id')->where('sections.id', $seccionId)->first(['p.start_date', 'p.end_date']) ?? abort(404);
-        $dia = $comienzo->toDateString();
-        if ($dia < Carbon::parse($periodo->start_date)->toDateString() || $dia > Carbon::parse($periodo->end_date)->toDateString()) {
-            throw ValidationException::withMessages(['inicio' => __('La fecha de la clase debe estar dentro del período (del :ini al :fin).', [
-                'ini' => Carbon::parse($periodo->start_date)->format('d/m/Y'), 'fin' => Carbon::parse($periodo->end_date)->format('d/m/Y')])]);
-        }
-        $meetUrl = blank($meetUrl) ? null : trim((string) $meetUrl);
-        if ($meetUrl !== null && ! preg_match('#^https://meet\.google\.com/\S+$#i', $meetUrl)) {
-            throw ValidationException::withMessages(['meetUrl' => __('El enlace debe ser de Google Meet (https://meet.google.com/…).')]);
-        }
+        [$comienzo, $meetUrl] = $this->datosDeClase($seccionId, $inicio, $duracion, $meetUrl);
 
         $id = (int) DbContext::run(fn () => DB::table('video_sessions')->insertGetId([
             'section_id' => $seccionId, 'topic' => trim($tema), 'starts_at' => $comienzo, 'duration_minutes' => $duracion,
@@ -108,6 +107,71 @@ class ReporteMeetService
         CrearEventoDeClase::dispatch($id, $docente->id)->afterCommit();
 
         return $id;
+    }
+
+    /**
+     * Edita una clase virtual (CP-RF21-10, ADR-090). Lo que se puede cambiar depende de su estado:
+     * - Programada: tema, inicio, duración y enlace de Meet, con las mismas reglas que al programarla.
+     * - En curso: tema, enlace de Meet y duración, solo para alargarla; el inicio ya pasó.
+     * - Finalizada, o con reporte o sesión de asistencia: solo el tema. El inicio y la duración son la base del 70 %
+     *   del reporte de Meet (ADR-003); los demás valores que lleguen se ignoran.
+     * Si la clase tiene evento en Google Calendar y cambió el tema, el inicio o la duración, se actualiza en la cola «google».
+     */
+    public function editar(User $docente, int $seccionId, int $claseId, string $tema, string $inicio, int $duracion, ?string $meetUrl): void
+    {
+        $this->exigirEnSeccion($docente, 'videoconferencias.gestionar', $seccionId);
+        $clase = $this->clase($seccionId, $claseId);
+        $tema = trim($tema);
+        if ($tema === '') {
+            throw ValidationException::withMessages(['tema' => __('Escriba el tema de la clase.')]);
+        }
+
+        $inicioActual = $this->local((string) $clase->starts_at)->startOfMinute();
+        $duracionActual = (int) $clase->duration_minutes;
+        $estado = $this->estadoEditable($clase);
+
+        if ($estado === 'scheduled') {
+            [$comienzo, $enlace] = $this->datosDeClase($seccionId, $inicio, $duracion, $meetUrl);
+            $minutos = $duracion;
+        } elseif ($estado === 'in_progress') {
+            if ($duracion < $duracionActual) {
+                throw ValidationException::withMessages(['duracion' => __('La clase ya empezó: solo puede alargarla (ahora dura :n min).', ['n' => $duracionActual])]);
+            }
+            if ($duracion > self::DURACION_MAX) {
+                throw ValidationException::withMessages(['duracion' => __('La clase dura entre :min y :max minutos.', ['min' => self::DURACION_MIN, 'max' => self::DURACION_MAX])]);
+            }
+            [$comienzo, $minutos, $enlace] = [$inicioActual, $duracion, $this->enlaceMeet($meetUrl)];
+        } else {
+            [$comienzo, $minutos, $enlace] = [$inicioActual, $duracionActual, $clase->meet_url];
+        }
+
+        $cambiaEvento = $tema !== (string) $clase->topic || ! $comienzo->equalTo($inicioActual) || $minutos !== $duracionActual;
+        DbContext::run(fn () => DB::table('video_sessions')->where('id', $claseId)->update([
+            'topic' => $tema, 'starts_at' => $comienzo, 'duration_minutes' => $minutos, 'meet_url' => $enlace,
+            'status' => $estado === 'finished' ? $clase->status : $this->estadoPorHora($comienzo, $minutos), 'updated_at' => now(),
+        ]), 'video_session.updated');
+
+        if ($cambiaEvento && $clase->google_event_id !== null) {
+            ActualizarEventoDeClase::dispatch($claseId)->afterCommit();
+        }
+    }
+
+    /**
+     * Cancela una clase virtual que aún no empieza y no tiene reporte (CP-RF21-11, ADR-090): se borra, y su evento de
+     * Google Calendar se borra en la cola «google», con aviso a los invitados.
+     */
+    public function cancelar(User $docente, int $seccionId, int $claseId): void
+    {
+        $this->exigirEnSeccion($docente, 'videoconferencias.gestionar', $seccionId);
+        $clase = $this->clase($seccionId, $claseId);
+        if ($this->estadoEditable($clase) !== 'scheduled') {
+            throw ValidationException::withMessages(['clase' => __('Solo se cancela una clase que aún no empieza. Si ya empezó o terminó, puede cambiarle el tema.')]);
+        }
+
+        DbContext::run(fn () => DB::table('video_sessions')->where('id', $claseId)->delete(), 'video_session.cancelled');
+        if ($clase->google_event_id !== null) {
+            CancelarEventoDeClase::dispatch($claseId, $seccionId, (string) $clase->google_event_id)->afterCommit();
+        }
     }
 
     /**
@@ -132,7 +196,7 @@ class ReporteMeetService
     {
         $this->exigirEnSeccion($docente, 'videoconferencias.gestionar', $seccionId);
         $clase = DB::table('video_sessions')->where('id', $claseId)->where('section_id', $seccionId)->first()
-            ?? throw ValidationException::withMessages(['archivo' => __('La clase no es de esta sección.')]);
+            ?? throw ValidationException::withMessages(['archivo' => __('La clase no es de este grupo teórico.')]);
         $this->actualizarEstados(collect([$clase]));
         if ($this->estadoPorHora(Carbon::parse($clase->starts_at), (int) $clase->duration_minutes) !== 'finished') {
             throw ValidationException::withMessages(['archivo' => __('Solo se sube el reporte de una clase que ya terminó.')]);
@@ -150,10 +214,15 @@ class ReporteMeetService
 
         [$filas, $fecha] = $this->interpretar($hoja);
         $diaClase = $this->local($clase->starts_at)->toDateString();
+        // El informe de Meet en español solo trae la hora («9:51 p. m.»); la fecha está en el nombre del archivo
+        // «Informe de asistencia a poc-tbuu-xpb (2026-11-17 21:49).xlsx», que es cuando Google lo generó: por eso
+        // se tolera un día de diferencia. Si no hay fecha por ninguna vía, no se bloquea y la vista previa avisa.
+        $tolerancia = 0;
         if ($fecha === null) {
-            throw ValidationException::withMessages(['archivo' => __('No se encontró la fecha de la reunión en el reporte.')]);
+            $fecha = self::fechaDeNombre((string) $archivo->getClientOriginalName());
+            $tolerancia = self::TOLERANCIA_DIAS;
         }
-        if ($fecha !== $diaClase) {
+        if ($fecha !== null && abs($this->diferenciaEnDias($fecha, $diaClase)) > $tolerancia) {
             throw ValidationException::withMessages(['archivo' => __('El reporte es del :r y la clase es del :c. Revise que sea el reporte de esta clase.', [
                 'r' => Carbon::parse($fecha)->format('d/m/Y'), 'c' => Carbon::parse($diaClase)->format('d/m/Y')])]);
         }
@@ -168,13 +237,13 @@ class ReporteMeetService
         }
 
         try {
-            $id = (int) DbContext::run(function () use ($docente, $claseId, $ruta, $filas, $matriculas, $anteriores) {
+            $id = (int) DbContext::run(function () use ($docente, $claseId, $ruta, $filas, $fecha, $matriculas, $anteriores) {
                 if ($anteriores->isNotEmpty()) {
                     DB::table('meet_report_rows')->whereIn('meet_report_id', $anteriores->pluck('id'))->delete();
                     DB::table('meet_reports')->whereIn('id', $anteriores->pluck('id'))->delete();
                 }
                 $id = DB::table('meet_reports')->insertGetId(['video_session_id' => $claseId, 'file_path' => $ruta, 'uploaded_by' => $docente->id,
-                    'confirmed_at' => null, 'is_current' => false, 'created_at' => now(), 'updated_at' => now()]);
+                    'meeting_date' => $fecha, 'confirmed_at' => null, 'is_current' => false, 'created_at' => now(), 'updated_at' => now()]);
                 foreach (array_chunk($filas, 200) as $lote) {
                     DB::table('meet_report_rows')->insert(array_map(function (array $f) use ($id, $matriculas) {
                         $matricula = $f['correo'] !== null ? $matriculas->get($f['correo']) : null;
@@ -252,6 +321,9 @@ class ReporteMeetService
     public function confirmar(User $docente, int $seccionId, int $reporteId): string
     {
         $this->exigirEnSeccion($docente, 'videoconferencias.gestionar', $seccionId);
+        if (! AsistenciaService::periodoActivo($seccionId)) {
+            throw ValidationException::withMessages(['reporte' => __('El período académico de este grupo no está activo: su asistencia ya no se puede modificar.')]);
+        }
         $reporte = $this->reporte($seccionId, $reporteId);
         if ($reporte->confirmed_at !== null) {
             throw ValidationException::withMessages(['reporte' => __('Este reporte ya se confirmó.')]);
@@ -374,6 +446,21 @@ class ReporteMeetService
     }
 
     /**
+     * Día (Y-m-d) del nombre del archivo que genera Google: «Informe de asistencia a poc-tbuu-xpb (2026-11-17 21:49).xlsx»,
+     * con la hora separada por «:» o por «_» (Windows). Si no trae esa marca, se intenta leer una fecha suelta del
+     * nombre. Null si no hay ninguna.
+     */
+    public static function fechaDeNombre(string $nombre): ?string
+    {
+        $texto = Str::of($nombre)->ascii()->lower()->squish()->toString();
+        if (preg_match('/\((\d{4})-(\d{1,2})-(\d{1,2})[ t_]+\d{1,2}[:_.]/', $texto, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+            return sprintf('%04d-%02d-%02d', (int) $m[1], (int) $m[2], (int) $m[3]);
+        }
+
+        return self::fechaDe(pathinfo($texto, PATHINFO_FILENAME));
+    }
+
+    /**
      * Ubica la fila de encabezados, agrupa las filas por persona sumando los minutos y obtiene la fecha del reporte.
      *
      * @param  list<list<string>>  $hoja
@@ -492,6 +579,49 @@ class ReporteMeetService
         }, 'video_session.status');
     }
 
+    /**
+     * Valida el inicio, la duración y el enlace de una clase al programarla o al editarla antes de que empiece.
+     *
+     * @return array{0: Carbon, 1: string|null} El inicio y el enlace de Meet normalizado.
+     */
+    private function datosDeClase(int $seccionId, string $inicio, int $duracion, ?string $meetUrl): array
+    {
+        if ($duracion < self::DURACION_MIN || $duracion > self::DURACION_MAX) {
+            throw ValidationException::withMessages(['duracion' => __('La clase dura entre :min y :max minutos.', ['min' => self::DURACION_MIN, 'max' => self::DURACION_MAX])]);
+        }
+        $comienzo = $this->fechaHora($inicio) ?? throw ValidationException::withMessages(['inicio' => __('Indique la fecha y la hora de la clase.')]);
+        $periodo = DB::table('sections')->join('academic_periods as p', 'p.id', '=', 'sections.period_id')->where('sections.id', $seccionId)->first(['p.start_date', 'p.end_date']) ?? abort(404);
+        $dia = $comienzo->toDateString();
+        if ($dia < Carbon::parse($periodo->start_date)->toDateString() || $dia > Carbon::parse($periodo->end_date)->toDateString()) {
+            throw ValidationException::withMessages(['inicio' => __('La fecha de la clase debe estar dentro del período (del :ini al :fin).', [
+                'ini' => Carbon::parse($periodo->start_date)->format('d/m/Y'), 'fin' => Carbon::parse($periodo->end_date)->format('d/m/Y')])]);
+        }
+
+        return [$comienzo, $this->enlaceMeet($meetUrl)];
+    }
+
+    private function enlaceMeet(?string $meetUrl): ?string
+    {
+        $meetUrl = blank($meetUrl) ? null : trim((string) $meetUrl);
+        if ($meetUrl !== null && ! preg_match('#^https://meet\.google\.com/\S+$#i', $meetUrl)) {
+            throw ValidationException::withMessages(['meetUrl' => __('El enlace debe ser de Google Meet (https://meet.google.com/…).')]);
+        }
+
+        return $meetUrl;
+    }
+
+    /**
+     * El estado que manda al editar o cancelar: por la hora, salvo que la clase ya tenga reporte de Meet o sesión de
+     * asistencia, que la dejan como finalizada.
+     */
+    private function estadoEditable(object $clase): string
+    {
+        $conAsistencia = DB::table('meet_reports')->where('video_session_id', $clase->id)->exists()
+            || DB::table('attendance_sessions')->where('video_session_id', $clase->id)->exists();
+
+        return $conAsistencia ? 'finished' : $this->estadoPorHora($this->local((string) $clase->starts_at), (int) $clase->duration_minutes);
+    }
+
     private function estadoPorHora(Carbon $inicio, int $duracion): string
     {
         $ahora = now();
@@ -512,6 +642,14 @@ class ReporteMeetService
         $fecha = Carbon::createFromFormat('Y-m-d H:i', $valor, (string) config('app.timezone'));
 
         return $fecha instanceof Carbon && $fecha->format('Y-m-d H:i') === $valor ? $fecha->startOfMinute() : null;
+    }
+
+    /**
+     * Días completos entre dos fechas Y-m-d (negativo si la primera es anterior).
+     */
+    private function diferenciaEnDias(string $fecha, string $otra): int
+    {
+        return (int) Carbon::parse($fecha)->startOfDay()->diffInDays(Carbon::parse($otra)->startOfDay());
     }
 
     /**

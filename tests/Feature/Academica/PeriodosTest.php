@@ -25,10 +25,23 @@ uses(RefreshDatabase::class);
 /** Un período planificado que ya terminó su preparación: listo para activarse. */
 function periodoListo(): int
 {
-    return DbContext::system(fn () => DB::table('academic_periods')->insertGetId([
-        'name' => '2027-I', 'start_date' => '2027-02-01', 'end_date' => '2027-06-30', 'status' => 'planned', 'preparation_stage' => 'ready',
-        'created_at' => now(), 'updated_at' => now(),
-    ]));
+    $docente = usuarioCon('docente');
+
+    // Listo de verdad (Ciclo de vida del período): un grupo teórico con horario, aula y docente.
+    return DbContext::system(function () use ($docente) {
+        $periodo = DB::table('academic_periods')->insertGetId([
+            'name' => '2027-I', 'start_date' => '2027-02-01', 'end_date' => '2027-06-30', 'status' => 'planned', 'preparation_stage' => 'ready',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $grupo = DB::table('sections')->insertGetId(['ulid' => (string) str()->ulid(), 'period_id' => $periodo, 'subject_id' => DB::table('subjects')->value('id'),
+            'code' => '01', 'max_capacity' => 40, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('section_schedules')->insert(['section_id' => $grupo, 'period_id' => $periodo, 'classroom_id' => DB::table('classrooms')->value('id'), 'weekday' => 2,
+            'start_time' => '07:00', 'end_time' => '08:40', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('teaching_assignments')->insert(['section_id' => $grupo, 'teacher_id' => $docente->id, 'is_responsible' => true, 'started_at' => '2027-01-15',
+            'created_at' => now(), 'updated_at' => now()]);
+
+        return $periodo;
+    });
 }
 
 it('CP-RF06-01 activa el período listo cuando no hay otro activo', function () {
@@ -65,6 +78,10 @@ function reaperturaCerrar(array $e): void
                 'period_id' => $e['periodo'], 'department_id' => $departamento, 'authorized_by' => $e['jefe']->id,
                 'authorized_at' => now(), 'created_at' => now(), 'updated_at' => now(),
             ]);
+        }
+        // cerrar() exige además todas las actas validadas (RF34).
+        foreach (DB::table('sections')->where('period_id', $e['periodo'])->pluck('id') as $seccion) {
+            DB::table('grade_sheets')->updateOrInsert(['section_id' => $seccion], ['status' => 'validated', 'created_at' => now(), 'updated_at' => now()]);
         }
     });
     actingAs($e['administrador']);
@@ -219,4 +236,15 @@ it('CP-RF06-08 la lista muestra una acción de edición visible en el período p
 
     // El nombre y el botón «Gestionar»: dos enlaces al detalle, no solo el nombre.
     expect(substr_count($html, 'href="'.route('periodos.show', $planificado).'"'))->toBe(2);
+});
+
+it('CP-RF06-01 muestra la etapa del período en curso y rotula el cerrado sin historial', function () {
+    $e = escenario();
+    DbContext::system(fn () => DB::table('academic_periods')->where('id', $e['periodo'])->update(['preparation_stage' => 'ready']));
+    DbContext::system(fn () => DB::table('academic_periods')->insert(['name' => '2026-I', 'start_date' => '2026-02-02', 'end_date' => '2026-06-19',
+        'status' => 'closed', 'preparation_stage' => 'ready', 'created_at' => now(), 'updated_at' => now()]));
+    actingAs($e['administrador']);
+
+    Livewire::test(Periodos::class)
+        ->assertSee(['Listo', 'Concluido', 'Sin historial en el sistema']);
 });

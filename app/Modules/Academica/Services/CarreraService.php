@@ -4,6 +4,7 @@ namespace App\Modules\Academica\Services;
 
 use App\Models\User;
 use App\Support\Alcance;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -26,18 +27,74 @@ class CarreraService
     public function __construct(private Alcance $alcance) {}
 
     /**
-     * Carreras que el actor puede ver, con su coordinador vigente y sus conteos del período en curso.
+     * Departamentos de la universidad para el Administrador (alcance G, ADR-083): cada uno con su jefe vigente y sus
+     * carreras, asignaturas activas y grupos teóricos del período en curso. El Jefe y el Coordinador no lo usan.
+     *
+     * @return Collection<int, \stdClass>
+     *
+     * @throws AuthorizationException
+     */
+    public function departamentos(User $actor, bool $archivados = false): Collection
+    {
+        if ($this->alcance->exigir($actor, self::PERMISO) !== 'G') {
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+        }
+        $periodoId = PeriodoService::activoId();
+
+        // ADR-092: los archivados se ven aparte.
+        $departamentos = DB::table('departments as d')->select('d.id', 'd.code', 'd.name', 'd.archived_at')
+            ->when($archivados, fn ($q) => $q->whereNotNull('d.archived_at'), fn ($q) => $q->whereNull('d.archived_at'))
+            ->selectSub(DB::table('careers')->whereColumn('careers.department_id', 'd.id')->selectRaw('count(*)'), 'carreras')
+            ->selectSub(DB::table('subjects')->whereColumn('subjects.department_id', 'd.id')->where('subjects.is_active', true)->selectRaw('count(*)'), 'materias')
+            ->selectSub(DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
+                ->whereColumn('subjects.department_id', 'd.id')->where('sections.period_id', $periodoId)->selectRaw('count(*)'), 'grupos')
+            ->orderBy('d.code')->get();
+
+        $jefes = DB::table('department_heads')->join('users', 'users.id', '=', 'department_heads.user_id')
+            ->whereNull('department_heads.valid_to')->orderBy('department_heads.valid_from')
+            ->get(['department_heads.department_id', DB::raw("users.first_name || ' ' || users.last_name as nombre")])
+            ->keyBy(fn (object $fila) => (int) $fila->department_id);
+
+        return $departamentos->each(function (object $departamento) use ($jefes): void {
+            $departamento->id = (int) $departamento->id;
+            $departamento->carreras = (int) $departamento->carreras;
+            $departamento->materias = (int) $departamento->materias;
+            $departamento->grupos = (int) $departamento->grupos;
+            $departamento->jefe = $jefes[$departamento->id]->nombre ?? null;
+        });
+    }
+
+    /**
+     * Departamento por el que el Administrador filtra las carreras; null si no existe o si el actor no tiene
+     * alcance global (el filtro no amplía el alcance del Jefe ni del Coordinador).
+     */
+    public function departamentoFiltrable(User $actor, ?int $departamentoId): ?object
+    {
+        if ($departamentoId === null || $this->alcance->de($actor, self::PERMISO) !== 'G') {
+            return null;
+        }
+
+        return DB::table('departments')->where('id', $departamentoId)->first(['id', 'code', 'name']);
+    }
+
+    /**
+     * Carreras que el actor puede ver, con su coordinador vigente y sus conteos del período en curso. El
+     * Administrador puede limitarlas a un departamento; para los demás el filtro se ignora.
      *
      * @return Collection<int, object>
      */
-    public function listar(User $actor): Collection
+    public function listar(User $actor, ?int $departamentoId = null, bool $archivadas = false): Collection
     {
         $vision = $this->alcance->exigir($actor, self::PERMISO);
         $periodoId = PeriodoService::activoId();
+        $departamentoId = $vision === 'G' ? $departamentoId : null;
 
         $carreras = $this->enAlcance(
             DB::table('careers as c')->join('departments as d', 'd.id', '=', 'c.department_id')
-                ->select('c.id', 'c.code', 'c.name', 'd.name as departamento', 'd.code as departamentoCodigo')
+                ->select('c.id', 'c.code', 'c.name', 'c.archived_at', 'd.name as departamento', 'd.code as departamentoCodigo')
+                // ADR-092: las archivadas se ven aparte, y solo con alcance global.
+                ->when($archivadas && $vision === 'G', fn ($q) => $q->whereNotNull('c.archived_at'), fn ($q) => $q->whereNull('c.archived_at'))
+                ->when($departamentoId !== null, fn ($q) => $q->where('c.department_id', $departamentoId))
                 ->orderBy('d.code')->orderBy('c.code'),
             $actor,
             $vision
@@ -47,9 +104,11 @@ class CarreraService
         $coordinadores = $this->coordinadores($ids);
         $materias = $this->materiasPorCarrera($ids);
         $oferta = $this->ofertaPorCarrera($ids, $periodoId);
+        $planes = DB::table('study_plans')->whereIn('career_id', $ids)->orderBy('id')->get(['career_id', 'name'])->groupBy('career_id');
 
-        return $carreras->each(function (object $carrera) use ($coordinadores, $materias, $oferta): void {
+        return $carreras->each(function (object $carrera) use ($coordinadores, $materias, $oferta, $planes): void {
             $carrera->coordinador = $coordinadores[$carrera->id]->nombre ?? null;
+            $carrera->planes = ($planes[$carrera->id] ?? collect())->pluck('name')->all();
             $carrera->materias = (int) ($materias[$carrera->id] ?? 0);
             $carrera->grupos = (int) ($oferta[$carrera->id]->grupos ?? 0);
             $carrera->docentes = (int) ($oferta[$carrera->id]->docentes ?? 0);
@@ -69,7 +128,7 @@ class CarreraService
 
         $carrera = DB::table('careers as c')->join('departments as d', 'd.id', '=', 'c.department_id')
             ->where('c.id', $carreraId)
-            ->first(['c.id', 'c.code', 'c.name', 'd.name as departamento', 'd.code as departamentoCodigo']);
+            ->first(['c.id', 'c.code', 'c.name', 'c.department_id', 'd.name as departamento', 'd.code as departamentoCodigo']);
 
         if ($carrera === null) {
             abort(404);

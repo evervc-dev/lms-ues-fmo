@@ -55,7 +55,7 @@ function cuestionarioCalificado(array $e, bool $publicar = true): array
     $cuestionarios->agregarPregunta($e['docente'], $banco, ['tipo' => 'true_false', 'enunciado' => 'PHP es interpretado', 'correcta' => 0, 'justificacion' => 'PHP se interpreta en tiempo de ejecución.']);
     $cuestionarios->agregarPregunta($e['docente'], $banco, ['tipo' => 'true_false', 'enunciado' => 'Laravel es un lenguaje', 'correcta' => 1]);
     $ulid = $cuestionarios->crearCuestionario($e['docente'], $e['seccion'], ['titulo' => 'Parcial 1', 'instrucciones' => null, 'componente' => computoUnico($e), 'peso' => 50,
-        'abre' => now()->subHour(), 'cierra' => now()->addHour(), 'intentos' => 1, 'minutos' => 30, 'navegacion' => 'free', 'banco' => $banco, 'cantidad' => 2, 'tema' => null, 'dificultad' => null]);
+        'abre' => now()->subHour(), 'cierra' => now()->addHour(), 'intentos' => 1, 'minutos' => 30, 'navegacion' => 'free', 'banco' => $banco, 'cantidad' => 2, 'tema' => null]);
 
     actingAs($e['estudiante']);
     $intentoUlid = $cuestionarios->iniciar($e['estudiante'], $e['seccion'], $ulid);
@@ -97,7 +97,7 @@ function tareaConRubricaCalificada(array $e, bool $publicar = true): array
 {
     actingAs($e['docente']);
     Livewire::test(NuevaTarea::class, ['seccion' => $e['ulid']])->set('titulo', 'Informe')->set('componente', computoUnico($e))->set('peso', 50)
-        ->set('abre', now()->subDay()->format('Y-m-d\TH:i'))->set('cierra', now()->addDay()->format('Y-m-d\TH:i'))->set('extensiones', 'pdf')
+        ->set('abre', now()->subDay()->format('Y-m-d\TH:i'))->set('cierra', now()->addDay()->format('Y-m-d\TH:i'))->set('extensiones', ['pdf'])
         ->set('conRubrica', true)->set('criterios', [['nombre' => 'Contenido', 'maximo' => 6], ['nombre' => 'Forma', 'maximo' => 4]])
         ->call('guardar')->assertHasNoErrors();
     $ulid = (string) DB::table('assessments')->where('title', 'Informe')->value('ulid');
@@ -106,10 +106,11 @@ function tareaConRubricaCalificada(array $e, bool $publicar = true): array
     Livewire::test(Tarea::class, ['seccion' => $e['ulid'], 'tarea' => $ulid])->set('archivo', UploadedFile::fake()->create('informe.pdf', 50))->call('entregar')->assertHasNoErrors();
     $entrega = (int) DB::table('submissions')->value('id');
     $criterios = DB::table('rubric_criteria')->pluck('id', 'name')->map(fn ($id) => (int) $id)->all();
-    $bueno = DB::table('rubric_levels')->where('name', 'Bueno')->pluck('id', 'criterion_id')->all();
+    // «Bueno» era el 70 % del máximo: Contenido 4.2 de 6 y Forma 2.8 de 4 (7.0 en total).
+    $bueno = DB::table('rubric_criteria')->pluck('max_points', 'id')->map(fn ($m) => round((float) $m * 0.7, 2))->all();
 
     actingAs($e['docente']);
-    $prueba = Livewire::test(Entregas::class, ['seccion' => $e['ulid'], 'tarea' => $ulid])->call('abrir', $entrega)->set('niveles', $bueno)->set('comentario', 'Buen análisis, mejore la forma.')->call('calificar');
+    $prueba = Livewire::test(Entregas::class, ['seccion' => $e['ulid'], 'tarea' => $ulid])->call('abrir', $entrega)->set('puntos', $bueno)->set('comentario', 'Buen análisis, mejore la forma.')->call('calificar');
     if ($publicar) {
         $prueba->call('publicar');
     }
@@ -130,7 +131,7 @@ it('CP-RF15-06 shows the student the rubric breakdown and the feedback only once
 
     actingAs($e['estudiante']);
     Livewire::test(Tarea::class, ['seccion' => $e['ulid'], 'tarea' => $t['ulid']])
-        ->assertSeeText(['7.0', 'Buen análisis, mejore la forma.', 'Contenido', 'Bueno', '4.2 / 6', '2.8 / 4']);
+        ->assertSeeText(['7.0', 'Buen análisis, mejore la forma.', 'Contenido', '4.2 / 6', '2.8 / 4']);
 });
 
 it('replaces the feedback when the teacher grades again instead of duplicating it', function () {
@@ -157,8 +158,8 @@ it('CP-RF16-04 shows the quiz correction on its own 10 minutes after closing and
     // Las preguntas salen en orden aleatorio: se navega a la posición real de cada una.
     $posicion = fn (string $enunciado) => (int) DB::table('attempt_answers as r')->join('questions as p', 'p.id', '=', 'r.question_id')->where('p.statement', $enunciado)->value('r.position');
     Livewire::test(Intento::class, ['intento' => $intento])
-        ->call('ir', $posicion('PHP es interpretado'))->assertSeeText(['PHP es interpretado', 'Correcta', '1 de 1 punto', 'PHP se interpreta en tiempo de ejecución.'])
-        ->call('ir', $posicion('Laravel es un lenguaje'))->assertSeeText(['Laravel es un lenguaje', '0 de 1 punto']);
+        ->call('ir', $posicion('PHP es interpretado'))->assertSeeText(['PHP es interpretado', 'Correcta', '5 de 5 pts', 'PHP se interpreta en tiempo de ejecución.'])
+        ->call('ir', $posicion('Laravel es un lenguaje'))->assertSeeText(['Laravel es un lenguaje', '0 de 5 pts']);
 
     (new AvisarRevisionesDisponibles)->handle();
     (new AvisarRevisionesDisponibles)->handle();
@@ -227,7 +228,7 @@ it('CP-RF35-02 refuses a request without explanation, before publishing, out of 
     $this->travelBack();
 
     DbContext::system(fn () => DB::table('grade_sheets')->insert(['section_id' => $e['seccion'], 'status' => 'published', 'created_at' => now(), 'updated_at' => now()]));
-    expect($mensaje($pedir))->toBe('El acta de la sección ya se publicó.');
+    expect($mensaje($pedir))->toBe('El acta del grupo teórico ya se publicó.');
     DbContext::system(fn () => DB::table('grade_sheets')->delete());
 
     $pedir();
@@ -273,7 +274,7 @@ it('CP-RF35-04 lets the teacher change a rubric criterion and recalculates the t
     actingAs($e['estudiante']);
     $ulid = app(RevisionService::class)->solicitar($e['estudiante'], $e['seccion'], $t['ulid'], 'El contenido cumple todo lo pedido.', ['criterio-'.$t['criterios']['Contenido'] => 'Incluí todos los puntos del enunciado.']);
     $item = (int) DB::table('grade_review_items')->value('id');
-    $excelente = (int) DB::table('rubric_levels')->where('criterion_id', $t['criterios']['Contenido'])->where('name', 'Excelente')->value('id');
+    $excelente = (float) DB::table('rubric_criteria')->where('id', $t['criterios']['Contenido'])->value('max_points');
 
     actingAs($e['docente']);
     app(RevisionService::class)->resolver($e['docente'], $e['seccion'], $ulid, [$item => ['cambiar' => true, 'valor' => $excelente, 'respuesta' => 'Correcto, merece Excelente.']], null);
@@ -384,7 +385,7 @@ it('CP-RF35-04 recalculates a rubric with the late penalty', function () {
     actingAs($e['estudiante']);
     $ulid = $revisiones->solicitar($e['estudiante'], $e['seccion'], $t['ulid'], 'El contenido cumple todo lo pedido.', ['criterio-'.$t['criterios']['Contenido'] => 'Incluí todos los puntos.']);
     $item = (int) DB::table('grade_review_items')->value('id');
-    $excelente = (int) DB::table('rubric_levels')->where('criterion_id', $t['criterios']['Contenido'])->where('name', 'Excelente')->value('id');
+    $excelente = (float) DB::table('rubric_criteria')->where('id', $t['criterios']['Contenido'])->value('max_points');
 
     actingAs($e['docente']);
     $revisiones->resolver($e['docente'], $e['seccion'], $ulid, [$item => ['cambiar' => true, 'valor' => $excelente, 'respuesta' => 'Merece Excelente.']], null);
@@ -451,7 +452,7 @@ it('CP-RF15-08 lets a student with an extension submit a closed task on time, wi
 
     actingAs($e['docente']);
     Livewire::test(Prorrogas::class, ['seccion' => $e['ulid'], 'actividad' => $t['ulid']])
-        ->call('abrir')->set('matricula', $otraMatricula)->set('tipo', 'submission')
+        ->call('abrir')->set('matriculas', [$otraMatricula])->set('tipo', 'submission')
         ->set('hasta', now()->timezone('America/El_Salvador')->addDay()->format('Y-m-d\TH:i'))->set('motivo', 'Problema de conexión')
         ->call('conceder')->assertHasNoErrors()->assertSeeText('Problema de conexión');
 
@@ -462,15 +463,43 @@ it('CP-RF15-08 lets a student with an extension submit a closed task on time, wi
         ->is_late->toBeFalsy()->late_penalty_applied->toEqual(0);
 });
 
-it('CP-RF15-08 only lets the section teacher grant extensions, and no submission extension for quizzes', function () {
+it('CP-RF15-08 only lets the section teacher grant extensions', function () {
     $e = escenario();
     $c = cuestionarioCalificado($e);
     $prorrogas = app(ProrrogaService::class);
     $hasta = now()->addDay()->toIso8601String();
 
     expect(fn () => $prorrogas->conceder(usuarioCon('docente'), $e['seccion'], $c['ulid'], $e['matricula'], 'review', $hasta, 'Motivo válido'))->toThrow(HttpException::class)
+        ->and(fn () => $prorrogas->conceder(usuarioCon('docente'), $e['seccion'], $c['ulid'], $e['matricula'], 'submission', $hasta, 'Motivo válido'))->toThrow(HttpException::class)
         ->and(fn () => $prorrogas->conceder($e['estudiante'], $e['seccion'], $c['ulid'], $e['matricula'], 'review', $hasta, 'Motivo válido'))->toThrow(HttpException::class)
-        ->and(fn () => $prorrogas->conceder($e['docente'], $e['seccion'], $c['ulid'], $e['matricula'], 'submission', $hasta, 'Motivo válido'))->toThrow(HttpException::class)
         ->and(fn () => $prorrogas->conceder($e['docente'], $e['seccion'], $c['ulid'], $e['matricula'], 'review', now()->subDay()->toIso8601String(), 'Motivo válido'))->toThrow(ValidationException::class)
         ->and(DB::table('assessment_extensions')->count())->toBe(0);
+});
+
+it('la revisión no avanza con una nota fuera de rango y el error sale donde está el campo', function () {
+    $e = escenario();
+    $c = cuestionarioCalificado($e);
+    actingAs($e['estudiante']);
+    $ulid = app(RevisionService::class)->solicitar($e['estudiante'], $e['seccion'], $c['ulid'], 'Quiero que revise mi nota general.', ['general' => 'Estudié mucho para este parcial.']);
+    $item = (int) DB::table('grade_review_items')->value('id');
+
+    actingAs($e['docente']);
+    $prueba = Livewire::test(Revision::class, ['seccion' => $e['ulid'], 'revision' => $ulid])
+        ->call('siguiente')
+        ->set("decisiones.{$item}.cambiar", true)
+        ->set("decisiones.{$item}.valor", 104)
+        ->set("decisiones.{$item}.respuesta", 'Revisé el intento y le corresponde más.')
+        ->call('siguiente');
+
+    // No pasa del paso de las decisiones y el mensaje queda junto al campo que falla.
+    $prueba->assertHasErrors(["decisiones.{$item}.valor"])->assertSet('paso', 2);
+
+    // Si el valor se estropea ya en el resumen, «Resolver» devuelve al paso 2 en vez de no hacer nada.
+    $prueba->set("decisiones.{$item}.valor", 9)->call('siguiente')->assertSet('paso', 3)
+        ->set("decisiones.{$item}.valor", 50)->call('resolver')
+        ->assertHasErrors(["decisiones.{$item}.valor"])->assertSet('paso', 2);
+
+    $prueba->set("decisiones.{$item}.valor", 9)->call('siguiente')->call('resolver')->assertHasNoErrors();
+
+    expect((float) DB::table('grades')->value('score'))->toEqual(9.0);
 });

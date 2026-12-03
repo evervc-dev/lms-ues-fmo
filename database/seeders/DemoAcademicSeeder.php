@@ -151,7 +151,7 @@ class DemoAcademicSeeder extends Seeder
     {
         $rows = [];
         foreach (DB::table('subjects')->get(['id', 'code']) as $subject) {
-            $rows[] = ['subject_id' => $subject->id, 'period_id' => $this->period, 'key_hash' => Hash::make('ISI-'.$subject->code, ['rounds' => 4]),
+            $rows[] = ['subject_id' => $subject->id, 'period_id' => $this->period, 'key_hash' => Hash::make('ISI-'.$subject->code, ['rounds' => 4]), 'key_encrypted' => Crypt::encryptString('ISI-'.$subject->code),
                 'valid_until' => '2026-08-14 23:59:00', 'is_active' => true] + $this->stamps(now()->parse('2026-07-20'));
         }
         $this->insertRows('enrollment_keys', $rows);
@@ -198,7 +198,10 @@ class DemoAcademicSeeder extends Seeder
         }
         // estudiante.dev solo en las secciones de docente.dev (no chocan: el mismo docente no da dos a la vez), para
         // probar con las dos cuentas de desarrollo la asistencia con QR y el resto del curso.
-        foreach ($sections->where('teacher', $this->dev['docente']) as $s) {
+        // Solo las de su plan: una asignatura va en un solo plan de la carrera (ADR-089).
+        $planDelEstudiante = DB::table('student_careers')->where('student_id', $this->dev['estudiante'])->value('study_plan_id');
+        $deSuPlan = DB::table('career_subjects')->where('study_plan_id', $planDelEstudiante)->pluck('subject_id')->all();
+        foreach ($sections->where('teacher', $this->dev['docente'])->whereIn('subject_id', $deSuPlan) as $s) {
             $rows[] = ['student_id' => $this->dev['estudiante'], 'section_id' => $s->id, 'period_id' => $this->period, 'subject_id' => $s->subject_id,
                 'status' => 'active', 'enrolled_via' => 'key', 'enrolled_by' => $this->dev['estudiante']] + $this->stamps(now()->parse('2026-07-27'));
         }
@@ -301,10 +304,12 @@ class DemoAcademicSeeder extends Seeder
     {
         $templates = DB::table('grading_component_templates')->where('period_id', $this->period)->orderBy('number')->get();
         $banks = [];
+        // Una tarea y un parcial por cómputo, dentro de sus fechas en 2026-II (ADR-085: 27/07–05/09, 06/09–10/10, 11/10–13/11, 14/11–11/12).
         $items = [
             1 => [['Tarea 1', 'assignment', 40, '2026-08-03 07:00', '2026-08-24 23:59', 'strict'], ['Parcial 1', 'quiz', 60, '2026-09-01 08:00', '2026-09-01 10:00', null]],
-            2 => [['Tarea 2', 'assignment', 40, '2026-09-21 07:00', '2026-10-16 23:59', 'grace_penalty'], ['Parcial 2', 'quiz', 60, '2026-10-20 08:00', '2026-10-20 10:00', null]],
-            3 => [['Proyecto final', 'assignment', 50, '2026-10-26 07:00', '2026-11-30 23:59', 'grace'], ['Parcial 3', 'quiz', 50, '2026-12-01 08:00', '2026-12-01 10:00', null]],
+            2 => [['Tarea 2', 'assignment', 40, '2026-09-07 07:00', '2026-10-02 23:59', 'grace_penalty'], ['Parcial 2', 'quiz', 60, '2026-10-08 08:00', '2026-10-08 10:00', null]],
+            3 => [['Laboratorio', 'assignment', 40, '2026-10-12 07:00', '2026-11-06 23:59', 'strict'], ['Parcial 3', 'quiz', 60, '2026-11-12 08:00', '2026-11-12 10:00', null]],
+            4 => [['Proyecto final', 'assignment', 50, '2026-11-16 07:00', '2026-11-30 23:59', 'grace'], ['Parcial 4', 'quiz', 50, '2026-12-03 08:00', '2026-12-03 10:00', null]],
         ];
 
         foreach ($sections as $section) {
@@ -355,7 +360,7 @@ class DemoAcademicSeeder extends Seeder
     }
 
     /**
-     * @return array{id: int, criteria: array<int, array{id: int, max: float, levels: array<int, array{id: int, points: float}>}>}
+     * @return array{id: int, criteria: array<int, array{id: int, max: float}>}
      */
     private function rubric(int $teacher, string $title): array
     {
@@ -363,11 +368,7 @@ class DemoAcademicSeeder extends Seeder
         $criteria = [];
         foreach ([['Contenido y exactitud', 4], ['Formato y presentación', 3], ['Puntualidad y orden', 3]] as $position => [$name, $max]) {
             $criterionId = DB::table('rubric_criteria')->insertGetId(['rubric_id' => $rubricId, 'name' => $name, 'max_points' => $max, 'position' => $position] + $this->stamps());
-            $levels = [];
-            foreach ([['Excelente', 1.0], ['Bueno', 0.7], ['Regular', 0.4]] as [$level, $factor]) {
-                $levels[] = ['id' => DB::table('rubric_levels')->insertGetId(['criterion_id' => $criterionId, 'name' => $level, 'points' => $max * $factor] + $this->stamps()), 'points' => $max * $factor];
-            }
-            $criteria[] = ['id' => $criterionId, 'max' => (float) $max, 'levels' => $levels];
+            $criteria[] = ['id' => $criterionId, 'max' => (float) $max];
         }
 
         return ['id' => $rubricId, 'criteria' => $criteria];
@@ -379,7 +380,7 @@ class DemoAcademicSeeder extends Seeder
         for ($q = 1; $q <= 15; $q++) {
             $type = $q <= 8 ? 'multiple_choice' : ($q <= 12 ? 'true_false' : ($q <= 14 ? 'short_answer' : 'essay'));
             $questionId = DB::table('questions')->insertGetId(['bank_id' => $bankId, 'question_type' => $type, 'statement' => "Pregunta {$q} de {$section->subject}: ".fake()->sentence(10),
-                'topic' => 'Tema '.(($q % 3) + 1), 'difficulty' => ['easy', 'medium', 'hard'][$q % 3],
+                'topic' => 'Tema '.(($q % 3) + 1),
                 'accepted_answers' => $type === 'short_answer' ? json_encode(['respuesta', 'resultado']) : null,
                 'justification' => 'La respuesta correcta se explica en la unidad '.(($q % 4) + 1).'.'] + $this->stamps());
             if ($type === 'multiple_choice') {
@@ -407,7 +408,7 @@ class DemoAcademicSeeder extends Seeder
 
     /**
      * @param  Collection<int, object>  $enrollments
-     * @param  array{id: int, criteria: array<int, array{id: int, max: float, levels: array<int, array{id: int, points: float}>}>}|null  $rubric
+     * @param  array{id: int, criteria: array<int, array{id: int, max: float}>}|null  $rubric
      */
     private function submissions(int $assessmentId, object $section, int $itemId, Collection $enrollments, string $title, string $opens, string $closes, ?array $rubric, int $teacher): void
     {
@@ -421,7 +422,10 @@ class DemoAcademicSeeder extends Seeder
             if (mt_rand(1, 1000) > $share * 1000) {
                 continue;
             }
-            $at = now()->parse($opens)->addMinutes(mt_rand(60, (int) now()->parse($opens)->diffInMinutes($isOpen ? now() : now()->parse($closes))));
+            // Hasta el cierre, aunque la tarea siga «abierta» en la siembra: con now() salían entregas a tiempo
+            // posteriores al cierre (QA 04/11, D-07).
+            $hasta = $isOpen ? now()->min(now()->parse($closes)) : now()->parse($closes);
+            $at = now()->parse($opens)->addMinutes(mt_rand(60, max(60, (int) now()->parse($opens)->diffInMinutes($hasta))));
             $submissionId = DB::table('submissions')->insertGetId(['ulid' => (string) Str::ulid(), 'assessment_id' => $assessmentId, 'section_id' => $section->id,
                 'enrollment_id' => $enrollment->id, 'attempt_number' => 1, 'status' => 'submitted', 'is_late' => false, 'late_penalty_applied' => 0, 'submitted_at' => $at] + $this->stamps($at));
             DB::table('submission_files')->insert(['submission_id' => $submissionId, 'path' => "entregas/{$assessmentId}/{$submissionId}.pdf", 'original_name' => Str::slug($title).'.pdf', 'bytes' => mt_rand(80_000, 3_000_000)] + $this->stamps($at));
@@ -434,10 +438,11 @@ class DemoAcademicSeeder extends Seeder
             $points = 0.0;
             $scores = [];
             foreach ($rubric['criteria'] ?? [] as $criterion) {
-                $level = $skill > 0.8 ? 0 : ($skill > 0.55 ? 1 : 2);
-                $level = max(0, min(2, $level + (mt_rand(1, 5) === 1 ? 1 : 0)));
-                $points += $criterion['levels'][$level]['points'];
-                $scores[] = ['submission_id' => $submissionId, 'criterion_id' => $criterion['id'], 'level_id' => $criterion['levels'][$level]['id'], 'points' => $criterion['levels'][$level]['points']];
+                // Los puntos del criterio salen de la destreza del estudiante, con algo de ruido, y nunca pasan del máximo.
+                $fraccion = min(1.0, max(0.2, $skill + (mt_rand(-10, 10) / 100)));
+                $valor = round($criterion['max'] * $fraccion * 2) / 2;
+                $points += $valor;
+                $scores[] = ['submission_id' => $submissionId, 'criterion_id' => $criterion['id'], 'points' => $valor];
             }
             $this->insertRows('submission_rubric_scores', $scores);
             if (mt_rand(1, 3) === 1) {
@@ -518,8 +523,8 @@ class DemoAcademicSeeder extends Seeder
             }
         }
 
-        // Sesión abierta ahora mismo en PRN115-01 (docente.dev), con su QR rotativo.
-        $open = $sections->first(fn ($s) => $s->code === 'PRN115' && $s->section === '01');
+        // Sesión abierta ahora mismo en BAD115-02 (docente.dev, plan de estudiante.dev), con su QR rotativo.
+        $open = $sections->first(fn ($s) => $s->code === 'BAD115' && $s->section === '02');
         $sessionId = DB::table('attendance_sessions')->insertGetId(['ulid' => (string) Str::ulid(), 'section_id' => $open->id, 'area_id' => $area, 'session_date' => now()->toDateString(),
             'modality' => 'in_person', 'status' => 'open', 'opened_at' => now()->subMinutes(3), 'qr_validity_minutes' => 15, 'qr_rotation_seconds' => 10, 'late_after_minutes' => 15,
             'opened_by' => $open->teacher] + $this->stamps(now()->subMinutes(3)));
@@ -581,8 +586,12 @@ class DemoAcademicSeeder extends Seeder
         // Intentos rechazados (diagnóstico de Soporte).
         foreach ($enrollments->random(min(2, $enrollments->count())) as $enrollment) {
             if (! $virtual) {
-                $attempts[] = ['session_id' => $sessionId, 'student_id' => $enrollment->student_id, 'result' => ['token_expired', 'out_of_range', 'invalid_device', 'no_location'][mt_rand(0, 3)],
-                    'distance_m' => mt_rand(400, 2500), 'occurred_at' => $opened->copy()->addMinutes(mt_rand(1, 14))];
+                // Solo «fuera del área» lleva distancia: «sin ubicación» con 2.310 m se contradecía (revisión UX).
+                // Se sortean igual los dos números para no mover el resto de la siembra.
+                $result = ['token_expired', 'out_of_range', 'invalid_device', 'no_location'][mt_rand(0, 3)];
+                $distance = mt_rand(400, 2500);
+                $attempts[] = ['session_id' => $sessionId, 'student_id' => $enrollment->student_id, 'result' => $result,
+                    'distance_m' => $result === 'out_of_range' ? $distance : null, 'occurred_at' => $opened->copy()->addMinutes(mt_rand(1, 14))];
             }
         }
 
@@ -703,9 +712,10 @@ class DemoAcademicSeeder extends Seeder
      */
     private function seedCalendarAndIntegrations(Collection $sections): void
     {
-        foreach ([['Primer parcial', '2026-09-01 08:00'], ['Segundo parcial', '2026-10-20 08:00'], ['Tercer parcial', '2026-12-01 08:00'], ['Cierre de notas', '2026-12-11 23:59']] as [$title, $at]) {
-            $eventId = DB::table('period_calendar_events')->insertGetId(['period_id' => $this->period, 'title' => $title, 'starts_at' => $at] + $this->stamps(now()->parse('2026-07-20')));
-            DB::table('google_sync_refs')->insert(['entity_type' => 'period_calendar_event', 'entity_id' => $eventId, 'provider' => 'google_calendar', 'external_id' => Str::random(26), 'sync_status' => 'synced'] + $this->stamps());
+        // Las fechas quedan sin sincronizar: el seeder no agenda nada en Google. Antes las marcaba «synced» con un id
+        // inventado que Google rechaza (400), y al sincronizar desde la pantalla nunca llegaban al calendario.
+        foreach ([['Primer parcial', '2026-09-01 08:00'], ['Segundo parcial', '2026-10-15 08:00'], ['Tercer parcial', '2026-12-01 08:00'], ['Cierre de notas', '2026-12-11 23:59']] as [$title, $at]) {
+            DB::table('period_calendar_events')->insert(['period_id' => $this->period, 'title' => $title, 'starts_at' => $at] + $this->stamps(now()->parse('2026-07-20')));
         }
 
         // Próxima clase virtual de docente.dev.
@@ -716,8 +726,8 @@ class DemoAcademicSeeder extends Seeder
 
         DB::table('integrations')->insert(['key' => 'google_workspace', 'settings' => Crypt::encryptString(json_encode(['client_id' => 'pendiente-ti-ues', 'allowed_domain' => 'ues.edu.sv']))] + $this->stamps());
         DB::table('scheduled_reports')->insert([
-            ['user_id' => $this->dev['coordinador'], 'report_type' => 'attendance_by_section', 'filters' => json_encode(['career' => 'ISI']), 'frequency' => 'weekly', 'next_run_at' => now()->next('Monday')->setTime(7, 0)] + $this->stamps(),
-            ['user_id' => $this->dev['jefe'], 'report_type' => 'teacher_kpis', 'filters' => json_encode(['department' => 'DIA']), 'frequency' => 'monthly', 'next_run_at' => now()->addMonth()->startOfMonth()->setTime(7, 0)] + $this->stamps(),
+            ['user_id' => $this->dev['coordinador'], 'report_type' => 'asistencia', 'filters' => json_encode(['career' => 'ISI']), 'frequency' => 'weekly', 'next_run_at' => now()->next('Monday')->setTime(7, 0)] + $this->stamps(),
+            ['user_id' => $this->dev['jefe'], 'report_type' => 'carga_docente', 'filters' => json_encode(['department' => 'DIA']), 'frequency' => 'monthly', 'next_run_at' => now()->addMonth()->startOfMonth()->setTime(7, 0)] + $this->stamps(),
         ]);
         DB::table('exports')->insert([
             ['ulid' => (string) Str::ulid(), 'user_id' => $this->dev['docente'], 'export_type' => 'gradebook', 'path' => 'exportaciones/libro-notas-prn115-01.xlsx', 'status' => 'ready'] + $this->stamps(now()->subDays(2)),

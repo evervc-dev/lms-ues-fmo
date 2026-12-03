@@ -78,15 +78,90 @@ it('CP-RF27-05 requires a reason to reject a phone change', function () {
     expect(DB::table('device_change_requests')->value('status'))->toBe('rejected');
 });
 
+it('CP-RF27-05 valida el motivo antes de rechazar y lo limpia al cambiar de solicitud', function () {
+    $e = escenario();
+    $otro = usuarioCon('estudiante');
+    $ids = DbContext::system(fn () => [
+        DB::table('device_change_requests')->insertGetId(['student_id' => $e['estudiante']->id, 'reason' => 'Teléfono nuevo', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]),
+        DB::table('device_change_requests')->insertGetId(['student_id' => $otro->id, 'reason' => 'Se mojó', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]),
+    ]);
+    actingAs($e['soporte']);
+
+    // El campo del motivo aparece al pulsar «Rechazar», no antes; confirmar sin motivo da el error y no resuelve.
+    Livewire::test(SolicitudesDispositivo::class)
+        ->assertDontSee('Motivo del rechazo')
+        ->call('iniciarRechazo')->assertSee('Motivo del rechazo')
+        ->call('rechazar')->assertHasErrors(['motivoRechazo'])
+        ->call('seleccionar', $ids[1])->assertHasNoErrors()->assertSet('rechazando', false)->assertSet('motivoRechazo', '');
+
+    expect(DB::table('device_change_requests')->where('status', 'pending')->count())->toBe(2);
+});
+
+it('CP-RF27-05 al aprobar avisa el éxito y actualiza el contador del menú sin recargar', function () {
+    $e = escenario();
+    DbContext::system(fn () => DB::table('device_change_requests')->insert(['student_id' => $e['estudiante']->id, 'reason' => 'Me lo robaron', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]));
+    actingAs($e['soporte']);
+
+    Livewire::test(SolicitudesDispositivo::class)->call('aprobar')
+        ->assertDispatched('aviso', tipo: 'exito')
+        ->assertDispatched('contador-menu', clave: 'dispositivos-pendientes', valor: 0);
+});
+
+it('CP-RF27-04 avisa en Pendientes un cambio aprobado en los 30 días previos, y no cuenta la solicitud misma', function () {
+    $e = escenario();
+    $this->travelTo('2026-10-20 10:00');
+    DbContext::system(fn () => DB::table('device_change_requests')->insert([
+        ['student_id' => $e['estudiante']->id, 'reason' => 'Primero', 'status' => 'approved', 'resolved_by' => $e['soporte']->id, 'resolved_at' => '2026-10-05 09:00', 'created_at' => '2026-10-04 09:00', 'updated_at' => now()],
+        ['student_id' => $e['estudiante']->id, 'reason' => 'Segundo', 'status' => 'pending', 'resolved_by' => null, 'resolved_at' => null, 'created_at' => '2026-10-20 08:00', 'updated_at' => now()],
+    ]));
+    actingAs($e['soporte']);
+
+    Livewire::test(SolicitudesDispositivo::class)->assertSeeText('Ya había cambiado de teléfono en los 30 días anteriores a esta solicitud.');
+
+    // La primera, ya resuelta, no tenía un cambio anterior: no se cuenta a sí misma.
+    Livewire::withQueryParams(['estado' => 'resueltas'])->test(SolicitudesDispositivo::class)
+        ->assertSeeText('Primero')->assertDontSeeText('Ya había cambiado de teléfono');
+});
+
 it('grants and revokes permissions but never removes role management from administrators', function () {
     $e = escenario();
     actingAs($e['administrador']);
 
-    Livewire::test(RolesPermisos::class)->call('alternar', 'docente', 'reportes.ver');
+    Livewire::test(RolesPermisos::class)->call('marcar', 'docente', 'reportes.ver')->call('guardar');
     expect(Role::findByName('docente')->hasPermissionTo('reportes.ver'))->toBeFalse();
 
-    Livewire::test(RolesPermisos::class)->call('alternar', 'administrador', 'roles.gestionar')->assertDispatched('aviso', tipo: 'error');
+    Livewire::test(RolesPermisos::class)->call('marcar', 'administrador', 'roles.gestionar')->call('guardar')->assertDispatched('aviso', tipo: 'error');
     expect(Role::findByName('administrador')->hasPermissionTo('roles.gestionar'))->toBeTrue();
+});
+
+it('CP-RF03-09 acumula los cambios de permisos y no aplica nada hasta «Guardar cambios»', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    $pantalla = Livewire::test(RolesPermisos::class)
+        ->call('marcar', 'docente', 'reportes.ver')
+        ->call('marcar', 'coordinador', 'reportes.ver')
+        ->assertSet('cambios', ['docente|reportes.ver' => false, 'coordinador|reportes.ver' => false])
+        ->assertSee(__('Tiene 2 cambios sin guardar.'));
+    expect(Role::findByName('docente')->hasPermissionTo('reportes.ver'))->toBeTrue();
+
+    // Volver a marcar la casilla la deja como estaba guardada y quita el cambio.
+    $pantalla->call('marcar', 'coordinador', 'reportes.ver')->assertSet('cambios', ['docente|reportes.ver' => false])
+        ->call('guardar')->assertSet('cambios', [])->assertDispatched('aviso', tipo: 'exito');
+    expect(Role::findByName('docente')->hasPermissionTo('reportes.ver'))->toBeFalse()
+        ->and(Role::findByName('coordinador')->hasPermissionTo('reportes.ver'))->toBeTrue();
+});
+
+it('CP-RF03-09 descartar no cambia nada y la pantalla muestra el nombre legible del permiso', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    Livewire::test(RolesPermisos::class)
+        ->assertSee(['Publicar actas', 'actas.publicar', 'con este rol'])
+        ->call('marcar', 'docente', 'reportes.ver')->call('descartar')->assertSet('cambios', []);
+    expect(Role::findByName('docente')->hasPermissionTo('reportes.ver'))->toBeTrue();
+
+    Livewire::test(RolesPermisos::class)->set('buscar', 'publicar actas')->assertSee('actas.publicar')->assertDontSee('reportes.ver');
 });
 
 it('CP-RF27-06 muestra en «Resueltas» el motivo con que Soporte rechazó la solicitud', function () {
@@ -128,13 +203,14 @@ it('CP-RF23-05 ofrece a cada rol solo las preferencias de aviso que le pueden ll
     expect($preferencias($e['estudiante']))->toContain('grade.published')->not->toContain('grade_sheet.published')
         ->and($preferencias($e['docente']))->toContain('grade_sheet.returned')->not->toContain('grade.published')
         ->and($preferencias($e['coordinador']))->toContain('grade_sheet.published')
-        ->and($preferencias($e['soporte']))->toBe(['device_request.pending', 'device_request.resolved'])
-        ->and($preferencias($e['administrador']))->toBe([]);
+        ->and($preferencias($e['soporte']))->toBe(['device_request.pending', 'device_request.resolved', 'users.import_finished'])
+        ->and($preferencias($e['administrador']))->toBe(['users.import_finished'])
+        ->and($preferencias($e['jefe']))->toBe([]);
 
     // H-13 (QA 27/10): la pestaña depende del permiso, no de que haya avisos; sin ellos, la pantalla lo explica.
     actingAs($e['administrador'])->get(route('perfil'))->assertOk()->assertSee(route('perfil.notificaciones'), false);
     actingAs($e['estudiante'])->get(route('perfil'))->assertOk()->assertSee(route('perfil.notificaciones'), false);
-    actingAs($e['administrador'])->get(route('perfil.notificaciones'))->assertOk()->assertSeeText('No hay avisos por correo que configurar');
+    actingAs($e['jefe'])->get(route('perfil.notificaciones'))->assertOk()->assertSeeText('No hay avisos por correo que configurar');
 });
 
 it('no ofrece apagar el correo de un aviso que siempre debe llegar', function () {
@@ -201,4 +277,18 @@ it('CP-RF27-07 al resolver avisa al estudiante y al resto del equipo, no a quien
 
     expect($resueltos->sort()->values()->all())->toBe(collect([$e['estudiante']->id, $otroSoporte->id])->sort()->values()->all())
         ->and($resueltos)->not->toContain($e['soporte']->id);
+});
+
+it('al Jefe la lista de usuarios le dice su alcance y no le ofrece roles fuera de él', function () {
+    $e = escenario();
+    actingAs($e['jefe']);
+
+    Livewire::test(Usuarios::class)
+        ->assertSee('Personal de su departamento (DIA)')
+        ->assertSee('están en Matrícula')
+        ->assertDontSee('<option value="administrador">', false)
+        ->assertDontSee('<option value="soporte_tecnico">', false);
+
+    actingAs($e['administrador']);
+    Livewire::test(Usuarios::class)->assertSee('<option value="soporte_tecnico">', false);
 });

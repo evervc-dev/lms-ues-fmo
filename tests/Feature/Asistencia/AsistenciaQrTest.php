@@ -2,9 +2,11 @@
 
 use App\Models\User;
 use App\Modules\Asistencia\Jobs\PurgarTokensQr;
+use App\Modules\Asistencia\Livewire\AsistenciaSeccion;
 use App\Modules\Asistencia\Livewire\DiagnosticoAsistencia;
 use App\Modules\Asistencia\Livewire\EscanearQr;
 use App\Modules\Asistencia\Livewire\ProyectarQr;
+use App\Modules\Asistencia\Livewire\SesionAsistencia;
 use App\Modules\Asistencia\Services\AsistenciaQrService;
 use App\Modules\Asistencia\Services\AsistenciaService;
 use App\Modules\Asistencia\Services\DiagnosticoService;
@@ -236,6 +238,7 @@ it('CP-RF20-04 abre la sesión con 5 y con 15 minutos y la rotación de system_s
 
     $corta = $servicio->abrir($e['docente'], $e['seccion'], 5);
     $servicio->cerrar($e['docente'], $e['seccion'], $corta);
+    $this->travel(1)->days(); // una sola sesión por grupo y día (ADR-076)
     $larga = $servicio->abrir($e['docente'], $e['seccion'], 15);
 
     $sesiones = DB::table('attendance_sessions')->orderBy('id')->get(['ulid', 'qr_validity_minutes', 'qr_rotation_seconds', 'status']);
@@ -407,7 +410,7 @@ it('CP-RF20-09 rechaza a un estudiante no matriculado en la sección', function 
     $respuesta = escanear($e, qrProyectado($e), estudiante: $ajeno, cookie: 'token-del-ajeno', local: 'token-del-ajeno');
 
     expect($respuesta['resultado'])->toBe('not_enrolled')
-        ->and($respuesta['mensaje'])->toBe('No está matriculado en esta sección.')
+        ->and($respuesta['mensaje'])->toBe('No está matriculado en este grupo teórico.')
         ->and(resultadosGuardados($e, $ajeno))->toBe(['not_enrolled'])
         ->and(DB::table('attendance_records')->count())->toBe(0);
 });
@@ -491,7 +494,7 @@ it('CP-RF20-12 registra con código temporal a un estudiante sin teléfono', fun
     $codigo = app(AsistenciaService::class)->generarCodigo($e['docente'], $e['seccion'], $sesion, $e['matricula']);
     actingAs($e['estudiante']);
 
-    expect(app(AsistenciaService::class)->usarCodigo($e['estudiante'], $codigo))->toBe('PRN115');
+    expect(app(AsistenciaService::class)->usarCodigo($e['estudiante'], $codigo))->toBe(['materia' => 'PRN115', 'salida' => false]);
 
     $registro = DB::table('attendance_records')->where('enrollment_id', $e['matricula'])->sole();
     expect($registro->method)->toBe('code')
@@ -679,6 +682,7 @@ it('CP-RF20-04 acota la rotación del parámetro a 5–30 segundos al abrir la s
     $e = escenario();
     DbContext::system(fn () => DB::table('system_settings')->updateOrInsert(['key' => 'qr_rotation_seconds_default'], ['value' => json_encode($valor)]));
 
+    actingAs($e['docente']);
     $ulid = app(AsistenciaService::class)->abrir($e['docente'], $e['seccion'], 10);
 
     expect((int) DB::table('attendance_sessions')->where('ulid', $ulid)->value('qr_rotation_seconds'))->toBe($esperado);
@@ -789,4 +793,258 @@ it('CP-RF20-02 la proyección tiene una salida a la sesión, abierta o cerrada',
     $this->travel(301)->seconds();
     Livewire::actingAs($e['docente'])->test(ProyectarQr::class, ['seccion' => $e['ulid'], 'sesion' => $e['sesion']])
         ->assertSee(__('La sesión de asistencia está cerrada'))->assertSeeHtml($volver);
+});
+
+it('con la asistencia ya registrada la pantalla no vuelve a ofrecer el lector ni el código', function () {
+    $e = escenario();
+    $e['sesion'] = abrirSesionQr($e);
+    actingAs($e['estudiante']);
+
+    // Antes de marcar: se ofrece escanear y el código temporal.
+    Livewire::test(EscanearQr::class)->assertSee('Escanear QR')->assertSee('Ingresar código temporal');
+
+    DbContext::system(fn () => DB::table('attendance_records')->insert([
+        'session_id' => DB::table('attendance_sessions')->value('id'), 'section_id' => $e['seccion'], 'enrollment_id' => $e['matricula'],
+        'status' => 'present', 'method' => 'qr', 'recorded_at' => now(), 'created_at' => now(), 'updated_at' => now()]));
+
+    Livewire::test(EscanearQr::class)
+        ->assertSee('Su asistencia de esta clase ya quedó registrada.')
+        // «Escanear QR» es ahora el título de la pantalla: lo que no debe estar es el lector.
+        ->assertDontSee('lector-qr-video', false)
+        ->assertDontSee('Ingresar código temporal');
+});
+
+/*
+ * Marca de entrada y salida en clase presencial (ADR-079): el docente abre la salida en la misma sesión del día; con
+ * las dos marcas queda el estado de la entrada, con una sola tarde y sin ninguna ausente.
+ */
+
+/**
+ * Compañero matriculado en la sección del escenario, con su propio teléfono.
+ *
+ * @param  array<string, mixed>  $e
+ * @return array{usuario: User, matricula: int, token: string}
+ */
+function companeroConTelefono(array $e, string $token = 'telefono-companero'): array
+{
+    $companero = usuarioCon('estudiante');
+    telefonoActivo($companero, $token);
+    $matricula = DbContext::system(fn () => DB::table('enrollments')->insertGetId(['student_id' => $companero->id, 'section_id' => $e['seccion'], 'period_id' => $e['periodo'],
+        'subject_id' => $e['prn'], 'status' => 'active', 'enrolled_via' => 'key', 'enrolled_by' => $companero->id, 'created_at' => now(), 'updated_at' => now()]));
+
+    return ['usuario' => $companero, 'matricula' => (int) $matricula, 'token' => $token];
+}
+
+/**
+ * @param  array<string, mixed>  $e
+ */
+function abrirSalida(array $e, int $minutos = 10): void
+{
+    actingAs($e['docente']);
+    app(AsistenciaService::class)->abrirSalida($e['docente'], $e['seccion'], $e['sesion'], $minutos);
+}
+
+/**
+ * @param  array<string, mixed>  $e
+ */
+function cerrarSesionQr(array $e): void
+{
+    actingAs($e['docente']);
+    app(AsistenciaService::class)->cerrar($e['docente'], $e['seccion'], $e['sesion']);
+}
+
+function estadoDe(int $matricula): ?string
+{
+    return DB::table('attendance_records')->where('enrollment_id', $matricula)->value('status');
+}
+
+it('CP-RF20-15 con entrada y salida queda presente, y la salida se registra con su hora', function () {
+    $e = escenarioQr();
+    expect(escanear($e, qrProyectado($e))['resultado'])->toBe('ok');
+    $this->travel(90)->minutes();
+
+    abrirSalida($e);
+    $respuesta = escanear($e, qrProyectado($e));
+    cerrarSesionQr($e);
+
+    $registro = DB::table('attendance_records')->where('enrollment_id', $e['matricula'])->sole();
+    expect($respuesta['resultado'])->toBe('ok')
+        ->and($respuesta['mensaje'])->toBe('Salida registrada.')
+        ->and($registro->status)->toBe('present')
+        ->and(Carbon::parse($registro->exit_recorded_at)->format('H:i'))->toBe('09:30')
+        ->and(DB::table('attendance_sessions')->where('ulid', $e['sesion'])->value('status'))->toBe('closed');
+});
+
+it('CP-RF20-16 con una sola marca, de entrada o de salida, queda tarde', function () {
+    $e = escenarioQr();
+    $companero = companeroConTelefono($e);
+    // El estudiante marca solo la entrada; el compañero llega tarde y marca solo la salida.
+    escanear($e, qrProyectado($e));
+    $this->travel(90)->minutes();
+
+    abrirSalida($e);
+    expect(estadoDe($companero['matricula']))->toBe('absent');
+    $salida = escanear(['token' => $companero['token']] + $e, qrProyectado($e), estudiante: $companero['usuario']);
+    cerrarSesionQr($e);
+
+    expect($salida['resultado'])->toBe('ok')
+        ->and(estadoDe($e['matricula']))->toBe('late')
+        ->and(estadoDe($companero['matricula']))->toBe('late');
+});
+
+it('CP-RF20-17 sin ninguna marca queda ausente, la corrección del docente vale como entrada y la justificada no cambia', function () {
+    $e = escenarioQr();
+    $tardeConSalida = companeroConTelefono($e, 'telefono-tarde-con-salida');
+    $tardeSinSalida = companeroConTelefono($e, 'telefono-tarde-sin-salida');
+    $justificado = companeroConTelefono($e, 'telefono-justificado');
+    $servicio = app(AsistenciaService::class);
+    $this->travel(90)->minutes();
+    abrirSalida($e);
+
+    // Dos llegaron tarde y no marcaron la entrada: el docente se la marca a mano. Uno marca la salida y el otro no.
+    actingAs($e['docente']);
+    $servicio->marcar($e['docente'], $e['seccion'], $e['sesion'], $tardeConSalida['matricula'], 'present', 'Llegó tarde por el transporte; se le marca la entrada.');
+    $servicio->marcar($e['docente'], $e['seccion'], $e['sesion'], $tardeSinSalida['matricula'], 'present', 'Llegó tarde por el transporte; se le marca la entrada.');
+    $servicio->marcar($e['docente'], $e['seccion'], $e['sesion'], $justificado['matricula'], 'justified', 'Constancia médica presentada en clase.');
+    escanear(['token' => $tardeConSalida['token']] + $e, qrProyectado($e), estudiante: $tardeConSalida['usuario']);
+    cerrarSesionQr($e);
+
+    expect(estadoDe($e['matricula']))->toBe('absent')
+        ->and(estadoDe($tardeConSalida['matricula']))->toBe('present')
+        ->and(estadoDe($tardeSinSalida['matricula']))->toBe('late')
+        ->and(estadoDe($justificado['matricula']))->toBe('justified');
+
+    // Corregir después de cerrar la salida ya no se recalcula.
+    actingAs($e['docente']);
+    $servicio->marcar($e['docente'], $e['seccion'], $e['sesion'], $tardeSinSalida['matricula'], 'present', 'Presentó constancia de la diligencia.');
+    expect(estadoDe($tardeSinSalida['matricula']))->toBe('present');
+});
+
+it('CP-RF20-18 si el docente nunca abre la salida, solo cuenta la entrada', function () {
+    $e = escenarioQr();
+    escanear($e, qrProyectado($e));
+    cerrarSesionQr($e);
+
+    $registro = DB::table('attendance_records')->where('enrollment_id', $e['matricula'])->sole();
+    expect($registro->status)->toBe('present')->and($registro->exit_recorded_at)->toBeNull();
+});
+
+it('CP-RF20-19 la salida se abre una sola vez, el mismo día, en presencial y por el docente de la sección', function () {
+    $e = escenarioQr();
+    $servicio = app(AsistenciaService::class);
+
+    // La entrada sigue abierta: se cierra primero y quien no marcó queda ausente.
+    abrirSalida($e);
+    $sesion = DB::table('attendance_sessions')->where('ulid', $e['sesion'])->sole();
+    expect($sesion->status)->toBe('open')->and($sesion->exit_opened_at)->not->toBeNull()->and(estadoDe($e['matricula']))->toBe('absent');
+    expect(fn () => abrirSalida($e))->toThrow(ValidationException::class, 'ya se abrió');
+
+    actingAs($e['estudiante']);
+    expect(fn () => $servicio->abrirSalida($e['estudiante'], $e['seccion'], $e['sesion'], 10))->toThrow(AuthorizationException::class);
+    $ajeno = docenteAjeno($e);
+    actingAs($ajeno);
+    expect(fn () => $servicio->abrirSalida($ajeno, $e['seccion'], $e['sesion'], 10))->toThrow(AuthorizationException::class);
+
+    // Una sesión virtual (por el reporte de Meet) y la de otro día no admiten salida.
+    $virtual = (string) str()->ulid();
+    DbContext::system(fn () => DB::table('attendance_sessions')->insert(['ulid' => $virtual, 'section_id' => $e['seccion'], 'session_date' => now()->subDay()->toDateString(),
+        'modality' => 'virtual', 'status' => 'closed', 'opened_at' => now()->subDay(), 'closed_at' => now()->subDay(), 'opened_by' => $e['docente']->id,
+        'created_at' => now(), 'updated_at' => now()]));
+    actingAs($e['docente']);
+    expect(fn () => $servicio->abrirSalida($e['docente'], $e['seccion'], $virtual, 10))->toThrow(ValidationException::class, 'solo para clases presenciales');
+    DbContext::system(fn () => DB::table('attendance_sessions')->where('ulid', $virtual)->update(['modality' => 'in_person']));
+    expect(fn () => $servicio->abrirSalida($e['docente'], $e['seccion'], $virtual, 10))->toThrow(ValidationException::class, 'mismo día');
+});
+
+it('CP-RF20-20 el código temporal marca la salida y los intentos del QR se cuentan por ventana', function () {
+    $e = escenarioQr();
+    $servicio = app(AsistenciaService::class);
+    // En la entrada gasta sus tres intentos fuera del área.
+    foreach (range(1, 3) as $intento) {
+        escanear($e, qrProyectado($e), QR_LAT + 0.01, QR_LNG);
+    }
+    $this->travel(90)->minutes();
+    abrirSalida($e);
+
+    // En la salida tiene intentos nuevos.
+    expect(escanear($e, qrProyectado($e), QR_LAT + 0.01, QR_LNG)['resultado'])->toBe('out_of_range');
+
+    $codigo = $servicio->generarCodigo($e['docente'], $e['seccion'], $e['sesion'], $e['matricula']);
+    actingAs($e['estudiante']);
+    expect($servicio->usarCodigo($e['estudiante'], $codigo))->toBe(['materia' => 'PRN115', 'salida' => true]);
+    Livewire::test(EscanearQr::class)->assertSee('Salida registrada');
+
+    actingAs($e['docente']);
+    expect(fn () => $servicio->generarCodigo($e['docente'], $e['seccion'], $e['sesion'], $e['matricula']))->toThrow(ValidationException::class, 'ya marcó su salida');
+    cerrarSesionQr($e);
+    expect(estadoDe($e['matricula']))->toBe('late');
+});
+
+it('CP-RF20-20 en la salida el docente genera un código para cada estudiante y el contador de cada uno empieza completo (QA 01/12)', function () {
+    $e = escenarioQr();
+    $otro = companeroConTelefono($e);
+    $this->travel(90)->minutes();
+    abrirSalida($e);
+    actingAs($e['docente']);
+
+    $pantalla = Livewire::test(SesionAsistencia::class, ['seccion' => $e['ulid'], 'sesion' => $e['sesion']])
+        ->call('generarCodigo', $e['matricula'])->assertHasNoErrors();
+    $primero = $pantalla->get('codigo');
+    $venceDelPrimero = $pantalla->get('codigoVence');
+    $this->travel(5)->minutes();
+    $pantalla->call('generarCodigo', $otro['matricula']);
+
+    expect($pantalla->get('codigo'))->not->toBeNull()->not->toBe($primero)
+        ->and($pantalla->get('codigoVence'))->toBeGreaterThan($venceDelPrimero);
+    $this->travel(60)->seconds();
+    actingAs($otro['usuario']);
+    expect(app(AsistenciaService::class)->usarCodigo($otro['usuario'], $pantalla->get('codigo')))->toBe(['materia' => 'PRN115', 'salida' => true]);
+});
+
+it('CP-RF22-07 con una sola clase, entrada y salida marcadas, el estudiante tiene 100 % en Mi asistencia y en su historial (QA 01/12)', function () {
+    $e = escenarioQr();
+    expect(escanear($e, qrProyectado($e))['resultado'])->toBe('ok');
+    $this->travel(90)->minutes();
+    abrirSalida($e);
+    expect(escanear($e, qrProyectado($e))['resultado'])->toBe('ok');
+    cerrarSesionQr($e);
+
+    $asistencia = app(AsistenciaService::class);
+    actingAs($e['estudiante']);
+    $materia = $asistencia->miAsistencia($e['estudiante'])->firstWhere('id', $e['matricula']);
+    expect(estadoDe($e['matricula']))->toBe('present')
+        ->and((float) $materia->porcentaje)->toBe(100.0)
+        ->and((int) $materia->clases)->toBe(1)
+        ->and((float) $asistencia->historial($e['estudiante'], $e['seccion'])['porcentaje'])->toBe(100.0);
+});
+
+it('CP-RF20-19 la pantalla de la sesión ofrece abrir la salida y la proyección la anuncia', function () {
+    $e = escenarioQr();
+    actingAs($e['docente']);
+
+    Livewire::test(SesionAsistencia::class, ['seccion' => $e['ulid'], 'sesion' => $e['sesion']])
+        ->assertSee('Abrir marca de salida')
+        ->set('minutosSalida', 8)->call('abrirSalida')->assertHasNoErrors()
+        ->assertSee('Marca de salida abierta')->assertDontSee('Abrir marca de salida')->assertSee('Salida');
+
+    expect(DB::table('attendance_sessions')->where('ulid', $e['sesion'])->value('qr_validity_minutes'))->toBe(8);
+    Livewire::test(ProyectarQr::class, ['seccion' => $e['ulid'], 'sesion' => $e['sesion']])->assertSee('Marca de salida')->assertSee('Salidas');
+});
+
+it('CP-RF22-07 con la clase abierta la marca de entrada no da porcentaje; con salida pendiente se ve 1 de 2 y al cerrar sin salida queda tarde', function () {
+    $e = escenarioQr();
+    escanear($e, qrProyectado($e));
+    $asistencia = app(AsistenciaService::class);
+
+    $materia = $asistencia->miAsistencia($e['estudiante'])->firstWhere('seccion_id', $e['seccion']);
+    expect($materia->porcentaje)->toBeNull()->and((int) $materia->en_curso)->toBe(1)
+        ->and($asistencia->historial($e['estudiante'], $e['seccion'])['porcentaje'])->toBeNull();
+
+    $this->travel(90)->minutes();
+    abrirSalida($e);
+    actingAs($e['estudiante']);
+    Livewire::test(AsistenciaSeccion::class, ['seccion' => $e['ulid']])->assertSee('Entrada registrada: 1 de 2. Marque la salida.');
+
+    cerrarSesionQr($e);
+    expect((float) $asistencia->miAsistencia($e['estudiante'])->firstWhere('seccion_id', $e['seccion'])->porcentaje)->toBe(50.0);
 });

@@ -36,7 +36,7 @@ function parametrosDe(string $uri, string $seccion): array
     return collect($coincidencias[1])->mapWithKeys(fn (string $parametro) => [
         $parametro => match ($parametro) {
             'seccion' => $seccion,
-            'usuario', 'periodo', 'hilo', 'banco', 'lote', 'unidad', 'carrera', 'asignatura' => '999999',
+            'usuario', 'periodo', 'hilo', 'banco', 'lote', 'unidad', 'carrera', 'asignatura', 'area' => '999999',
             default => 'x',
         },
     ])->all();
@@ -57,6 +57,10 @@ it('enforces each view permission for the role', function (string $rol) {
     foreach (Vistas::todas() as $nombre => $vista) {
         $permitido = $vista['permiso'] === null
             || collect(explode('|', $vista['permiso']))->intersect($permisos)->isNotEmpty();
+        // Con «alcance», el Service exige además ese alcance del permiso (ADR-072: Estructura es solo G).
+        if ($permitido && isset($vista['alcance'])) {
+            $permitido = ((require database_path('seeders/data/rbac.php'))['permissions'][$vista['permiso']][$rol] ?? null) === $vista['alcance'];
+        }
 
         $estado = $this->actingAs($usuario)->get(route($nombre, parametrosDe($vista['uri'], $e['ulid'])))->status();
 
@@ -69,9 +73,9 @@ it('enforces each view permission for the role', function (string $rol) {
 
 it('shows the view card with its requirement, task, team and milestone', function () {
     $this->actingAs(usuarioCon('docente'))
-        ->get(route('perfil.google-calendar'))
+        ->get(route(registrarVistaPendiente()))
         ->assertOk()
-        ->assertSeeText(['Google Calendar', 'Pantalla en construcción', 'RF21', 'OP#455', 'Equipo 5 · H3']);
+        ->assertSeeText(['Vista pendiente', 'Pantalla en construcción', 'RF21', 'OP#455', 'Equipo 5 · H3']);
 });
 
 it('shows the section header and only the tabs the role may see', function () {
@@ -87,8 +91,7 @@ it('shows the section header and only the tabs the role may see', function () {
     $this->actingAs($e['jefe'])
         ->get(route('secciones.estudiantes', ['seccion' => $e['ulid']]))
         ->assertOk()
-        ->assertSeeText('Estudiantes')
-        ->assertDontSeeText(['Contenidos', 'Foro']);
+        ->assertSeeText(['Estudiantes', 'Contenidos', 'Foro']); // RF39, ADR-093: el Jefe supervisa en lectura.
 });
 
 it('forbids a section outside the scope of the role', function () {
@@ -105,6 +108,7 @@ it('returns 404 for a section that does not exist', function () {
 
 it('renders the projection view without the application menu', function () {
     $e = escenario();
+    $this->actingAs($e['docente']);
     $sesion = app(AsistenciaService::class)->abrir($e['docente'], $e['seccion'], 10);
 
     $this->actingAs($e['docente'])->get(route('secciones.asistencia.proyectar', ['seccion' => $e['ulid'], 'sesion' => $sesion]))
@@ -131,4 +135,60 @@ it('shows the open attendance notice only to enrolled students', function () {
 
     $this->actingAs($estudiante)->get(route('inicio'))->assertOk()->assertSeeText('Asistencia abierta · PRN115');
     $this->actingAs($docente)->get(route('inicio'))->assertOk()->assertDontSeeText('Asistencia abierta');
+});
+
+it('deja de mostrar el aviso de la cabecera cuando el estudiante ya marcó en esa sesión', function () {
+    $e = escenario();
+    $this->actingAs($e['docente']);
+    $sesion = app(AsistenciaService::class)->abrir($e['docente'], $e['seccion'], 10);
+
+    $this->actingAs($e['estudiante'])->get(route('inicio'))->assertOk()->assertSeeText('Asistencia abierta');
+
+    app(AsistenciaService::class)->marcar($e['docente'], $e['seccion'], $sesion, $e['matricula'], 'present');
+
+    $this->actingAs($e['estudiante'])->get(route('inicio'))->assertOk()->assertDontSeeText('Asistencia abierta');
+});
+
+it('no muestra al estudiante el aviso de una sesión de asistencia de otro día que quedó abierta', function () {
+    $e = escenario();
+    $this->actingAs($e['docente']);
+    app(AsistenciaService::class)->abrir($e['docente'], $e['seccion'], 10);
+    $this->travel(1)->days();
+
+    $this->actingAs($e['estudiante'])->get(route('inicio'))->assertOk()->assertDontSeeText('Asistencia abierta');
+});
+
+it('muestra las pestañas con alcance sobre la sección: el Coordinador que también es docente ve el Foro de la sección que supervisa en lectura (RF39)', function () {
+    $e = escenario();
+    DbContext::system(fn () => $e['coordinador']->assignRole('docente'));
+
+    $this->actingAs($e['coordinador']->fresh())
+        ->get(route('secciones.notas', ['seccion' => $e['ulid']]))
+        ->assertOk()
+        ->assertSeeTextInOrder(['Contenidos', 'Notas', 'Asistencia', 'Estudiantes'])
+        ->assertSee(route('secciones.foro', ['seccion' => $e['ulid']]));
+
+    $this->actingAs($e['docente'])
+        ->get(route('secciones.notas', ['seccion' => $e['ulid']]))
+        ->assertOk()
+        ->assertSee(route('secciones.foro', ['seccion' => $e['ulid']]));
+});
+
+it('mantiene la barra de pestañas en las pantallas de la sección que ocupan todo el alto', function (string $ruta) {
+    $e = escenario();
+
+    $this->actingAs($e['docente'])->get(route($ruta, ['seccion' => $e['ulid']]))->assertOk()
+        ->assertSee('-mb-px shrink-0 overflow-x-auto', false)
+        ->assertSee(route('secciones.contenidos', ['seccion' => $e['ulid']]));
+})->with(['secciones.revisiones', 'secciones.estudiantes', 'secciones.acta']);
+
+it('la miga del grupo lleva a una pestaña que el usuario puede abrir: el Jefe ya abre Contenidos (RF39)', function () {
+    $e = escenario();
+
+    $pagina = $this->actingAs($e['jefe'])->get(route('secciones.estudiantes', ['seccion' => $e['ulid']]))->assertOk();
+    $pagina->assertSee('href="'.route('secciones.contenidos', ['seccion' => $e['ulid']]).'"', false);
+    $this->get(route('secciones.contenidos', ['seccion' => $e['ulid']]))->assertOk();
+
+    $this->actingAs($e['docente'])->get(route('secciones.notas', ['seccion' => $e['ulid']]))->assertOk()
+        ->assertSee('href="'.route('secciones.contenidos', ['seccion' => $e['ulid']]).'"', false);
 });

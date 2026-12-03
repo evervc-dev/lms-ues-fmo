@@ -3,6 +3,7 @@
 namespace App\Modules\Comunicacion\Services;
 
 use App\Models\User;
+use App\Modules\Comunicacion\Events\HiloPublicado;
 use App\Modules\Comunicacion\Events\RespuestaPublicada;
 use App\Support\Alcance;
 use App\Support\DbContext;
@@ -24,6 +25,12 @@ class ForoService
         return $this->alcance->puedeEnSeccion($usuario, 'foros.participar', $seccionId);
     }
 
+    public function puedeVer(User $usuario, int $seccionId): bool
+    {
+        return $this->alcance->puedeEnSeccion($usuario, 'foros.ver', $seccionId)
+            || $this->puedeParticipar($usuario, $seccionId);
+    }
+
     public function puedeModerar(User $usuario, int $seccionId): bool
     {
         return $this->alcance->puedeEnSeccion($usuario, 'foros.moderar', $seccionId);
@@ -34,7 +41,7 @@ class ForoService
      */
     public function hilos(User $usuario, int $seccionId): Collection
     {
-        $this->exigir($this->puedeParticipar($usuario, $seccionId));
+        $this->exigir($this->puedeVer($usuario, $seccionId));
 
         return DB::table('forum_threads as t')->join('users as u', 'u.id', '=', 't.author_id')->where('t.section_id', $seccionId)
             ->select('t.*', DB::raw("u.first_name || ' ' || u.last_name as autor"),
@@ -47,12 +54,17 @@ class ForoService
     {
         $this->exigir($this->puedeParticipar($usuario, $seccionId));
 
-        return DbContext::run(function () use ($usuario, $seccionId, $titulo, $mensaje) {
+        $hilo = (int) DbContext::run(function () use ($usuario, $seccionId, $titulo, $mensaje) {
             $hilo = DB::table('forum_threads')->insertGetId(['section_id' => $seccionId, 'author_id' => $usuario->id, 'title' => $titulo, 'is_closed' => false, 'is_pinned' => false, 'created_at' => now(), 'updated_at' => now()]);
             DB::table('forum_posts')->insert(['thread_id' => $hilo, 'author_id' => $usuario->id, 'body_html' => $mensaje, 'is_hidden' => false, 'created_at' => now(), 'updated_at' => now()]);
 
             return $hilo;
         }, 'forum.thread_created');
+
+        // RF30: los demás participantes de la sección se enteran del hilo nuevo, no solo de las respuestas.
+        HiloPublicado::dispatch($hilo);
+
+        return $hilo;
     }
 
     /**
@@ -62,7 +74,7 @@ class ForoService
      */
     public function hilo(User $usuario, int $seccionId, int $hiloId): array
     {
-        $this->exigir($this->puedeParticipar($usuario, $seccionId));
+        $this->exigir($this->puedeVer($usuario, $seccionId));
         $hilo = DB::table('forum_threads')->where('id', $hiloId)->where('section_id', $seccionId)->first() ?? abort(404);
         $modera = $this->puedeModerar($usuario, $seccionId);
 
@@ -77,6 +89,8 @@ class ForoService
 
     public function responder(User $usuario, int $seccionId, int $hiloId, string $mensaje, ?int $padre = null): void
     {
+        // RF39: con solo foros.ver se lee el hilo, pero no se responde.
+        $this->exigir($this->puedeParticipar($usuario, $seccionId));
         $hilo = $this->hilo($usuario, $seccionId, $hiloId)['hilo'];
         if ($hilo->is_closed) {
             throw ValidationException::withMessages(['mensaje' => __('El hilo está cerrado.')]);

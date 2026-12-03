@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\Calificaciones\Services\CalificacionService;
+use App\Modules\Calificaciones\Services\RevisionService;
 use App\Modules\Evaluaciones\Livewire\Entregas;
 use App\Modules\Evaluaciones\Livewire\NuevaTarea;
 use App\Modules\Evaluaciones\Livewire\Tarea;
@@ -47,7 +49,7 @@ function escenarioGrupal(): array
     actingAs($e['docente']);
     Livewire::test(NuevaTarea::class, ['seccion' => $e['ulid']])->set('titulo', 'Proyecto en equipo')
         ->set('componente', (int) DB::table('grading_components')->where('section_id', $e['seccion'])->value('id'))->set('peso', 100)
-        ->set('abre', now()->subDay()->format('Y-m-d\TH:i'))->set('cierra', now()->addDay()->format('Y-m-d\TH:i'))->set('extensiones', 'pdf')
+        ->set('abre', now()->subDay()->format('Y-m-d\TH:i'))->set('cierra', now()->addDay()->format('Y-m-d\TH:i'))->set('extensiones', ['pdf'])
         ->set('grupal', true)->call('guardar')->assertHasNoErrors();
     $e['tarea'] = (string) DB::table('assessments')->where('title', 'Proyecto en equipo')->value('ulid');
     $e['tareaId'] = (int) DB::table('assessments')->where('title', 'Proyecto en equipo')->value('id');
@@ -134,7 +136,7 @@ it('CP-RF15-05 el docente arma los equipos: nadie en dos equipos, solo de la sec
     expect(fn () => $equipos->crear($e['docente'], $e['seccion'], $e['tareaId'], 'Beta', [$e['matricula']]))
         ->toThrow(ValidationException::class, 'dos equipos de la misma tarea');
     expect(fn () => $equipos->crear($e['docente'], $e['seccion'], $e['tareaId'], 'Beta', [$e['matricula'] + 999]))
-        ->toThrow(ValidationException::class, 'matriculados en esta sección');
+        ->toThrow(ValidationException::class, 'matriculados en este grupo teórico');
 
     $alfa = (int) DB::table('teams')->value('id');
     actingAs($e['estudiante']);
@@ -158,3 +160,67 @@ it('CP-RF15-05 solo el docente de la sección arma equipos, y solo en tareas gru
     expect(fn () => $equipos->crear($e['docente'], $e['seccion'], $e['tareaId'], 'Alfa', [$e['matricula']]))
         ->toThrow(ValidationException::class, 'no es grupal');
 });
+
+it('CP-RF15-09 una entrega calificada no se puede cancelar y conserva su nota (ADR-086)', function () {
+    $e = escenarioGrupal();
+    equipoAlfa($e);
+    actingAs($e['estudiante']);
+    Livewire::test(Tarea::class, ['seccion' => $e['ulid'], 'tarea' => $e['tarea']])
+        ->set('archivo', UploadedFile::fake()->create('proyecto.pdf', 100))->call('entregar')->assertHasNoErrors()
+        ->assertSeeText('Cancelar entrega');
+    actingAs($e['docente']);
+    app(ActividadService::class)->calificarEntrega($e['docente'], $e['seccion'], (int) DB::table('submissions')->value('id'), 8.5, [], null);
+
+    // Con nota (aunque sea en borrador) ya no se ofrece cancelar, y el servicio lo rechaza.
+    actingAs($e['estudiante']);
+    Livewire::test(Tarea::class, ['seccion' => $e['ulid'], 'tarea' => $e['tarea']])
+        ->assertDontSeeText('Cancelar entrega')->assertSeeText('Su docente ya calificó esta entrega')
+        ->call('cancelar')->assertDispatched('aviso', tipo: 'error');
+    expect(fn () => app(ActividadService::class)->cancelarEntrega($e['estudiante'], $e['seccion'], $e['tarea']))
+        ->toThrow(ValidationException::class, 'ya fue calificada');
+
+    expect(DB::table('submissions')->value('status'))->not->toBe('cancelled')
+        ->and((float) DB::table('grades')->whereNotNull('score')->value('score'))->toBe(8.5);
+});
+
+it('CP-RF15-09 sin nota, la entrega se cancela mientras la tarea está abierta', function () {
+    $e = escenarioGrupal();
+    equipoAlfa($e);
+    actingAs($e['estudiante']);
+    Livewire::test(Tarea::class, ['seccion' => $e['ulid'], 'tarea' => $e['tarea']])
+        ->set('archivo', UploadedFile::fake()->create('proyecto.pdf', 100))->call('entregar')->assertHasNoErrors()
+        ->call('cancelar')->assertDispatched('aviso', tipo: 'exito');
+
+    expect(DB::table('submissions')->value('status'))->toBe('cancelled');
+});
+
+/** Equipo con la entrega calificada con 8.5 y publicada; devuelve el id de la actividad de notas. */
+function entregaGrupalPublicada(array $e): int
+{
+    equipoAlfa($e);
+    actingAs($e['estudiante']);
+    Livewire::test(Tarea::class, ['seccion' => $e['ulid'], 'tarea' => $e['tarea']])
+        ->set('archivo', UploadedFile::fake()->create('proyecto.pdf', 100))->call('entregar')->assertHasNoErrors();
+    $item = (int) DB::table('assessments')->where('id', $e['tareaId'])->value('grade_item_id');
+    actingAs($e['docente']);
+    app(ActividadService::class)->calificarEntrega($e['docente'], $e['seccion'], (int) DB::table('submissions')->value('id'), 8.5, [], null);
+    app(CalificacionService::class)->publicar($e['docente'], $item);
+
+    return $item;
+}
+
+it('CP-RF35-10 la revisión de una tarea grupal cambia la nota de todo el equipo, salvo a quien se le ajustó a mano', function (bool $ajustado) {
+    $e = escenarioGrupal();
+    $item = entregaGrupalPublicada($e);
+    if ($ajustado) {
+        app(ActividadService::class)->ajustarIntegrante($e['docente'], $e['seccion'], (int) DB::table('submissions')->value('id'), $e['matriculaCompanero'], 5.0, 'No participó en la defensa.');
+    }
+    actingAs($e['estudiante']);
+    $ulid = app(RevisionService::class)->solicitar($e['estudiante'], $e['seccion'], $e['tarea'], 'El proyecto cumple todo lo pedido.', ['general' => 'Revisen la nota.']);
+
+    actingAs($e['docente']);
+    app(RevisionService::class)->resolver($e['docente'], $e['seccion'], $ulid, [(int) DB::table('grade_review_items')->value('id') => ['cambiar' => true, 'valor' => 9.5, 'respuesta' => 'De acuerdo.']], null);
+
+    $notaDe = fn (int $matricula) => (float) DB::table('grades')->where('grade_item_id', $item)->where('enrollment_id', $matricula)->value('score');
+    expect($notaDe($e['matricula']))->toBe(9.5)->and($notaDe($e['matriculaCompanero']))->toBe($ajustado ? 5.0 : 9.5);
+})->with(['sin ajuste' => false, 'con ajuste individual' => true]);

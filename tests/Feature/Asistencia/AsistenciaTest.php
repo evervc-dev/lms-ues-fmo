@@ -1,6 +1,7 @@
 <?php
 
-use App\Modules\Asistencia\Livewire\AreasAsistencia;
+use App\Modules\Asistencia\Jobs\CerrarSesionesVencidas;
+use App\Modules\Asistencia\Livewire\AreaFormulario;
 use App\Modules\Asistencia\Livewire\AsistenciaSeccion;
 use App\Modules\Asistencia\Livewire\ClasesCanceladas;
 use App\Modules\Asistencia\Livewire\EscanearQr;
@@ -34,6 +35,47 @@ it('opens a session between 5 and 15 minutes, only one at a time', function () {
     Livewire::test(AsistenciaSeccion::class, ['seccion' => $e['ulid']])->set('minutos', 10)->call('abrir')->assertRedirect();
 
     expect(fn () => sesionAbierta($e))->toThrow(ValidationException::class);
+});
+
+it('cierra las sesiones vencidas y deja ausentes a quienes no marcaron', function () {
+    $e = escenario();
+    $sesion = sesionAbierta($e, 10);
+
+    $this->travel(5)->minutes();
+    (new CerrarSesionesVencidas)->handle(app(AsistenciaService::class));
+    expect(DB::table('attendance_sessions')->where('ulid', $sesion)->value('status'))->toBe('open');
+
+    $this->travel(6)->minutes();
+    (new CerrarSesionesVencidas)->handle(app(AsistenciaService::class));
+
+    expect(DB::table('attendance_sessions')->where('ulid', $sesion)->value('status'))->toBe('closed')
+        ->and(DB::table('attendance_records')->where('enrollment_id', $e['matricula'])->value('status'))->toBe('absent')
+        ->and(app(AsistenciaService::class)->cerrarVencidas())->toBe(0);
+});
+
+it('una sesión olvidada de otro día no impide abrir la de hoy', function () {
+    $e = escenario();
+    $vieja = sesionAbierta($e);
+    $this->travel(8)->days();
+
+    $nueva = sesionAbierta($e);
+
+    expect(DB::table('attendance_sessions')->where('ulid', $vieja)->value('status'))->toBe('closed')
+        ->and(DB::table('attendance_sessions')->where('ulid', $nueva)->value('status'))->toBe('open');
+});
+
+it('el inicio del docente no ofrece como abierta una sesión de otro día', function () {
+    $e = escenario();
+    $this->travelTo(now()->parse('2026-10-26 07:05'));
+    sesionAbierta($e);
+    $this->travelTo(now()->parse('2026-11-02 07:05'));
+
+    actingAs($e['docente'])->get(route('inicio'))->assertOk()
+        ->assertDontSee('Ver sesión abierta')->assertSee('Abrir asistencia');
+
+    $hoy = sesionAbierta($e);
+    actingAs($e['docente'])->get(route('inicio'))->assertOk()
+        ->assertSee('Ver sesión abierta')->assertSee(route('secciones.asistencia.sesion', ['seccion' => $e['ulid'], 'sesion' => $hoy]), false);
 });
 
 it('CP-RF28-03 registra la asistencia con el código temporal y no deja reutilizarlo', function () {
@@ -85,13 +127,20 @@ it('CP-RF19-01 el docente marca a mano presente, ausente o tardanza', function (
     expect($registro->status)->toBe($estado)->and($registro->method)->toBe('manual');
 })->with(['present', 'absent', 'late']);
 
-it('CP-RF28-01 rechaza un código temporal con más de 30 s', function () {
+it('CP-RF28-01 rechaza un código temporal vencido y acepta uno dentro de su vigencia (ADR-095)', function () {
     $e = escenario();
     $sesion = sesionAbierta($e);
-    $codigo = app(AsistenciaService::class)->generarCodigo($e['docente'], $e['seccion'], $sesion, $e['matricula']);
-    $this->travel(31)->seconds();
+    $asistencia = app(AsistenciaService::class);
+    expect(AsistenciaService::vigenciaCodigo())->toBe(120);
 
-    expect(fn () => app(AsistenciaService::class)->usarCodigo($e['estudiante'], $codigo))->toThrow(ValidationException::class);
+    $codigo = $asistencia->generarCodigo($e['docente'], $e['seccion'], $sesion, $e['matricula']);
+    $this->travel(121)->seconds();
+    expect(fn () => $asistencia->usarCodigo($e['estudiante'], $codigo))->toThrow(ValidationException::class, 'El código venció');
+
+    $codigo = $asistencia->generarCodigo($e['docente'], $e['seccion'], $sesion, $e['matricula']);
+    $this->travel(90)->seconds();
+    expect(fn () => $asistencia->usarCodigo($e['estudiante'], '000000'))->toThrow(ValidationException::class, 'no es correcto')
+        ->and($asistencia->usarCodigo($e['estudiante'], $codigo)['salida'])->toBeFalse();
 });
 
 it('CP-RF19-04 requires a reason to correct a record and closes the session marking the rest absent', function () {
@@ -127,12 +176,36 @@ it('CP-RF19-03 lets the student justify an absence and the teacher accept it', f
     expect(DB::table('attendance_records')->where('id', $registro)->value('status'))->toBe('justified');
 });
 
+it('CP-RF19-03 solo muestra en la sesión las justificaciones de esa sesión, y todas en la sección', function () {
+    $e = escenario();
+    $primera = sesionAbierta($e);
+    app(AsistenciaService::class)->cerrar($e['docente'], $e['seccion'], $primera);
+    $registro = (int) DB::table('attendance_records')->value('id');
+    actingAs($e['estudiante']);
+    Livewire::test(AsistenciaSeccion::class, ['seccion' => $e['ulid']])
+        ->call('pedirJustificacion', $registro)->set('motivoJustificacion', 'Cita médica en el ISSS.')->call('justificar')->assertHasNoErrors();
+
+    $this->travel(1)->days(); // una sola sesión por grupo y día (ADR-076)
+    $segunda = sesionAbierta($e);
+    app(AsistenciaService::class)->cerrar($e['docente'], $e['seccion'], $segunda);
+
+    actingAs($e['docente']);
+    // La sesión nueva no arrastra la justificación de la anterior; el panel de la sección sí las reúne todas.
+    Livewire::test(SesionAsistencia::class, ['seccion' => $e['ulid'], 'sesion' => $segunda])->assertDontSee('Cita médica');
+    Livewire::test(SesionAsistencia::class, ['seccion' => $e['ulid'], 'sesion' => $primera])->assertSee('Cita médica');
+    Livewire::test(AsistenciaSeccion::class, ['seccion' => $e['ulid']])->assertSee('Cita médica')
+        ->call('revisar', (int) DB::table('attendance_justifications')->value('id'), true);
+
+    expect(DB::table('attendance_records')->where('id', $registro)->value('status'))->toBe('justified');
+});
+
 it('counts a late arrival as half when computing the percentage', function () {
     $e = escenario();
     foreach (['present', 'late'] as $estado) {
         $sesion = sesionAbierta($e);
         app(AsistenciaService::class)->marcar($e['docente'], $e['seccion'], $sesion, $e['matricula'], $estado);
         app(AsistenciaService::class)->cerrar($e['docente'], $e['seccion'], $sesion);
+        $this->travel(1)->days(); // una sola sesión por grupo y día (ADR-076)
     }
 
     expect(app(AsistenciaService::class)->miAsistencia($e['estudiante'])->first()->porcentaje)->toEqual(75.0);
@@ -153,8 +226,8 @@ it('validates the attendance area radius', function () {
     $e = escenario();
     actingAs($e['administrador']);
 
-    Livewire::test(AreasAsistencia::class)->call('nueva')->set('nombre', 'Campus')->set('latitud', '13.4393')->set('longitud', '-88.1597')->set('radio', 5)->call('guardar')->assertHasErrors(['radio']);
-    Livewire::test(AreasAsistencia::class)->call('nueva')->set('nombre', 'Campus')->set('latitud', '13.4393')->set('longitud', '-88.1597')->set('radio', 450)->call('guardar')->assertHasNoErrors();
+    Livewire::test(AreaFormulario::class)->set('nombre', 'Campus')->set('latitud', '13.4393')->set('longitud', '-88.1597')->set('radio', 5)->call('guardar')->assertHasErrors(['radio']);
+    Livewire::test(AreaFormulario::class)->set('nombre', 'Campus')->set('latitud', '13.4393')->set('longitud', '-88.1597')->set('radio', 450)->call('guardar')->assertHasNoErrors();
 });
 
 /** Cuadrado de unos 200 m de lado alrededor del campus FMO, como lo marcaría el Administrador en el mapa. */
@@ -167,7 +240,7 @@ it('CP-RF26-01 el Administrador define un área por polígono y queda disponible
     $e = escenario();
     actingAs($e['administrador']);
 
-    Livewire::test(AreasAsistencia::class)->call('nueva')->set('nombre', 'Edificio de Ingeniería')->set('tipo', 'polygon')
+    Livewire::test(AreaFormulario::class)->set('nombre', 'Edificio de Ingeniería')->set('tipo', 'polygon')
         ->set('vertices', poligonoCampus())->call('guardar')->assertHasNoErrors();
 
     $area = DB::table('attendance_areas')->sole();
@@ -214,7 +287,7 @@ it('CP-RF26-01 pide al menos 3 vértices marcados en el formulario', function ()
     $e = escenario();
     actingAs($e['administrador']);
 
-    Livewire::test(AreasAsistencia::class)->call('nueva')->set('nombre', 'Aula')->set('tipo', 'polygon')
+    Livewire::test(AreaFormulario::class)->set('nombre', 'Aula')->set('tipo', 'polygon')
         ->set('vertices', [[13.4384, -88.1606]])->call('guardar')->assertHasErrors(['vertices']);
     expect(DB::table('attendance_areas')->exists())->toBeFalse();
 });
@@ -230,8 +303,25 @@ it('CP-RF26-01 solo el Administrador configura las áreas', function (string $ro
 it('offers to fill the area center with the device location', function () {
     $e = escenario();
 
-    actingAs($e['administrador'])->get(route('areas-asistencia'))->assertOk()
+    actingAs($e['administrador'])->get(route('areas-asistencia.crear'))->assertOk()
         ->assertSeeText('Usar mi ubicación')->assertSee('getCurrentPosition', false);
+});
+
+it('CP-RF26-03 crear y editar un área van en su propia página con el mapa, y solo para quien gestiona áreas', function () {
+    $e = escenario();
+    $area = DbContext::system(fn () => DB::table('attendance_areas')->insertGetId(['name' => 'Edificio de Ingeniería', 'area_type' => 'circle', 'center_lat' => 13.4393,
+        'center_lng' => -88.1597, 'radius_m' => 120, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]));
+    actingAs($e['administrador']);
+
+    $this->get(route('areas-asistencia'))->assertOk()->assertSee(route('areas-asistencia.editar', ['area' => $area]), false)->assertDontSee('x-ref="mapa"', false);
+    $this->get(route('areas-asistencia.editar', ['area' => $area]))->assertOk()->assertSee('Editar Edificio de Ingeniería')->assertSee('x-ref="mapa"', false);
+    Livewire::test(AreaFormulario::class, ['area' => $area])->assertSet('radio', 120)->set('radio', 200)->call('guardar')
+        ->assertHasNoErrors()->assertRedirect(route('areas-asistencia'));
+    expect((int) DB::table('attendance_areas')->where('id', $area)->value('radius_m'))->toBe(200);
+    $this->get(route('areas-asistencia.editar', ['area' => 999999]))->assertNotFound();
+
+    actingAs($e['docente']);
+    $this->get(route('areas-asistencia.crear'))->assertForbidden();
 });
 
 it('renders my attendance for the student', function () {
@@ -414,4 +504,42 @@ it('CP-RF32-02 un cambio de modalidad de otro día, pendiente o de otra sección
     app(AsistenciaService::class)->abrir($e['docente'], $e['seccion'], 10);
 
     expect(DB::table('attendance_sessions')->value('modality'))->toBe('in_person');
+});
+
+it('el Coordinador que también imparte la sección abre la asistencia desde Clases de hoy', function () {
+    $e = escenario();
+    DbContext::system(function () use ($e) {
+        $e['coordinador']->assignRole('docente');
+        DB::table('teaching_assignments')->insert(['section_id' => $e['seccion'], 'teacher_id' => $e['coordinador']->id, 'is_responsible' => false, 'started_at' => '2026-07-01', 'created_at' => now(), 'updated_at' => now()]);
+    });
+    $coordinador = $e['coordinador']->fresh();
+    $this->travelTo(now()->parse('2026-11-02 07:05'));
+
+    actingAs($coordinador)->get(route('inicio'))->assertOk()
+        ->assertSee(route('secciones.asistencia', ['seccion' => $e['ulid']]), false);
+    actingAs($coordinador)->get(route('secciones.asistencia', ['seccion' => $e['ulid']]))->assertOk()
+        ->assertSee('wire:submit="abrir"', false);
+});
+
+it('señala las solicitudes de cancelación por aprobar cuya fecha ya pasó', function () {
+    $e = escenario();
+    actingAs($e['docente']);
+    app(AsistenciaService::class)->solicitarCancelacion($e['docente'], $e['seccion'], now()->addDay()->toDateString(), 'cancellation', 'Fumigación del edificio.');
+    actingAs($e['coordinador']);
+
+    Livewire::test(ClasesCanceladas::class)->assertSee('Fumigación del edificio.')->assertDontSee('Fecha pasada');
+
+    $this->travel(3)->days();
+    Livewire::test(ClasesCanceladas::class)->assertSee('Fecha pasada')->assertSee('Cancelaciones y cambios de modalidad');
+});
+
+it('CP-RF26-03 la lista de áreas las muestra en un mapa de solo lectura y permite enfocarlas', function () {
+    $e = escenario();
+    DbContext::system(fn () => DB::table('attendance_areas')->insert(['name' => 'Edificio de Ingeniería', 'area_type' => 'circle', 'center_lat' => 13.4393,
+        'center_lng' => -88.1597, 'radius_m' => 120, 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]));
+    actingAs($e['administrador']);
+
+    $this->get(route('areas-asistencia'))->assertOk()
+        ->assertSee('mapaAreas(', false)->assertSee('x-ref="vista"', false)
+        ->assertSee('Ver en el mapa')->assertSee('Edificio de Ingenier', false);
 });

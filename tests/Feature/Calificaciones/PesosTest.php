@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Modules\Academica\Services\CargaAcademicaService;
+use App\Modules\Academica\Services\PeriodoService;
 use App\Modules\Calificaciones\Livewire\PesosSeccion;
 use App\Modules\Calificaciones\Services\CalificacionService;
 use App\Modules\Calificaciones\Services\ComputoService;
@@ -201,7 +202,7 @@ it('CP-RF17-01 bloquea los pesos cuando la sección tiene notas publicadas', fun
 
     $errores = pesosErrores(fn () => app(ComputoService::class)->guardarPesos($e['docente'], $e['seccion'], [$s['computos'][0] => 40, $s['computos'][1] => 60], []));
 
-    expect($errores['computos'][0])->toBe('La sección ya tiene notas publicadas: no se pueden cambiar los pesos.')
+    expect($errores['computos'][0])->toBe('El grupo teórico ya tiene notas publicadas: no se pueden cambiar los pesos.')
         ->and(pesosDe('grading_components', $s['computos']))->toEqual([50.0, 50.0]);
 });
 
@@ -265,9 +266,9 @@ it('CP-RF17-01 no publica el acta de una sección cuyos cómputos no suman 100 %
 it('CP-RF17-01 la sección nueva nace con los cómputos de la plantilla del período', function () {
     $e = escenario();
     pesosPlantilla($e);
-    actingAs($e['coordinador']);
+    actingAs($e['jefe']); // Crear grupos es del Administrador y del Jefe (ADR-074).
 
-    $seccion = app(CargaAcademicaService::class)->crearSeccion($e['coordinador'], $e['periodo'], $e['prn'], '02', 40);
+    $seccion = app(CargaAcademicaService::class)->crearSeccion($e['jefe'], $e['periodo'], $e['prn'], '02', 40);
 
     $computos = DB::table('grading_components')->where('section_id', $seccion)->orderBy('number')->get();
     expect($computos->pluck('name')->all())->toBe(['Cómputo 1', 'Cómputo 2', 'Cómputo 3'])
@@ -376,4 +377,24 @@ it('CP-RF17-01 el libro avisa al docente que los pesos no suman 100 % y enlaza a
 
     actingAs($e['docente'])->get(route('secciones.notas', ['seccion' => $e['ulid']]))->assertOk()
         ->assertSeeText(['Revise los pesos: no podrá publicar el acta hasta que sumen 100 %', 'Las actividades de Cómputo 1 suman 70 %: deben sumar 100 %.', 'Ajustar los pesos']);
+});
+
+it('CP-RF17-17 el docente reparte el 100 % entre los cuatro cómputos, pero ninguno baja de 20 %', function () {
+    $e = escenario();
+    DbContext::system(function () use ($e) {
+        foreach (PeriodoService::plantillaComputos('2026-07-27', '2026-12-11') as $c) {
+            DB::table('grading_component_templates')->insert($c + ['period_id' => $e['periodo'], 'created_at' => now(), 'updated_at' => now()]);
+        }
+        app(ComputoService::class)->copiarPlantilla($e['seccion']);
+    });
+    actingAs($e['docente']);
+    $ids = DB::table('grading_components')->where('section_id', $e['seccion'])->orderBy('number')->pluck('id')->all();
+    expect(pesosDe('grading_components', $ids))->toEqual([25.0, 25.0, 25.0, 25.0]);
+
+    app(ComputoService::class)->guardarPesos($e['docente'], $e['seccion'], array_combine($ids, [25, 25, 20, 30]), []);
+    expect(pesosDe('grading_components', $ids))->toEqual([25.0, 25.0, 20.0, 30.0]);
+
+    $errores = pesosErrores(fn () => app(ComputoService::class)->guardarPesos($e['docente'], $e['seccion'], array_combine($ids, [15, 35, 25, 25]), []));
+    expect($errores['computos'][0])->toBe('Cómputo 1 pesa 15 %: cada cómputo debe pesar al menos 20 %.')
+        ->and(pesosDe('grading_components', $ids))->toEqual([25.0, 25.0, 20.0, 30.0]);
 });

@@ -34,6 +34,12 @@ class SesionAsistencia extends Component
 
     public ?string $codigo = null;
 
+    /** Vencimiento del código mostrado, en milisegundos Unix: el contador del modal lo lee en cada código nuevo. */
+    public ?int $codigoVence = null;
+
+    /** Vigencia de la marca de salida (ADR-079). */
+    public int $minutosSalida = 10;
+
     public string $fechaCancelacion = '';
 
     public string $tipoCancelacion = 'cancellation';
@@ -82,6 +88,7 @@ class SesionAsistencia extends Component
     {
         try {
             $this->codigo = $asistencia->generarCodigo(auth()->user(), $this->seccionId(), $this->sesionUlid, $matricula);
+            $this->codigoVence = now()->addSeconds(AsistenciaService::vigenciaCodigo())->getTimestampMs();
             $this->dispatch('abrir-modal', 'codigo-temporal');
         } catch (ValidationException $e) {
             $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
@@ -94,6 +101,17 @@ class SesionAsistencia extends Component
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Sesión cerrada: quienes no marcaron quedaron ausentes.'));
     }
 
+    /**
+     * Abre la marca de salida (ADR-079): si la entrada sigue abierta la cierra y muestra un QR nuevo.
+     */
+    public function abrirSalida(AsistenciaService $asistencia): void
+    {
+        $this->validate(['minutosSalida' => 'required|integer|between:5,15'], [], ['minutosSalida' => 'vigencia']);
+        $asistencia->abrirSalida(auth()->user(), $this->seccionId(), $this->sesionUlid, $this->minutosSalida);
+        $this->dispatch('cerrar-modal', 'abrir-salida');
+        $this->dispatch('aviso', tipo: 'exito', mensaje: __('Marca de salida abierta: proyecte el QR para que los estudiantes la marquen.'));
+    }
+
     public function revisar(int $justificacion, bool $aceptar, AsistenciaService $asistencia): void
     {
         $asistencia->revisarJustificacion(auth()->user(), $this->seccionId(), $justificacion, $aceptar);
@@ -102,9 +120,12 @@ class SesionAsistencia extends Component
 
     public function solicitarCancelacion(AsistenciaService $asistencia): void
     {
-        $this->validate(['fechaCancelacion' => 'required|date|after_or_equal:today', 'tipoCancelacion' => 'required|in:cancellation,modality_change', 'motivoCancelacion' => 'required|string|min:5|max:300'],
+        $this->validate(['fechaCancelacion' => 'required|date|after_or_equal:today', 'tipoCancelacion' => 'required|in:cancellation,virtual,in_person', 'motivoCancelacion' => 'required|string|min:5|max:300'],
             [], ['fechaCancelacion' => 'fecha', 'motivoCancelacion' => 'motivo']);
-        $asistencia->solicitarCancelacion(auth()->user(), $this->seccionId(), $this->fechaCancelacion, $this->tipoCancelacion, $this->motivoCancelacion, 'virtual');
+        // RF32: cancelar, o cambiar de modalidad en los dos sentidos (de presencial a virtual o al revés).
+        $cambio = $this->tipoCancelacion !== 'cancellation';
+        $asistencia->solicitarCancelacion(auth()->user(), $this->seccionId(), $this->fechaCancelacion, $cambio ? 'modality_change' : 'cancellation', $this->motivoCancelacion,
+            $cambio ? $this->tipoCancelacion : null);
         $this->reset('motivoCancelacion');
         $this->dispatch('cerrar-modal', 'cancelar-clase');
         $this->dispatch('aviso', tipo: 'exito', mensaje: __('Solicitud enviada al Coordinador.'));
@@ -134,7 +155,8 @@ class SesionAsistencia extends Component
         $datos = $asistencia->sesion(auth()->user(), $this->seccionId(), $this->sesionUlid);
 
         return $this->paginaDeSeccion('modules.asistencia.sesion', $datos + [
-            'justificaciones' => $asistencia->justificacionesPendientes(auth()->user(), $this->seccionId()),
+            // RF39: quien solo supervisa no revisa justificaciones (exige asistencia.corregir).
+            'justificaciones' => $datos['soloLectura'] ? collect() : $asistencia->justificacionesPendientes(auth()->user(), $this->seccionId(), (int) $datos['sesion']->id),
             'estados' => AsistenciaService::ESTADOS,
             'metodos' => AsistenciaService::METODOS,
         ]);

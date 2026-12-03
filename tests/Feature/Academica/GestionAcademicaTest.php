@@ -1,7 +1,7 @@
 <?php
 
+use App\Modules\Academica\Livewire\AsignaturaFormulario;
 use App\Modules\Academica\Livewire\CargaAcademica;
-use App\Modules\Academica\Livewire\Catalogo;
 use App\Modules\Academica\Livewire\ClavesMatricula;
 use App\Modules\Academica\Livewire\InscripcionDetalle;
 use App\Modules\Academica\Livewire\Matricula;
@@ -45,7 +45,7 @@ function prnInscribible(array $e): void
 }
 
 describe('períodos (RF06)', function () {
-    it('creates a period in planning with three grading components', function () {
+    it('creates a period in planning with four grading components (ADR-085)', function () {
         $e = escenario();
         actingAs($e['administrador']);
 
@@ -53,7 +53,16 @@ describe('períodos (RF06)', function () {
 
         $periodo = DB::table('academic_periods')->where('name', '2027-I')->first();
         expect($periodo->status)->toBe('planned')
-            ->and(DB::table('grading_component_templates')->where('period_id', $periodo->id)->sum('weight_percent'))->toEqual(100);
+            ->and(DB::table('grading_component_templates')->where('period_id', $periodo->id)->sum('weight_percent'))->toEqual(100)
+            ->and(DB::table('grading_component_templates')->where('period_id', $periodo->id)->orderBy('number')->get(['number', 'weight_percent', 'starts_on', 'ends_on'])
+                ->map(fn ($c) => [(int) $c->number, (float) $c->weight_percent, (string) $c->starts_on, (string) $c->ends_on])->all())
+            ->toEqual([
+                // 138 días: 30 % (41), 25 % (35), 25 % (34) y el resto (28) hasta el último día.
+                [1, 25.0, '2027-02-01', '2027-03-13'],
+                [2, 25.0, '2027-03-14', '2027-04-17'],
+                [3, 25.0, '2027-04-18', '2027-05-21'],
+                [4, 25.0, '2027-05-22', '2027-06-18'],
+            ]);
     });
 
     it('shows the whole weights of the grading components without cutting their zeros', function () {
@@ -62,7 +71,7 @@ describe('períodos (RF06)', function () {
         Livewire::test(Periodos::class)->set('nombre', '2027-I')->set('inicio', '2027-02-01')->set('fin', '2027-06-18')->call('crear');
 
         $this->get(route('periodos.show', ['periodo' => DB::table('academic_periods')->where('name', '2027-I')->value('id')]))
-            ->assertOk()->assertSeeText(['30 %', '40 %']);
+            ->assertOk()->assertSeeText(['Cómputo 4', '25 %']);
     });
 
     it('CP-RF06-01 refuses to activate a second period while one is in course', function () {
@@ -81,7 +90,7 @@ describe('catálogo (RF07)', function () {
         $e = escenario();
         actingAs($e['administrador']);
 
-        Livewire::test(Catalogo::class)->call('nueva')->set('codigo', 'prn115')->set('nombre', 'Otra')->set('departamentoId', $e['dia'])->call('guardar')->assertHasErrors(['codigo']);
+        Livewire::test(AsignaturaFormulario::class)->set('codigo', 'prn115')->set('nombre', 'Otra')->set('departamentoId', $e['dia'])->call('guardar')->assertHasErrors(['codigo']);
     });
 
     it('CP-RF07-03 rejects a prerequisite cycle', function () {
@@ -89,7 +98,7 @@ describe('catálogo (RF07)', function () {
         DbContext::system(fn () => DB::table('subject_prerequisites')->insert(['subject_id' => $e['prn'], 'prerequisite_id' => $e['mat']]));
         actingAs($e['administrador']);
 
-        Livewire::test(Catalogo::class)->call('editar', $e['mat'])->set('prerrequisitos', [$e['prn']])->call('guardar')->assertHasErrors(['prerrequisitos']);
+        Livewire::test(AsignaturaFormulario::class, ['asignatura' => 'MAT115'])->set('prerrequisitos', [$e['prn']])->call('guardar')->assertHasErrors(['prerrequisitos']);
     });
 });
 
@@ -152,7 +161,7 @@ describe('matrícula (RF09, RF29)', function () {
         DbContext::system(fn () => DB::table('student_careers')->insert(['student_id' => $otro->id, 'career_id' => $e['isi'], 'study_plan_id' => $e['plan'], 'current_cycle' => 1, 'status' => 'active', 'created_at' => now(), 'updated_at' => now()]));
 
         expect(fn () => app(MatriculaService::class)->inscribir($e['coordinador'], $otro->id, $e['seccion']))
-            ->toThrow(ValidationException::class, 'La sección está llena.');
+            ->toThrow(ValidationException::class, 'El grupo teórico está lleno.');
     });
 
     it('withdraws with a reason but never by a teacher', function () {
@@ -220,7 +229,7 @@ describe('matrícula (RF09, RF29)', function () {
         $e = escenario();
         $destino = grupoDos($e);
         DbContext::system(fn () => DB::table('section_change_requests')->insert(['enrollment_id' => $e['matricula'], 'target_section_id' => $destino, 'justification' => 'Trabajo por la mañana', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]));
-        actingAs($e['coordinador']);
+        actingAs($e['jefe']); // el cambio de grupo lo resuelve el Jefe (ADR-078)
 
         Livewire::test(SolicitudesCambio::class)->assertSee('Trabajo por la mañana')->call('aprobar', DB::table('section_change_requests')->value('id'));
 
@@ -234,7 +243,7 @@ it('renders the academic screens for their roles', function () {
 
     actingAs($e['administrador'])->get(route('periodos'))->assertOk()->assertSeeText('2026-II');
     actingAs($e['administrador'])->get(route('catalogo.estructura'))->assertOk()->assertSeeText(['DIA', 'ISI', 'A-101']);
-    actingAs($e['docente'])->get(route('secciones'))->assertOk()->assertSeeText(['Mis secciones', 'PRN115']);
+    actingAs($e['docente'])->get(route('secciones'))->assertOk()->assertSeeText(['Mis grupos teóricos', 'PRN115']);
     actingAs($e['coordinador'])->get(route('oferta'))->assertOk()->assertSeeText(['Estadísticas de oferta', 'PRN115'])->assertDontSeeText('MAT115');
     actingAs($e['estudiante'])->get(route('materias'))->assertOk()->assertSeeText(['Mis materias', 'Programación I']);
     actingAs($e['docente'])->get(route('secciones.estudiantes', ['seccion' => $e['ulid']]))->assertOk()->assertSeeText(['GS21004'])->assertDontSee('confirmarRetiro');

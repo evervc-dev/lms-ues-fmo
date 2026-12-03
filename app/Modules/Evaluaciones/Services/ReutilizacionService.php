@@ -29,8 +29,7 @@ class ReutilizacionService
         $copiadas = 0;
 
         foreach (DB::table('assessments')->where('section_id', $origenId)->orderBy('id')->get() as $a) {
-            $rubrica = $a->rubric_id === null ? null : $this->rubricas->insertar($docente->id, $a->title, $this->rubricas->criterios((int) $a->rubric_id)
-                ->map(fn (\stdClass $c) => ['nombre' => $c->name, 'maximo' => (float) $c->max_points])->all());
+            $rubrica = $a->rubric_id === null ? null : $this->rubricas->insertar($docente->id, $a->title, RubricaService::datos($this->rubricas->criterios((int) $a->rubric_id)));
             $id = DB::table('assessments')->insertGetId(['ulid' => (string) Str::ulid(), 'section_id' => $destinoId, 'grade_item_id' => null, 'assessment_type' => $a->assessment_type,
                 'title' => $a->title, 'instructions' => $a->instructions, 'opens_at' => null, 'closes_at' => null, 'max_attempts' => $a->max_attempts,
                 'rubric_id' => $rubrica, 'is_anonymous' => $a->is_anonymous, 'created_at' => now(), 'updated_at' => now()]);
@@ -52,7 +51,7 @@ class ReutilizacionService
                         DB::table('question_bank_shares')->insertOrIgnore(['bank_id' => $regla->bank_id, 'user_id' => $docente->id]);
                         $accesibles[(int) $regla->bank_id] = true;
                     }
-                    DB::table('quiz_question_rules')->insert(['assessment_id' => $id, 'bank_id' => $regla->bank_id, 'topic' => $regla->topic, 'difficulty' => $regla->difficulty,
+                    DB::table('quiz_question_rules')->insert(['assessment_id' => $id, 'bank_id' => $regla->bank_id, 'topic' => $regla->topic,
                         'quantity' => $regla->quantity, 'created_at' => now(), 'updated_at' => now()]);
                 }
             }

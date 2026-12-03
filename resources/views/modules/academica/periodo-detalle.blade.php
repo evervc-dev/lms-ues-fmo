@@ -25,7 +25,7 @@
     </x-ui.encabezado>
 
     <div class="grid gap-3 sm:grid-cols-3">
-        <x-ui.stat :etiqueta="__('Secciones')" :valor="$secciones" icono="building-office" />
+        <x-ui.stat :etiqueta="__('Grupos teóricos')" :valor="$secciones" icono="building-office" />
         <x-ui.stat :etiqueta="__('Matrículas activas')" :valor="number_format($matriculas)" icono="users" />
         <x-ui.stat :etiqueta="__('Cierres autorizados')" :valor="$cierres->where('secciones', '>', 0)->whereNotNull('authorized_at')->count().' / '.$cierres->where('secciones', '>', 0)->count()" icono="lock-closed" :tono="$todosAutorizados ? 'exito' : 'aviso'" />
     </div>
@@ -60,7 +60,7 @@
                     <li class="flex items-center justify-between gap-3 py-2.5">
                         <span><span class="font-medium">{{ $c->code }}</span> · {{ $c->name }}</span>
                         @if ($c->secciones === 0)
-                            <x-ui.badge color="gris">{{ __('Sin secciones') }}</x-ui.badge>
+                            <x-ui.badge color="gris">{{ __('Sin grupos teóricos') }}</x-ui.badge>
                         @elseif ($c->authorized_at)
                             <x-ui.badge color="verde">{{ __('Autorizado por :quien', ['quien' => $c->autorizo]) }}</x-ui.badge>
                         @else
@@ -71,6 +71,14 @@
             </ul>
         </x-ui.card>
     </div>
+
+    {{-- El calendario de evaluaciones vive en su propia página (ADR-068): también lo gestionan el Jefe y el Coordinador. --}}
+    <x-ui.card :titulo="__('Calendario de evaluaciones')"
+        :descripcion="__('Las fechas de todo el período, de cada departamento y de cada carrera, y su sincronización con Google Calendar.')">
+        <x-slot:acciones>
+            <x-ui.button variante="secundario" icono="calendar" :href="route('periodos.calendario', ['periodo' => $periodo->id])">{{ __('Abrir el calendario') }}</x-ui.button>
+        </x-slot:acciones>
+    </x-ui.card>
 
     <x-ui.modal nombre="reabrir-periodo" :titulo="__('Reabrir período')">
         <form wire:submit="reabrir" id="form-reabrir" class="flex flex-col gap-4">

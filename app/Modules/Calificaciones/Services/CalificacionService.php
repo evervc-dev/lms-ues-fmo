@@ -31,9 +31,33 @@ class CalificacionService
         return (float) (json_decode((string) DB::table('system_settings')->where('key', 'passing_score')->value('value'), true) ?? 6.0);
     }
 
+    /**
+     * Redondea con la regla de `system_settings.grade_rounding` (por defecto 1 decimal, mitad hacia arriba), la misma
+     * que se guarda en `policy_snapshot` al congelar: antes el snapshot declaraba la regla y el cálculo usaba otra fija.
+     */
     public static function redondear(float $nota): float
     {
-        return round($nota, 1, PHP_ROUND_HALF_UP);
+        $regla = (array) (json_decode((string) DB::table('system_settings')->where('key', 'grade_rounding')->value('value'), true) ?? []);
+        $modo = match ($regla['mode'] ?? 'half_up') {
+            'half_even' => PHP_ROUND_HALF_EVEN,
+            'half_down' => PHP_ROUND_HALF_DOWN,
+            default => PHP_ROUND_HALF_UP,
+        };
+
+        return round($nota, (int) ($regla['decimals'] ?? 1), $modo);
+    }
+
+    /**
+     * Fecha de publicación de una nota que se guarda de nuevo: la primera, si ya estaba publicada. Recalificar no
+     * reinicia el plazo de revisión (RF35), que se cuenta desde `published_at`.
+     */
+    public static function publicadaDesde(int $itemId, int $matriculaId, bool $publicada): mixed
+    {
+        if (! $publicada) {
+            return null;
+        }
+
+        return DB::table('grades')->where('grade_item_id', $itemId)->where('enrollment_id', $matriculaId)->value('published_at') ?? now();
     }
 
     /** Tope de saltos al caminar la cadena de traslados: corta una cadena cíclica si los datos vinieran mal. */
@@ -168,8 +192,11 @@ class CalificacionService
      */
     public function estructura(int $seccionId): Collection
     {
-        $items = DB::table('grade_items')->leftJoin('units', 'units.id', '=', 'grade_items.unit_id')->where('grade_items.section_id', $seccionId)
-            ->orderBy('grade_items.id')->get(['grade_items.*', 'units.title as unidad']);
+        // El ulid de la actividad viene para poder enlazarla desde la boleta (la tarea o el examen que la originó).
+        $items = DB::table('grade_items')->leftJoin('units', 'units.id', '=', 'grade_items.unit_id')
+            ->leftJoin('assessments as act', 'act.grade_item_id', '=', 'grade_items.id')
+            ->where('grade_items.section_id', $seccionId)
+            ->orderBy('grade_items.id')->get(['grade_items.*', 'units.title as unidad', 'act.ulid as actividad_ulid']);
 
         return DB::table('grading_components')->where('section_id', $seccionId)->orderBy('number')->get()
             ->each(fn ($c) => $c->items = $items->where('component_id', $c->id)->values());
@@ -229,7 +256,7 @@ class CalificacionService
         );
 
         $filas = $libro['filas']->map(fn (object $f) => array_merge(
-            [$f->student_code ?? '', trim($f->last_name.', '.$f->first_name)],
+            [mb_strtoupper((string) $f->student_code), trim($f->last_name.', '.$f->first_name)],
             $items->map(fn (array $item) => ($nota = $f->notas->get($item['id'])) ? (float) $nota->score : null)->all(),
             [$f->final],
         ))->values()->all();
@@ -244,7 +271,11 @@ class CalificacionService
     /**
      * Boleta del estudiante en una sección (RF17): por cómputo y por unidad, solo con notas publicadas.
      *
-     * @return array{computos: Collection<int, object>, notas: Collection<int|string, \stdClass>, heredadas: Collection<int, object>, final: float, porUnidad: Collection<int|string, float>}
+     * «final» es el promedio de lo ya calificado; «evaluado», qué porcentaje del curso tiene nota, y «puntos», lo que
+     * eso aporta a la nota final sobre 10. Con 8.8 en un cómputo del 30 %, lleva 2.6 puntos: mostrar solo el 8.8
+     * hacía creer al estudiante que ya había aprobado (revisión UX del 22/11/2026).
+     *
+     * @return array{computos: Collection<int, object>, notas: Collection<int|string, \stdClass>, heredadas: Collection<int, object>, final: float, evaluado: float, puntos: float, porUnidad: Collection<int|string, float>}
      */
     public function boleta(User $estudiante, int $seccionId): array
     {
@@ -257,8 +288,11 @@ class CalificacionService
         $porUnidad = $computos->flatMap(fn ($c) => $c->items)->filter(fn ($i) => $i->is_published && $i->unidad)
             ->groupBy('unidad')->map(fn ($items) => self::redondear($items->avg(fn ($i) => (float) ($notas[$i->id]->score ?? 0))));
 
+        $final = $this->notaFinal($computos, $notas, soloPublicadas: true, cadena: $heredadas);
+        $evaluado = (float) $computos->reject(fn ($c) => $this->computoPendiente($c, $notas, $heredadas))->sum(fn ($c) => (float) $c->weight_percent);
+
         return ['computos' => $computos, 'notas' => $notas, 'heredadas' => $heredadas,
-            'final' => $this->notaFinal($computos, $notas, soloPublicadas: true, cadena: $heredadas), 'porUnidad' => $porUnidad];
+            'final' => $final, 'evaluado' => $evaluado, 'puntos' => self::redondear($final * $evaluado / 100), 'porUnidad' => $porUnidad];
     }
 
     /**
@@ -276,9 +310,30 @@ class CalificacionService
             ->map(function ($m) use ($estudiante) {
                 $b = $this->boleta($estudiante, (int) $m->seccion_id);
                 $m->final = $b['final'];
+                $m->evaluado = $b['evaluado'];
+                $m->puntos = $b['puntos'];
                 $m->computos = $b['computos']->map(fn ($c) => (object) ['nombre' => $c->name, 'peso' => (float) $c->weight_percent,
                     'nota' => $this->notaComputo($c, $b['notas'], true, $b['heredadas']),
+                    'pendiente' => $this->computoPendiente($c, $b['notas'], $b['heredadas']),
                     'heredadoDe' => $b['heredadas']->get((int) $c->number)?->grupo]);
+                // Actividad por actividad, para ver qué puso el docente sin entrar a cada tarea (QA 17/11).
+                /** @var array<int, object> $actividades */
+                $actividades = [];
+                foreach ($b['computos'] as $c) {
+                    foreach ($c->items as $i) {
+                        if (! (bool) $i->is_published) {
+                            continue;
+                        }
+                        $actividades[] = (object) [
+                            'titulo' => $i->title,
+                            'computo' => $c->name,
+                            'tipo' => $i->item_type,
+                            'ulid' => $i->actividad_ulid ?? null,
+                            'nota' => isset($b['notas'][$i->id]) ? (float) $b['notas'][$i->id]->score : null,
+                        ];
+                    }
+                }
+                $m->actividades = collect($actividades);
 
                 return $m;
             });
@@ -308,7 +363,7 @@ class CalificacionService
         DbContext::run(fn () => DB::table('grades')->updateOrInsert(
             ['grade_item_id' => $itemId, 'enrollment_id' => $matriculaId],
             ['section_id' => $item->section_id, 'score' => $nota, 'score_before_penalty' => $nota, 'comment' => $comentario, 'graded_by' => $docente->id,
-                'status' => $item->is_published ? 'published' : 'draft', 'published_at' => $item->is_published ? now() : null, 'updated_at' => now(), 'created_at' => now()],
+                'status' => $item->is_published ? 'published' : 'draft', 'published_at' => self::publicadaDesde($itemId, $matriculaId, (bool) $item->is_published), 'updated_at' => now(), 'created_at' => now()],
         ), 'grade.saved');
 
         // Sobre una actividad ya publicada la nota queda visible: se reevalúa el riesgo académico de la sección.
@@ -352,19 +407,7 @@ class CalificacionService
     public function corregir(User $coordinador, int $notaId, float $nueva, string $motivo): void
     {
         $nota = DB::table('grades')->where('id', $notaId)->first() ?? abort(404);
-        if ($this->alcance->de($coordinador, 'calificaciones.corregir') !== 'C'
-            || ! $this->alcance->puedeEnSeccion($coordinador, 'calificaciones.corregir', (int) $nota->section_id)) {
-            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
-        }
-        if ($nueva < 0 || $nueva > 10) {
-            throw ValidationException::withMessages(['nota' => __('La nota debe estar entre 0 y 10.')]);
-        }
-        if (mb_strlen(trim($motivo)) < 5) {
-            throw ValidationException::withMessages(['motivo' => __('Escriba el motivo de la corrección (al menos 5 caracteres).')]);
-        }
-        if (! $this->periodoCerrado((int) $nota->section_id)) {
-            throw ValidationException::withMessages(['nota' => __('El período está abierto: la nota la cambia el docente de la sección.')]);
-        }
+        $this->exigirCorreccionDelCoordinador($coordinador, (int) $nota->section_id, $nueva, $motivo);
         $anterior = (float) $nota->score;
         $motivo = trim($motivo);
 
@@ -377,6 +420,54 @@ class CalificacionService
             NotaCorregida::dispatch($notaId, $anterior, $nueva, $motivo);
         }
         EvaluarRiesgoAcademico::dispatch((int) $nota->section_id);
+    }
+
+    /**
+     * Corrección del Coordinador de una nota que faltaba (RF17): con el período cerrado, la faltante contó 0 y no había
+     * fila que corregir. Crea la nota publicada, con motivo, y recalcula el resultado congelado.
+     *
+     * @throws AuthorizationException
+     * @throws ValidationException
+     */
+    public function corregirFaltante(User $coordinador, int $itemId, int $matriculaId, float $nueva, string $motivo): void
+    {
+        $item = DB::table('grade_items')->where('id', $itemId)->first() ?? abort(404);
+        DB::table('enrollments')->where('id', $matriculaId)->where('section_id', $item->section_id)->exists() || abort(404);
+        if (DB::table('grades')->where('grade_item_id', $itemId)->where('enrollment_id', $matriculaId)->exists()) {
+            throw ValidationException::withMessages(['nota' => __('Esa nota ya existe: corríjala desde su valor.')]);
+        }
+        $this->exigirCorreccionDelCoordinador($coordinador, (int) $item->section_id, $nueva, $motivo);
+
+        DbContext::run(function () use ($item, $matriculaId, $nueva, $coordinador): void {
+            DB::table('grades')->insert(['grade_item_id' => $item->id, 'enrollment_id' => $matriculaId, 'section_id' => $item->section_id, 'score' => $nueva,
+                'score_before_penalty' => $nueva, 'status' => 'published', 'graded_by' => $coordinador->id, 'published_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+            $this->recalcularResultado($matriculaId, (int) $item->section_id);
+        }, 'grade.corrected', trim($motivo), allowClosedPeriod: true);
+
+        EvaluarRiesgoAcademico::dispatch((int) $item->section_id);
+    }
+
+    /**
+     * Las reglas comunes de la corrección del Coordinador: su alcance C, nota de 0 a 10, motivo y período cerrado.
+     *
+     * @throws AuthorizationException
+     * @throws ValidationException
+     */
+    private function exigirCorreccionDelCoordinador(User $coordinador, int $seccionId, float $nueva, string $motivo): void
+    {
+        if ($this->alcance->de($coordinador, 'calificaciones.corregir') !== 'C'
+            || ! $this->alcance->puedeEnSeccion($coordinador, 'calificaciones.corregir', $seccionId)) {
+            throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+        }
+        if ($nueva < 0 || $nueva > 10) {
+            throw ValidationException::withMessages(['nota' => __('La nota debe estar entre 0 y 10.')]);
+        }
+        if (mb_strlen(trim($motivo)) < 5) {
+            throw ValidationException::withMessages(['motivo' => __('Escriba el motivo de la corrección (al menos 5 caracteres).')]);
+        }
+        if (! $this->periodoCerrado($seccionId)) {
+            throw ValidationException::withMessages(['nota' => __('El período está abierto: la nota la cambia el docente del grupo teórico.')]);
+        }
     }
 
     /**
@@ -417,6 +508,7 @@ class CalificacionService
         if ($acta && in_array($acta->status, ['published', 'validated'], true)) {
             throw ValidationException::withMessages(['acta' => __('El acta ya fue publicada.')]);
         }
+        $this->exigirNotasListas($seccionId);
 
         // Los pesos se verifican dentro de la transacción, con la sección bloqueada como en ComputoService::guardarPesos():
         // una edición de pesos simultánea no deja publicar un acta con pesos que no suman 100 % (sin efecto en SQLite).
@@ -456,7 +548,13 @@ class CalificacionService
 
     public function devolverActa(User $coordinador, int $seccionId, string $motivo): void
     {
-        $this->resolverActa($coordinador, $seccionId, ['status' => 'returned', 'return_reason' => $motivo, 'validated_by' => null, 'validated_at' => null], 'grade_sheet.returned', $motivo, ['published', 'validated']);
+        // Devolver un acta deja al departamento sin todas sus actas validadas: su autorización de cierre se anula y el
+        // Jefe vuelve a autorizar cuando el acta se valide de nuevo. Antes se podía cerrar con el acta devuelta (RF34).
+        $anularAutorizacion = function () use ($seccionId): void {
+            $grupo = DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')->where('sections.id', $seccionId)->first(['sections.period_id', 'subjects.department_id']);
+            DB::table('department_closures')->where('period_id', $grupo->period_id)->where('department_id', $grupo->department_id)->delete();
+        };
+        $this->resolverActa($coordinador, $seccionId, ['status' => 'returned', 'return_reason' => $motivo, 'validated_by' => null, 'validated_at' => null], 'grade_sheet.returned', $motivo, ['published', 'validated'], $anularAutorizacion);
 
         ActaDevuelta::dispatch($seccionId, $motivo);
     }
@@ -501,7 +599,7 @@ class CalificacionService
             throw ValidationException::withMessages(['cierre' => __('No hay un cierre pendiente de autorizar.')]);
         }
         if ($estado['total'] === 0) {
-            throw ValidationException::withMessages(['cierre' => __('Su departamento no tiene secciones en este período.')]);
+            throw ValidationException::withMessages(['cierre' => __('Su departamento no tiene grupos teóricos en este período.')]);
         }
         if ($estado['validadas'] < $estado['total']) {
             throw ValidationException::withMessages(['cierre' => __('Faltan actas por validar (:n de :t): :secciones.', [
@@ -543,7 +641,9 @@ class CalificacionService
                 'components' => $computos->map(fn ($c) => ['number' => (int) $c->number, 'name' => $c->name, 'weight_percent' => (float) $c->weight_percent])->values()->all(),
             ];
             $politica = json_encode($base, JSON_UNESCAPED_UNICODE);
-            $notas = DB::table('grades')->whereIn('enrollment_id', $deLaSeccion->pluck('id'))->get(['enrollment_id', 'grade_item_id', 'score'])->groupBy('enrollment_id');
+            // Solo las notas publicadas entran al resultado oficial: el estudiante pudo verlas y pedir revisión (RF35).
+            $notas = DB::table('grades')->whereIn('enrollment_id', $deLaSeccion->pluck('id'))->where('status', 'published')
+                ->get(['enrollment_id', 'grade_item_id', 'score'])->groupBy('enrollment_id');
             $cadenas = $this->cadenasDeSeccion($deLaSeccion->pluck('id'));
 
             foreach ($deLaSeccion as $matricula) {
@@ -623,9 +723,37 @@ class CalificacionService
      */
     public function notaFinal(Collection $computos, Collection $notas, bool $soloPublicadas, ?Collection $cadena = null): float
     {
-        $pesos = $computos->sum(fn ($c) => (float) $c->weight_percent) ?: 100;
+        /*
+         * Acumulada (período abierto): solo entra lo calificado. Un cómputo sin ninguna nota publicada queda
+         * «Pendiente» y no se promedia, igual que dentro de un cómputo no se promedia la actividad sin nota.
+         * Antes contaba como 0 y hundía la acumulada, que es lo que no cuadraba (QA 17/11).
+         * Al cerrar (soloPublicadas = false) cuentan todos los cómputos y lo que falte vale 0.
+         */
+        $cuentan = $soloPublicadas
+            ? $computos->reject(fn ($c) => $this->computoPendiente($c, $notas, $cadena))
+            : $computos;
 
-        return self::redondear($computos->sum(fn ($c) => (float) $c->weight_percent * $this->notaComputo($c, $notas, $soloPublicadas, $cadena)) / $pesos);
+        $pesos = $cuentan->sum(fn ($c) => (float) $c->weight_percent) ?: 100;
+
+        return self::redondear($cuentan->sum(fn ($c) => (float) $c->weight_percent * $this->notaComputo($c, $notas, $soloPublicadas, $cadena)) / $pesos);
+    }
+
+    /**
+     * ¿El cómputo no tiene todavía ninguna nota publicada (ni heredada)? Entonces no se muestra como 0: se
+     * muestra «Pendiente» y no entra en la acumulada.
+     *
+     * @template TNota of object
+     *
+     * @param  Collection<int|string, TNota>  $notas
+     */
+    public function computoPendiente(object $computo, Collection $notas, ?Collection $cadena = null): bool
+    {
+        if ($cadena?->get((int) $computo->number) !== null && ! self::tieneNotasDelComputo($computo, $notas)) {
+            return false;
+        }
+
+        return collect($computo->items)->filter(fn ($i) => (bool) $i->is_published)
+            ->sum(fn ($i) => (float) $i->weight_percent) <= 0;
     }
 
     /**
@@ -652,7 +780,7 @@ class CalificacionService
      * @param  array<string, mixed>  $cambios
      * @param  array<int, string>  $estadosPermitidos  estados desde los que se puede resolver el acta
      */
-    private function resolverActa(User $coordinador, int $seccionId, array $cambios, string $evento, ?string $motivo = null, array $estadosPermitidos = ['published']): void
+    private function resolverActa(User $coordinador, int $seccionId, array $cambios, string $evento, ?string $motivo = null, array $estadosPermitidos = ['published'], ?callable $ademas = null): void
     {
         abort_unless($this->alcance->puedeEnSeccion($coordinador, 'actas.validar', $seccionId), 403);
         $estado = DB::table('grade_sheets')->where('section_id', $seccionId)->value('status');
@@ -662,7 +790,12 @@ class CalificacionService
         if ($estado === 'validated' && $this->periodoCerrado($seccionId)) {
             throw ValidationException::withMessages(['acta' => __('El período está cerrado: use la corrección del Coordinador.')]);
         }
-        DbContext::run(fn () => DB::table('grade_sheets')->where('section_id', $seccionId)->update($cambios + ['updated_at' => now()]), $evento, $motivo);
+        DbContext::run(function () use ($seccionId, $cambios, $ademas): void {
+            DB::table('grade_sheets')->where('section_id', $seccionId)->update($cambios + ['updated_at' => now()]);
+            if ($ademas !== null) {
+                $ademas();
+            }
+        }, $evento, $motivo);
     }
 
     /**
@@ -674,6 +807,26 @@ class CalificacionService
     {
         if ($this->actaBloqueada($seccionId)) {
             throw ValidationException::withMessages(['acta' => __('El acta está publicada: pida al Coordinador que la devuelva para cambiar notas.')]);
+        }
+    }
+
+    /**
+     * El acta solo se publica con todo lo calificado a la vista del estudiante (RF34, RF16): sin notas en borrador,
+     * que entraban al resultado oficial sin que él las viera, ni ensayos por calificar, que contaban 0 sin aviso.
+     *
+     * @throws ValidationException
+     */
+    private function exigirNotasListas(int $seccionId): void
+    {
+        $activas = DB::table('enrollments')->where('section_id', $seccionId)->where('status', 'active')->select('id');
+        $borradores = DB::table('grades')->where('section_id', $seccionId)->where('status', 'draft')->whereIn('enrollment_id', $activas)->count();
+        if ($borradores > 0) {
+            throw ValidationException::withMessages(['acta' => trans_choice('{1} Hay 1 nota sin publicar: publíquela antes de publicar el acta.|[2,*] Hay :count notas sin publicar: publíquelas antes de publicar el acta.', $borradores)]);
+        }
+        $ensayos = DB::table('quiz_attempts as q')->join('assessments as a', 'a.id', '=', 'q.assessment_id')
+            ->where('a.section_id', $seccionId)->where('q.status', 'pending_grading')->whereIn('q.enrollment_id', $activas)->count();
+        if ($ensayos > 0) {
+            throw ValidationException::withMessages(['acta' => trans_choice('{1} Hay 1 intento con ensayos por calificar: califíquelo antes de publicar el acta.|[2,*] Hay :count intentos con ensayos por calificar: califíquelos antes de publicar el acta.', $ensayos)]);
         }
     }
 

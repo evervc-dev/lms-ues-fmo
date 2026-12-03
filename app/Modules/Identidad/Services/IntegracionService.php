@@ -4,69 +4,110 @@ namespace App\Modules\Identidad\Services;
 
 use App\Models\User;
 use App\Support\Alcance;
-use App\Support\DbContext;
-use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
+use Throwable;
 
 /**
- * Integraciones (RNF09): Google Workspace y correo institucional. La configuración se guarda
- * cifrada; los secretos nunca se vuelven a mostrar (solo «guardado»).
+ * Integraciones (RNF09): Google Workspace y correo institucional, de solo lectura. Las credenciales salen del `.env`
+ * (`config/services.php` y `config/mail.php`), como decidió el equipo en RF01 (Bitácora del 17/10/2026): esta
+ * pantalla muestra lo que está en uso para que el Administrador sepa si falta algo, sin revelar los secretos. Se
+ * cambian en el servidor y se verifican con `php artisan google:verificar`.
  */
 class IntegracionService
 {
-    /** clave => [título, [campo => [etiqueta, secreto]]] */
-    public const DEFINICION = [
-        'google_workspace' => ['Google Workspace', ['client_id' => ['ID de cliente OAuth', false], 'client_secret' => ['Secreto del cliente', true], 'allowed_domain' => ['Dominio permitido', false]]],
-        'correo' => ['Correo institucional (SMTP)', ['host' => ['Servidor', false], 'port' => ['Puerto', false], 'username' => ['Usuario', false], 'password' => ['Contraseña', true], 'from' => ['Remitente', false]]],
-    ];
-
     public function __construct(private Alcance $alcance) {}
 
     /**
-     * @return array<string, array{titulo: string, campos: array<string, array{etiqueta: string, secreto: bool, valor: string, guardado: bool}>, configurada: bool}>
+     * Estado de cada integración: `ok` (configurada), `revisar` (tiene datos, pero así no funciona) o `pendiente`.
+     *
+     * @return array<string, array{titulo: string, configurada: bool, estado: string, aviso: ?string, campos: list<array{etiqueta: string, variable: string, valor: string, ok: bool}>}>
      */
     public function listar(User $admin): array
     {
         $this->alcance->exigir($admin, 'integraciones.gestionar');
-        $guardadas = DB::table('integrations')->pluck('settings', 'key');
 
-        return collect(self::DEFINICION)->map(function ($def, $clave) use ($guardadas) {
-            $valores = $this->leer($guardadas[$clave] ?? null);
-            $campos = collect($def[1])->map(fn ($c, $campo) => ['etiqueta' => $c[0], 'secreto' => $c[1], 'valor' => $c[1] ? '' : (string) ($valores[$campo] ?? ''), 'guardado' => filled($valores[$campo] ?? null)])->all();
+        $integraciones = [
+            'google_workspace' => [__('Google Workspace'), [
+                $this->campo(__('ID de cliente OAuth'), 'GOOGLE_CLIENT_ID', config('services.google.client_id')),
+                $this->secreto(__('Secreto del cliente'), 'GOOGLE_CLIENT_SECRET', config('services.google.client_secret')),
+                $this->campo(__('URI de redirección'), 'GOOGLE_REDIRECT_URI', config('services.google.redirect')),
+                $this->campo(__('Dominio permitido'), 'GOOGLE_ALLOWED_DOMAIN', config('services.google.allowed_domain')),
+            ]],
+            'correo' => [__('Correo institucional (SMTP)'), [
+                $this->campo(__('Servidor'), 'MAIL_HOST', config('mail.mailers.smtp.host')),
+                $this->campo(__('Puerto'), 'MAIL_PORT', config('mail.mailers.smtp.port')),
+                $this->campo(__('Usuario'), 'MAIL_USERNAME', config('mail.mailers.smtp.username'), opcional: true),
+                $this->secreto(__('Contraseña'), 'MAIL_PASSWORD', config('mail.mailers.smtp.password'), opcional: true),
+                $this->campo(__('Remitente'), 'MAIL_FROM_ADDRESS', config('mail.from.address')),
+            ]],
+        ];
 
-            return ['titulo' => $def[0], 'campos' => $campos, 'configurada' => collect($campos)->every(fn ($c) => $c['guardado'])];
+        $avisoCorreo = $this->problemaDelCorreo();
+
+        return collect($integraciones)->map(function (array $i, string $clave) use ($avisoCorreo): array {
+            $completa = collect($i[1])->every(fn (array $c) => $c['ok']);
+            $aviso = $clave === 'correo' ? $avisoCorreo : null;
+
+            return [
+                'titulo' => $i[0], 'campos' => $i[1], 'configurada' => $completa && $aviso === null,
+                'estado' => ! $completa ? 'pendiente' : ($aviso !== null ? 'revisar' : 'ok'), 'aviso' => $aviso,
+            ];
         })->all();
     }
 
     /**
-     * @param  array<string, string|null>  $datos  los secretos vacíos conservan el valor anterior
+     * Por qué el correo, aun con datos, no saldría (QA admin 21/11): el mailer no envía (`log`, `array`) o el servidor es
+     * local (127.0.0.1) fuera del entorno local, donde en Railway no hay servidor de correo.
      */
-    public function guardar(User $admin, string $clave, array $datos): void
+    public function problemaDelCorreo(): ?string
     {
-        $this->alcance->exigir($admin, 'integraciones.gestionar');
-        abort_unless(isset(self::DEFINICION[$clave]), 404);
-        $actual = $this->leer(DB::table('integrations')->where('key', $clave)->value('settings'));
-        foreach (self::DEFINICION[$clave][1] as $campo => [, $secreto]) {
-            if ($secreto && blank($datos[$campo] ?? null)) {
-                continue;
-            }
-            $actual[$campo] = trim((string) ($datos[$campo] ?? ''));
+        $mailer = (string) config('mail.default');
+        if (in_array($mailer, ['log', 'array'], true)) {
+            return __('El correo está en modo «:m»: los avisos se guardan en el registro y no se envían.', ['m' => $mailer]);
         }
-        DbContext::run(fn () => DB::table('integrations')->updateOrInsert(['key' => $clave], ['settings' => Crypt::encryptString(json_encode($actual)), 'updated_at' => now(), 'created_at' => now()]), 'integration.saved');
+        $host = mb_strtolower(trim((string) config('mail.mailers.smtp.host')));
+        if ($mailer === 'smtp' && in_array($host, ['127.0.0.1', 'localhost', '::1', '0.0.0.0'], true) && ! app()->environment('local')) {
+            return __('El servidor de correo es local (:h) y en este servidor no hay uno: los avisos por correo probablemente no salen.', ['h' => $host]);
+        }
+
+        return null;
     }
 
     /**
-     * @return array<string, mixed>
+     * Envía un correo de prueba al Administrador, en el momento (no en cola), para que vea enseguida si falla.
+     *
+     * @throws ValidationException con el error del servidor de correo.
      */
-    private function leer(?string $cifrado): array
+    public function enviarCorreoDePrueba(User $admin): void
     {
-        if (! $cifrado) {
-            return [];
-        }
+        $this->alcance->exigir($admin, 'integraciones.gestionar');
+
         try {
-            return json_decode(Crypt::decryptString($cifrado), true) ?: [];
-        } catch (\Throwable) {
-            return [];
+            Mail::raw(__('Este es un correo de prueba del LMS UES FMO. Si lo recibió, el envío de avisos por correo funciona.'),
+                fn ($mensaje) => $mensaje->to($admin->institutional_email)->subject(__('Correo de prueba · LMS UES FMO')));
+        } catch (Throwable $excepcion) {
+            throw ValidationException::withMessages(['correo' => __('No se pudo enviar: :e', ['e' => str($excepcion->getMessage())->limit(200)])]);
         }
+    }
+
+    /**
+     * @return array{etiqueta: string, variable: string, valor: string, ok: bool}
+     */
+    private function campo(string $etiqueta, string $variable, mixed $valor, bool $opcional = false): array
+    {
+        $texto = trim((string) $valor);
+
+        return ['etiqueta' => $etiqueta, 'variable' => $variable, 'valor' => $texto === '' ? __('Vacío') : $texto, 'ok' => $opcional || $texto !== ''];
+    }
+
+    /**
+     * @return array{etiqueta: string, variable: string, valor: string, ok: bool}
+     */
+    private function secreto(string $etiqueta, string $variable, mixed $valor, bool $opcional = false): array
+    {
+        $definido = filled($valor);
+
+        return ['etiqueta' => $etiqueta, 'variable' => $variable, 'valor' => $definido ? __('Definido (no se muestra)') : __('Vacío'), 'ok' => $opcional || $definido];
     }
 }

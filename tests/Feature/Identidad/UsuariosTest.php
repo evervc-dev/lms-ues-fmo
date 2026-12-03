@@ -5,6 +5,7 @@ use App\Modules\Identidad\Livewire\CrearUsuario;
 use App\Modules\Identidad\Livewire\EntrarComo;
 use App\Modules\Identidad\Livewire\RolesPermisos;
 use App\Modules\Identidad\Livewire\Usuarios;
+use App\Modules\Identidad\Services\PerfilService;
 use App\Modules\Identidad\Services\UsuarioService;
 use App\Support\DbContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -139,8 +140,9 @@ it('CP-RF04-06 audita el alta, la concesión y la remoción de roles y la baja d
     $usuarios = app(UsuarioService::class);
     actingAs($e['administrador']);
 
-    $nuevo = $usuarios->crear($e['administrador'], ['correo' => 'ab12345@ues.edu.sv', 'nombres' => 'Ana', 'apellidos' => 'Ruiz', 'rol' => 'soporte_tecnico']);
-    $usuarios->cambiarRoles($e['administrador'], $nuevo->id, ['soporte_tecnico', 'docente'], ['docente' => ['departamento' => $e['dia']]]);
+    // Administrador con Docente: Soporte Técnico ya no se combina con otro rol (ADR-081).
+    $nuevo = $usuarios->crear($e['administrador'], ['correo' => 'ab12345@ues.edu.sv', 'nombres' => 'Ana', 'apellidos' => 'Ruiz', 'rol' => 'administrador']);
+    $usuarios->cambiarRoles($e['administrador'], $nuevo->id, ['administrador', 'docente'], ['docente' => ['departamento' => $e['dia']]]);
     $usuarios->cambiarRoles($e['administrador'], $nuevo->id, ['docente']);
     $usuarios->desactivar($e['administrador'], $nuevo->id, 'Finalizó su contrato.');
 
@@ -260,7 +262,7 @@ it('CP-RF04-23 el alta rechaza un nombre sin espacios y guarda el resto como nom
     Livewire::test(CrearUsuario::class)
         ->set('correo', 'rg21008')->set('nombres', 'Rocío')->set('apellidos', str_repeat('m', 80))
         ->call('siguiente')->assertHasErrors(['apellidos'])->assertSet('paso', 1)
-        ->set('nombres', 'rocío GUADALUPE')->set('apellidos', 'garcía de la o')->set('rolNuevo', 'soporte_tecnico')
+        ->set('nombres', 'ROCÍO GUADALUPE')->set('apellidos', 'garcía de la o')->set('rolNuevo', 'soporte_tecnico')
         ->call('crear')->assertHasNoErrors()->assertRedirect();
 
     $usuario = User::query()->where('institutional_email', 'rg21008@ues.edu.sv')->first();
@@ -277,6 +279,50 @@ it('CP-RF04-23 la edición aplica el mismo formato', function () {
     expect(fn () => app(UsuarioService::class)->actualizarDatos($e['administrador'], $e['docente']->id, ['nombres' => 'Ana', 'apellidos' => str_repeat('m', 80)]))
         ->toThrow(ValidationException::class);
 
-    app(UsuarioService::class)->actualizarDatos($e['administrador'], $e['docente']->id, ['nombres' => 'MARÍA josé', 'apellidos' => 'hernández DEL cid']);
+    app(UsuarioService::class)->actualizarDatos($e['administrador'], $e['docente']->id, ['nombres' => 'MARÍA JOSÉ', 'apellidos' => 'hernández del cid']);
     expect($e['docente']->fresh()->only('first_name', 'last_name'))->toBe(['first_name' => 'María José', 'last_name' => 'Hernández del Cid']);
+});
+
+it('CP-RF04-12 la ficha muestra el carné en mayúsculas y dice «Nunca ha iniciado sesión» sin tabla de accesos vacía', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+    // El carné se guarda en minúsculas como sale del correo (RF04); en pantalla va siempre en mayúsculas.
+    $nuevo = app(UsuarioService::class)->crear($e['administrador'], ['correo' => 'zz99901@ues.edu.sv', 'nombres' => 'Prueba', 'apellidos' => 'Revisión UX',
+        'rol' => 'estudiante', 'asignacion' => ['carrera' => $e['isi'], 'plan' => $e['plan'], 'ciclo' => 1]]);
+
+    expect(DB::table('student_profiles')->where('user_id', $nuevo->id)->value('student_code'))->toBe('zz99901')
+        ->and($nuevo->fresh()->last_name)->toBe('Revisión UX');
+
+    $this->get(route('usuarios.show', $nuevo->id))->assertOk()
+        ->assertSeeText('carné ZZ99901')
+        ->assertSeeText('Nunca ha iniciado sesión')
+        ->assertSeeText('No registrado')
+        ->assertDontSeeText('Últimos accesos');
+});
+
+it('CP-RF04-12 la ficha y Mi perfil muestran solo los perfiles de los roles actuales, no los de un rol quitado', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+    // Antes era estudiante: al darle solo el rol Docente, su carrera y carné quedan como historial.
+    $cuenta = usuarioCon('docente');
+    DbContext::system(function () use ($e, $cuenta) {
+        DB::table('teacher_profiles')->insert(['user_id' => $cuenta->id, 'department_id' => $e['dia'], 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('student_profiles')->insert(['user_id' => $cuenta->id, 'student_code' => 'GP22006', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('student_careers')->insert(['student_id' => $cuenta->id, 'career_id' => $e['isi'], 'study_plan_id' => $e['plan'], 'current_cycle' => 9, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now()]);
+    });
+
+    $ficha = app(UsuarioService::class)->ficha($e['administrador'], $cuenta->id);
+    expect($ficha['estudiante'])->toBeNull()->and($ficha['dispositivo'])->toBeNull()->and($ficha['docenteEn'])->not->toBeNull();
+
+    $this->get(route('usuarios.show', $cuenta->id))->assertOk()
+        ->assertSeeText('Docente del departamento')
+        ->assertDontSeeText('carné GP22006')
+        ->assertDontSeeText('Teléfono de asistencia');
+
+    expect(app(PerfilService::class)->datos($cuenta->fresh())['estudiante'])->toBeNull();
+
+    // Si vuelve a ser estudiante, el historial vuelve a verse.
+    DbContext::system(fn () => $cuenta->syncRoles(['estudiante']));
+    expect(app(UsuarioService::class)->ficha($e['administrador'], $cuenta->id)['estudiante']?->carne)->toBe('GP22006');
 });

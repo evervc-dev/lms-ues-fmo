@@ -3,6 +3,7 @@
 use App\Modules\Academica\Events\HorarioCambiado;
 use App\Modules\Academica\Livewire\CargaAcademica;
 use App\Modules\Academica\Services\CargaAcademicaService;
+use App\Modules\Academica\Services\HorarioService;
 use App\Modules\Comunicacion\Notifications\Aviso;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -111,7 +112,7 @@ it('CP-RF08-03 impide quitar o cambiar el horario a quien no programa esa secci�
 
     expect((int) DB::table('section_schedules')->where('id', $bloque)->value('classroom_id'))->toBe($e['aula']);
     Event::assertNotDispatched(HorarioCambiado::class);
-})->with(['jefe', 'docente']);
+})->with(['docente']); // El Jefe sí programa las de su departamento (ADR-073); fuera de él, CP-RF08-04.
 
 it('CP-RF08-03 impide al Coordinador tocar el horario de una sección fuera de su carrera', function () {
     $e = escenario();
@@ -139,4 +140,62 @@ it('CP-RF08-03 muestra los bloques en el modal de horario y los quita o cambia d
     // El segundo aviso llega a los pocos segundos: se agrupa con el primero en una sola notificación (RF23).
     $aviso = DB::table('notifications')->where('notifiable_id', $e['estudiante']->id)->where('event_code', 'schedule.changed')->sole();
     expect(json_decode($aviso->data, true)['count'])->toBe(2);
+});
+
+it('CP-RF08-03 rechaza un bloque que choca en la misma aula con otro bloque del mismo grupo', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+
+    // El escenario ya tiene PRN115 · 01 el lunes de 07:00 a 08:40 en A-101.
+    expect(fn () => carga()->agregarHorario($e['administrador'], $e['seccion'], 1, '07:00', '08:40', $e['aula']))
+        ->toThrow(ValidationException::class, 'PRN115');
+    expect(DB::table('section_schedules')->where('section_id', $e['seccion'])->count())->toBe(1);
+});
+
+it('CP-RF08-03 traduce el choque de aula de la base a un error del campo aula, no a un error 500', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+    // Simula dos envíos a la vez: la validación previa no ve el choque y decide el EXCLUDE de PostgreSQL.
+    $horarios = Mockery::mock(HorarioService::class)->makePartial();
+    $horarios->shouldReceive('chocaAula')->andReturnNull();
+    app()->instance(HorarioService::class, $horarios);
+
+    try {
+        app(CargaAcademicaService::class)->agregarHorario($e['administrador'], $e['otra'], 1, '07:00', '08:00', $e['aula']);
+        $this->fail('Debía rechazar el choque de aula.');
+    } catch (ValidationException $excepcion) {
+        expect($excepcion->errors())->toBe(['aula' => [__('El aula ya está ocupada en ese horario.')]]);
+    }
+})->skip(fn () => DB::connection()->getDriverName() !== 'pgsql', 'El EXCLUDE de aulas solo existe en PostgreSQL.');
+
+it('CP-RF08-03 la carga académica marca el choque de aula entre dos grupos sin consultar bloque por bloque', function () {
+    $e = escenario();
+    // MAT115 · 01 en la misma aula y a la misma hora que PRN115 · 01 (lunes 07:00–08:40 en A-101). SQLite no tiene el EXCLUDE.
+    DbContext::system(fn () => DB::table('section_schedules')->insert(['section_id' => $e['otra'], 'period_id' => $e['periodo'], 'classroom_id' => $e['aula'],
+        'weekday' => 1, 'start_time' => '08:00', 'end_time' => '09:40', 'created_at' => now(), 'updated_at' => now()]));
+
+    $secciones = app(CargaAcademicaService::class)->secciones($e['administrador'], $e['periodo'])->keyBy('code');
+
+    expect($secciones['PRN115']->estado)->toBe('choque')
+        ->and($secciones['PRN115']->choque)->toBe('MAT115 · 01')
+        ->and($secciones['MAT115']->choque)->toBe('PRN115 · 01')
+        ->and($secciones['PRN115']->horario)->toBe(['Lun 07:00–08:40 · A-101']);
+})->skip(fn () => DB::connection()->getDriverName() === 'pgsql', 'En PostgreSQL el EXCLUDE no deja guardar el choque.');
+
+it('CP-RF08-03 rechaza un bloque en domingo salvo con ASIS_BYPASS_WEEKEND fuera de producción', function () {
+    Notification::fake();
+    $e = escenario();
+    actingAs($e['coordinador']);
+    $domingo = fn () => Livewire::test(CargaAcademica::class)->call('abrir', 'horario', $e['seccion'])
+        ->set('dia', 7)->set('inicio', '09:00')->set('fin', '10:40')->set('aulaId', $e['aula'])->call('agregarHorario');
+
+    config(['lms.asistencia.bypass_horario' => false]);
+    $domingo()->assertHasErrors(['dia' => 'between']);
+
+    config(['lms.asistencia.bypass_horario' => true]);
+    $domingo()->assertHasNoErrors();
+    expect(DB::table('section_schedules')->where('section_id', $e['seccion'])->where('weekday', 7)->exists())->toBeTrue();
+
+    app()->detectEnvironment(fn () => 'production');
+    $domingo()->assertHasErrors(['dia' => 'between']);
 });

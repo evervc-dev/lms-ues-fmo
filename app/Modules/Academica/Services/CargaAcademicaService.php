@@ -6,9 +6,12 @@ use App\Models\User;
 use App\Modules\Academica\Events\HorarioCambiado;
 use App\Modules\Calificaciones\Services\ComputoService;
 use App\Support\Alcance;
+use App\Support\Busqueda;
 use App\Support\DbContext;
+use App\Support\DbError;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +27,7 @@ class CargaAcademicaService
     private const DIAS = [1 => 'Lun', 2 => 'Mar', 3 => 'Mié', 4 => 'Jue', 5 => 'Vie', 6 => 'Sáb', 7 => 'Dom'];
 
     /** Permisos que dan acceso a la carga académica (ADR-037). */
-    public const PERMISOS = ['secciones.gestionar', 'secciones.asignar-docente', 'secciones.cupo'];
+    public const PERMISOS = ['secciones.crear', 'secciones.gestionar', 'secciones.asignar-docente', 'secciones.cupo'];
 
     /** Cupo máximo de una sección. */
     public const CUPO_MAXIMO = 200;
@@ -50,8 +53,8 @@ class CargaAcademicaService
                 DB::raw("(select count(*) from enrollments e where e.section_id = sections.id and e.status = 'active') as inscritos"))
             ->groupBy('sections.id', 'sections.ulid', 'sections.code', 'sections.max_capacity', 'sections.min_capacity', 'subjects.id', 'subjects.code', 'subjects.name')
             ->orderBy('subjects.code')->orderBy('sections.code');
-        $buscar = mb_strtolower(trim($filtros['buscar'] ?? ''));
-        $consulta->when($buscar !== '', fn ($q) => $q->where(fn ($q) => $q->whereRaw('lower(subjects.code) like ?', ["%{$buscar}%"])->orWhereRaw('lower(subjects.name) like ?', ["%{$buscar}%"])));
+        $buscar = trim($filtros['buscar'] ?? '');
+        $consulta->when($buscar !== '', fn ($q) => $q->where(Busqueda::contiene($buscar, ['subjects.code', 'subjects.name'])));
         $consulta->when($filtros['ciclo'] ?? null, fn ($q, $c) => $q->havingRaw('min(career_subjects.cycle) = ?', [(int) $c]));
 
         $secciones = $this->visibles($consulta, $actor)->get();
@@ -64,11 +67,31 @@ class CargaAcademicaService
             ->whereIn('section_id', $ids)->orderBy('weekday')->orderBy('start_time')
             ->get(['section_schedules.id', 'section_id', 'weekday', 'start_time', 'end_time', 'classrooms.code as aula', 'classroom_id', 'period_id'])->groupBy('section_id');
 
-        $resultado = $secciones->map(function ($s) use ($docentes, $bloques, $periodoId) {
+        // Choques de aula de todo el período en una sola consulta: antes era una por bloque y la página tardaba ~2 s (QA admin 21/11).
+        $ocupacion = DB::table('section_schedules')->join('sections', 'sections.id', '=', 'section_schedules.section_id')
+            ->join('subjects', 'subjects.id', '=', 'sections.subject_id')
+            ->where('section_schedules.period_id', $periodoId)->whereNotNull('section_schedules.classroom_id')
+            ->get(['section_schedules.section_id', 'section_schedules.classroom_id', 'section_schedules.weekday', 'section_schedules.start_time', 'section_schedules.end_time',
+                DB::raw("subjects.code || ' · ' || sections.code as etiqueta")])
+            ->groupBy(fn ($b) => $b->classroom_id.'-'.$b->weekday);
+        $choqueDe = function (object $b, int $seccionId) use ($ocupacion): ?string {
+            if ($b->classroom_id === null) {
+                return null;
+            }
+            $otro = ($ocupacion[$b->classroom_id.'-'.$b->weekday] ?? collect())->first(fn ($o) => (int) $o->section_id !== $seccionId
+                && substr($o->start_time, 0, 5) < substr($b->end_time, 0, 5) && substr($o->end_time, 0, 5) > substr($b->start_time, 0, 5));
+
+            return $otro?->etiqueta;
+        };
+
+        $planes = app(PlanesService::class)->etiquetas($secciones->pluck('subject_id'));
+
+        $resultado = $secciones->map(function ($s) use ($docentes, $bloques, $choqueDe, $planes) {
             $s->docentes = ($docentes[$s->id] ?? collect())->values();
+            $s->plan = $planes[$s->subject_id] ?? null;
             $s->horario = ($bloques[$s->id] ?? collect())->map(fn ($b) => self::etiquetaBloque($b))->all();
             $s->bloques = ($bloques[$s->id] ?? collect())->map(fn ($b) => (object) ['id' => (int) $b->id, 'etiqueta' => self::etiquetaBloque($b), 'aulaId' => $b->classroom_id ? (int) $b->classroom_id : null])->values();
-            $s->choque = ($bloques[$s->id] ?? collect())->map(fn ($b) => $this->horarios->chocaAula((int) $periodoId, $b->classroom_id ? (int) $b->classroom_id : null, (int) $b->weekday, substr($b->start_time, 0, 5), substr($b->end_time, 0, 5), (int) $s->id))->filter()->first();
+            $s->choque = ($bloques[$s->id] ?? collect())->map(fn ($b) => $choqueDe($b, (int) $s->id))->filter()->first();
             $s->estado = $s->choque ? 'choque' : ($s->docentes->isEmpty() ? 'sin_docente' : ((int) $s->inscritos >= (int) $s->max_capacity ? 'llena' : 'ok'));
 
             return $s;
@@ -93,18 +116,37 @@ class CargaAcademicaService
             ->orderBy('users.last_name')->get();
     }
 
-    public function crearSeccion(User $actor, int $periodoId, int $asignaturaId, string $grupo, int $cupoMaximo, int $cupoMinimo = 10): int
+    /**
+     * Crea un grupo teórico (RF08). Si se indica la carrera, debe estar en el alcance del actor y la asignatura debe
+     * estar en alguno de sus planes de estudio: así se crea desde la pantalla (carrera → materia). La carrera queda como
+     * dato de quién lo solicitó; el grupo lo comparten todas las carreras que llevan la materia (ADR-080).
+     *
+     * @throws AuthorizationException|ValidationException
+     */
+    public function crearSeccion(User $actor, int $periodoId, int $asignaturaId, string $grupo, int $cupoMaximo, int $cupoMinimo = 10, ?int $carreraId = null): int
     {
-        $this->alcance->exigir($actor, 'secciones.gestionar');
-        $this->exigirAsignaturaEnAlcance($actor, $asignaturaId);
+        // Crear es del Administrador y del Jefe (secciones.crear, ADR-074); el Coordinador ya no crea grupos.
+        $this->alcance->exigir($actor, 'secciones.crear');
+        $this->exigirAsignaturaEnAlcance($actor, $asignaturaId, 'secciones.crear');
+        if (! PeriodoService::preparables()->contains('id', $periodoId)) {
+            throw ValidationException::withMessages(['asignaturaId' => __('Solo se crean grupos en el período en curso o en uno en preparación.')]);
+        }
+        if ($carreraId !== null) {
+            if (! $this->carrerasParaGrupos($actor)->contains('id', $carreraId)) {
+                throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
+            }
+            if (! $this->asignaturasDeCarrera($actor, $carreraId)->contains('id', $asignaturaId)) {
+                throw ValidationException::withMessages(['asignaturaId' => __('La asignatura no está en el plan de estudios de esa carrera.')]);
+            }
+        }
         if (DB::table('sections')->where('period_id', $periodoId)->where('subject_id', $asignaturaId)->where('code', $grupo)->exists()) {
             throw ValidationException::withMessages(['grupo' => __('Ya existe ese grupo para la asignatura en el período.')]);
         }
 
         // La sección nace con los cómputos de la plantilla del período (RF17), en la misma transacción.
-        return DbContext::run(function () use ($periodoId, $asignaturaId, $grupo, $cupoMinimo, $cupoMaximo) {
+        return DbContext::run(function () use ($periodoId, $asignaturaId, $grupo, $cupoMinimo, $cupoMaximo, $carreraId) {
             $id = DB::table('sections')->insertGetId([
-                'ulid' => (string) str()->ulid(), 'period_id' => $periodoId, 'subject_id' => $asignaturaId, 'code' => $grupo,
+                'ulid' => (string) str()->ulid(), 'period_id' => $periodoId, 'subject_id' => $asignaturaId, 'career_id' => $carreraId, 'code' => $grupo,
                 'min_capacity' => $cupoMinimo, 'max_capacity' => $cupoMaximo, 'status' => 'open', 'created_at' => now(), 'updated_at' => now(),
             ]);
             $this->computos->copiarPlantilla((int) $id);
@@ -121,7 +163,7 @@ class CargaAcademicaService
         }
         $this->exigirTopeDeHoras($seccionId, $inicio, $fin);
         $periodo = (int) DB::table('sections')->where('id', $seccionId)->value('period_id');
-        if ($choque = $this->horarios->chocaAula($periodo, $aulaId, $dia, $inicio, $fin, $seccionId)) {
+        if ($choque = $this->horarios->chocaAula($periodo, $aulaId, $dia, $inicio, $fin)) {
             throw ValidationException::withMessages(['aula' => __('El aula ya está ocupada en ese horario por :seccion.', ['seccion' => $choque])]);
         }
         $nuevo = collect([(object) ['weekday' => $dia, 'start_time' => $inicio, 'end_time' => $fin]]);
@@ -129,17 +171,37 @@ class CargaAcademicaService
             $otras = DB::table('teaching_assignments')->join('sections', 'sections.id', '=', 'teaching_assignments.section_id')
                 ->where('teacher_id', $docente)->whereNull('ended_at')->where('sections.period_id', $periodo)->where('sections.id', '!=', $seccionId)->pluck('sections.id')->all();
             if ($this->horarios->seCruzan($nuevo, $this->horarios->bloques($otras))) {
-                throw ValidationException::withMessages(['dia' => __('Ese horario choca con otra sección del docente asignado.')]);
+                throw ValidationException::withMessages(['dia' => __('Ese horario choca con otro grupo teórico del docente asignado.')]);
             }
         }
 
-        DbContext::run(fn () => DB::table('section_schedules')->insert([
+        // Dos envíos a la vez pueden pasar la validación anterior: el EXCLUDE de la base decide y se traduce (no un 500).
+        $this->sinChoqueEnBase(fn () => DbContext::run(fn () => DB::table('section_schedules')->insert([
             'section_id' => $seccionId, 'period_id' => $periodo, 'classroom_id' => $aulaId, 'weekday' => $dia, 'start_time' => $inicio, 'end_time' => $fin,
             'created_at' => now(), 'updated_at' => now(),
-        ]), 'section.schedule_added');
+        ]), 'section.schedule_added'));
 
         $bloque = (object) ['weekday' => $dia, 'start_time' => $inicio, 'end_time' => $fin, 'aula' => $aulaId ? DB::table('classrooms')->where('id', $aulaId)->value('code') : null];
         $this->avisarCambio($seccionId, __('Se agregó el horario :h.', ['h' => self::etiquetaBloque($bloque)]));
+    }
+
+    /**
+     * Ejecuta la escritura de un bloque y convierte el choque de aula de la base (23P01, EXCLUDE
+     * `section_schedules_classroom_no_overlap`) en un error del campo aula, con el mensaje de DbError.
+     *
+     * @throws ValidationException
+     */
+    private function sinChoqueEnBase(callable $escritura): void
+    {
+        try {
+            $escritura();
+        } catch (QueryException $excepcion) {
+            if ((string) ($excepcion->errorInfo[0] ?? $excepcion->getCode()) !== '23P01') {
+                throw $excepcion;
+            }
+
+            throw ValidationException::withMessages(['aula' => DbError::toDomain($excepcion)->getMessage()]);
+        }
     }
 
     /**
@@ -170,12 +232,12 @@ class CargaAcademicaService
         if ($aulaId === ($bloque->classroom_id === null ? null : (int) $bloque->classroom_id)) {
             throw ValidationException::withMessages(['aula' => __('El bloque ya está en esa aula.')]);
         }
-        if ($choque = $this->horarios->chocaAula((int) $bloque->period_id, $aulaId, (int) $bloque->weekday, substr($bloque->start_time, 0, 5), substr($bloque->end_time, 0, 5), $seccionId)) {
+        if ($choque = $this->horarios->chocaAula((int) $bloque->period_id, $aulaId, (int) $bloque->weekday, substr($bloque->start_time, 0, 5), substr($bloque->end_time, 0, 5), exceptoBloque: $bloqueId)) {
             throw ValidationException::withMessages(['aula' => __('El aula ya está ocupada en ese horario por :seccion.', ['seccion' => $choque])]);
         }
 
-        DbContext::run(fn () => DB::table('section_schedules')->where('id', $bloqueId)->where('section_id', $seccionId)
-            ->update(['classroom_id' => $aulaId, 'updated_at' => now()]), 'section.classroom_changed');
+        $this->sinChoqueEnBase(fn () => DbContext::run(fn () => DB::table('section_schedules')->where('id', $bloqueId)->where('section_id', $seccionId)
+            ->update(['classroom_id' => $aulaId, 'updated_at' => now()]), 'section.classroom_changed'));
 
         $nueva = $aulaId ? DB::table('classrooms')->where('id', $aulaId)->value('code') : null;
         $this->avisarCambio($seccionId, __('El horario :h cambió de aula: ahora es :a.', [
@@ -198,7 +260,7 @@ class CargaAcademicaService
             throw ValidationException::withMessages(['docente' => __('La persona no es un docente activo.')]);
         }
         if (DB::table('teaching_assignments')->where('section_id', $seccionId)->where('teacher_id', $docenteId)->whereNull('ended_at')->exists()) {
-            throw ValidationException::withMessages(['docente' => __('Ese docente ya está asignado a la sección.')]);
+            throw ValidationException::withMessages(['docente' => __('Ese docente ya está asignado al grupo teórico.')]);
         }
         if ($choque = $this->horarios->chocaDocente($docenteId, $seccionId)) {
             throw ValidationException::withMessages(['docente' => __('El docente tiene un choque de horario con :seccion.', ['seccion' => $choque])]);
@@ -206,7 +268,7 @@ class CargaAcademicaService
         $tope = $this->tope('max_teachers_per_section', self::MAX_DOCENTES_POR_SECCION);
         $asignados = DB::table('teaching_assignments')->where('section_id', $seccionId)->whereNull('ended_at')->count();
         if ($asignados >= $tope) {
-            throw ValidationException::withMessages(['docente' => __('La sección ya tiene :actual docentes y el máximo es :tope.', ['actual' => $asignados, 'tope' => $tope])]);
+            throw ValidationException::withMessages(['docente' => __('El grupo teórico ya tiene :actual docentes y el máximo es :tope.', ['actual' => $asignados, 'tope' => $tope])]);
         }
 
         DbContext::run(function () use ($seccionId, $docenteId, $responsable) {
@@ -228,15 +290,61 @@ class CargaAcademicaService
     }
 
     /**
-     * Asignaturas que el actor puede programar (su carrera, o todas).
+     * Departamentos en que el actor crea grupos teóricos: todos (G), los que dirige (D) o los de las carreras que
+     * coordina (C).
+     *
+     * @return Collection<int, \stdClass>
+     */
+    public function departamentosParaGrupos(User $actor): Collection
+    {
+        $global = $this->alcance->exigir($actor, 'secciones.crear') === 'G';
+
+        return DB::table('departments')->whereNull('archived_at')
+            ->when(! $global, fn ($q) => $q->whereIn('id', $this->carrerasParaGrupos($actor)->pluck('department_id')->unique()->all()))
+            ->orderBy('code')->get(['id', 'code', 'name']);
+    }
+
+    /**
+     * Carreras para elegir al crear un grupo teórico: todas (G), las de su departamento (D) o las que coordina (C).
+     *
+     * @return Collection<int, \stdClass>
+     */
+    public function carrerasParaGrupos(User $actor): Collection
+    {
+        $alcance = $this->alcance->exigir($actor, 'secciones.crear');
+
+        return DB::table('careers')->whereNull('archived_at')
+            ->when($alcance === 'D', fn ($q) => $q->whereIn('department_id', $this->alcance->departamentos($actor)))
+            ->when($alcance === 'C', fn ($q) => $q->whereIn('id', $this->alcance->carreras($actor)))
+            ->when(! in_array($alcance, ['G', 'D', 'C'], true), fn ($q) => $q->whereRaw('1 = 0'))
+            ->orderBy('code')->get(['id', 'code', 'name', 'department_id']);
+    }
+
+    /**
+     * Asignaturas de los planes de la carrera que el actor puede programar (con D, solo las de su departamento).
      *
      * @return Collection<int, object>
      */
-    public function asignaturas(User $actor): Collection
+    public function asignaturasDeCarrera(User $actor, int $carreraId): Collection
     {
-        $alcance = $this->alcance->exigir($actor, 'secciones.gestionar');
+        $delPlan = DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
+            ->where('study_plans.career_id', $carreraId)->pluck('career_subjects.subject_id')->map(fn ($id) => (int) $id)->all();
+
+        return $this->asignaturas($actor, 'secciones.crear')->filter(fn ($a) => in_array((int) $a->id, $delPlan, true))->values();
+    }
+
+    /**
+     * Asignaturas que el actor puede programar: todas (G), las de su departamento (D, el Jefe, ADR-073)
+     * o las de los planes de su carrera (C).
+     *
+     * @return Collection<int, object>
+     */
+    public function asignaturas(User $actor, string $permiso = 'secciones.gestionar'): Collection
+    {
+        $alcance = $this->alcance->exigir($actor, $permiso);
 
         return DB::table('subjects')->where('is_active', true)
+            ->when($alcance === 'D', fn ($q) => $q->whereIn('department_id', $this->alcance->departamentos($actor)))
             ->when($alcance === 'C', fn ($q) => $q->whereIn('id', DB::table('career_subjects')->join('study_plans', 'study_plans.id', '=', 'career_subjects.study_plan_id')
                 ->whereIn('study_plans.career_id', $this->alcance->carreras($actor))->select('career_subjects.subject_id')))
             ->orderBy('code')->get(['id', 'code', 'name']);
@@ -273,7 +381,7 @@ class CargaAcademicaService
                 throw ValidationException::withMessages(['cupo' => __('Hay :n estudiantes inscritos: el cupo no puede ser menor.', ['n' => $inscritos])]);
             }
             if ($cupoMaximo < (int) $seccion->min_capacity) {
-                throw ValidationException::withMessages(['cupo' => __('El cupo no puede ser menor que el mínimo de la sección (:min).', ['min' => $seccion->min_capacity])]);
+                throw ValidationException::withMessages(['cupo' => __('El cupo no puede ser menor que el mínimo del grupo teórico (:min).', ['min' => $seccion->min_capacity])]);
             }
 
             DB::table('sections')->where('id', $seccionId)->update(['max_capacity' => $cupoMaximo, 'updated_at' => now()]);
@@ -303,9 +411,9 @@ class CargaAcademicaService
     /**
      * @throws AuthorizationException
      */
-    private function exigirAsignaturaEnAlcance(User $actor, int $asignaturaId): void
+    private function exigirAsignaturaEnAlcance(User $actor, int $asignaturaId, string $permiso = 'secciones.gestionar'): void
     {
-        if (! $this->asignaturas($actor)->contains('id', $asignaturaId)) {
+        if (! $this->asignaturas($actor, $permiso)->contains('id', $asignaturaId)) {
             throw new AuthorizationException(__('No tiene permiso para realizar esta acción.'));
         }
     }
@@ -325,7 +433,7 @@ class CargaAcademicaService
         $tope = $this->tope('max_weekly_hours_per_section', self::MAX_HORAS_SEMANALES_POR_SECCION);
 
         if ($actual + $minutos($inicio, $fin) > $tope * 60) {
-            throw ValidationException::withMessages(['fin' => __('La sección ya suma :actual h semanales y con este bloque pasaría el máximo de :tope h.', [
+            throw ValidationException::withMessages(['fin' => __('El grupo teórico ya suma :actual h semanales y con este bloque pasaría el máximo de :tope h.', [
                 'actual' => rtrim(rtrim(number_format($actual / 60, 1, '.', ''), '0'), '.'), 'tope' => $tope,
             ])]);
         }

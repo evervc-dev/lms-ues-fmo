@@ -57,14 +57,14 @@ El informe los marca como «falta», y es correcto, pero no se perdieron: están
 | Egresados e histórico de la oferta (E-04, E-07) | [[RF10]], sin empezar |
 | Fórmula oficial de proyección (E-08) | [[RF10]]; el sistema ya avisa que la fórmula es provisional |
 | Cancelaciones por sección y revertirlas (X-01, X-06) | [[RF32]], en desarrollo |
-| Manuales incompletos con notas de desarrollo (A-03, A-05) | [[RNF13]]; la Ayuda se completa con capturas al final |
+| Manuales incompletos con notas de desarrollo (A-03, A-05) | ✅ 01/11: los 8 manuales redactados para el usuario final, sin notas internas; faltan las capturas |
 | Duración de 20 semanas del ciclo (P-06) | Pendiente de decidir: el reglamento la fija, pero no está en ningún RF |
 | Reabrir un período cerrado (P-10) | Pendiente de decidir: hoy el cierre es irreversible por diseño ([[RF34]]) |
 
 ## 4. Un hallazgo que no se sostiene y uno sin reproducir
 
 - **H-12 · «No hay cierre remoto de sesiones»: la función existe.** El botón «Cerrar las demás» está en la pestaña «Sesiones» de Mi perfil y el Administrador tiene el permiso `perfil.sesiones.cerrar`. Lo que **no** existe es cerrar **una** sesión concreta, que es probablemente lo que la prueba buscaba. Queda como mejora, no como falla.
-- **H-01 · Recuadro negro al exportar «Estudiantes en riesgo» a PDF.** Es el único hallazgo de gravedad **alta** que no se tocó: hay que reproducirlo antes. Las exportaciones entraron el 25/10 y la bitácora ya registra que Livewire exige `StreamedResponse` para una descarga, así que el staging probado puede ser anterior a esa corrección. **Primer paso: confirmar qué versión sirve Railway.**
+- **H-01 · Recuadro negro al exportar «Estudiantes en riesgo» a PDF.** ✅ **Reproducido y corregido el 01/11/2026.** El recuadro no estaba en el PDF: era el modal de error de Livewire tapando la pantalla. Con las 822 alertas de la demo, dompdf pedía 262 MB y el `memory_limit` de staging es 256 MB (`docker/php.ini`), así que la petición moría. Ahora el PDF lleva como máximo 500 filas (unas 23 páginas, 142 MB) con un aviso que manda al Excel o al CSV para la lista completa (`Exportacion::FILAS_PDF`), y el pie numera «Página X de Y» (antes «1 / 0»). Nota original: Las exportaciones entraron el 25/10 y la bitácora ya registra que Livewire exige `StreamedResponse` para una descarga, así que el staging probado puede ser anterior a esa corrección. **Primer paso: confirmar qué versión sirve Railway.**
 
 ## 5. Lo que la QA dejó pendiente y conviene cerrar
 

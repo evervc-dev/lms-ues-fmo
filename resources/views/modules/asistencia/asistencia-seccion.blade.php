@@ -3,6 +3,8 @@
 <div class="flex flex-col gap-5">
     <x-seccion.encabezado :resumen="$resumen" :pestanas="$pestanas" />
 
+    @error('periodo')<x-ui.alert tipo="error">{{ $message }}</x-ui.alert>@enderror
+
     @if ($esEstudiante)
         <div class="grid gap-3 sm:grid-cols-4">
             <x-ui.stat :etiqueta="__('Asistencia')" :valor="$historial['porcentaje'] !== null ? $historial['porcentaje'].' %' : '—'" icono="clipboard-document-check"
@@ -16,7 +18,21 @@
                     <tr wire:key="reg-{{ $r->id }}">
                         <td>{{ \Illuminate\Support\Carbon::parse($r->session_date)->format('d/m/Y') }}</td>
                         <td>{{ $r->modality === 'virtual' ? __('Virtual') : __('Presencial') }}</td>
-                        <td><x-ui.badge :color="$colores[$r->status]">{{ __($estados[$r->status]) }}</x-ui.badge></td>
+                        <td>
+                            @if ($r->sesion === 'open')
+                                {{-- Clase abierta: no cuenta hasta cerrarse. Con marca de salida se ve cuántas marcas lleva (ADR-079). --}}
+                                <x-ui.badge color="azul">{{ __('Clase en curso') }}</x-ui.badge>
+                                <p class="mt-1 text-xs text-texto-suave">
+                                    @if ($r->exit_opened_at)
+                                        {{ $r->exit_recorded_at ? __('Entrada y salida: 2 de 2') : __('Entrada registrada: 1 de 2. Marque la salida.') }}
+                                    @else
+                                        {{ __('Entrada registrada. Cuenta al cerrar la clase.') }}
+                                    @endif
+                                </p>
+                            @else
+                                <x-ui.badge :color="$colores[$r->status]">{{ __($estados[$r->status]) }}</x-ui.badge>
+                            @endif
+                        </td>
                         <td>{{ __($metodos[$r->method] ?? $r->method) }}</td>
                         <td class="text-right">
                             @if ($r->status === 'absent' && ! $r->justificacion)<x-ui.button tamano="sm" variante="fantasma" wire:click="pedirJustificacion({{ $r->id }})">{{ __('Justificar') }}</x-ui.button>
@@ -44,11 +60,29 @@
             <x-ui.alert tipo="info" :titulo="__('Hoy la clase es virtual')">
                 {{ __('Hay un cambio de modalidad aprobado para hoy. La asistencia no se toma con QR: programe la clase virtual y suba el reporte de Meet en «Clases virtuales».') }}
             </x-ui.alert>
+        @elseif ($abre && ! $periodoActivo)
+            <x-ui.alert tipo="info" :titulo="__('Período no activo')">
+                {{ __('El período académico de este grupo no está activo: no se abren sesiones de asistencia.') }}
+            </x-ui.alert>
         @elseif ($abre)
             <x-ui.card :titulo="__('Abrir asistencia')" :descripcion="$modalidadHoy === 'in_person' ? __('Hoy la clase es presencial por un cambio de modalidad aprobado: la asistencia se toma con QR.') : null">
+                {{-- ADR-075: fuera del horario del grupo (con 15 min de margen) se abre igual, con un motivo que queda en la auditoría. --}}
+                @if ($fueraDeHorario)
+                    <x-ui.alert tipo="aviso" :titulo="__('Fuera del horario de clase')" class="mb-4">
+                        {{ __('Ahora no corresponde una clase de este grupo teórico. Si adelanta o repone la clase, indique el motivo: quedará registrado.') }}
+                    </x-ui.alert>
+                @endif
                 <form wire:submit="abrir" class="flex flex-wrap items-end gap-3">
+                    @if ($fueraDeHorario)
+                        <x-ui.field :etiqueta="__('Motivo')" para="motivoFueraHorario" error="motivoFueraHorario" requerido class="w-full sm:w-80">
+                            <x-ui.input id="motivoFueraHorario" wire:model="motivoFueraHorario" list="motivos-fuera-horario" maxlength="300" :placeholder="__('Clase adelantada, reposición…')" />
+                            <datalist id="motivos-fuera-horario">
+                                <option value="{{ __('Clase adelantada') }}"></option>
+                                <option value="{{ __('Reposición de clase') }}"></option>
+                            </datalist>
+                        </x-ui.field>
+                    @endif
                     <x-ui.field :etiqueta="__('Vigencia (5 a 15 min)')" para="minutos" error="minutos"><x-ui.input id="minutos" type="number" min="5" max="15" wire:model="minutos" class="w-28" /></x-ui.field>
-                    <x-ui.field :etiqueta="__('Modalidad')" para="modalidad" error="modalidad"><x-ui.select id="modalidad" wire:model="modalidad" :disabled="$modalidadHoy !== null"><option value="in_person">{{ __('Presencial') }}</option><option value="virtual">{{ __('Virtual') }}</option></x-ui.select></x-ui.field>
                     <x-ui.button type="submit" icono="qr-code">{{ __('Abrir asistencia') }}</x-ui.button>
                 </form>
             </x-ui.card>
@@ -66,6 +100,25 @@
                 @endforeach
             </x-ui.table>
         </x-ui.card>
+        @if ($corrige)
+            <x-ui.card :titulo="__('Justificaciones pendientes')" :descripcion="__('De todas las sesiones del grupo teórico.')">
+                @forelse ($justificaciones as $j)
+                    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-borde py-3 text-sm last:border-0" wire:key="just-sec-{{ $j->id }}">
+                        <div>
+                            <p class="font-medium">{{ $j->first_name }} {{ $j->last_name }} · {{ \Illuminate\Support\Carbon::parse($j->session_date)->format('d/m/Y') }}</p>
+                            <p class="text-texto-suave">{{ $j->reason }}</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <x-ui.button tamano="sm" variante="fantasma" :href="route('secciones.asistencia.sesion', ['seccion' => $seccion, 'sesion' => $j->sesion_ulid])">{{ __('Ver sesión') }}</x-ui.button>
+                            <x-ui.button tamano="sm" wire:click="revisar({{ $j->id }}, true)">{{ __('Aceptar') }}</x-ui.button>
+                            <x-ui.button tamano="sm" variante="peligro" wire:click="revisar({{ $j->id }}, false)">{{ __('Rechazar') }}</x-ui.button>
+                        </div>
+                    </div>
+                @empty
+                    <p class="text-sm text-texto-suave">{{ __('No hay justificaciones por revisar.') }}</p>
+                @endforelse
+            </x-ui.card>
+        @endif
     @endif
 
     <livewire:asistencia.clases-virtuales :seccion-id="$seccionId" :key="'clases-virtuales-'.$seccionId" />

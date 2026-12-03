@@ -2,16 +2,18 @@
 
 use App\Models\User;
 use App\Modules\Comunicacion\Livewire\Ayuda;
+use App\Modules\Identidad\Jobs\ProcesarImportacionUsuarios;
 use App\Modules\Identidad\Livewire\ImportarUsuarios;
-use App\Modules\Identidad\Livewire\Integraciones;
+use App\Modules\Identidad\Services\AsignacionService;
 use App\Modules\Identidad\Services\ImportacionService;
 use App\Modules\Reportes\Livewire\Reportes;
 use App\Support\DbContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\Support\HojaXlsx;
 
@@ -129,9 +131,11 @@ it('CP-RF04-20 ofrece la plantilla con los encabezados y un ejemplo que pasa la 
     Livewire::test(ImportarUsuarios::class)->call('plantilla')->assertFileDownloaded('plantilla-importacion-estudiantes.csv');
 
     $plantilla = app(ImportacionService::class)->plantilla($e['soporte']);
-    expect($plantilla['columnas'])->toBe(ImportacionService::COLUMNAS)
+    // Soporte solo importa estudiantes: la plantilla no le pide la columna rol (revisión UX del rol Soporte).
+    expect($plantilla['columnas'])->toBe(['carnet', 'nombres', 'apellidos', 'correo', 'carrera', 'plan', 'ciclo'])
         ->and($plantilla['filas'])->toHaveCount(1)
-        ->and($plantilla['filas'][0])->toHaveCount(count(ImportacionService::COLUMNAS));
+        ->and($plantilla['filas'][0])->toHaveCount(7)
+        ->and(app(ImportacionService::class)->plantilla($e['administrador'])['columnas'])->toBe(ImportacionService::COLUMNAS);
 
     $filas = $plantilla['filas'];
 
@@ -158,21 +162,28 @@ it('turns the vault mermaid diagrams and callouts into readable steps', function
         ->and($html)->not->toContain('sequenceDiagram')
         ->and($html)->not->toContain('[!warning]')
         ->and($html)->toContain('Registre su teléfono')
-        ->and($html)->toContain('Docente → Plataforma:');
+        ->and($html)->toContain('Docente → Plataforma:')
+        ->and($html)->not->toMatch('/<li>\s*\d+\.\s/');
 });
 
-it('keeps integration secrets encrypted and never shows them back', function () {
+it('muestra la guía de bienvenida solo al estudiante', function () {
+    $this->artisan('ayuda:sincronizar')->assertSuccessful();
     $e = escenario();
-    actingAs($e['administrador']);
 
-    Livewire::test(Integraciones::class)->set('datos.google_workspace.client_id', 'abc.apps.googleusercontent.com')
-        ->set('datos.google_workspace.client_secret', 'super-secreto')->set('datos.google_workspace.allowed_domain', 'ues.edu.sv')
-        ->call('guardar', 'google_workspace')->assertSet('datos.google_workspace.client_secret', '');
+    actingAs($e['estudiante'])->get(route('ayuda'))->assertOk()->assertSee('Bienvenido a la plataforma');
+    actingAs($e['docente'])->get(route('ayuda'))->assertOk()->assertDontSee('Bienvenido a la plataforma')->assertSee('Manual del Docente');
+    actingAs($e['docente'])->get(route('ayuda', ['manual' => 'bienvenida']))->assertNotFound();
+});
 
-    $guardado = DB::table('integrations')->where('key', 'google_workspace')->value('settings');
-    expect($guardado)->not->toContain('super-secreto')
-        ->and(json_decode(Crypt::decryptString($guardado), true)['client_secret'])->toBe('super-secreto');
-    actingAs($e['administrador'])->get(route('integraciones'))->assertOk()->assertDontSee('super-secreto');
+it('shows the integrations in use from the environment without revealing secrets or offering to save', function () {
+    $e = escenario();
+    config(['services.google.client_id' => 'abc.apps.googleusercontent.com', 'services.google.client_secret' => 'super-secreto', 'mail.mailers.smtp.host' => '']);
+
+    actingAs($e['administrador'])->get(route('integraciones'))->assertOk()
+        ->assertSeeText(['abc.apps.googleusercontent.com', 'GOOGLE_CLIENT_SECRET', 'Definido (no se muestra)', 'MAIL_HOST', 'Pendiente'])
+        ->assertDontSee('super-secreto')
+        ->assertDontSeeText('Guardar');
+    actingAs($e['docente'])->get(route('integraciones'))->assertForbidden();
 });
 
 it('CP-RF25-01 limits a teacher report to their own sections and exports it as CSV', function () {
@@ -192,7 +203,7 @@ it('CP-RF04-23 la carga masiva rechaza la fila con un nombre sin espacios y norm
     $e = escenario();
     actingAs($e['soporte']);
     $archivo = csvDeImportacion([
-        ['AB26001', 'ana maría', 'RUIZ de león', 'ab26001@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1'],
+        ['AB26001', 'ana maría', 'RUIZ DE LEÓN', 'ab26001@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1'],
         ['RD26002', 'Rosa', str_repeat('m', 80), 'rd26002@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1'],
     ]);
 
@@ -203,4 +214,62 @@ it('CP-RF04-23 la carga masiva rechaza la fila con un nombre sin espacios y norm
     $c->call('importar')->assertRedirect();
     expect(User::query()->where('institutional_email', 'ab26001@ues.edu.sv')->first()->only('first_name', 'last_name'))
         ->toBe(['first_name' => 'Ana María', 'last_name' => 'Ruiz de León']);
+});
+
+it('CP-RF04-24 la carga masiva se encola en importaciones y deja el lote en espera', function () {
+    $e = escenario();
+    Queue::fake();
+    actingAs($e['administrador']);
+    $archivo = csvDeImportacion([['AB26001', 'Ana', 'Ruiz', 'ab26001@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1']]);
+
+    $lote = app(ImportacionService::class)->importar($e['administrador'], $archivo->getRealPath(), 'nuevo_ingreso.csv');
+
+    Queue::assertPushedOn('importaciones', ProcesarImportacionUsuarios::class);
+    expect(DB::table('import_batches')->where('id', $lote)->value('status'))->toBe('queued')
+        ->and(User::query()->where('institutional_email', 'ab26001@ues.edu.sv')->exists())->toBeFalse();
+});
+
+it('CP-RF04-25 Docente y Coordinador se importan con su departamento o su carrera, y sin carrera se rechazan', function () {
+    $e = escenario();
+    $lma = DbContext::system(function () use ($e) {
+        $carrera = DB::table('careers')->insertGetId(['department_id' => $e['dcnm'], 'code' => 'LMA', 'name' => 'Licenciatura en Matemática', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('study_plans')->insert(['career_id' => $carrera, 'name' => 'Plan 20', 'created_at' => now(), 'updated_at' => now()]);
+
+        return $carrera;
+    });
+    actingAs($e['administrador']);
+    $archivo = csvDeImportacion([
+        ['', 'Rosa', 'Díaz', 'rd26002@ues.edu.sv', 'docente', 'ISI', '', ''],
+        ['', 'Elena', 'Flores', 'ef26003@ues.edu.sv', 'coordinador', 'LMA', '', ''],
+        ['', 'Juan', 'Paz', 'jp26004@ues.edu.sv', 'docente', '', '', ''],
+    ]);
+
+    $lote = app(ImportacionService::class)->importar($e['administrador'], $archivo->getRealPath(), 'personal.csv');
+
+    $rosa = User::query()->where('institutional_email', 'rd26002@ues.edu.sv')->first();
+    $elena = User::query()->where('institutional_email', 'ef26003@ues.edu.sv')->first();
+    expect($rosa->hasRole('docente'))->toBeTrue()
+        ->and((int) DB::table('teacher_profiles')->where('user_id', $rosa->id)->value('department_id'))->toBe($e['dia'])
+        ->and((int) DB::table('career_coordinators')->where('user_id', $elena->id)->whereNull('valid_to')->value('career_id'))->toBe($lma)
+        ->and(User::query()->where('institutional_email', 'jp26004@ues.edu.sv')->exists())->toBeFalse()
+        ->and(DB::table('import_batch_errors')->where('batch_id', $lote)->value('message'))->toContain('necesita la carrera');
+});
+
+it('CP-RF04-26 una fila que falla al crearse no deshace las demás y se avisa a quien subió el archivo', function () {
+    $e = escenario();
+    actingAs($e['administrador']);
+    $this->mock(AsignacionService::class)->shouldReceive('escribir')->andThrow(ValidationException::withMessages(['departamento' => 'Falla simulada.']));
+    $archivo = csvDeImportacion([
+        ['AB26001', 'Ana', 'Ruiz', 'ab26001@ues.edu.sv', 'estudiante', 'ISI', 'Plan 25', '1'],
+        ['', 'Rosa', 'Díaz', 'rd26002@ues.edu.sv', 'docente', 'ISI', '', ''],
+    ]);
+
+    $lote = app(ImportacionService::class)->importar($e['administrador'], $archivo->getRealPath(), 'mixto.csv');
+
+    expect(User::query()->where('institutional_email', 'ab26001@ues.edu.sv')->exists())->toBeTrue()
+        ->and(User::query()->where('institutional_email', 'rd26002@ues.edu.sv')->exists())->toBeFalse()
+        ->and(DB::table('import_batches')->where('id', $lote)->first(['status', 'valid_rows', 'error_rows']))
+        ->toEqual((object) ['status' => 'finished', 'valid_rows' => 1, 'error_rows' => 1])
+        ->and(DB::table('import_batch_errors')->where('batch_id', $lote)->value('row_number'))->toBe(3)
+        ->and(DB::table('notifications')->where('notifiable_id', $e['administrador']->id)->where('event_code', 'users.import_finished')->exists())->toBeTrue();
 });

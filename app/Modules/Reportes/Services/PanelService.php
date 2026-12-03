@@ -3,9 +3,12 @@
 namespace App\Modules\Reportes\Services;
 
 use App\Models\User;
+use App\Modules\Academica\Services\CalendarioPeriodoService;
 use App\Modules\Academica\Services\PeriodoService;
+use App\Modules\Academica\Services\PlanesService;
 use App\Modules\Asistencia\Services\AsistenciaService;
 use App\Support\Alcance;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +22,7 @@ class PanelService
     /** Filas que muestra una lista del panel antes de mandar a la pantalla completa. */
     private const FILAS_PANEL = 6;
 
-    public function __construct(private Alcance $alcance) {}
+    public function __construct(private Alcance $alcance, private QueSigueService $queSigue, private CalendarioPeriodoService $calendario) {}
 
     /**
      * @return array<string, mixed>
@@ -51,6 +54,7 @@ class PanelService
             'clasesVirtuales' => DB::table('video_sessions as v')->join('sections', 'sections.id', '=', 'v.section_id')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
                 ->whereIn('v.section_id', $secciones)->where('v.starts_at', '>=', now())->orderBy('v.starts_at')->limit(3)
                 ->get(['v.topic', 'v.starts_at', 'v.meet_url', 'subjects.code']),
+            'evaluaciones' => $this->calendario->proximas($u),
         ];
     }
 
@@ -91,7 +95,10 @@ class PanelService
             ->whereNull('r.deleted_at')->selectRaw('p.enrollment_id, count(*) as total')
             ->groupBy('p.enrollment_id')->pluck('total', 'p.enrollment_id');
 
-        return $asistencia->map(function (object $m) use ($docentes, $horarios, $publicados, $completados): object {
+        $planes = app(PlanesService::class)->delEstudiante((int) auth()->id(), $asistencia->pluck('code'));
+
+        return $asistencia->map(function (object $m) use ($docentes, $horarios, $publicados, $completados, $planes): object {
+            $m->plan = $planes[$m->code] ?? null;
             $total = (int) ($publicados[$m->seccion_id] ?? 0);
             $hechos = (int) ($completados[$m->id] ?? 0);
 
@@ -188,9 +195,13 @@ class PanelService
      */
     private function sesionAbierta(User $u): ?object
     {
+        // Si ya marcó en esa sesión, el aviso desaparece: seguía invitando a marcar después de hacerlo (QA 17/11).
         return DB::table('attendance_sessions as a')->join('enrollments as e', 'e.section_id', '=', 'a.section_id')
             ->join('sections as s', 's.id', '=', 'a.section_id')->join('subjects as m', 'm.id', '=', 's.subject_id')
-            ->where('e.student_id', $u->id)->where('e.status', 'active')->where('a.status', 'open')
+            ->where('e.student_id', $u->id)->where('e.status', 'active')
+            ->tap(fn ($q) => AsistenciaService::soloVigentes($q, 'a'))
+            ->whereNotExists(fn ($q) => $q->from('attendance_records as r')
+                ->whereColumn('r.session_id', 'a.id')->whereColumn('r.enrollment_id', 'e.id'))
             ->orderByDesc('a.opened_at')
             ->first(['m.code', 'm.name', 's.ulid as seccion']);
     }
@@ -207,20 +218,38 @@ class PanelService
         return [
             'clasesHoy' => DB::table('section_schedules as h')->join('sections', 'sections.id', '=', 'h.section_id')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
                 ->leftJoin('classrooms', 'classrooms.id', '=', 'h.classroom_id')->whereIn('h.section_id', $secciones)->where('h.weekday', $dia)->orderBy('h.start_time')
-                ->get(['sections.ulid', 'sections.code as grupo', 'subjects.code', 'subjects.name', 'h.start_time', 'h.end_time', 'classrooms.code as aula',
-                    DB::raw("(select s.ulid from attendance_sessions s where s.section_id = sections.id and s.status = 'open' limit 1) as sesion_abierta")]),
+                ->select(['sections.ulid', 'sections.code as grupo', 'subjects.code', 'subjects.name', 'h.start_time', 'h.end_time', 'classrooms.code as aula'])
+                // Solo la sesión vigente de hoy: una abierta de otro día ya venció y no es la de esta clase.
+                ->selectSub(fn ($q) => AsistenciaService::soloVigentes($q->from('attendance_sessions as s')->whereColumn('s.section_id', 'sections.id')
+                    ->whereDate('s.session_date', now()->toDateString()), 's')->orderByDesc('s.opened_at')->limit(1)->select('s.ulid'), 'sesion_abierta')
+                ->get(),
             'porCalificar' => DB::table('submissions as s')->join('assessments as a', 'a.id', '=', 's.assessment_id')
                 ->leftJoin('grades as g', fn ($j) => $j->on('g.enrollment_id', '=', 's.enrollment_id')->on('g.grade_item_id', '=', 'a.grade_item_id'))
                 ->whereIn('s.section_id', $secciones)->where('s.status', 'submitted')->whereNull('g.id')->count()
                 + DB::table('quiz_attempts as q')->join('assessments as a', 'a.id', '=', 'q.assessment_id')->whereIn('a.section_id', $secciones)->where('q.status', 'pending_grading')->count(),
             'matricula' => DB::table('enrollments')->whereIn('section_id', $secciones)->where('status', 'active')->count(),
             'secciones' => $secciones->count(),
-            'alertas' => DB::table('academic_alerts as a')->join('enrollments as e', 'e.id', '=', 'a.enrollment_id')->join('users as u', 'u.id', '=', 'e.student_id')
-                ->join('sections', 'sections.id', '=', 'e.section_id')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
-                // El preventivo (85 %) solo avisa al estudiante; el docente ve desde el crítico (RF22, Flujo Alerta de inasistencias).
-                ->whereIn('e.section_id', $secciones)->whereNull('a.closed_at')->where('a.alert_type', '!=', 'attendance_85')->orderByDesc('a.opened_at')->limit(5)
-                ->get(['a.alert_type', 'u.first_name', 'u.last_name', 'subjects.code']),
+            'enAlerta' => $this->alertas($secciones)->getCountForPagination(),
+            'alertas' => $this->alertas($secciones)->limit(5)->get()
+                ->each(fn (object $a) => $a->alert_type = AsistenciaService::alertaDeGravedad((int) $a->gravedad)),
+            'queSigue' => $this->queSigue->docente($u, $secciones),
+            'evaluaciones' => $this->calendario->proximas($u),
         ];
+    }
+
+    /**
+     * Una fila por matrícula con alerta abierta, con su alerta más grave (RF22). El preventivo (85 %) solo avisa al
+     * estudiante; el personal ve desde el crítico (Flujo Alerta de inasistencias).
+     */
+    private function alertas(Collection $secciones): Builder
+    {
+        return DB::table('academic_alerts as a')->join('enrollments as e', 'e.id', '=', 'a.enrollment_id')->join('users as u', 'u.id', '=', 'e.student_id')
+            ->join('sections', 'sections.id', '=', 'e.section_id')->join('subjects', 'subjects.id', '=', 'sections.subject_id')
+            ->whereIn('e.section_id', $secciones)->whereNull('a.closed_at')->whereIn('a.alert_type', AsistenciaService::ALERTAS_DEL_PERSONAL)
+            ->groupBy('a.enrollment_id', 'u.first_name', 'u.last_name', 'subjects.code')
+            ->select(['a.enrollment_id', 'u.first_name', 'u.last_name', 'subjects.code'])
+            ->selectRaw('max('.AsistenciaService::gravedadSql().') as gravedad, max(a.opened_at) as desde')
+            ->orderByDesc('gravedad')->orderByDesc('desde');
     }
 
     /**
@@ -238,6 +267,7 @@ class PanelService
                 'actas' => DB::table('grade_sheets')->whereIn('section_id', $secciones)->where('status', 'published')->count(),
                 'cancelaciones' => DB::table('class_cancellations')->whereIn('section_id', $secciones)->where('status', 'requested')->count(),
             ],
+            'queSigue' => $this->queSigue->coordinador($u, $secciones),
         ];
     }
 
@@ -250,9 +280,17 @@ class PanelService
         $deps = $this->alcance->departamentos($u);
         $secciones = DB::table('sections')->join('subjects', 'subjects.id', '=', 'sections.subject_id')->where('sections.period_id', $periodo)->whereIn('subjects.department_id', $deps)->pluck('sections.id');
 
-        return $this->gestion($secciones) + [
+        $gestion = $this->gestion($secciones);
+
+        return $gestion + [
+            'queSigue' => $this->queSigue->jefe($u, $secciones, $gestion['sinDocente']),
             'actas' => ['validadas' => DB::table('grade_sheets')->whereIn('section_id', $secciones)->where('status', 'validated')->count(), 'total' => $secciones->count()],
-            'auditoria' => DB::table('audit_logs')->whereIn('department_id', $deps)->orderByDesc('occurred_at')->limit(4)->get(['event_type', 'entity_type', 'occurred_at']),
+            // Con quién lo hizo y, si es una cuenta, sobre quién: el panel las muestra en frases (QA Jefe 21/11).
+            'auditoria' => DB::table('audit_logs')->leftJoin('users as actor', 'actor.id', '=', 'audit_logs.actor_user_id')
+                ->leftJoin('users as sujeto', fn ($j) => $j->on('sujeto.id', '=', 'audit_logs.entity_id')->where('audit_logs.entity_type', 'users'))
+                ->whereIn('audit_logs.department_id', $deps)->orderByDesc('audit_logs.occurred_at')->limit(4)
+                ->get(['audit_logs.event_type', 'audit_logs.entity_type', 'audit_logs.entity_id', 'audit_logs.occurred_at',
+                    DB::raw("actor.first_name || ' ' || actor.last_name as actor"), DB::raw("sujeto.first_name || ' ' || sujeto.last_name as sobre")]),
         ];
     }
 
@@ -264,11 +302,16 @@ class PanelService
         $periodo = DB::table('academic_periods')->where('status', 'active')->first(['id', 'name', 'end_date']);
         $secciones = DB::table('sections')->where('period_id', $periodo?->id)->pluck('id');
 
-        return $this->gestion($secciones) + [
+        $gestion = $this->gestion($secciones);
+        $cierres = ['autorizados' => DB::table('department_closures')->where('period_id', $periodo?->id)->count(), 'departamentos' => DB::table('departments')->whereNull('archived_at')->count()];
+        $colas = DB::table('failed_jobs')->count();
+
+        return $gestion + [
             'periodo' => $periodo,
-            'cierres' => ['autorizados' => DB::table('department_closures')->where('period_id', $periodo?->id)->count(), 'departamentos' => DB::table('departments')->count()],
+            'cierres' => $cierres,
             'usuarios' => ['activos' => DB::table('users')->where('is_active', true)->count(), 'accesosHoy' => DB::table('login_history')->where('occurred_at', '>=', now()->startOfDay())->where('result', 'success')->count()],
-            'colas' => DB::table('failed_jobs')->count(),
+            'colas' => $colas,
+            'queSigue' => $this->queSigue->administrador($u, $periodo, $gestion['sinDocente'], $cierres['autorizados'], $cierres['departamentos'], $colas),
         ];
     }
 

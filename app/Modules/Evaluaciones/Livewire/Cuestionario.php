@@ -29,13 +29,41 @@ class Cuestionario extends Component
     public function mount(string $cuestionario): void
     {
         $this->cuestionarioUlid = $cuestionario;
+        // El cuestionario de una lección (RF38) se intenta desde la lección, junto al material: el estudiante que
+        // llega por otro enlace (Actividades, Mis notas, un aviso) va a la lección. El docente sigue viendo esta página.
+        $leccion = self::leccion($this->seccionId(), $cuestionario);
+        if ($leccion !== null && ! auth()->user()->checkPermissionTo('cuestionarios.gestionar')) {
+            $this->redirectRoute('secciones.recurso', ['seccion' => $this->seccion, 'recurso' => $leccion]);
+        }
     }
+
+    /**
+     * Ulid del recurso de la lección a la que pertenece el cuestionario (RF38), o null.
+     */
+    public static function leccion(int $seccionId, string $cuestionarioUlid): ?string
+    {
+        $ulid = DB::table('assessments')->join('quiz_settings', 'quiz_settings.assessment_id', '=', 'assessments.id')
+            ->join('resources', 'resources.id', '=', 'quiz_settings.required_resource_id')->whereNull('resources.deleted_at')
+            ->where('assessments.section_id', $seccionId)->where('assessments.ulid', $cuestionarioUlid)->value('resources.ulid');
+
+        return $ulid === null ? null : (string) $ulid;
+    }
+
+    /** Clave del examen que escribe el estudiante (ADR-096). */
+    public string $clave = '';
 
     public function comenzar(CuestionarioService $cuestionarios): void
     {
+        $this->validate(['clave' => 'nullable|string|max:30'], [], ['clave' => 'clave del examen']);
         try {
-            $intento = $cuestionarios->iniciar(auth()->user(), $this->seccionId(), $this->cuestionarioUlid);
+            $intento = $cuestionarios->iniciar(auth()->user(), $this->seccionId(), $this->cuestionarioUlid, $this->clave !== '' ? $this->clave : null);
         } catch (ValidationException $e) {
+            // El error de la clave se muestra junto al campo, dentro del modal; los demás, como aviso.
+            if (isset($e->errors()['clave'])) {
+                $this->addError('clave', $e->errors()['clave'][0]);
+
+                return;
+            }
             $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
 
             return;
@@ -61,6 +89,7 @@ class Cuestionario extends Component
             ->where('p.question_type', 'essay')->whereNull('r.score')->where('q.status', 'pending_grading')
             ->get(['r.id', 'r.answer_text', 'p.statement']) : collect();
 
-        return $this->paginaDeSeccion('modules.evaluaciones.cuestionario', $datos + ['ensayosPendientes' => $ensayosPendientes]);
+        return $this->paginaDeSeccion('modules.evaluaciones.cuestionario', $datos + ['ensayosPendientes' => $ensayosPendientes,
+            'leccion' => self::leccion($this->seccionId(), $this->cuestionarioUlid)]);
     }
 }
