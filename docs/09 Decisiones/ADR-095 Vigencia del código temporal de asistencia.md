@@ -1,15 +1,16 @@
 ---
 tipo: adr
 id: ADR-095
-estado: pendiente
+estado: aceptada
 fecha: 2026-12-01
+aceptada: 2026-12-02
 afecta: ["[[RF28]]", "[[ADR-079 Marca de entrada y salida en clase presencial]]", "[[Flujo Código temporal]]"]
 fuentes: ["Observaciones de QA del 01/12/2026"]
 ---
 
 # ADR-095 · Vigencia del código temporal de asistencia
 
-> [!info] Pendiente de aceptar por el equipo.
+> [!success] Aceptada el 02/12/2026
 
 ## Contexto
 - [[RF28]] fija el código temporal en **30 segundos** y de un solo uso.

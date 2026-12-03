@@ -28,8 +28,8 @@ El **avance de las tareas** se registra en **OpenProject** ([[OpenProject]]). Es
   - Tarea: la tardanza se define en la rúbrica con un criterio de entrega a tiempo.
   - Asistencia del 80 %: no se reprodujo; una prueba fija que una clase con entrada y salida da 100 %.
 - **CP cubiertos:** CP-RF11-03 (ajustado), CP-RF15-11, CP-RF16-14, CP-RF16-15, CP-RF20-20, CP-RF22-07, CP-RF28-01.
-- **Decisiones:** [[ADR-095 Vigencia del código temporal de asistencia]], [[ADR-096 Espera de revisión y clave por examen]], [[ADR-097 Entrega tardía definida en la rúbrica]] (pendientes).
-- **Pendiente:** aceptar las ADR; conseguir el caso concreto del 80 % (estudiante, materia y pantalla); probar el PDF en un Android real.
+- **Decisiones:** [[ADR-095 Vigencia del código temporal de asistencia]], [[ADR-096 Espera de revisión y clave por examen]], [[ADR-097 Entrega tardía definida en la rúbrica]] (aceptadas el 02/12/2026; ADR-097 modifica [[ADR-008 Entregas tardías]]).
+- **Pendiente:** conseguir el caso concreto del 80 % (estudiante, materia y pantalla); probar el PDF en un Android real.
 
 ### 2026-11-23 · RF22, RF04 · La clase abierta no cuenta en el porcentaje; tabla de Usuarios legible
 - **Autor:** IA (Claude Code), a pedido del equipo

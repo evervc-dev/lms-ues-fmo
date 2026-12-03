@@ -1,15 +1,17 @@
 ---
 tipo: adr
 id: ADR-097
-estado: pendiente
+estado: aceptada
 fecha: 2026-12-01
+aceptada: 2026-12-02
 afecta: ["[[RF15]]", "[[ADR-008 Entregas tardías]]", "[[ADR-065 La rúbrica es parte de la tarea]]", "[[Modelo entidad-relación]]"]
 fuentes: ["Observaciones de QA del 01/12/2026"]
 ---
 
 # ADR-097 · Entrega tardía definida en la rúbrica
 
-> [!info] Pendiente de aceptar por el equipo. Modifica [[ADR-008 Entregas tardías]].
+> [!success] Aceptada el 02/12/2026
+> Modifica [[ADR-008 Entregas tardías]].
 
 ## Contexto
 - Según [[ADR-008 Entregas tardías]], la tarea elige entre cierre estricto, gracia sin penalización y gracia con un descuento de X % en la nota.

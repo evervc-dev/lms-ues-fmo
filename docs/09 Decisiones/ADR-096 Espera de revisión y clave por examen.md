@@ -1,15 +1,16 @@
 ---
 tipo: adr
 id: ADR-096
-estado: pendiente
+estado: aceptada
 fecha: 2026-12-01
+aceptada: 2026-12-02
 afecta: ["[[RF16]]", "[[RF35]]", "[[ADR-040 Solicitud de revisión de calificaciones]]", "[[ADR-042 Flujo del examen sin depender de Reverb]]", "[[Modelo entidad-relación]]"]
 fuentes: ["Observaciones de QA del 01/12/2026"]
 ---
 
 # ADR-096 · Espera de revisión y clave por examen
 
-> [!info] Pendiente de aceptar por el equipo.
+> [!success] Aceptada el 02/12/2026
 
 ## Contexto
 - [[ADR-040 Solicitud de revisión de calificaciones]] muestra la corrección y abre la solicitud de revisión **10 minutos después** del fin efectivo de un cuestionario (`quiz_review_delay_minutes`, global).
