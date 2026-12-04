@@ -24,7 +24,7 @@ Los archivos están en la raíz del repositorio `lms-ues` ([[Plantilla del repos
 | Mailpit / MinIO | latest | Docker |
 | Git | 2.40+ con `core.autocrlf=input` | Nativo |
 
-Extensiones de PHP requeridas: `pdo_pgsql`, `mbstring`, `intl`, `bcmath`, `zip`, `gd`, `xml`, `curl`, y además **`pcntl` en Linux** (para Horizon y Pail).
+Extensiones de PHP requeridas: `pdo_pgsql`, `pdo_sqlite`, `mbstring`, `intl`, `bcmath`, `zip`, `gd`, `xml`, `curl`, `sockets`, y además **`pcntl` y `posix` en Linux** (para Horizon y Pail).
 
 ---
 
@@ -56,7 +56,7 @@ composer dev                                         # web + Horizon + Reverb + 
 
 ## Windows nativo
 > [!warning] En Windows nativo no se usa Horizon
-> Horizon y Pail necesitan la extensión `pcntl`, que no existe en PHP para Windows. Quien usa Windows **no toca Horizon**: `composer dev:win` levanta `queue:listen` con las mismas colas. Si necesita Horizon, use WSL2 y la guía de Linux.
+> Horizon y Pail necesitan las extensiones `pcntl` y `posix`, que no existen en PHP para Windows. Quien usa Windows **no toca Horizon**: use **`composer setup:win`** (ignora `ext-pcntl` y `ext-posix` al instalar) y **`composer dev:win`** (levanta `queue:listen` con las mismas colas). Si necesita Horizon, use WSL2 o la pila completa de Docker (`docker/compose.yml` + `docker/compose.local.yml`).
 
 ### 1. Herramientas (PowerShell como administrador)
 ```powershell
@@ -69,15 +69,15 @@ powershell -c "irm bun.sh/install.ps1 | iex"
 # Git: finales de línea LF
 git config --global core.autocrlf input
 ```
-Instale **Docker Desktop**. Cierre y abra la terminal.
+Instale **Docker Desktop**. Cierre y abra la terminal. Si instaló PHP manualmente, asegúrese en `php.ini` (`php --ini`) de habilitar `intl`, `sockets`, `pdo_pgsql`, `pdo_sqlite`, `mbstring`, `zip` y `gd`.
 
 ### 2. Proyecto
 ```powershell
 git clone git@github.com:<org>/lms-ues.git; cd lms-ues
 git checkout test
 docker compose -f docker-compose.dev.yml up -d
-.\scripts\doctor.ps1
-composer setup
+powershell -ExecutionPolicy Bypass -File .\scripts\doctor.ps1
+composer setup:win
 composer dev:win                                     # web + queue:listen + Reverb + scheduler + Vite
 ```
 
@@ -93,7 +93,8 @@ Las migraciones son **adaptativas** ([[ADR-033 Migraciones adaptativas]]):
 ## Comandos estándar
 | Comando | Qué hace | Linux | Windows |
 |---|---|---|---|
-| `composer setup` | `composer install`, crea `.env`, `key:generate`, `migrate:fresh --seed`, `bun install`, `bun run build`, `boost:update` | ✅ | ✅ |
+| `composer setup` | `composer install`, crea `.env`, `key:generate`, `migrate:fresh --seed`, `bun install`, `bun run build`, `boost:update` | ✅ | ❌ |
+| `composer setup:win` | Igual que `setup`, ignorando `ext-pcntl` y `ext-posix` (inexistentes en Windows) | — | ✅ |
 | `composer dev` | Web (8000), **Horizon**, **Reverb** (8080), scheduler, **Pail** (logs) y **Vite** | ✅ | ❌ |
 | `composer dev:win` | Web, **queue:listen** (5 colas), Reverb, scheduler y Vite | — | ✅ |
 | `composer fresh` | `migrate:fresh --seed`: base de datos limpia con datos de prueba ([[#Datos de prueba]]) | ✅ | ✅ |
@@ -102,7 +103,7 @@ Las migraciones son **adaptativas** ([[ADR-033 Migraciones adaptativas]]):
 | `php artisan migrate` | Aplica las migraciones nuevas | ✅ | ✅ |
 | `bun install` / `bun run dev` / `bun run build` | Dependencias de frontend, Vite en modo desarrollo, build | ✅ | ✅ |
 | `php artisan boost:update` | Regenera las directrices de IA después de cambiar `.ai/guidelines` | ✅ | ✅ |
-| `docker compose -f docker-compose.dev.yml up -d` / `down` | Levanta o detiene los servicios | ✅ | ✅ |
+| `docker compose -f docker-compose.dev.yml up -d` / `down` | Levanta o detiene PostgreSQL, Redis y Mailpit (agregue `--profile minio` si necesita MinIO) | ✅ | ✅ |
 
 ## Workers (colas)
 | | Linux (Horizon) | Windows (`queue:listen`) |
@@ -222,11 +223,11 @@ La carpeta `docker/` empaqueta la app para un servidor (OP#518):
    El modo mantenimiento evita que alguien entre con Google a mitad de la siembra: esa cuenta se crearía sin rol (ADR-038) y chocaría con la del equipo.
 4. Revise que la tabla final diga **«perfil equipo»** y unas 22 cuentas. Si dice «perfil demo», la variable no llegó al contenedor.
 
-**Local:** copie `docker/.env.example` a `docker/.env`, complete las claves y, desde la raíz:
+**Local:** copie `docker/.env.example` a `docker/.env` (ya trae claves de ejemplo listas para uso local) y, desde la raíz:
 ```bash
-docker compose --project-directory . -f docker/compose.yml --env-file docker/.env up -d --build
+docker compose --project-directory . -f docker/compose.yml -f docker/compose.local.yml --env-file docker/.env up -d --build
 ```
-El compose no publica puertos (Coolify enruta por dominio); para abrirla en local agregue `ports: ["8088:80"]` al servicio `app` en un archivo de override.
+`docker/compose.yml` no publica puertos (Coolify enruta por dominio); `docker/compose.local.yml` expone la aplicación en `http://localhost:8088` y agrega Mailpit en `http://localhost:8025` sin alterar el despliegue en servidor.
 
 ## Problemas comunes
 | Síntoma | Causa | Solución |

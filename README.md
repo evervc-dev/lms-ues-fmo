@@ -8,16 +8,19 @@ Toda la documentación (requisitos, decisiones, arquitectura, datos, flujos, cal
 
 - Inicio: `docs/00 Inicio.md`
 - Plan de desarrollo: `docs/00 Plan de desarrollo.md`
-- Instalación: `docs/12 Desarrollo/Setup del entorno.md`
+- Entorno de pruebas (Docker completo): **[`SETUP-LMS.md`](SETUP-LMS.md)**
+- Instalación para desarrollo nativo: `docs/12 Desarrollo/Setup del entorno.md`
 - IA (modo orquesta + Laravel Boost): `docs/12 Desarrollo/Directrices de IA.md`
 
 ## Arranque rápido
-```bash
-docker compose -f docker-compose.dev.yml up -d
-./scripts/doctor.sh          # Windows: .\scripts\doctor.ps1
-composer setup
-composer dev                 # Windows nativo: composer dev:win
+Para levantar el entorno de pruebas en local (sin instalar PHP, Composer ni Bun), siga la guía en **[`SETUP-LMS.md`](SETUP-LMS.md)** (pila completa en Docker con PostgreSQL 17, Redis, Horizon, Reverb y Mailpit).
+
+```powershell
+Copy-Item docker\.env.example docker\.env   # Linux/macOS: cp docker/.env.example docker/.env
+docker compose --project-directory . -f docker/compose.yml -f docker/compose.local.yml --env-file docker/.env up -d --build
 ```
+
+Para desarrollo nativo con recarga en caliente, consulte `docs/12 Desarrollo/Setup del entorno.md`.
 
 ## Trabajo
 Las tareas, defectos e hitos se gestionan en **OpenProject** (`OP#<ID>` en commits y PR). Ramas: `<modulo>-rfxx-<corto>` (p. ej. `asistencia-rf20-qr`) desde `test` → PR a `test` → PR a `main`.

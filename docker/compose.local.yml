@@ -1,0 +1,34 @@
+# Override para correr la pila completa de docker/compose.yml en local.
+# No afecta despliegues en servidor (Coolify/Railway), que solo usan docker/compose.yml.
+#
+# Uso desde la raíz del repositorio:
+#   docker compose --project-directory . -f docker/compose.yml -f docker/compose.local.yml --env-file docker/.env up -d --build
+#
+# Si cambia APP_LOCAL_PORT, actualice también APP_URL en docker/.env.
+
+services:
+  app:
+    ports:
+      - "${APP_LOCAL_PORT:-8088}:80"
+    environment:
+      MAIL_MAILER: ${MAIL_MAILER:-smtp}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+
+  horizon:
+    environment:
+      MAIL_MAILER: ${MAIL_MAILER:-smtp}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+
+  scheduler:
+    environment:
+      MAIL_MAILER: ${MAIL_MAILER:-smtp}
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_LOCAL_PORT:-8025}:8025"

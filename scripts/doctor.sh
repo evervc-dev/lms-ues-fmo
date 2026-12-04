@@ -3,7 +3,7 @@
 ok=0
 check() { if eval "$2" >/dev/null 2>&1; then echo "✅ $1"; else echo "❌ $1  →  $3"; ok=1; fi; }
 check "PHP 8.4"            "php -r 'exit(version_compare(PHP_VERSION, \"8.4.0\", \">=\") && version_compare(PHP_VERSION, \"8.5.0\", \"<\") ? 0 : 1);'" "Instale PHP 8.4 (php.new)"
-for ext in pdo_pgsql mbstring intl bcmath zip gd pcntl; do
+for ext in pdo_pgsql pdo_sqlite mbstring intl bcmath zip gd sockets pcntl posix; do
   check "Extensión $ext"  "php -m | grep -qi '^$ext$'" "Instale la extensión $ext"
 done
 check "Composer 2"         "composer --version | grep -q 'version 2'" "Instale Composer 2"
