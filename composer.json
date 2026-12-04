@@ -79,6 +79,16 @@
             "bun run build",
             "@php artisan boost:update --ansi"
         ],
+        "setup:win": [
+            "composer install --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix",
+            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
+            "@php artisan key:generate --ansi",
+            "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
+            "@php artisan migrate:fresh --seed --ansi",
+            "bun install",
+            "bun run build",
+            "@php artisan boost:update --ansi"
+        ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",
             "bunx concurrently -k -c \"#93c5fd,#c4b5fd,#fdba74,#86efac,#fb7185,#fde047\" \"php artisan serve\" \"php artisan horizon\" \"php artisan reverb:start --debug\" \"php artisan schedule:work\" \"php artisan pail --timeout=0\" \"bun run dev\" --names=web,horizon,reverb,schedule,logs,vite"
