@@ -1,6 +1,6 @@
 {{--
     Página pública «Equipo»: quienes desarrollaron y probaron el LMS (config/equipo.php).
-    Sin foto se muestra la imagen de perfil genérica (public/img/equipo/sin-foto.png).
+    Sin foto se muestra la imagen de perfil genérica (public/img/equipo/sin-foto.webp).
     Escudo: public/img/escudo-ues.svg, de Wikimedia Commons (CC BY-SA 3.0), sin cambios.
 --}}
 @php
@@ -8,7 +8,7 @@
         ->sortBy(fn (array $i): string => $i['apellido'].' '.$i['nombre'])
         ->map(fn (array $i): array => $i + [
             'completo' => $i['nombre'].' '.$i['apellido'],
-            'src' => asset('img/equipo/'.($i['foto'] ?? 'sin-foto.png')),
+            'src' => asset('img/equipo/'.($i['foto'] ?? 'sin-foto.webp')),
         ])
         ->values();
     $volver = auth()->check() ? __('Volver al aula') : __('Iniciar sesión');
