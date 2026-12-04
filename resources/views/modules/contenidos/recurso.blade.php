@@ -130,16 +130,18 @@
                     @php($archivoUrl = route('secciones.recurso.archivo', ['seccion' => $resumen['ulid'], 'recurso' => $recurso->ulid]))
                     @if ($esPdf && $recurso->pdf_mode === 'viewer' && $esEstudiante && $esLectura && $lectura['exigeFinal'])
                         {{-- Lección (RF38): visor con PDF.js, que sabe cuándo se ve la última página. --}}
-                        <div wire:ignore x-data="visorPdf(@js($archivoUrl), () => { $dispatch('lectura-final'); $wire.llegoAlFinal() })" class="relative">
+                        <div wire:ignore x-data="visorPdf(@js($archivoUrl), () => { $dispatch('lectura-final'); $wire.llegoAlFinal() })" class="relative" data-visor-pdf>
                             <div x-ref="paginas" class="h-[70vh] overflow-y-auto rounded-lg border border-borde bg-zinc-100 p-3"></div>
                             <p x-show="cargando" class="absolute inset-0 flex items-center justify-center text-sm text-texto-suave">{{ __('Cargando el documento…') }}</p>
                             <p x-show="error" x-cloak class="mt-2 text-sm text-red-700">{{ __('No se pudo mostrar el documento. Recargue la página o ábralo en una pestaña nueva.') }}</p>
                         </div>
                         <x-ui.button class="mt-3" variante="secundario" tamano="sm" :href="$archivoUrl" :navegar="false" icono="arrow-up-tray">{{ __('Abrir en una pestaña nueva') }}</x-ui.button>
                     @elseif ($esPdf && $recurso->pdf_mode === 'viewer')
-                        {{-- Visor incrustado: el archivo se sirve en línea desde el disco privado (RF11). --}}
-                        <div class="h-[70vh] overflow-hidden rounded-lg border border-borde bg-zinc-100">
-                            <iframe src="{{ $archivoUrl }}" title="{{ $recurso->title }}" class="size-full" loading="lazy"></iframe>
+                        {{-- Visor con PDF.js y no un iframe: Chrome para Android no muestra el PDF incrustado (QA 01/12). --}}
+                        <div wire:ignore x-data="visorPdf(@js($archivoUrl))" class="relative" data-visor-pdf>
+                            <div x-ref="paginas" class="h-[70vh] overflow-y-auto rounded-lg border border-borde bg-zinc-100 p-3"></div>
+                            <p x-show="cargando" class="absolute inset-0 flex items-center justify-center text-sm text-texto-suave">{{ __('Cargando el documento…') }}</p>
+                            <p x-show="error" x-cloak class="mt-2 text-sm text-red-700">{{ __('No se pudo mostrar el documento. Recargue la página o ábralo en una pestaña nueva.') }}</p>
                         </div>
                         <x-ui.button class="mt-3" variante="secundario" tamano="sm" :href="$archivoUrl" :navegar="false" icono="arrow-up-tray">{{ __('Abrir en una pestaña nueva') }}</x-ui.button>
                     @else

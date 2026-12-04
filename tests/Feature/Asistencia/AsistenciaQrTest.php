@@ -980,6 +980,44 @@ it('CP-RF20-20 el código temporal marca la salida y los intentos del QR se cuen
     expect(estadoDe($e['matricula']))->toBe('late');
 });
 
+it('CP-RF20-20 en la salida el docente genera un código para cada estudiante y el contador de cada uno empieza completo (QA 01/12)', function () {
+    $e = escenarioQr();
+    $otro = companeroConTelefono($e);
+    $this->travel(90)->minutes();
+    abrirSalida($e);
+    actingAs($e['docente']);
+
+    $pantalla = Livewire::test(SesionAsistencia::class, ['seccion' => $e['ulid'], 'sesion' => $e['sesion']])
+        ->call('generarCodigo', $e['matricula'])->assertHasNoErrors();
+    $primero = $pantalla->get('codigo');
+    $venceDelPrimero = $pantalla->get('codigoVence');
+    $this->travel(5)->minutes();
+    $pantalla->call('generarCodigo', $otro['matricula']);
+
+    expect($pantalla->get('codigo'))->not->toBeNull()->not->toBe($primero)
+        ->and($pantalla->get('codigoVence'))->toBeGreaterThan($venceDelPrimero);
+    $this->travel(60)->seconds();
+    actingAs($otro['usuario']);
+    expect(app(AsistenciaService::class)->usarCodigo($otro['usuario'], $pantalla->get('codigo')))->toBe(['materia' => 'PRN115', 'salida' => true]);
+});
+
+it('CP-RF22-07 con una sola clase, entrada y salida marcadas, el estudiante tiene 100 % en Mi asistencia y en su historial (QA 01/12)', function () {
+    $e = escenarioQr();
+    expect(escanear($e, qrProyectado($e))['resultado'])->toBe('ok');
+    $this->travel(90)->minutes();
+    abrirSalida($e);
+    expect(escanear($e, qrProyectado($e))['resultado'])->toBe('ok');
+    cerrarSesionQr($e);
+
+    $asistencia = app(AsistenciaService::class);
+    actingAs($e['estudiante']);
+    $materia = $asistencia->miAsistencia($e['estudiante'])->firstWhere('id', $e['matricula']);
+    expect(estadoDe($e['matricula']))->toBe('present')
+        ->and((float) $materia->porcentaje)->toBe(100.0)
+        ->and((int) $materia->clases)->toBe(1)
+        ->and((float) $asistencia->historial($e['estudiante'], $e['seccion'])['porcentaje'])->toBe(100.0);
+});
+
 it('CP-RF20-19 la pantalla de la sesión ofrece abrir la salida y la proyección la anuncia', function () {
     $e = escenarioQr();
     actingAs($e['docente']);

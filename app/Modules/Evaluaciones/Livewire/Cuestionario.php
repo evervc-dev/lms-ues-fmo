@@ -49,11 +49,21 @@ class Cuestionario extends Component
         return $ulid === null ? null : (string) $ulid;
     }
 
+    /** Clave del examen que escribe el estudiante (ADR-096). */
+    public string $clave = '';
+
     public function comenzar(CuestionarioService $cuestionarios): void
     {
+        $this->validate(['clave' => 'nullable|string|max:30'], [], ['clave' => 'clave del examen']);
         try {
-            $intento = $cuestionarios->iniciar(auth()->user(), $this->seccionId(), $this->cuestionarioUlid);
+            $intento = $cuestionarios->iniciar(auth()->user(), $this->seccionId(), $this->cuestionarioUlid, $this->clave !== '' ? $this->clave : null);
         } catch (ValidationException $e) {
+            // El error de la clave se muestra junto al campo, dentro del modal; los demás, como aviso.
+            if (isset($e->errors()['clave'])) {
+                $this->addError('clave', $e->errors()['clave'][0]);
+
+                return;
+            }
             $this->dispatch('aviso', tipo: 'error', mensaje: collect($e->errors())->flatten()->first());
 
             return;

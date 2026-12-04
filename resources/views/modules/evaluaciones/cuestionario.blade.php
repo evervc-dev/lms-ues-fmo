@@ -28,6 +28,15 @@
             <div><dt class="text-texto-suave">{{ __('Tiempo') }}</dt><dd>{{ __(':n minutos', ['n' => $cuestionario->time_limit_minutes]) }}</dd></div>
             <div><dt class="text-texto-suave">{{ __('Preguntas · intentos') }}</dt><dd>{{ $preguntas }} · {{ $cuestionario->max_attempts }}</dd></div>
         </dl>
+        {{-- QA 01/12: la hora en que se ve la nota se confundía con el cierre. Se dicen por separado (ADR-096). --}}
+        @if (! $cuestionario->is_reading_check)
+            <p class="mt-3 text-sm text-texto-suave">{{ $revisionVisible
+                ? __('La corrección ya está disponible: puede ver su nota y solicitar revisión.')
+                : __('El examen cierra el :cierre. La nota y la revisión estarán disponibles desde el :desde.', ['cierre' => $fecha($cuestionario->closes_at), 'desde' => $fecha($revisionDesde)]) }}</p>
+        @endif
+        @if ($claveExamen !== null)
+            <p class="mt-2 text-sm">{{ __('Clave para empezar:') }} <span class="font-mono font-semibold tracking-widest">{{ $claveExamen }}</span></p>
+        @endif
         <p class="mt-3 text-xs text-texto-suave">{{ $cuestionario->navigation === 'linear' ? __('Una a una: no podrá volver a preguntas anteriores.') : __('Navegación libre entre preguntas.') }} {{ __('Sus respuestas se guardan solas.') }}</p>
 
         @if ($esEstudiante)
@@ -107,6 +116,11 @@
                 <li>{{ $cuestionario->navigation === 'linear' ? __('Una a una: no podrá volver a preguntas anteriores.') : __('Puede moverse entre las preguntas.') }}</li>
             </ul>
             <p class="text-texto-suave">{{ __('Sus respuestas se guardan solas mientras responde.') }}</p>
+            @if ($pideClave)
+                <x-ui.field :etiqueta="__('Clave del examen')" para="claveExamen" error="clave" :ayuda="__('Se la da su docente al empezar el examen.')">
+                    <x-ui.input id="claveExamen" type="text" maxlength="30" autocomplete="off" wire:model="clave" wire:keydown.enter="comenzar" />
+                </x-ui.field>
+            @endif
         </div>
         <x-slot:pie>
             <x-ui.button variante="secundario" x-on:click="$dispatch('cerrar-modal', 'comenzar-intento')">{{ __('Todavía no') }}</x-ui.button>

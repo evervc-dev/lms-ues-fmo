@@ -56,7 +56,7 @@
             <x-ui.table>
                 <x-slot:cabecera><th>{{ __('Criterio') }}</th><th class="text-right">{{ __('Puntos máximos') }}</th></x-slot:cabecera>
                 @foreach ($rubrica as $c)
-                    <tr wire:key="criterio-{{ $c->id }}"><td>{{ $c->name }}</td><td class="text-right">{{ rtrim(rtrim(number_format((float) $c->max_points, 2, '.', ''), '0'), '.') }}</td></tr>
+                    <tr wire:key="criterio-{{ $c->id }}"><td>{{ $c->name }}@if ($c->late_points !== null) <span class="text-xs text-texto-suave">{{ __('(entrega a tiempo; si es tardía, :p)', ['p' => rtrim(rtrim(number_format((float) $c->late_points, 2, '.', ''), '0'), '.')]) }}</span>@endif</td><td class="text-right">{{ rtrim(rtrim(number_format((float) $c->max_points, 2, '.', ''), '0'), '.') }}</td></tr>
                 @endforeach
             </x-ui.table>
         @endif
@@ -171,8 +171,14 @@
                             @php($maximo = rtrim(rtrim(number_format((float) $criterio->max_points, 2, '.', ''), '0'), '.'))
                             <x-ui.field :etiqueta="$criterio->name" :para="'crit-'.$criterio->id" :error="'puntos.'.$criterio->id" requerido>
                                 <div class="flex items-center gap-2">
-                                    <x-ui.input :id="'crit-'.$criterio->id" type="number" step="0.1" min="0" :max="$criterio->max_points" wire:model.live.debounce.300ms="puntos.{{ $criterio->id }}" class="w-24" />
-                                    <span class="text-sm text-texto-suave">{{ __('de :m', ['m' => $maximo]) }}</span>
+                                    @if ($criterio->late_points !== null)
+                                        {{-- Criterio de puntualidad (ADR-097): lo fija el servidor según si la entrega fue tardía. --}}
+                                        <x-ui.input :id="'crit-'.$criterio->id" type="number" class="w-24" :value="$puntos[$criterio->id] ?? ''" disabled />
+                                        <span class="text-sm text-texto-suave">{{ __('de :m · se asigna solo según la fecha de entrega', ['m' => $maximo]) }}</span>
+                                    @else
+                                        <x-ui.input :id="'crit-'.$criterio->id" type="number" step="0.1" min="0" :max="$criterio->max_points" wire:model.live.debounce.300ms="puntos.{{ $criterio->id }}" class="w-24" />
+                                        <span class="text-sm text-texto-suave">{{ __('de :m', ['m' => $maximo]) }}</span>
+                                    @endif
                                 </div>
                             </x-ui.field>
                         @endforeach

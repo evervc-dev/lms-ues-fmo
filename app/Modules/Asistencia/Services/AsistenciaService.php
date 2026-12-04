@@ -389,6 +389,17 @@ class AsistenciaService
     }
 
     /**
+     * Segundos que dura el código temporal (`attendance_code_ttl_seconds`, ADR-095). Eran 30 s fijos (RF28): no
+     * alcanzaban para dictarlo y escribirlo, sobre todo en la marca de salida (QA 01/12).
+     */
+    public static function vigenciaCodigo(): int
+    {
+        $segundos = (int) (json_decode((string) DB::table('system_settings')->where('key', 'attendance_code_ttl_seconds')->value('value'), true) ?? 120);
+
+        return max(30, min($segundos, 600));
+    }
+
+    /**
      * Código temporal para un estudiante (RF28): 6 dígitos, solo para él, un uso, 30 s. Se guarda con hash.
      */
     public function generarCodigo(User $docente, int $seccionId, string $ulid, int $matriculaId): string
@@ -413,7 +424,7 @@ class AsistenciaService
         DbContext::run(function () use ($sesion, $matriculaId, $codigo, $docente) {
             DB::table('temporary_attendance_codes')->where('session_id', $sesion->id)->where('enrollment_id', $matriculaId)->whereNull('used_at')->delete();
             DB::table('temporary_attendance_codes')->insert(['session_id' => $sesion->id, 'enrollment_id' => $matriculaId, 'code_hash' => hash('sha256', $codigo),
-                'expires_at' => now()->addSeconds(30), 'issued_by' => $docente->id, 'created_at' => now()]);
+                'expires_at' => now()->addSeconds(self::vigenciaCodigo()), 'issued_by' => $docente->id, 'created_at' => now()]);
         }, 'attendance.code_issued');
 
         return $codigo;
@@ -433,8 +444,16 @@ class AsistenciaService
             ->where('e.student_id', $estudiante->id)->where('e.status', 'active')->where('t.code_hash', $hash)->whereNull('t.used_at')
             ->first(['t.id', 't.expires_at', 't.session_id', 't.enrollment_id', 's.section_id', 's.status', 's.opened_at', 's.late_after_minutes', 's.exit_opened_at', 'subjects.code']);
 
-        if (! $fila || now()->gt(Carbon::parse($fila->expires_at)) || $fila->status !== 'open') {
-            throw ValidationException::withMessages(['codigo' => __('Código inválido o vencido. Pida otro a su docente.')]);
+        // Mensajes distintos para cada caso (QA 01/12): antes todo decía «vencido» y no se sabía si el código estaba mal
+        // escrito, si se pasó el tiempo o si la ventana de la sesión ya había cerrado.
+        if (! $fila) {
+            throw ValidationException::withMessages(['codigo' => __('El código no es correcto o ya se usó. Revíselo o pida otro a su docente.')]);
+        }
+        if ($fila->status !== 'open') {
+            throw ValidationException::withMessages(['codigo' => __('La sesión de asistencia ya cerró: pida a su docente que corrija su registro.')]);
+        }
+        if (now()->gt(Carbon::parse($fila->expires_at))) {
+            throw ValidationException::withMessages(['codigo' => __('El código venció. Pida otro a su docente.')]);
         }
         if (! self::periodoActivo((int) $fila->section_id)) {
             throw ValidationException::withMessages(['codigo' => __('El período académico de este grupo no está activo: su asistencia ya no se puede modificar.')]);
@@ -444,7 +463,7 @@ class AsistenciaService
         DbContext::run(function () use ($fila, $tarde) {
             $usado = DB::table('temporary_attendance_codes')->where('id', $fila->id)->whereNull('used_at')->update(['used_at' => now()]);
             if ($usado === 0) {
-                throw ValidationException::withMessages(['codigo' => __('Código inválido o vencido. Pida otro a su docente.')]);
+                throw ValidationException::withMessages(['codigo' => __('El código no es correcto o ya se usó. Revíselo o pida otro a su docente.')]);
             }
             if ($fila->exit_opened_at !== null) {
                 $this->registrarSalida((int) $fila->session_id, (int) $fila->section_id, (int) $fila->enrollment_id, 'code')

@@ -29,7 +29,9 @@ class AvisarRevisionesDisponibles implements ShouldQueue
 
     public function handle(): void
     {
-        $limite = now()->subMinutes(CuestionarioService::demoraRevision());
+        // Cada examen puede tener su propia espera (ADR-096), incluso 0: se revisan todos los ya cerrados y
+        // revisionVisible() decide con la espera de cada uno.
+        $limite = now();
         $cuestionarios = DB::table('assessments')->join('quiz_settings', 'quiz_settings.assessment_id', '=', 'assessments.id')
             ->where('assessments.assessment_type', 'quiz')->where('quiz_settings.review_published', false)->where('assessments.closes_at', '<=', $limite)
             ->get(['assessments.id', 'assessments.closes_at']);

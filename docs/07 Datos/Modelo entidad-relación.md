@@ -483,6 +483,8 @@ erDiagram
     boolean review_published
     bigint required_resource_id FK "RF38: lectura exigida (ADR-091)"
     boolean is_reading_check "RF38: verificación de lectura, sin ítem de calificación (ADR-091)"
+    smallint review_delay_minutes "0-1440; NULL = quiz_review_delay_minutes (ADR-096)"
+    text access_code_encrypted "clave para empezar, cifrada (ADR-096)"
   }
   teams {
     bigint id PK
@@ -539,6 +541,7 @@ erDiagram
     bigint rubric_id FK
     varchar name
     numeric max_points
+    numeric late_points "criterio de entrega a tiempo: puntos si es tardía; NULL = normal (ADR-097)"
   }
   question_banks {
     bigint id PK

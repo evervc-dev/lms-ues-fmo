@@ -22,6 +22,9 @@ use Illuminate\Support\Facades\Route;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
 
+// Página pública con el equipo que desarrolló el LMS; se ve con o sin sesión.
+Route::view('/equipo', 'modules.identidad.equipo')->name('equipo');
+
 Route::middleware('guest')->group(function (): void {
     Route::view('/login', 'modules.identidad.login')->name('login');
     Route::livewire('/dev/entrar-como', EntrarComo::class)->name('dev.entrar-como');
