@@ -3,6 +3,7 @@
 namespace App\Modules\Evaluaciones\Livewire;
 
 use App\Modules\Evaluaciones\Services\ActividadService;
+use App\Modules\Evaluaciones\Services\RubricaService;
 use App\Support\Navegacion\PaginaDeSeccion;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
@@ -65,7 +66,7 @@ class NuevaTarea extends Component
     public bool $conRubrica = false;
 
     /** @var array<int, array{nombre: string, maximo: float|string}> */
-    public array $criterios = [['nombre' => '', 'maximo' => 4], ['nombre' => '', 'maximo' => 3], ['nombre' => '', 'maximo' => 3]];
+    public array $criterios = [['nombre' => '', 'maximo' => 4, 'puntualidad' => false, 'tardia' => 0], ['nombre' => '', 'maximo' => 3, 'puntualidad' => false, 'tardia' => 0], ['nombre' => '', 'maximo' => 3, 'puntualidad' => false, 'tardia' => 0]];
 
     public function mount(ActividadService $actividades, ?string $tarea = null): void
     {
@@ -108,7 +109,7 @@ class NuevaTarea extends Component
 
     public function agregarCriterio(): void
     {
-        $this->criterios[] = ['nombre' => '', 'maximo' => 0];
+        $this->criterios[] = ['nombre' => '', 'maximo' => 0, 'puntualidad' => false, 'tardia' => 0];
     }
 
     public function seleccionarExtensiones(string $tipo): void
@@ -139,9 +140,10 @@ class NuevaTarea extends Component
             'mb' => 'required|integer|min:1|max:100', 'intentos' => 'required|integer|min:1|max:10',
             'extensiones' => 'required|array|min:1', 'extensiones.*' => ['required', 'string', Rule::in(ActividadService::extensionesValidas())],
             'criterios.*.nombre' => 'exclude_unless:conRubrica,true|required|string|max:150', 'criterios.*.maximo' => 'exclude_unless:conRubrica,true|required|numeric|min:0.5|max:10',
-        ], [], ['titulo' => 'título', 'componente' => 'cómputo', 'gracia' => 'fecha de gracia', 'extensiones' => 'extensiones permitidas', 'criterios.*.nombre' => 'criterio', 'criterios.*.maximo' => 'puntos']);
+            'criterios.*.tardia' => 'exclude_unless:conRubrica,true|nullable|numeric|min:0|max:10',
+        ], [], ['titulo' => 'título', 'componente' => 'cómputo', 'gracia' => 'fecha de gracia', 'extensiones' => 'extensiones permitidas', 'criterios.*.nombre' => 'criterio', 'criterios.*.maximo' => 'puntos', 'criterios.*.tardia' => 'puntos por entrega tardía']);
 
-        $criterios = $this->conRubrica ? array_map(fn ($c) => ['nombre' => (string) $c['nombre'], 'maximo' => (float) $c['maximo']], $this->criterios) : [];
+        $criterios = $this->conRubrica ? RubricaService::deFormulario($this->criterios) : [];
 
         if ($this->editandoUlid !== null) {
             $actividades->actualizarTarea(auth()->user(), $this->seccionId(), $this->editandoUlid, [

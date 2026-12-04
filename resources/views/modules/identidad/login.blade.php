@@ -1,8 +1,11 @@
 {{-- Inicio de sesión (RF01, ADR-007): solo con Google @ues.edu.sv. Maqueta 01 y Guía de estilo (Layout Invitado). --}}
-<x-layouts::guest title="Iniciar sesión">
-    <div class="flex flex-col gap-5">
-        <p class="text-sm leading-relaxed text-texto-suave">{{ __('Ingrese con su cuenta institucional de la Universidad de El Salvador para acceder a sus asignaturas, evaluaciones y asistencia.') }}</p>
+<x-layouts::guest>
+    <div class="mb-6 text-center">
+        <h1 class="text-2xl font-bold tracking-tight text-texto">{{ __('Bienvenido al aula virtual') }}</h1>
+        <p class="mt-2 text-sm leading-relaxed text-texto-suave">{{ __('Ingrese con su cuenta institucional de la Universidad de El Salvador para acceder a sus asignaturas, evaluaciones y asistencia.') }}</p>
+    </div>
 
+    <div class="flex flex-col gap-5">
         @error('google')
             <x-ui.alert tipo="error">{{ $message }}</x-ui.alert>
         @enderror

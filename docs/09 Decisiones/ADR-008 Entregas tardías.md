@@ -9,6 +9,9 @@ fuentes: [Alcance - Aula virtual.pdf, Requerimientos.pdf p.7]
 
 # ADR-008 · ¿Cómo se trata una entrega tardía?
 
+> [!warning] Modificada por [[ADR-097 Entrega tardía definida en la rúbrica]] (02/12/2026)
+> Las tareas nuevas ofrecen «Cierre estricto» y «Acepta entregas tardías»; la penalización se define con un criterio de entrega a tiempo en la rúbrica. «Gracia con penalización» de X % solo sigue en las tareas que ya la tenían.
+
 ## Contexto
 El **alcance** describe una fecha de gracia: la tarea se acepta y se marca como «entregada tarde». **[[RF15]]** pide entregas tardías «con una penalización automática».
 

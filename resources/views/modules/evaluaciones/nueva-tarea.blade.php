@@ -19,7 +19,9 @@
                         <fieldset>
                             <legend class="mb-2 text-sm font-medium text-zinc-800">{{ __('Entregas tardías') }}</legend>
                             <div class="flex flex-col gap-2">
-                                @foreach (['strict' => __('No se aceptan después del cierre.'), 'grace' => __('Se aceptan hasta la fecha de gracia, sin descuento.'), 'grace_penalty' => __('Se aceptan hasta la fecha de gracia, con un descuento en la nota.')] as $valor => $efecto)
+                                {{-- El descuento por tardía se define en la rúbrica con un criterio de entrega a tiempo (QA 01/12, ADR-097).
+                                     «Gracia con penalización» queda solo para las tareas que ya la tenían. --}}
+                                @foreach (array_filter(['strict' => __('No se aceptan después del cierre.'), 'grace' => __('Se aceptan hasta la fecha de gracia. El descuento se define en la rúbrica, con un criterio de entrega a tiempo.'), 'grace_penalty' => $politica === 'grace_penalty' ? __('Se aceptan hasta la fecha de gracia, con un descuento en la nota.') : null]) as $valor => $efecto)
                                     <label wire:key="politica-{{ $valor }}" @class(['flex cursor-pointer items-start gap-3 rounded-lg p-3 ring-1 transition', 'bg-marca-50 ring-2 ring-marca-600' => $politica === $valor, 'ring-borde hover:bg-zinc-50' => $politica !== $valor])>
                                         <input type="radio" wire:model.live="politica" value="{{ $valor }}" class="mt-0.5 text-marca-600 focus:ring-marca-600">
                                         <span class="flex flex-col"><span class="text-sm font-medium text-texto">{{ __($politicas[$valor]) }}</span><span class="text-xs text-texto-suave">{{ $efecto }}</span></span>

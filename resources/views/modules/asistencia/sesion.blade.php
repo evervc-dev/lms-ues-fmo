@@ -160,10 +160,17 @@
 
     @unless ($soloLectura)
         <x-ui.modal nombre="codigo-temporal" :titulo="__('Código temporal')">
-            <div class="flex flex-col items-center gap-3 py-2 text-center" x-data="{ s: 30 }" x-init="setInterval(() => s > 0 && s--, 1000)">
+            {{-- El contador se reinicia con cada código nuevo (cambia codigoVence): con un contador fijo, Livewire conservaba
+                 el 0 del código anterior y el segundo salía «Vencido» al instante (QA 01/12). Cuenta desde que llega el
+                 código, no con el reloj del equipo. --}}
+            <div class="flex flex-col items-center gap-3 py-2 text-center" data-vence="{{ $codigoVence }}"
+                x-data="{ s: 0, fin: 0, vigencia: @js(\App\Modules\Asistencia\Services\AsistenciaService::vigenciaCodigo()),
+                    reiniciar() { this.fin = Date.now() + this.vigencia * 1000; this.calcular() },
+                    calcular() { this.s = Math.max(0, Math.ceil((this.fin - Date.now()) / 1000)) } }"
+                x-init="reiniciar(); $watch('$wire.codigoVence', () => reiniciar()); setInterval(() => calcular(), 1000)">
                 <p class="text-sm text-texto-suave">{{ __('Díctelo al estudiante: solo sirve para él, una vez.') }}</p>
                 <p class="font-mono text-5xl font-semibold tracking-[0.3em] text-marca-700">{{ $codigo }}</p>
-                <p class="text-sm" :class="s < 10 ? 'text-red-700' : 'text-texto-suave'" x-text="s > 0 ? `{{ __('Vence en') }} ${s} s` : '{{ __('Vencido: genere otro.') }}'"></p>
+                <p class="text-sm" :class="s < 10 ? 'text-red-700' : 'text-texto-suave'" x-text="s > 0 ? `{{ __('Vence en') }} ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '{{ __('Vencido: genere otro.') }}'"></p>
             </div>
             <x-slot:pie><x-ui.button x-on:click="$dispatch('cerrar-modal', 'codigo-temporal')">{{ __('Listo') }}</x-ui.button></x-slot:pie>
         </x-ui.modal>

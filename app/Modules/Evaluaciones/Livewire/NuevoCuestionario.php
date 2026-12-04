@@ -47,6 +47,12 @@ class NuevoCuestionario extends Component
 
     public string $navegacion = 'free';
 
+    /** Minutos tras el cierre para ver la nota y solicitar revisión (ADR-096). 0 = en cuanto cierra. */
+    public int $espera = 0;
+
+    /** Clave que el estudiante escribe para empezar (ADR-096). Vacía = sin clave. */
+    public string $clave = '';
+
     public ?int $banco = null;
 
     /** Preguntas al azar por intento; 0 significa todas las del banco con el tema elegido. */
@@ -77,6 +83,8 @@ class NuevoCuestionario extends Component
             $this->minutos = (int) $c->time_limit_minutes;
             $this->intentos = (int) $c->max_attempts;
             $this->navegacion = $c->navigation;
+            $this->espera = CuestionarioService::demoraRevision($c);
+            $this->clave = (string) CuestionarioService::claveDelExamen((int) $c->id);
             if ($r) {
                 $this->banco = (int) $r->bank_id;
                 $this->cantidad = (int) $r->quantity;
@@ -96,14 +104,15 @@ class NuevoCuestionario extends Component
             'titulo' => 'required|string|max:200', 'abre' => 'required|date', 'cierra' => 'required|date',
             ...($this->verificacion ? [] : ['componente' => 'required|integer', 'peso' => 'required|numeric|min:1|max:100']),
             'minutos' => 'required|integer|min:1|max:600', 'intentos' => 'required|integer|min:1|max:10', 'navegacion' => 'required|in:free,linear',
+            'espera' => 'required|integer|min:0|max:1440', 'clave' => 'nullable|string|min:4|max:30',
             'banco' => 'required|integer', 'cantidad' => 'required|integer|min:0|max:200',
-        ], [], ['titulo' => 'título', 'componente' => 'cómputo', 'banco' => 'banco']);
+        ], [], ['titulo' => 'título', 'componente' => 'cómputo', 'banco' => 'banco', 'espera' => 'espera para ver la nota', 'clave' => 'clave del examen']);
 
         if ($this->editandoUlid !== null) {
             $cuestionarios->actualizarCuestionario(auth()->user(), $this->seccionId(), $this->editandoUlid, [
                 'componente' => (int) $this->componente, 'titulo' => $this->titulo, 'instrucciones' => $this->instrucciones ?: null, 'abre' => $this->abre, 'cierra' => $this->cierra,
                 'peso' => $this->peso, 'minutos' => $this->minutos, 'intentos' => $this->intentos, 'navegacion' => $this->navegacion, 'banco' => (int) $this->banco,
-                'cantidad' => $this->cantidad, 'tema' => $this->tema ?: null,
+                'cantidad' => $this->cantidad, 'tema' => $this->tema ?: null, 'espera' => $this->espera, 'clave' => $this->clave,
             ]);
             session()->flash('aviso', ['tipo' => 'exito', 'mensaje' => __('Cuestionario actualizado.')]);
             $this->redirectRoute('secciones.cuestionarios.show', ['seccion' => $this->seccion, 'cuestionario' => $this->editandoUlid], navigate: true);
@@ -114,7 +123,7 @@ class NuevoCuestionario extends Component
         $ulid = $cuestionarios->crearCuestionario(auth()->user(), $this->seccionId(), [
             'componente' => (int) $this->componente, 'titulo' => $this->titulo, 'instrucciones' => $this->instrucciones ?: null, 'abre' => $this->abre, 'cierra' => $this->cierra,
             'peso' => $this->peso, 'minutos' => $this->minutos, 'intentos' => $this->intentos, 'navegacion' => $this->navegacion, 'banco' => (int) $this->banco,
-            'cantidad' => $this->cantidad, 'tema' => $this->tema ?: null,
+            'cantidad' => $this->cantidad, 'tema' => $this->tema ?: null, 'espera' => $this->espera, 'clave' => $this->clave,
         ]);
         session()->flash('aviso', ['tipo' => 'exito', 'mensaje' => __('Cuestionario creado.')]);
         $this->redirectRoute('secciones.cuestionarios.show', ['seccion' => $this->seccion, 'cuestionario' => $ulid], navigate: true);

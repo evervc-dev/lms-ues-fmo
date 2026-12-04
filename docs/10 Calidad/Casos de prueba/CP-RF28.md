@@ -14,7 +14,7 @@ Casos derivados de los criterios de aceptación de [[RF28]]. Nivel: **feature**.
 
 | ID | Caso (Dado / Cuando / Entonces) | Estado |
 |---|---|---|
-| CP-RF28-01 | **Dado** un código con más de 30 s, **entonces** se rechaza. | pasa |
+| CP-RF28-01 | **Dado** un código con más de su vigencia (2 min, [[ADR-095 Vigencia del código temporal de asistencia]]), **entonces** se rechaza con «El código venció»; uno mal escrito dice que no es correcto, y uno dentro de su vigencia se acepta. | automatizado |
 | CP-RF28-02 | **Dado** un código usado por otra cuenta, **entonces** se rechaza. | automatizado |
 | CP-RF28-03 | **Dado** un código ya usado, **entonces** no se puede reutilizar. | pasa |
 | CP-RF28-04 | **Dado** un estudiante con asistencia ya registrada en la sesión, **entonces** no se genera el código. | automatizado |

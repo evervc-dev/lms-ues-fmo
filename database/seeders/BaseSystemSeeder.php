@@ -63,6 +63,7 @@ class BaseSystemSeeder extends Seeder
             'qr_rotation_seconds_default' => [10, 'Rotación del token QR en segundos'],
             'virtual_present_min_percent' => [70, 'Porcentaje mínimo del reporte de Meet para estar presente'],
             'trash_retention_days' => [30, 'Días en la papelera antes de purgar'],
+            'attendance_code_ttl_seconds' => [120, 'Segundos que dura el código temporal de asistencia (RF28, ADR-095)'],
             'qr_token_retention_days' => [7, 'Días que se conservan los tokens QR vencidos'],
             'group_change_weeks_default' => [3, 'Semanas para solicitar cambio de grupo'],
             'enrollment_deadline_weeks_default' => [2, 'Semanas desde el inicio del período para inscribir materias, si el departamento no fijó la fecha (ADR-051)'],
