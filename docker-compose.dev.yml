@@ -29,8 +29,11 @@ services:
     image: axllent/mailpit:latest
     ports: ["1025:1025", "8025:8025"]
 
+  # MinIO queda bajo el perfil opcional "minio": la app usa disco local (FILESYSTEM_DISK=local, ADR-020 pendiente).
+  # Para levantarlo cuando se necesite: docker compose -f docker-compose.dev.yml --profile minio up -d
   minio:
-    image: minio/minio:latest
+    profiles: ["minio"]
+    image: cgr.dev/chainguard/minio:latest
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: lms
@@ -39,7 +42,8 @@ services:
     volumes: [miniodata:/data]
 
   minio-init:
-    image: minio/mc:latest
+    profiles: ["minio"]
+    image: cgr.dev/chainguard/minio:latest
     depends_on: [minio]
     restart: "no"
     entrypoint: >
