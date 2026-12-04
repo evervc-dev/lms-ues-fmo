@@ -19,5 +19,6 @@ it('enlaza la página del equipo desde el inicio de sesión, que muestra el escu
         ->assertOk()
         ->assertSee('img/escudo-ues.svg')
         ->assertSeeText('Iniciar sesión con Google')
-        ->assertSee(route('equipo'));
+        ->assertSee(route('equipo'))
+        ->assertSeeText('Equipo de desarrollo');
 });
