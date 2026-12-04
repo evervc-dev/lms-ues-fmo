@@ -2,15 +2,15 @@
 
 it('muestra el equipo sin sesión, con la foto de cada integrante o la imagen genérica', function () {
     foreach (config('equipo.integrantes') as $integrante) {
-        expect(public_path('img/equipo/'.($integrante['foto'] ?? 'sin-foto.png')))->toBeFile();
+        expect(public_path('img/equipo/'.($integrante['foto'] ?? 'sin-foto.webp')))->toBeFile();
     }
 
     $this->get(route('equipo'))
         ->assertOk()
         ->assertSee('img/escudo-ues.svg')
         ->assertSee('Vásquez')
-        ->assertSee('img/equipo/vc21033.jpg')
-        ->assertSee('img/equipo/sin-foto.png')
+        ->assertSee('img/equipo/vc21033.webp')
+        ->assertSee('img/equipo/sin-foto.webp')
         ->assertDontSee('Tailwind CSS');
 });
 
